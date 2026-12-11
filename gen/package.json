@@ -1,0 +1,22 @@
+{
+  "name": "@mml/gen",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Video generation orchestration: stages, cost cap, content-addressed cache, generation log, anchor frames with a shape-retention score, exact-time interpolation planning.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "demo": "node --experimental-strip-types src/cli.ts demo",
+    "cli": "node --experimental-strip-types src/cli.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.0.0"
+  }
+}
