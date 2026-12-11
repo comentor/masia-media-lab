@@ -1,0 +1,27 @@
+{
+  "name": "@mml/city",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Scene 12 as a miniature: a seeded city on a sphere, a camera flight with beats, and a deterministic headless render.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "render": "node src/render.mjs",
+    "render:check": "node src/render.mjs --check"
+  },
+  "dependencies": {
+    "three": "^0.185.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "@types/three": "^0.185.0",
+    "esbuild": "^0.25.12",
+    "playwright": "1.60.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.0.0"
+  }
+}
