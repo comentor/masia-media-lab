@@ -11,7 +11,7 @@
  *   ref < stillYdif          the picture is still: not judged (a still scene shows nothing, in either direction)
  *   YDIF < dupShare  * ref   near-duplicate: the picture repeated
  *   YDIF > spikeShare * ref  spike: the picture stepped further than its neighbours
- * and, to count, the deviation YDIF - ref must also exceed `cadenceNoiseK` robust sigmas (1.4826 x MAD) of the
+ * and, to count, the deviation YDIF - ref must also exceed `cadenceNoiseK` MAD-based sigmas (1.4826 x MAD) of the
  * deviations within `cadenceNoiseS` seconds either side. A pan or a camera move has a smooth YDIF, so one repeated
  * frame in it is plain; generated footage (water, rain, particles) swings its YDIF by tens of percent from frame to
  * frame on its own, so a frame inside that swing is not evidence of a hitch. A clean, periodic repeat (a 24 fps clip
