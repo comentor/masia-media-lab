@@ -5,10 +5,10 @@ import { fileURLToPath } from 'node:url';
 import { totalDurationMs } from '../src/index.ts';
 import { assertValid, layer, narrate, roundUp } from './lib.mjs';
 
-const TAIL = 700;
+const TAIL = 450;
 
 function scene({ id, title, lines, pauseMs = 0, transitionIn, layers, camera, masia }) {
-  const n = narrate(id, lines);
+  const n = narrate(id, lines, { lead: 400, gap: 300, cps: 15 });
   const durMs = roundUp(n.endMs + TAIL);
   return {
     id, title, durMs, pauseMs, parked: false,
@@ -55,7 +55,7 @@ const scenes = [
   scene({
     id: 's03', title: 'Bam',
     lines: ['Ah, right, where was I.', 'I was gazing at the stars, and then bam: something distracted me.'],
-    pauseMs: 500,
+    pauseMs: 300,
     transitionIn: { kind: 'dip', ms: 700 },
     layers: (d) => [
       layer({ id: 'sky', kind: 'procedural', generator: 'gradient', params: { from: '#0b1030', to: '#d8704a', angleDeg: 180 }, startMs: 0, endMs: d, z: 8 }),

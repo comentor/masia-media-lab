@@ -2,14 +2,97 @@
 
 ## Changelog
 
-- **0.1.0 (first push)**: schema (`FilmSpecSchema` + inferred types), `validate`, derived time (`sceneSpans`, `resolveTime`),
-  camera model (`sampleCamera`, `layerView`), generator registry, ops `scenesGet` `sceneAdd` `sceneSet` `scenePark` `scenesOrder`.
-  Examples: `examples/lore-short.json`. More ops (frames, camera, masia, bed, split, renumber, relay) follow; additive only.
+The contract is additive from the first push: new ops, new optional fields, new refusal codes. Nothing below was removed or renamed.
 
-Interim notes for implementers (the full README replaces this):
+- **0.2.0**: the rest of the ops (frames, camera, character, bed, split, renumber, relay, layers, narration), `OPS` registry with
+  `runOp` and `opJsonSchema`, `splitCamera`, `rewriteAddress`, `examples/lore-12.json`. `lore-short.json` re-paced to 29.4 s.
+  New refusal codes `NOT_PICTURE`, `CUES_ILLEGAL`, `LAYER_ILLEGAL`; new change kinds `layer.set`, `layer.remove`, `sentences.set`.
+- **0.1.0**: schema, `validate`, derived time, camera model, generator registry, scene ops, `lore-short.json`.
 
-- Import from `@mml/spec` (TypeScript source, no build step; Node 22.18+ and Vite both load it as is).
-- Every op: `op(spec, args, { expectedDraftVersion })` returns `{ ok: true, spec, changes }` or `{ ok: false, code, message, details? }`.
-- Times inside a scene are ms from the scene start. Film time is derived: `sceneSpans(spec)`.
-- Camera: `sampleCamera(scene.camera, localMs)` then `layerView(state, layer)`.
-- `src` is resolved relative to the spec file.
+## What it is
+
+A film as one JSON document, validated by zod, plus the pure functions that edit it. The same 12-scene lore film that runs
+268.484 s on masia.to is `examples/lore-12.json` here: 81 narration sentences, 12 camera moves, 12 transitions, no pixels.
+`pnpm test` runs 117 tests offline, including a split at every sentence boundary of both examples (all results validate and keep
+the runtime to the millisecond).
+
+Why data: a player, an exporter and an editor all read the same file, so they cannot disagree about what second 93.2 shows.
+An editor, a script or a language model changes the film with the same ops, and every change comes back as a list of what moved.
+Nothing is hidden in a timeline UI's state.
+
+```
+pnpm install
+pnpm --filter @mml/spec test        # or: cd spec && npx vitest run
+pnpm --filter @mml/spec typecheck
+node spec/scripts/build-lore-short.mjs   # regenerate the procedural example (29.4 s, no media); Node 22.18+ strips the types
+node spec/scripts/build-lore-12.mjs      # regenerate the 12-scene structure
+```
+
+## The model
+
+- **Time.** Everything inside a scene is integer ms from the scene start. A scene stores no absolute start: film time is derived,
+  `start(i+1) = start(i) + durMs + pauseMs`, parked scenes skipped (`sceneSpans`, `resolveTime`). Reordering and relaying are cheap
+  because only `durMs` and `pauseMs` are written. A transition takes the first `ms` of the incoming scene while the outgoing scene holds its
+  last frame; the first scene fades in from black.
+- **Camera.** Keys sorted by time, the ease of the earlier key, linear x/y/rotation, geometric zoom. A layer follows the camera by
+  `1/(1+z)` (z 0 = focal plane, larger = farther); text layers are screen-locked. `sampleCamera` then `layerView`, so the browser and the encoder move a
+  layer the same way.
+- **Procedural layers.** `starfield`, `gradient`, `gosper`, `traffic`, `solid`; `GENERATOR_DEFS` lists params, defaults and limits. A generator is a pure
+  function of (params, layer-local time, frame size). The reserved param `timeOffsetMs` is added to local time: a split scene keeps traffic moving
+  across the seam through it, so a player must honour it.
+- **Paths.** `src` is resolved relative to the spec file. `lore-12.json` points at `../../film/media/scene-NN.jpg`, which is `<repo>/film/media/`
+  from `spec/examples/` (the brief wrote `../film/media/`, relative to `spec/`).
+- **Unknown keys** are dropped on read, so a newer writer does not break an older reader. `validate` returns named problems (24 kinds, error or warning) instead of one schema error.
+
+## Ops
+
+All ops are pure: `op(spec, args, { expectedDraftVersion })` returns `{ ok: true, spec, changes }` or `{ ok: false, code, message, details }`, never mutates its
+input (the tests run them on deep-frozen films), and returns the same object with no version bump when nothing would change.
+
+| Op | What it does |
+|---|---|
+| `scenesGet` (read) | scenes with place, film start/end, counts, end of recorded material |
+| `sceneAdd` `sceneSet` | insert an empty scene; change dur, pause, title, transition (refuses `SCENE_DUR_BELOW_MATERIAL`) |
+| `scenePark` `scenesOrder` | skip/unskip a scene; reorder ALL scenes (a partial list is refused) |
+| `planSceneSplit` / `sceneSplit` | cut a scene before a sentence, in the silence, with a continuous seam |
+| `planScenesRenumber` / `scenesRenumber` | ids back to s01, s02, ... as one permutation |
+| `planScenesRelay` / `scenesRelay` | push later scenes right or pull them left from one scene |
+| `framePlace` `frameShelve` `frameRestore` | put a picture on the timeline, park it on the scene shelf, bring it back |
+| `frameRetime` | video speed: constant rate, piecewise segments, or `fitToVoice` |
+| `cameraRead` `cameraSet` | read keys (optionally sampled); replace keys |
+| `masiaAttach` `masiaSpan` `masiaSeat` `masiaDetach` | the character overlay: when, where, porthole frame |
+| `bedSet` | the film-wide music bed (gain, fades), or remove it |
+| `layerAdd` `layerSet` `layerRemove` `sentencesSet` | extras for the editor: text/procedural layers and the narration cues |
+
+`OPS` is the same list as data (name, kind, summary, zod args); `runOp(spec, name, args, opts)` runs one by name and `opJsonSchema(name)` gives its JSON Schema for tool calling.
+
+## Concurrency
+
+Every write takes `expectedDraftVersion` and bumps `draft.version` by one; a write against any other version is refused `STALE_DRAFT` and nothing is written.
+Split, renumber and relay are destructive across scenes, so they are two calls: `plan*` returns what would happen plus a `planHash`, and the apply op
+refuses `PLAN_REQUIRED` without one and `PLAN_STALE` when it no longer matches. The hash is sha256 over (op, args, plan, the whole spec), computed by a small
+pure-JS implementation so the package runs in a browser too. A write that lands in between bumps the version, so the stale plan is refused as `STALE_DRAFT` first.
+
+## Edge cases the planners handle
+
+These come from the production tools that edited the real film; the ideas are ported, the code is new.
+
+1. **Split cuts in the silence, and the seam does not show.** The cut is the midpoint of the gap between the two sentences, never closer than 40 ms to the end of the
+   previous one and never later than the next sentence's start (overlapping narration has no gap: `SPLIT_SENTENCE_STRADDLES_CUT`). Layers spanning the cut are cut with it; a
+   video resumes at the source millisecond it reached (`inMs` 100 at rate 2 plus 1.5 s played gives 3100); generators get `timeOffsetMs`; the camera holds its exact state on both
+   sides; the pause moves to the second half so the film stays the same length. Index-numbered sentences (`s02.5`) restart in the new scene (`s05.1`).
+2. **Renumbering is one permutation, and only addresses are rewritten.** After a reorder, `s02 -> s01` and `s01 -> s02` happen together. Ids like `s02.3` or `s02:sky` follow
+   their scene; `notes-for-s02` and `s020.x` are mentions and stay. If a rewrite would make two ids in one scene equal, the whole op is refused (`RENUMBER_ID_COLLISION`), and an
+   already-numbered film is a no-op that does not bump the version.
+3. **Relay only adds silence, and pulling never cuts material.** Pushing grows the scene's `pauseMs`; pulling takes the pause, then the empty tail after the last sentence,
+   layer, character span or transition, and otherwise refuses with the number that would fit (`RELAY_NOT_ABSORBABLE`). The bed is film-global: the plan reports it unmoved
+   instead of editing it. Also ported: `scenesOrder` refuses half a permutation, and `sceneSet` refuses a duration below recorded material.
+
+## Limits
+
+- The spec holds no media metadata, so `frameRetime` with `fitToVoice` needs `sourceDurationMs` from the caller.
+- Splitting an eased camera span re-eases each half: position and zoom are continuous at the cut, speed is not (linear spans are exact).
+- `lore-12.json`: sentence times come from the public word alignment of the published cut (`media.masia.to/landing-video/story/cut-en.2026-11-21c.json`). Three sentences
+  that the aligner collapsed to a few ms are stretched into the adjacent silence (`scripts/build-lore-12.mjs`, `repairCollapsed`). Titles, transitions and camera moves
+  are this example's choices, not read from the production film. The file is ASCII: typographic quotes are `\u` escapes.
+- Rates outside 0.25..2 are refused by ops and only warned about by `validate` (a hand-edited file may still contain them).
