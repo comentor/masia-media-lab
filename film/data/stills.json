@@ -1,0 +1,65 @@
+{
+  "note": "One representative frame per scene, source time in seconds on the published EN cut. make-media.mjs writes scene-NN.jpg at 1280 px wide, lowest quantiser that fits 150 KB.",
+  "stills": [
+    {
+      "scene": 1,
+      "t": 9.6,
+      "shows": "The open storybook mid page-turn on a nebula: the cover page has a Ukrainian title, two baked video layers turn the pages over the image veil."
+    },
+    {
+      "scene": 2,
+      "t": 17.5,
+      "shows": "The cosmic highway with the live traffic painter drawing the ships and lane arrows."
+    },
+    {
+      "scene": 3,
+      "t": 53.4,
+      "shows": "The approach: spiral galaxy, a hanging sign reading Neighbouring Galaxy (Ukrainian), the tiled sphere, the earth; the sphere sits on a black occluder disk."
+    },
+    {
+      "scene": 4,
+      "t": 67,
+      "shows": "The sphere with a cartoon raccoon peeking out of its hatch, the earth and a small planet behind (the slow-motion scene)."
+    },
+    {
+      "scene": 5,
+      "t": 79.2,
+      "shows": "The fireball touching down in the baked snow-and-aurora world."
+    },
+    {
+      "scene": 6,
+      "t": 97.5,
+      "shows": "The sphere with Masia's glowing face emblem in its porthole, six ice shards in the air and the navigator panel reading SIGNAL LOST."
+    },
+    {
+      "scene": 7,
+      "t": 129,
+      "shows": "The island fly-over: green meadow valley between snow mountains under the aurora, a snow peak with a glowing crater on the right, a frame of the Blender render."
+    },
+    {
+      "scene": 8,
+      "t": 155.5,
+      "shows": "A pickup truck with illustrated passengers and a thought bubble holding a tangled ball of yarn, the first of the three car videos."
+    },
+    {
+      "scene": 9,
+      "t": 188,
+      "shows": "Comic panes sliding in over the truck while Masia's face emblem arrives in the middle (all drawn, no photographs)."
+    },
+    {
+      "scene": 10,
+      "t": 217,
+      "shows": "The collage of seven comic panes around Masia's face, panes swapping (all drawn, no photographs)."
+    },
+    {
+      "scene": 11,
+      "t": 247,
+      "shows": "The papyrus scroll with the dodecahedron letters spelling CLEAR BRIEF."
+    },
+    {
+      "scene": 12,
+      "t": 250,
+      "shows": "The three.js flight at its start: the sphere with its tiled hull and a glowing orange opening, circled by dark spheres and leaf shapes."
+    }
+  ]
+}
