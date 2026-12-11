@@ -1,4 +1,4 @@
-# film - the lore film, and the harness behind every scene
+# lore-film - the lore film, and the harness behind every scene
 
 ![Ten-second silent loop of seven scenes](media/trailer-preview.webp)
 
@@ -23,13 +23,13 @@ What runs from this clone is the media tooling and the data checks (next section
 
 ```bash
 # 1. The data checks: scene table against the published sidecar, trailer and still times, media budgets, banned words.
-cd film && pnpm install --ignore-workspace --lockfile=false && pnpm test
+pnpm install && pnpm --filter @mml/example-lore-film test
 
 # 2. Rebuild the media from the published cut (needs ffmpeg + ffprobe on PATH, Node >= 22, no npm dependencies).
-node film/scripts/make-media.mjs fetch                 # 235 MB cut + its sidecar into film/.cache (git-ignored)
-node film/scripts/make-media.mjs trailer               # film/media/trailer.mp4   (two-pass x264, 1350 kb/s, <= 10 MB)
-node film/scripts/make-media.mjs preview               # film/media/trailer-preview.webp (800 px, 15 fps, ~0.6 MB)
-node film/scripts/make-media.mjs stills                # film/media/scene-01.jpg ... scene-12.jpg (1280 px, <= 150 KB)
+node examples/lore-film/scripts/make-media.mjs fetch                 # 235 MB cut + its sidecar into examples/lore-film/.cache (git-ignored)
+node examples/lore-film/scripts/make-media.mjs trailer               # examples/lore-film/media/trailer.mp4   (two-pass x264, 1350 kb/s, <= 10 MB)
+node examples/lore-film/scripts/make-media.mjs preview               # examples/lore-film/media/trailer-preview.webp (800 px, 15 fps, ~0.6 MB)
+node examples/lore-film/scripts/make-media.mjs stills                # examples/lore-film/media/scene-01.jpg ... scene-12.jpg (1280 px, <= 150 KB)
 ```
 
 The segment times for the trailer, the clips of the loop and the time of each still are data, not code:
@@ -50,14 +50,14 @@ holds them and a test keeps this table equal to it. "Harness" paths are relative
 | 4 | 0:54-1:13 | The sphere stops, the shells of its nest open and a capsule-sphere flies out in slow motion; a raccoon looks out of the nest | FilmScene v2: earth, capsule occluder, x10 slow-motion model video | `page3-slowmo.mjs`, `lib/slowmo-clock.mjs`, `film-occluder-track.mjs` | One time constant (x10, a one-frame ramp); particle speeds squeezed into one 3.25-21.25 m/s band |
 | 5 | 1:13-1:31 | A fireball lands in a snow-and-aurora world | Baked world C2, 440 frames | `tools/scene-bake/s56` | sha256 of every input and output; rebuilt from scratch with identical bytes |
 | 6 | 1:31-1:57 | The sphere, ice shards and the navigator panel reading SIGNAL LOST | Baked world D3, 581 frames, plus sphere, 6 shards, cockpit map | `tools/scene-bake/s56` | D3 rebuilt byte-identical from its published matte; matte frames 300 and 468 identical (max diff 0) |
-| 7 | 1:57-2:28 | An island fly-over under the aurora; puzzle seams crack the picture at the end | Blender Cycles, 900 frames at 30 fps, then browser-painted cracks | `tools/island`, `render-flight-cracks.mjs` | 256 spp + denoise, 88.41 s per frame in the final run (23.0 h); seam PSNR check at the splice. See [../island/README.md](../island/README.md) |
+| 7 | 1:57-2:28 | An island fly-over under the aurora; puzzle seams crack the picture at the end | Blender Cycles, 900 frames at 30 fps, then browser-painted cracks | `tools/island`, `render-flight-cracks.mjs` | 256 spp + denoise, 88.41 s per frame in the final run (23.0 h); seam PSNR check at the splice. See [../../island/README.md](../../island/README.md) |
 | 8 | 2:28-2:56 | A pickup truck drives through a town, passengers react | Deterministic browser render | `apps/hub/scripts/bake/scene8/scene8-render.mjs` | `--check` before any frame: wheel contact <= 2 px on 96 frames, wheel turn = road travel <= 0.5 px |
 | 9 | 2:56-3:17 | Comic strips slide in over the truck | Same render, second part | `scene8-render.mjs --strips` | Strip timing bound to the voice's word list (`bindStripWords`), no millisecond value in code; face-occlusion probe over all 1185 frames of the shared render |
 | 10 | 3:17-3:42 | The comic panes flip over, piece by piece, in a wave that starts at Masia | A second render, 26.9 s | `scene8-render.mjs --page10` | Frame 0 = last frame of scene 9 (checked); flips land on words; everything else unchanged |
 | 11 | 3:42-4:09 | A papyrus unrolls and twelve-faced letters spell the brief | Deterministic browser render + WebGL, 25 fps, one video per language | `apps/hub/scripts/bake/scene11/scene11-render.mjs` | Frame 0 = last frame of scene 10 (max abs diff 0); the same t twice gives the same bytes |
-| 12 | 4:09-4:28 | A flight over Masia's sphere city | three.js scene, headless Chromium, fixed time step | `apps/hub/scripts/bake/flight-city3d.mjs` | Frames at t = i/fps, never real time; `--probe` prints the camera steps without rendering. See [../city/README.md](../city/README.md) |
+| 12 | 4:09-4:28 | A flight over Masia's sphere city | three.js scene, headless Chromium, fixed time step | `apps/hub/scripts/bake/flight-city3d.mjs` | Frames at t = i/fps, never real time; `--probe` prints the camera steps without rendering. See [../../city/README.md](../../city/README.md) |
 
-Rendering, pipeline and engine map: [`../docs/rendering.md`](../docs/rendering.md).
+Rendering, pipeline and engine map: [`../../docs/rendering.md`](../../docs/rendering.md).
 
 ### Old script names
 
@@ -236,7 +236,7 @@ repeated either.
 
 ![Scene 7](media/scene-07.jpg)
 
-A Blender fly-over of the island, 900 frames at 30 fps (30 s), described in [../island/README.md](../island/README.md).
+A Blender fly-over of the island, 900 frames at 30 fps (30 s), described in [../../island/README.md](../../island/README.md).
 What this scene adds in the film harness is the end: puzzle-piece seams (Gosper curves) crack the picture while the camera still
 flies, seven pieces frost over and two are knocked out into dark sockets.
 
@@ -356,7 +356,7 @@ frames at flow scale 1.
 
 ## What all twelve scenes go through
 
-The shared pipeline turns "twelve harnesses" into one film. The picture of it is in [`../docs/rendering.md`](../docs/rendering.md).
+The shared pipeline turns "twelve harnesses" into one film. The picture of it is in [`../../docs/rendering.md`](../../docs/rendering.md).
 
 1. **The export** (`apps/hub/scripts/export-story-film.mjs`). The film is not screen-recorded. The real `StoryPlayer` is driven
    frame by frame in headless Chromium on a stepped clock: `performance.now()` is frozen inside a frame and moves 300 ms between

@@ -3,7 +3,7 @@
 //
 // What is real: scene count and lengths, the English sentences, and the time each sentence is spoken
 // (from the public word alignment of the cut, see lore-12-data.mjs). What is chosen here: scene titles,
-// transitions and camera moves. Pictures are stills expected at <repo>/film/media/scene-NN.jpg.
+// transitions and camera moves. Pictures are stills expected at <repo>/examples/lore-film/media/scene-NN.jpg.
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { totalDurationMs } from '../src/index.ts';
@@ -83,7 +83,7 @@ const scenes = LORE_SCENES.map((data, k) => {
     pauseMs: last ? PUBLISHED_TOTAL_MS - LORE_SCENES.reduce((sum, s) => sum + s.pageMs, 0) : 0,
     parked: false,
     sentences: rows.map((r, i) => ({ id: `${id}.${i + 1}`, text: { en: r.text }, startMs: r.startMs, endMs: r.endMs })),
-    layers: [layer({ id: 'still', kind: 'image', src: `../../film/media/scene-${pad(n)}.jpg`, startMs: 0, endMs: d, z: 0, fit: 'cover' })],
+    layers: [layer({ id: 'still', kind: 'image', src: `../../examples/lore-film/media/scene-${pad(n)}.jpg`, startMs: 0, endMs: d, z: 0, fit: 'cover' })],
     camera: { keys: MOVES[k](d) },
     transitionIn: TRANSITIONS[k],
     shelf: [],

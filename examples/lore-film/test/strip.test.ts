@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { extname, join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DOCS_DIR, FILM_DIR } from './helpers.ts';
+import { DOCS_DIR, EXAMPLES_DIR, FILM_DIR, ROOT_DIR } from './helpers.ts';
 
 /**
  * This chapter is read by outsiders, so it must not carry private names, hosts, paths or non-English text.
@@ -22,7 +22,7 @@ const BANNED: [string, RegExp][] = [
 ];
 
 const TEXT = new Set(['.md', '.json', '.mjs', '.ts', '.mts', '.yml', '.yaml', '']);
-const SKIP_DIRS = new Set(['node_modules', '.cache', '.trailer-work', 'media']);
+const SKIP_DIRS = new Set(['node_modules', '.cache', '.trailer-work', 'media', 'out']);
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -36,12 +36,12 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-const files = [...walk(FILM_DIR), ...walk(DOCS_DIR)].filter((f) => !f.endsWith('pnpm-lock.yaml'));
+const files = [...walk(EXAMPLES_DIR), ...walk(DOCS_DIR)].filter((f) => !f.endsWith('pnpm-lock.yaml'));
 
 describe('private names and paths', () => {
   it('scans the chapter, not nothing', () => {
-    const rel = files.map((f) => relative(join(FILM_DIR, '..'), f).split(sep).join('/'));
-    expect(rel).toContain('film/README.md');
+    const rel = files.map((f) => relative(ROOT_DIR, f).split(sep).join('/'));
+    expect(rel).toContain('examples/lore-film/README.md');
     expect(rel).toContain('docs/rendering.md');
     expect(rel.length).toBeGreaterThan(8);
   });

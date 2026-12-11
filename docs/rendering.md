@@ -3,7 +3,7 @@
 The lore film (4 min 28 s in English, 12 scenes) is rendered by six tools, and no scene needs more than two of them. The rule that
 holds them together: **every picture is a function of a time `t` the harness chooses, never of the wall clock**, and every
 encode is checked against a number before it is published. This page maps each tool to what it renders, where it runs and the
-number that bounds it. The scene harnesses are described in [`../film/README.md`](../film/README.md); paths below that start with
+number that bounds it. The scene harnesses are described in [`examples/lore-film/README.md`](../examples/lore-film/README.md); paths below that start with
 `apps/`, `packages/` or `tools/` are in the private Masia repository, as they are there.
 
 | Tool | Renders | Where it runs | Bound by |
@@ -69,7 +69,7 @@ Four jobs, all driven from Node scripts, none through a wrapper library.
   Before it writes anything it proves, for every frame, that the page and word the sidecar puts under that moment are the page and
   word the live player showed. Both rules are imported from the shared package, not copied.
 - **Glue.** It decodes the island flight to PNG for the crack render and re-encodes the spliced result in the island page's
-  settings. In this repository `film/scripts/make-media.mjs` uses it for the trailer: `xfade` and `acrossfade` of twelve
+  settings. In this repository `examples/lore-film/scripts/make-media.mjs` uses it for the trailer: `xfade` and `acrossfade` of twelve
   segments (0.15 s dissolves), a lossless mezzanine, then a two-pass x264 at 1350 kb/s so the file lands under 10 MB, and a
   `libwebp_anim` loop.
 

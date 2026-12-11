@@ -40,8 +40,8 @@ node spec/scripts/build-lore-12.mjs      # regenerate the 12-scene structure
 - **Procedural layers.** `starfield`, `gradient`, `gosper`, `traffic`, `solid`; `GENERATOR_DEFS` lists params, defaults and limits. A generator is a pure
   function of (params, layer-local time, frame size). The reserved param `timeOffsetMs` is added to local time: a split scene keeps traffic moving
   across the seam through it, so a player must honour it.
-- **Paths.** `src` is resolved relative to the spec file. `lore-12.json` points at `../../film/media/scene-NN.jpg`, which is `<repo>/film/media/`
-  from `spec/examples/` (the brief wrote `../film/media/`, relative to `spec/`).
+- **Paths.** `src` is resolved relative to the spec file. `lore-12.json` points at `../../examples/lore-film/media/scene-NN.jpg`, which is `<repo>/examples/lore-film/media/`
+  from `spec/examples/`.
 - **Unknown keys** are dropped on read, so a newer writer does not break an older reader. `validate` returns named problems (25 kinds, error or warning) instead of one schema error.
 
 ## Ops

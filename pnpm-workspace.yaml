@@ -7,6 +7,6 @@ packages:
   - "gates"
   - "island"
   - "city"
-  - "film"
+  - "examples/*"
 onlyBuiltDependencies:
   - esbuild

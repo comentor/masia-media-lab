@@ -2,7 +2,7 @@
   "name": "@mml/city",
   "version": "0.1.0",
   "private": true,
-  "description": "Scene 12 as a miniature: a seeded city on a sphere, a camera flight with beats, and a deterministic headless render.",
+  "description": "A seeded sphere city flown by a camera path, with beats and a deterministic headless render. The film used it for scene 12.",
   "type": "module",
   "engines": {
     "node": ">=22"

@@ -32,7 +32,7 @@ describe('docs/rendering.md', () => {
   });
 
   it('links the film README and the island chapter', () => {
-    expect(page).toContain('../film/README.md');
+    expect(page).toContain('../examples/lore-film/README.md');
     expect(page).toContain('../island/README.md');
   });
 });

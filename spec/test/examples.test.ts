@@ -55,7 +55,7 @@ describe('lore-12', () => {
   it('points every scene at its still next to the repo root', () => {
     spec.scenes.forEach((s, i) => {
       expect(s.layers).toHaveLength(1);
-      expect(s.layers[0]).toMatchObject({ kind: 'image', src: `../../film/media/scene-${String(i + 1).padStart(2, '0')}.jpg` });
+      expect(s.layers[0]).toMatchObject({ kind: 'image', src: `../../examples/lore-film/media/scene-${String(i + 1).padStart(2, '0')}.jpg` });
     });
   });
   it('resolves film time to the right scene, the pause and the transition', () => {

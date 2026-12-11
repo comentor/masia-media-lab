@@ -2,7 +2,7 @@
   "name": "@mml/island",
   "version": "0.1.0",
   "private": true,
-  "description": "A miniature of the procedural island: seeded heightmaps, a Gosper outline, a welded seam, a seam meter, a cold field for the forest.",
+  "description": "Procedural terrain: seeded heightmaps inside a Gosper outline, a welded seam and a meter that scores the weld. The film used it for scene 7.",
   "type": "module",
   "engines": { "node": ">=22" },
   "exports": {
