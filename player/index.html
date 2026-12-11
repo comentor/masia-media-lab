@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>masia-media-lab / player</title>
+    <style>
+      :root { color-scheme: dark; --fg: #e8eaf2; --dim: #8b92a8; --line: #262b3d; --bg: #0b0d16; --accent: #ffb48a; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.4 "Inter", "Segoe UI", system-ui, sans-serif; }
+      main { max-width: 1180px; margin: 0 auto; padding: 20px; display: grid; gap: 14px; }
+      h1 { font-size: 15px; font-weight: 600; margin: 0; letter-spacing: 0.02em; }
+      h1 span { color: var(--dim); font-weight: 400; }
+      #stage { background: #000; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; aspect-ratio: 16 / 9; }
+      canvas { display: block; width: 100%; height: 100%; }
+      .bar { display: flex; gap: 12px; align-items: center; }
+      button, select { background: #151a2b; color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; font: inherit; cursor: pointer; }
+      button:hover { border-color: var(--accent); }
+      #scrub { flex: 1; accent-color: var(--accent); }
+      #clock { font-variant-numeric: tabular-nums; color: var(--dim); min-width: 150px; text-align: right; }
+      #hud { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 6px 18px; color: var(--dim); font-variant-numeric: tabular-nums; border-top: 1px solid var(--line); padding-top: 10px; }
+      #hud b { color: var(--fg); font-weight: 500; }
+      #status { color: var(--dim); min-height: 1.4em; }
+      #status.err { color: #ff8a8a; }
+      #scenes { display: flex; gap: 2px; height: 26px; }
+      #scenes button { flex: 1 1 0; padding: 0; border-radius: 3px; font-size: 11px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+      #scenes button.on { background: var(--accent); color: #1b1020; border-color: var(--accent); }
+      label { color: var(--dim); display: inline-flex; gap: 6px; align-items: center; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>masia-media-lab <span>/ player: <span id="title">loading</span></span></h1>
+      <div id="stage"><canvas id="film"></canvas></div>
+      <div id="scenes"></div>
+      <div class="bar">
+        <button id="play" type="button">Play</button>
+        <input id="scrub" type="range" min="0" max="1" step="1" value="0" aria-label="Time" />
+        <span id="clock">0 / 0 ms</span>
+      </div>
+      <div class="bar">
+        <label>Captions
+          <select id="captions"><option value="karaoke">karaoke</option><option value="sentence">sentence</option><option value="off">off</option></select>
+        </label>
+        <label>Language <select id="lang"></select></label>
+        <label>Speed
+          <select id="speed"><option>0.25</option><option>0.5</option><option selected>1</option><option>2</option></select>
+        </label>
+        <label><input id="masia" type="checkbox" checked /> Masia</label>
+        <span id="status"></span>
+      </div>
+      <div id="hud"></div>
+    </main>
+    <script type="module" src="/src/dev/main.ts"></script>
+  </body>
+</html>
