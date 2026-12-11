@@ -58,4 +58,14 @@ describe('looking for a command on PATH', () => {
     expect(findOnPath('no-such-command', env)).toBeNull();
     expect(findOnPath('fake-claude', { PATH: '' })).toBeNull();
   });
+
+  it('on Windows skips the extensionless script npm leaves next to claude.cmd, and takes the shim', async () => {
+    dir = await mkdtemp(join(tmpdir(), 'mml-path-'));
+    await writeFile(join(dir, 'claude'), '#!/bin/sh');
+    await writeFile(join(dir, 'claude.cmd'), '@echo off');
+    const env = { PATH: dir, PATHEXT: '.EXE;.CMD' };
+    expect(findOnPath('claude', env, 'win32')).toBe(join(dir, 'claude.cmd'));
+    expect(findOnPath('claude', env, 'linux')).toBe(join(dir, 'claude'));
+    expect(findOnPath('claude.cmd', env, 'win32')).toBe(join(dir, 'claude.cmd'));
+  });
 });

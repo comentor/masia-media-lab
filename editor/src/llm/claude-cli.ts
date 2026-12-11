@@ -57,7 +57,7 @@ export interface SessionOptions {
   timeoutMs?: number;
 }
 
-/** The command line for one session: only this editor's tools are allowed, the file and shell tools are not. */
+/** The command line for one session: no built-in tool at all (`--tools ""`), only this editor's MCP tools. */
 export function claudeArgs(mcpConfigJson: string, model?: string): string[] {
   return [
     '-p',
@@ -66,8 +66,8 @@ export function claudeArgs(mcpConfigJson: string, model?: string): string[] {
     '--verbose',
     '--mcp-config', mcpConfigJson,
     '--strict-mcp-config',
+    '--tools', '',
     '--allowed-tools', `${TOOL_PREFIX}*`,
-    '--disallowed-tools', 'Glob', 'Grep', 'Read', 'Bash', 'Edit', 'Write', 'WebFetch', 'WebSearch',
     '--append-system-prompt', SYSTEM_PROMPT,
     '--setting-sources', 'project',
     '--no-session-persistence',

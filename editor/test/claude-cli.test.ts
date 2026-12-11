@@ -121,8 +121,9 @@ describe('how Claude Code is started', () => {
     const args = claudeArgs('{"mcpServers":{}}', 'some-model');
     expect(args).toEqual(expect.arrayContaining(['-p', '--strict-mcp-config', '--no-session-persistence']));
     expect(args[args.indexOf('--allowed-tools') + 1]).toBe('mcp__mml-editor__*');
-    const denied = args.slice(args.indexOf('--disallowed-tools') + 1, args.indexOf('--append-system-prompt'));
-    expect(denied).toEqual(expect.arrayContaining(['Bash', 'Read', 'Write', 'Edit', 'WebFetch']));
+    // "" switches every built-in tool off (shell, files, web, subagents), so the allow-list is the whole surface
+    expect(args[args.indexOf('--tools') + 1]).toBe('');
+    expect(args).not.toContain('--disallowed-tools');
     expect(args[args.indexOf('--model') + 1]).toBe('some-model');
     expect(claudeArgs('{}')).not.toContain('--model');
   });

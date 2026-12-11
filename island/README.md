@@ -6,7 +6,7 @@ it for scene 7 (1:57 to 2:28 of https://media.masia.to/landing-video/story/cut-e
 flyover of the island. The data that rebuilds those 900 frames is 3,288,129,659 bytes in 38 manifest entries
 (1,136 files, 17 constants, route `s7v4`). This folder explains how the island is made and measured, and
 ships a TypeScript miniature of the terrain weld that runs in a few seconds: no GPU, no key, no network.
-The 3.3 GB package itself lives in the Masia monorepo (`tools/island`) and is not mirrored here.
+The 3.3 GB package itself stays in Masia's private codebase and is not mirrored here.
 
 ```
 pnpm install
@@ -122,7 +122,7 @@ F_q(256) 0.83 / 1.21 / 0.75. Bar: F_n at most 1.10 x render noise, a post step a
 K18 raw render -> post C -> E1 finish V1 (land -1.0 EV through a log-space AgX-like S-curve, sky
 untouched; variants V0 to V7 tried: haze L18/30/60, film, grain) -> cranes and puzzle cracks (g30) ->
 K1d recipe over 900 masters (cost $0; jumps of 3 dE or more 21 -> 0, blotch frames 95 -> 17, canyon
-flicker -36 %) -> exact-time RIFE bake into the page clips (`bake-film-clips.mjs`, MASTERS default for
+flicker -36 %) -> exact-time RIFE bake into the page clips (these 900 masters are the clip baker's default for
 page 7).
 
 ## The miniature

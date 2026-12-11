@@ -3,8 +3,10 @@
 The lore film (4 min 28 s in English, 12 scenes) is rendered by six tools, and no scene needs more than two of them. The rule that
 holds them together: **every picture is a function of a time `t` the harness chooses, never of the wall clock**, and every
 encode is checked against a number before it is published. This page maps each tool to what it renders, where it runs and the
-number that bounds it. The scene harnesses are described in [`examples/lore-film/README.md`](../examples/lore-film/README.md); paths below that start with
-`apps/`, `packages/` or `tools/` are in the private Masia repository, as they are there.
+number that bounds it. The scene harnesses are described in [`examples/lore-film/README.md`](../examples/lore-film/README.md).
+
+> **Not runnable from this clone.** Paths below that start with `apps/`, `packages/` or `tools/` are paths in the private Masia
+> repository. They say where each piece lives; the engine you can run here is the one in this repository's packages.
 
 | Tool | Renders | Where it runs | Bound by |
 |---|---|---|---|
@@ -12,7 +14,7 @@ number that bounds it. The scene harnesses are described in [`examples/lore-film
 | Browser compositor | Scenes 1 to 6 as layers, and the export of the whole film | Headless Chromium driven by Playwright | A 60 fps virtual clock; one exact seek per frame |
 | Browser harnesses | Scenes 8 to 11 as video layers | Headless Chromium, software rasteriser for WebGL | Same `t` twice gives the same bytes |
 | Three.js | Scene 12 (city flight) baked to a video | Headless Chromium | Frame i is drawn at `t = i / fps` |
-| Blender (Cycles) | Scene 7 (island), 900 frames | A GPU worker | 256 spp + OIDN, 88.41 s per frame (23.0 h for the flight) |
+| Blender (Cycles) | Scene 7 (island), 900 frames | A GPU worker | 256 spp + OIDN, 88.41 s render per frame (92.12 s wall; 23.0 h for the flight) |
 | RIFE | Exact-time copies of the clips that move | A local GPU worker (PyTorch) | PTS < t and t - PTS <= 11 us |
 | Remotion | Short promo films of the app, not the lore film | A developer's machine | A second road, see the last section |
 
@@ -109,8 +111,8 @@ treats it with its own flow scale (2), because its slow opening snapped to the o
 ## Blender
 
 Scene 7 is a fly-over of a terrain island, rendered with Cycles in Blender 5.2:
-900 frames at 30 fps, 256 samples per pixel with OpenImageDenoise and adaptive sampling off, which took 88.41 s per frame
-in the final run (23.0 h of render wall time for the flight, plus 4.74 s per frame of post on 3 workers, about 1.2 h). An earlier bench of the old chain measured 47.6 s per frame. A 32 spp preview quality exists for looking at a route before the real render. The render
+900 frames at 30 fps, 256 samples per pixel with OpenImageDenoise and adaptive sampling off, which took 88.41 s of render per frame
+in the final run (92.12 s wall per frame, 23.0 h of render wall time for the flight, plus 4.74 s per frame of post on 3 workers, about 1.2 h). An earlier bench of the old chain measured 47.6 s per frame. A 32 spp preview quality exists for looking at a route before the real render. The render
 runs in chunks of 75 frames, one Blender process each; a compositing step (grain, passes) and an encode (libx264, crf 16) follow.
 The settings live in one file with a "why" per value, and a change has to come through a gate that measures it. The post step
 reproduces the reference frames of the earlier chain exactly: 8 of 8 key frames, 0 pixels differ. See [`../island/README.md`](../island/README.md).

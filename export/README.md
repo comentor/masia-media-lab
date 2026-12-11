@@ -92,7 +92,7 @@ On the machine that wrote this (software canvas, one Chromium, one ffmpeg), PNG 
 |---|---|
 | `render` lore-short, 720p30, all 882 frames | 15.5 s (57 frames/s), 2.95 MB, 802 kbit/s |
 | `render` lore-short 0-6 s, `--scale 1.5 --fps 60` (1080p60) | 360 frames in 9.0 s (39.8 frames/s), 0.72 MB |
-| `render` lore-12 10.5-15.5 s at 1080p60, images missing | 300 frames in 7.5 s (39.9 frames/s), 1.86 MB |
+| `render` lore-12 10.5-15.5 s at 1080p60, with its watercolour images | 300 frames in 39.8 s (7.5 frames/s), 5.98 MB |
 | `cut` of the lore-short master | 540p30 only: 6.29 MB, 1713 kbit/s for a 1700 target |
 | `render` the same 1 s excerpt twice | identical mp4 SHA-256 |
 | `hash` the same instant twice, and in a fresh browser | identical frame hash (the test suite asserts both) |
@@ -102,11 +102,11 @@ On the machine that wrote this (software canvas, one Chromium, one ffmpeg), PNG 
 
 The finished film is 268,484 ms. At 60 fps that is `framesBefore(268484, 60)` = 16,110 frames. It was produced by this
 pipeline: the player built with Vite, Playwright stepping the virtual clock one frame at a time at 60 fps, every frame
-piped to ffmpeg, then the master cut into the x264 two-pass ladder above, with the cue sidecar beside it. This
-repository has the engine and the specs but not that film's images (they live on another branch), so
-`film render spec/examples/lore-12.json` draws placeholders for them and says so. As an extrapolation, not a
-measurement: at the 39.9 frames/s of the placeholder excerpt, 16,110 frames take about 400 s of capture, and real
-photographs will cost more per frame than placeholders do.
+piped to ffmpeg, then the master cut into the x264 two-pass ladder above, with the cue sidecar beside it. The spec
+and its twelve scene images are in this repository (`examples/lore-film/media`), so
+`film render spec/examples/lore-12.json` renders the real frames. The spec carries no sound, so that render is
+silent. As an extrapolation, not a measurement: at the 7.5 frames/s of the excerpt above, 16,110 frames take about
+36 minutes of capture on this machine.
 
 ## Limits
 

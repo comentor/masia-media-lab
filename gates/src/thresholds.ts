@@ -97,7 +97,7 @@ export interface Thresholds {
 }
 
 export const DEFAULTS: Thresholds = Object.freeze({
-  // The promo tool's media gate held a film to its promised length +/- 0.5 s; the cut exporter holds each stream to
+  // An earlier promo-clip pipeline held a film to its promised length +/- 0.5 s; the cut exporter holds each stream to
   // the frame grid within 0.1 s.
   durationTolS: 0.5,
   avGapS: 0.1,

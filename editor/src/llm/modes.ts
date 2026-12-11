@@ -9,7 +9,7 @@
  * Pure apart from the PATH lookup, which tests replace.
  */
 import { existsSync, statSync } from 'node:fs';
-import { delimiter, join } from 'node:path';
+import { delimiter, extname, join } from 'node:path';
 
 export type PromptMode = 'api' | 'cli' | 'off';
 
@@ -39,10 +39,14 @@ export const OFF_HELP =
   '2. With an API key: put `ANTHROPIC_API_KEY=<your key>` in editor/.env (git-ignored).\n' +
   'Everything else works without either: the page, the tools, and the MCP server.';
 
-/** The first executable called `name` on PATH (with the Windows extensions), or null. */
-export function findOnPath(name: string, env: ModeEnv = process.env): string | null {
+/**
+ * The first executable called `name` on PATH, or null. On Windows only the PATHEXT extensions count, as they do for the
+ * shell: an npm install leaves an extensionless sh script next to `claude.cmd`, and that script cannot be started.
+ */
+export function findOnPath(name: string, env: ModeEnv = process.env, platform: NodeJS.Platform = process.platform): string | null {
   const path = env.PATH ?? env.Path ?? '';
-  const exts = process.platform === 'win32' ? ['', ...(env.PATHEXT ?? '.EXE;.CMD;.BAT').toLowerCase().split(';')] : [''];
+  const pathext = (env.PATHEXT ?? '.EXE;.CMD;.BAT').toLowerCase().split(';').filter(Boolean);
+  const exts = platform === 'win32' && extname(name) === '' ? pathext : [''];
   for (const dir of path.split(delimiter)) {
     if (dir === '') continue;
     for (const ext of exts) {

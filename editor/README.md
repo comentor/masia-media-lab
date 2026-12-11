@@ -51,7 +51,8 @@ To turn it on without a key: `npm install -g @anthropic-ai/claude-code`, run `cl
 A key wins when both exist; `MML_PROMPT_MODE=cli`, `api` or `off` forces one, `MML_CLAUDE_BIN=<path>` points at a `claude` that
 is not on PATH. The Claude Code session keeps one conversation going between prompts (in the demo, "the two button scenes" refers to the
 split made one prompt earlier) and the page shows each prompt's turns and cost when it finishes. "reset demo" starts that
-conversation over together with the film, so the model never answers from turns about a film that is gone.
+conversation over together with the film, so the model never answers from turns about a film that is gone. With a key, each
+prompt starts a fresh conversation: the model reads the current film through its tools but does not see earlier prompts.
 
 ## Real footage
 
@@ -156,7 +157,8 @@ Claude Code's own.
 
 ## Tests
 
-`pnpm --filter @masia-media-lab/editor test` runs 217 tests in 20 files with no key, no network and no GPU: every tool (happy path, dry run
+`pnpm --filter @masia-media-lab/studio-tools --filter @masia-media-lab/editor test` runs 221 tests in 20 files (111 in the tools
+package, 110 in the editor) with no key, no network and no GPU: every tool (happy path, dry run
 then apply, stale `expectedDraftVersion`, stale `planHash`), the same tools on the 12-scene film (268.484 s), the `FilmStore`
 contract against both stores plus the file store's lock and two-writer race, the footage mapping (scene to segment, split on a
 word boundary, audio source at a time, against a synthetic sidecar and against the real one when it is cached), the audio

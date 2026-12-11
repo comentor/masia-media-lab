@@ -16,13 +16,14 @@ script that renders it, or builds its layers, as a pure function of time and ref
 documents those harnesses, quotes the numbers they gate on, and ships the media you need to judge the result without running
 anything.
 
-The harness code lives in the private Masia repository, next to the player it feeds, and is referenced here by its repository path.
-What runs from this clone is the media tooling and the data checks (next section).
+> **Not runnable from this clone.** The harness code lives in the private Masia repository, next to the player it feeds. The
+> `apps/`, `packages/` and `tools/` paths below are paths in that repository. What runs from this clone is the media tooling
+> and the data checks (next section).
 
 ## Run it
 
 ```bash
-# 1. The data checks: scene table against the published sidecar, trailer and still times, media budgets, banned words.
+# 1. The data checks: scene table against the published sidecar, trailer and still times, media budgets.
 pnpm install && pnpm --filter @masia-media-lab/example-lore-film test
 
 # 2. Rebuild the media from the published cut (needs ffmpeg + ffprobe on PATH, Node >= 22, no npm dependencies).
@@ -425,7 +426,7 @@ The shared pipeline turns "twelve harnesses" into one film. The picture of it is
 | Occluder gate | no exposed black deeper than 2 px, over each clip frame x 9 phases, at 0, +-1 and +-2 frames of drift |
 | Scene 4 slow motion | x10, one-frame ramp, particle speeds in one 3.25-21.25 m/s band |
 | Scene 5 / 6 bakes | 440 frames, 18.33 s / 581 frames, 24.21 s; both rebuilt with identical bytes |
-| Island | 900 frames, 30 fps, 256 spp + denoise, 88.41 s per frame, 23.0 h render + 1.2 h post |
+| Island | 900 frames, 30 fps, 256 spp + denoise, 88.41 s render per frame (92.12 s wall), 23.0 h render + 1.2 h post |
 | Scene 8 gates | wheel contact <= 2 px, wheel travel <= 0.5 px, 1185-frame face-occlusion probe |
 | Scene 11 gates | seam max abs diff 0, same t gives the same bytes |
 | This chapter's media | trailer 9.2 MB / loop 0.6 MB / 12 stills 85-149 KB |

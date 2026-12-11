@@ -1,7 +1,9 @@
 import { request } from 'node:http';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_MODEL } from '../src/llm/loop';
-import { NO_KEY_HELP, createEditorServer, type EditorServer } from '../src/server';
+import { createEditorServer, type EditorServer } from '../src/server';
+import { OFF_HELP } from '../src/llm/modes';
+import type { FilmStore } from '@masia-media-lab/studio-tools';
 import { JsonFileStore } from '@masia-media-lab/studio-tools/json-file-store';
 import type { PromptRunner } from '../src/llm/runner';
 import { scripted } from './fake-client';
@@ -77,7 +79,7 @@ describe('editor server, no API key', () => {
     const { status, body } = await get('/api/state');
     expect(status).toBe(200);
     expect(body['spec'].title).toBe(film().title);
-    expect(body['llm']).toEqual({ configured: false, mode: 'off', label: 'off', help: NO_KEY_HELP });
+    expect(body['llm']).toEqual({ configured: false, mode: 'off', label: 'off', help: OFF_HELP });
     expect(body['tools'].length).toBeGreaterThanOrEqual(5);
   });
 
@@ -223,6 +225,21 @@ describe('editor server with another prompt runner (Claude Code over MCP)', () =
     await vi.waitFor(async () => {
       expect((await b.store.readLog()).map((e) => e.tool)).toEqual(['(prompt)', '(answer)']);
     });
+  });
+
+  it('frees the prompt box when the prompt cannot be logged, so the next prompt still runs', async () => {
+    let fail = true;
+    const store = Object.create(b.store) as FilmStore;
+    store.appendLog = async (entry) => {
+      if (fail) {
+        fail = false;
+        throw new Error('The film file is locked by another writer.');
+      }
+      return b.store.appendLog(entry);
+    };
+    srv = await createEditorServer({ store, agent: null, runner: runner() });
+    expect((await post('/api/prompt', { prompt: 'park the last scene' })).status).toBe(500);
+    expect((await post('/api/prompt', { prompt: 'park the last scene' })).body['ok']).toBe(true);
   });
 
   it('starts the conversation over when the demo film is put back, so the model cannot answer from the old film', async () => {

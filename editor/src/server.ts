@@ -30,9 +30,6 @@ export interface AgentConfig {
   model: string;
 }
 
-/** What the prompt box says when nothing can answer it (kept under its old name for callers that import it). */
-export const NO_KEY_HELP = OFF_HELP;
-
 export interface EditorServerOptions {
   store: FilmStore;
   registry?: Registry;
@@ -171,19 +168,25 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
     const abort = new AbortController();
     running = { runId, abort };
     const now = (): string => new Date().toISOString();
-    await store.appendLog({
-      id: `${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`,
-      at: now(),
-      actor: 'llm',
-      runId,
-      tool: '(prompt)',
-      args: { prompt },
-      mode: 'read',
-      message: prompt,
-      version: { from: -1, to: -1 },
-      changes: [],
-      truncated: 0,
-    });
+    // If the prompt cannot even be logged (the file is locked by another writer, say), nothing runs and the box stays free.
+    try {
+      await store.appendLog({
+        id: `${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`,
+        at: now(),
+        actor: 'llm',
+        runId,
+        tool: '(prompt)',
+        args: { prompt },
+        mode: 'read',
+        message: prompt,
+        version: { from: -1, to: -1 },
+        changes: [],
+        truncated: 0,
+      });
+    } catch (e) {
+      running = null;
+      throw e;
+    }
     let answer = '';
     const onEvent = (event: RunEvent): void => {
       if (event.type === 'text') answer += event.delta;
@@ -208,6 +211,8 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
           });
         }
       })
+      // the answer could not be logged: say so on the page rather than leave an unhandled rejection behind
+      .catch((e: unknown) => broadcast('run', { type: 'error', runId, message: `The answer could not be saved to the change log: ${e instanceof Error ? e.message : String(e)}` }))
       .finally(() => {
         running = null;
         void publishChanges();

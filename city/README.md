@@ -10,16 +10,16 @@ miniature of the same idea that you can run: a seeded city, a flight with beats,
 ![The Masia sphere, first beat](media/01-sphere.jpg) ![The node: three discs and twelve cradles](media/02-node.jpg)
 ![The city floor](media/03-floor.jpg) ![The whole city](media/04-city.jpg)
 
-Stills: the real engine, `flight-city3d --variant=film11Short --no-flora --probe`, 720p, at 0 s, 7.4 s, 10 s and 22.5 s
+Stills: the production engine (it is not in this repository) in its short-film variant, flora off, probe mode, 720p, at 0 s, 7.4 s, 10 s and 22.5 s
 of the 22.5 s flight. They match the look of the cut but are not frames of it: the cut's floor also carries lit mint panels
 that this probe does not draw, and the engine now draws flora by default (the published clip is labelled "without flora").
 
 ## What scene 12 is, and what it is not
 
-An older text of ours called it a Blender orbit. It is not. The frames of the published cut between 4:09 and 4:28 are the
+An earlier description called it a Blender orbit. It is not. The frames of the published cut between 4:09 and 4:28 are the
 three.js world (flat-shaded homes, the node discs, the aurora curtains), the film plan lists the clip as the three.js flight,
-and `bake-film-clips.mjs` handles it as the page-12 clip. The Blender tool in the Masia repo (`tools/orbit-render`) renders
-photo references of the universe backdrop; nothing from it is in the cut.
+and the clip baker handles it as the page-12 clip. A separate Blender tool, in Masia's private codebase, renders photo
+references of the universe backdrop; nothing from it is in the cut.
 
 ## The world
 
@@ -66,7 +66,7 @@ The baked flight is 22.5 s at 30 fps (675 frames) over six rungs; a rung is a pl
   GPU a warm frame took 3 to 21 ms, and a frame drawn cold after a jump to another rung 0.3 to 8 s.
 
 ## From 22.5 s to the cut
-The bake runs at 30 fps and `bake-film-clips.mjs` interpolates it to 60 fps with RIFE 4.25. This clip is the one that needed
+The bake runs at 30 fps and the clip baker (not in this repository) interpolates it to 60 fps with RIFE 4.25. This clip is the one that needed
 flow scale 2: it opens on a sub-pixel pull-back where scale 1 "snapped", and the 60 fps export alternated a duplicate and a
 jump for 48 to 51 frames. Scale 2 removed that (leave-one-out 35.0 to 35.4 dB; the fastest two seconds lost 0.5 dB, so the
 scale is set per clip, never globally). The slot is 19.5 s and the bake is 22.5 s: I did not trace how the clip is fitted
@@ -97,7 +97,7 @@ panels are about 80 m, not 3.2 m. The clearance planner turns the first three ru
 
 ```
 pnpm install
-pnpm exec playwright install chromium     # once; ffmpeg must be on PATH (or set FFMPEG)
+pnpm --filter @masia-media-lab/city exec playwright install chromium   # once; ffmpeg must be on PATH (or set FFMPEG)
 pnpm --filter @masia-media-lab/city test              # 56 tests, 4 files, about 1.5 s
 pnpm --filter @masia-media-lab/city typecheck
 pnpm --filter @masia-media-lab/city render            # 6 s, 1280x720 -> city/out/ (not committed): city-mini.mp4, contact.png,
