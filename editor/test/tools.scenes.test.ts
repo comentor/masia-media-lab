@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { bench, type Bench } from './helpers';
+import { TOTAL_MS, bench, seedScene, seedSpan, takes, type Bench } from './helpers';
 
 let b: Bench;
 beforeEach(async () => {
@@ -14,10 +14,10 @@ describe('studio_scenes_get', () => {
     const r = await b.call('studio_scenes_get');
     expect(r.success).toBe(true);
     expect(r['draftVersion']).toBe(0);
-    expect(r['totalMs']).toBe(32_900);
+    expect(r['totalMs']).toBe(TOTAL_MS);
     const scenes = r['scenes'] as Array<{ id: string; startMs: number; endMs: number; place: number }>;
     expect(scenes.map((s) => s.id)).toEqual(['s01', 's02', 's03', 's04']);
-    expect(scenes[2]).toMatchObject({ startMs: 15_800, endMs: 23_700, place: 3 });
+    expect(scenes[2]).toMatchObject({ startMs: seedSpan('s03').startMs, endMs: seedSpan('s03').endMs, place: 3 });
   });
 
   it('can narrow to some scenes and refuses an unknown one with the list of real ids', async () => {
@@ -44,7 +44,7 @@ describe('studio_scene_add', () => {
     const spec = await b.spec();
     expect(spec.scenes.map((s) => s.id)).toEqual(['s01', 's02', 's05', 's03', 's04']);
     expect(spec.scenes[2]).toMatchObject({ title: 'Interlude', durMs: 4000, parked: false });
-    expect(r['filmMs']).toBe(36_900);
+    expect(r['filmMs']).toBe(TOTAL_MS + 4000);
   });
 
   it('puts a scene first with after: null and last when after is omitted', async () => {
@@ -90,8 +90,8 @@ describe('studio_scene_set', () => {
     const r = await b.call('studio_scene_set', { scene: 's01', title: 'Very far out', pauseMs: 300 });
     expect(r.success).toBe(true);
     const s = (await b.spec()).scenes[0]!;
-    expect(s).toMatchObject({ title: 'Very far out', pauseMs: 300, durMs: 7500 });
-    expect(r['filmMs']).toBe(33_200);
+    expect(s).toMatchObject({ title: 'Very far out', pauseMs: 300, durMs: seedScene('s01').durMs });
+    expect(r['filmMs']).toBe(TOTAL_MS + 300 - seedScene('s01').pauseMs);
   });
 
   it('refuses to shorten a scene under what is recorded in it', async () => {
@@ -101,7 +101,7 @@ describe('studio_scene_set', () => {
   });
 
   it('a call that changes nothing writes nothing and keeps the version', async () => {
-    const r = await b.call('studio_scene_set', { scene: 's01', durMs: 7500 });
+    const r = await b.call('studio_scene_set', { scene: 's01', durMs: seedScene('s01').durMs });
     expect(r.success).toBe(true);
     expect(r['changes']).toEqual([]);
     expect(await b.version()).toBe(0);
@@ -124,9 +124,9 @@ describe('studio_scene_park', () => {
   it('parks a scene and film time closes the gap, then unparks it', async () => {
     const parked = await b.call('studio_scene_park', { scene: 's02', parked: true });
     expect(parked.success).toBe(true);
-    expect(parked['filmMs']).toBe(32_900 - 8300);
+    expect(parked['filmMs']).toBe(TOTAL_MS - takes('s02'));
     const back = await b.call('studio_scene_park', { scene: 's02', parked: false });
-    expect(back['filmMs']).toBe(32_900);
+    expect(back['filmMs']).toBe(TOTAL_MS);
   });
 
   it('says so when the scene is already in that state and does not write', async () => {

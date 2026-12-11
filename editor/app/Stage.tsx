@@ -9,9 +9,6 @@ import type { FilmSpec } from '@mml/spec';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { momentAt } from './model';
 
-/** The player carries its own copy of the spec types until the packages share one; the data is the same. */
-type PlayerSpec = Parameters<typeof FilmPlayer.create>[0]['spec'];
-
 const MAX_PREVIEW_WIDTH = 960;
 
 export function Stage({ spec, tMs }: { spec: FilmSpec; tMs: number }): React.ReactElement {
@@ -29,7 +26,7 @@ export function Stage({ spec, tMs }: { spec: FilmSpec; tMs: number }): React.Rea
     let cancelled = false;
     let made: FilmPlayer | null = null;
     FilmPlayer.create({
-      spec: spec as unknown as PlayerSpec,
+      spec,
       // media paths in the spec resolve against the folder the film file lives in, which the server serves under /media/
       specUrl: new URL('/media/film.json', window.location.href).href,
       canvas,

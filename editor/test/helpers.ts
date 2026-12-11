@@ -1,12 +1,21 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { FilmSpec } from '@mml/spec';
+import { sceneSpans, totalDurationMs, type FilmSpec } from '@mml/spec';
 import loreShort from '@mml/spec/examples/lore-short.json';
 import { SpecStore } from '../src/store';
 import { REGISTRY, callTool, type ToolResult } from '../src/tools';
 
 export const film = (): FilmSpec => structuredClone(loreShort) as FilmSpec;
+
+/** What the seed film looks like, read from the film itself so the tests do not break when the example is re-timed. */
+const SEED = film();
+export const TOTAL_MS = totalDurationMs(SEED);
+export const sceneIds = SEED.scenes.map((s) => s.id);
+export const seedScene = (id: string): FilmSpec['scenes'][number] => SEED.scenes.find((s) => s.id === id)!;
+export const seedSpan = (id: string): ReturnType<typeof sceneSpans>[number] => sceneSpans(SEED).find((s) => s.sceneId === id)!;
+/** Film time a scene takes up: its length and the pause after it. */
+export const takes = (id: string): number => seedSpan(id).pauseEndMs - seedSpan(id).startMs;
 
 export interface Bench {
   store: SpecStore;
