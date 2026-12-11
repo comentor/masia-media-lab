@@ -140,11 +140,11 @@ the parents' interpolated roughness, 1.0 = matched):
 | source A alone | 19.0 | 12.3 | 4.00 | no seam |
 | source B alone | 17.9 | 11.0 | 3.50 | no seam |
 
-The feather removes the seam (p99 31.9 -> 10.9, below both sources alone). Band matching does not lower
+The feather removes the seam (p99 31.9 -> 10.9; the sources alone score 12.3 and 11.0). Band matching does not lower
 the slope-break score: it restores the roughness the crossfade lost (0.76 -> 0.90) and costs 0.9 deg per
 100 m at p99. The texture ratio is the quantity the matcher controls, so it is a consistency check, not
 an independent one. Same seed gives the same SHA-256 (`hashGrid`); tests cover the vertex counts, the
 area, the score bound (weld under half the paste) and cells near water equal to the paste.
 
 Not in the miniature: real DEMs, erosion (F1), channel guard, pit fill, the picture-space meter, the
-look engine, rendering. The synthetic pair is built so the texture dip shows; real tiles dip less.
+look engine, rendering. The synthetic pair is built so that the texture dip shows; the weld numbers on real tiles are the R4c ones above.
