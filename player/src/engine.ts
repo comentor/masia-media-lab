@@ -1,0 +1,20 @@
+/** The DOM-free part of the engine: time, camera, transitions, timeline, generators' geometry, cadence. Runs in Node. */
+export * from './types.ts';
+export * from './time/easing.ts';
+export * from './time/frame-grid.ts';
+export * from './time/virtual-clock.ts';
+export * from './time/slowmo.ts';
+export * from './time/camera.ts';
+export * from './time/transitions.ts';
+export * from './time/timeline.ts';
+export * from './time/retime.ts';
+export * from './time/cadence.ts';
+export * from './render/captions.ts';
+export { fitRect, type Rect } from './render/fit.ts';
+export { GENERATORS, GENERATOR_IDS } from './gen/index.ts';
+export { gosperOutline, gosperCells, gosperBoundary } from './gen/gosper.ts';
+export { makeStars, starAt } from './gen/starfield.ts';
+export { makeRoutes, pointOnRoute } from './gen/traffic.ts';
+export { mulberry32, hashSeed, hash2 } from './gen/prng.ts';
+export { countWallReads, totalReads, type WallReads } from './guard.ts';
+export { wrapLines } from './render/text.ts';
