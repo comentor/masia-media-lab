@@ -28,6 +28,17 @@ describe('studio_scenes_get', () => {
     expect(bad.message).toContain('s01');
   });
 
+  it('with detail it lists sentence ids and texts, layer ids and the Masia span; without it only counts', async () => {
+    const plain = await b.call('studio_scenes_get', { scenes: ['s04'] });
+    expect((plain['scenes'] as Array<Record<string, unknown>>)[0]).not.toHaveProperty('sentenceList');
+    const r = await b.call('studio_scenes_get', { scenes: ['s04'], detail: true });
+    const row = (r['scenes'] as Array<Record<string, unknown>>)[0]!;
+    const want = seedScene('s04');
+    expect(row['sentenceList']).toEqual(want.sentences.map((x) => ({ id: x.id, startMs: x.startMs, endMs: x.endMs, text: x.text['en'] })));
+    expect((row['layerList'] as Array<{ id: string }>).map((l) => l.id)).toEqual(want.layers.map((l) => l.id));
+    expect(row['masia']).toMatchObject({ startMs: want.masia!.startMs, endMs: want.masia!.endMs });
+  });
+
   it('does not write: the version stays and the log marks it a read', async () => {
     await b.call('studio_scenes_get');
     expect(await b.version()).toBe(0);

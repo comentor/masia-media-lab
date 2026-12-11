@@ -9,7 +9,6 @@
     "build": "vite build",
     "start": "tsx src/main.ts",
     "mcp": "node bin/mcp.mjs",
-    "demo": "tsx scripts/record-demo.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },

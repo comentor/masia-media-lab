@@ -1,17 +1,32 @@
 /** Scene-level tools: read the film, add, set, park, reorder. Each is a thin wrapper over one spec op. */
 import { z } from 'zod';
-import { TransitionSchema, sceneAdd, sceneSet, scenePark, scenesGet, scenesOrder, totalDurationMs, validate } from '@mml/spec';
+import { TransitionSchema, type FilmSpec, sceneAdd, sceneSet, scenePark, scenesGet, scenesOrder, totalDurationMs, validate } from '@mml/spec';
 import { runWrite, refuseWith, seconds } from './common';
 import { defineTool, expectedDraftVersionArg } from './define';
+
+/** What a scene row leaves out: the ids a model needs to address a sentence, a layer or a shelved picture. */
+function detailOf(spec: FilmSpec, id: string): Record<string, unknown> {
+  const scene = spec.scenes.find((s) => s.id === id);
+  if (!scene) return {};
+  const lang = spec.languages[0] ?? 'en';
+  return {
+    sentenceList: scene.sentences.map((x) => ({ id: x.id, startMs: x.startMs, endMs: x.endMs, text: x.text[lang] ?? Object.values(x.text)[0] ?? '' })),
+    layerList: scene.layers.map((l) => ({ id: l.id, kind: l.kind, startMs: l.startMs, endMs: l.endMs, z: l.z, ...(l.src ? { src: l.src } : {}), ...(l.generator ? { generator: l.generator } : {}) })),
+    shelfList: scene.shelf.map((r) => ({ id: r.id, kind: r.kind, src: r.src })),
+    ...(scene.masia ? { masia: { startMs: scene.masia.startMs, endMs: scene.masia.endMs, porthole: scene.masia.porthole === true } } : {}),
+    cameraKeys: scene.camera.keys.length,
+  };
+}
 
 export const studioScenesGet = defineTool({
   name: 'studio_scenes_get',
   description:
-    'Read the film: draftVersion, total length and every scene with its place, film start/end (ms), duration, pause, transition, counts of sentences/layers/shelf, whether Masia is on it, and the end of what is recorded in it (a scene cannot be shorter). Read before every edit; scenes are addressed by id.',
+    'Read the film: draftVersion, total length and every scene with its place, film start/end (ms), duration, pause, transition, counts of sentences/layers/shelf, whether Masia is on it, and the end of what is recorded in it (a scene cannot be shorter). With detail: true (narrow with scenes first) each scene also lists its sentences (id, ms, text), layers, shelf and Masia span. Read before every edit; scenes are addressed by id.',
   write: false,
   schema: z.object({
     scenes: z.array(z.string()).optional().describe('Only these scene ids; omit for all'),
     includeParked: z.boolean().optional().describe('Include parked scenes (default true)'),
+    detail: z.boolean().optional().describe('Also list sentences (id, startMs, endMs, text), layers, shelf and the Masia span of each shown scene'),
   }),
   async run(args, run) {
     const spec = await run.open();
@@ -26,7 +41,7 @@ export const studioScenesGet = defineTool({
       totalMs: out.totalMs,
       languages: spec.languages,
       ...(problems.length > 0 ? { problems: problems.slice(0, 10).map((p) => p.message), problemCount: problems.length } : {}),
-      scenes: out.scenes,
+      scenes: args.detail ? out.scenes.map((row) => ({ ...row, ...detailOf(spec, row.id) })) : out.scenes,
     };
   },
 });
