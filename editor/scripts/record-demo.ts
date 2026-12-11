@@ -1,183 +1,55 @@
 /**
- * Record the demo video's raw material: the editor page in a real browser at 1440x900 while ONE headless Claude Code
- * session edits the 12-scene film over MCP, three prompts one after another.
+ * Record the demo video's raw material: the editor's own page in a real browser at 1440x900, started the way a reviewer
+ * starts it (`src/main.ts`, the built page), while its prompt box sends three prompts one after another to ONE Claude Code
+ * session over MCP. The film is the published cut of the lore film, streamed from its host, so the preview shows real footage.
  *
  *   node node_modules/tsx/dist/cli.mjs scripts/record-demo.ts            record (needs the built page, `pnpm build`)
- *   node node_modules/tsx/dist/cli.mjs scripts/record-demo.ts --check    open the page, draw the overlay, save a screenshot, stop
+ *   node node_modules/tsx/dist/cli.mjs scripts/record-demo.ts --check    open the page, play it for a moment, save a screenshot, stop
  *
- * The page is recorded the way Playwright's own video recorder does it, through the browser's screencast, but as numbered
- * JPEG frames with their own timestamps, so the encoder can speed up and hold moments exactly and the text stays sharp.
+ * The prompts are typed into the real prompt box and sent with its Run button, so what the video shows is the product, not an
+ * overlay. The page is recorded the way Playwright's own video recorder does it, through the browser's screencast, but as
+ * numbered JPEG frames with their own timestamps, so the encoder can speed up and hold moments exactly and the text stays sharp.
+ * The recording has no sound: the browser is started muted, the page still plays the footage's audio, the screencast does not carry it.
  *
- * Output goes to `.work/demo-run/`: `frames/` (the recording), `timeline.json` (when things happened, what it cost),
- * `claude.jsonl` (what Claude Code streamed). `encode-demo.ts` turns them into docs/demo.mp4 and docs/demo.webp.
+ * Output goes to `.work/demo-run/`: `frames/` (the recording), `timeline.json` (when things happened, what it cost).
+ * `encode-demo.ts` turns them into docs/demo.mp4 and docs/demo.webp.
  *
- * This spends real tokens (about ten cents) and needs the `claude` CLI signed in, a Chromium-family browser
- * (system Edge by default, MML_BROWSER=chrome to change).
+ * This spends real tokens (about fifteen cents), needs the `claude` CLI signed in, a Chromium-family browser (system Edge by
+ * default, MML_BROWSER=chrome to change) and the network for the footage (the page falls back to stills when it is offline).
  * It is a manual script, not part of `pnpm test`.
  */
-import { spawn, type ChildProcessByStdio } from 'node:child_process';
-import { once } from 'node:events';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { appendFile, mkdir, rm, writeFile } from 'node:fs/promises';
-import type { Readable, Writable } from 'node:stream';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { chromium, type Page } from 'playwright-core';
-import { sceneSpans, totalDurationMs } from '@mml/spec';
-import { PACKAGE_DIR, openStore } from '../src/config';
-import { SYSTEM_PROMPT } from '../src/llm/system-prompt';
-import { createEditorServer } from '../src/server';
-import { REGISTRY } from '../src/tools';
+import { chromium } from 'playwright-core';
+import { sceneSpans, totalDurationMs, type FilmSpec } from '@mml/spec';
+import { PACKAGE_DIR } from '../src/config';
+import type { LogEntry } from '../src/film-store';
 import { FRAMES_DIR, RUN_DIR, SIZE, TIMELINE_FILE, type DemoTimeline, type Mark, type PromptRun } from './demo-shared';
+
+/** The model the session runs on, so the README can name it. */
+const MODEL = process.env['MML_EDITOR_MODEL'] ?? 'claude-sonnet-5-5';
+const PORT = 4388;
 
 /**
  * The three prompts, in this order, to one session, and where the playhead waits before each: inside the scene the prompt
- * is about, so the preview and the clock show the edit land. They are worded for the 12-scene film as it is: it has no
- * slack to tighten (every scene is cut to its picture and its voice) and 4:28 leaves 1.5 s under 4:30.
+ * is about, so the preview and the clock show the edit land. The first is the page's own first suggestion.
  */
 const PROMPTS = [
-  { text: 'Split the button scene before its second sentence.', playhead: { scene: 's04', afterMs: 8000 } },
-  { text: 'Move the Masia City scene to right after the button scenes and renumber the scenes.', playhead: { scene: 's05', afterMs: 1000 } },
+  { text: 'Split the button scene before the sentence "I just needed to hit it".', playhead: { scene: 's04', afterMs: 6000 } },
+  { text: 'Move the Masia City scene to right after the two button scenes.', playhead: { scene: 's05', afterMs: 1000 } },
   { text: 'Give scene 3 one more second and keep the film under 4:30.', playhead: null },
 ] as const;
 
 const PROMPT_TIMEOUT_MS = 240_000;
 const check = process.argv.includes('--check');
 
-/** The strip that covers the (disabled) prompt box: what was typed into Claude Code and how it is going. */
-const OVERLAY_CSS = `
-.inspector-wrap { flex: 0 0 30% !important; }
-#demo-cc { position: fixed; z-index: 100; box-sizing: border-box; display: flex; flex-direction: column; gap: 7px; padding: 10px 14px;
-  background: #0b0d11; border: 1px solid #2c3340; border-radius: 8px; color: #e8eaee; overflow: hidden;
-  font: 13px/1.45 ui-monospace, 'Cascadia Mono', Consolas, monospace; }
-#demo-cc .head { display: flex; gap: 10px; align-items: baseline; color: #8f98a8; font-size: 12px; }
-#demo-cc .head b { color: #e8eaee; font-weight: 600; }
-#demo-cc .head .step { margin-left: auto; }
-#demo-cc .line { font-size: 15px; min-height: 22px; }
-#demo-cc .line .gt { color: #d97757; margin-right: 8px; }
-#demo-cc .cursor { display: inline-block; width: 8px; height: 16px; margin-left: 2px; vertical-align: -3px; background: #e8eaee; }
-#demo-cc .status { color: #8f98a8; font-size: 12px; }
-#demo-cc .status.done { color: #8bd49c; }
-#demo-cc .answer { color: #c4cad6; font-size: 12px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-`;
-
-const OVERLAY_JS = `(() => {
-  const box = document.querySelector('[data-testid="prompt-box"]');
-  const r = box.getBoundingClientRect();
-  const el = document.createElement('div');
-  el.id = 'demo-cc';
-  Object.assign(el.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
-  el.innerHTML = '<div class="head"><b>Claude Code</b><span>headless, MCP server mml-editor</span><span class="step"></span></div>' +
-    '<div class="line"><span class="gt">&gt;</span><span class="text"></span><span class="cursor"></span></div>' +
-    '<div class="status"></div><div class="answer"></div>';
-  document.body.appendChild(el);
-  const q = (s) => el.querySelector(s);
-  let timer = 0;
-  window.__cc = {
-    ready(tools) { q('.status').textContent = 'connected, ' + tools + ' tools, waiting for a prompt'; },
-    begin(step, total) {
-      q('.step').textContent = 'prompt ' + step + ' of ' + total;
-      q('.text').textContent = '';
-      q('.answer').textContent = '';
-      q('.status').className = 'status';
-      q('.status').textContent = '';
-    },
-    type(text, msPerChar) {
-      return new Promise((done) => {
-        let i = 0;
-        const tick = () => {
-          q('.text').textContent = text.slice(0, ++i);
-          if (i < text.length) setTimeout(tick, msPerChar); else done();
-        };
-        tick();
-      });
-    },
-    working(calls) {
-      clearInterval(timer);
-      const from = Date.now();
-      const draw = () => { q('.status').textContent = 'working, ' + calls() + ' tool calls, ' + ((Date.now() - from) / 1000).toFixed(1) + ' s'; };
-      draw();
-      timer = setInterval(draw, 200);
-    },
-    done(summary, answer) {
-      clearInterval(timer);
-      q('.status').className = 'status done';
-      q('.status').textContent = summary;
-      q('.answer').textContent = answer;
-    },
-  };
-})()`;
-
-function claudeArgs(mcpConfig: string): string[] {
-  return [
-    '-p',
-    '--input-format', 'stream-json',
-    '--output-format', 'stream-json',
-    '--verbose',
-    '--mcp-config', mcpConfig,
-    '--strict-mcp-config',
-    '--allowed-tools', 'mcp__mml-editor__*',
-    '--disallowed-tools', 'Glob', 'Grep', 'Read', 'Bash', 'Edit', 'Write', 'WebFetch', 'WebSearch',
-    '--append-system-prompt', SYSTEM_PROMPT,
-    '--setting-sources', 'project',
-    '--no-session-persistence',
-    '--max-turns', '40',
-  ];
-}
-
-interface Driver {
-  /** Send one prompt and resolve with what Claude Code reported when it finished it. */
-  ask(text: string, onTool: (name: string) => void): Promise<{ turns: number; durationMs: number; totalCostUsd: number; answer: string }>;
-  model(): string;
-  close(): Promise<void>;
-}
-
-/** One `claude -p` process taking stream-json prompts on stdin: the three prompts share one conversation. */
-function startClaude(mcpConfig: string, log: string): Driver {
-  const bin = process.env['CLAUDE_BIN'] ?? 'claude';
-  const child: ChildProcessByStdio<Writable, Readable, null> = spawn(bin, claudeArgs(mcpConfig), { cwd: RUN_DIR, stdio: ['pipe', 'pipe', 'inherit'] });
-  let model = '';
-  let onEvent: ((e: Record<string, any>) => void) | null = null;
-  let buffer = '';
-  child.stdout.setEncoding('utf8');
-  child.stdout.on('data', (chunk: string) => {
-    buffer += chunk;
-    for (let nl = buffer.indexOf('\n'); nl >= 0; nl = buffer.indexOf('\n')) {
-      const line = buffer.slice(0, nl).trim();
-      buffer = buffer.slice(nl + 1);
-      if (line === '') continue;
-      void appendFile(log, `${line}\n`);
-      const event = JSON.parse(line) as Record<string, any>;
-      if (event['type'] === 'system' && event['subtype'] === 'init') model = String(event['model'] ?? '');
-      onEvent?.(event);
-    }
-  });
-  const exited = once(child, 'exit');
-  return {
-    model: () => model,
-    ask(text, onTool) {
-      return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error(`Claude Code did not finish within ${PROMPT_TIMEOUT_MS / 1000} s`)), PROMPT_TIMEOUT_MS);
-        void exited.then(() => reject(new Error('Claude Code exited before answering')));
-        onEvent = (e) => {
-          if (e['type'] === 'assistant') {
-            for (const block of e['message']?.content ?? []) if (block.type === 'tool_use' && String(block.name).startsWith('mcp__mml-editor__')) onTool(String(block.name));
-          } else if (e['type'] === 'result') {
-            clearTimeout(timer);
-            onEvent = null;
-            if (e['is_error']) reject(new Error(`Claude Code reported an error: ${String(e['result'])}`));
-            else resolve({ turns: Number(e['num_turns']), durationMs: Number(e['duration_ms']), totalCostUsd: Number(e['total_cost_usd']), answer: String(e['result'] ?? '') });
-          }
-        };
-        child.stdin.write(`${JSON.stringify({ type: 'user', message: { role: 'user', content: text } })}\n`);
-      });
-    },
-    async close() {
-      child.stdin.end();
-      const timeout = setTimeout(() => child.kill(), 10_000);
-      await exited;
-      clearTimeout(timeout);
-    },
-  };
+/** Stop a process and what it started (the server starts Claude Code, which starts the MCP server). */
+function killTree(child: ChildProcess): void {
+  if (child.pid === undefined) return;
+  if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+  else child.kill();
 }
 
 async function main(): Promise<void> {
@@ -185,19 +57,31 @@ async function main(): Promise<void> {
   await rm(RUN_DIR, { recursive: true, force: true });
   await mkdir(FRAMES_DIR, { recursive: true });
 
-  const filmFile = join(RUN_DIR, 'film.json');
-  const store = await openStore(filmFile, 'lore-12');
-  const server = await createEditorServer({ store, agent: null, staticDir: join(PACKAGE_DIR, 'dist') });
-  const mcpConfig = join(RUN_DIR, 'mcp.json');
-  await writeFile(mcpConfig, JSON.stringify({ mcpServers: { 'mml-editor': { command: process.execPath, args: [join(PACKAGE_DIR, 'bin/mcp.mjs'), '--spec', filmFile] } } }));
+  // the product itself: the same entry `pnpm start` runs, prompt box in Claude Code mode, on a fresh working copy
+  let output = '';
+  const server = spawn(process.execPath, [join(PACKAGE_DIR, 'node_modules/tsx/dist/cli.mjs'), join(PACKAGE_DIR, 'src/main.ts'), '--demo', 'lore-12', '--spec', join(RUN_DIR, 'film.json')], {
+    cwd: PACKAGE_DIR,
+    env: { ...process.env, PORT: String(PORT), MML_NO_OPEN: '1', MML_PROMPT_MODE: 'cli', MML_EDITOR_MODEL: MODEL },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  server.stdout.on('data', (d: Buffer) => (output += d));
+  server.stderr.on('data', (d: Buffer) => (output += d));
+  const url = `http://localhost:${PORT}`;
+  const api = async (path: string): Promise<{ spec: FilmSpec; log: LogEntry[] }> => (await fetch(`${url}${path}`)).json() as Promise<{ spec: FilmSpec; log: LogEntry[] }>;
 
-  const browser = await chromium.launch({ channel: process.env['MML_BROWSER'] ?? 'msedge' });
+  const browser = await chromium.launch({ channel: process.env['MML_BROWSER'] ?? 'msedge', args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
   const context = await browser.newContext({ viewport: { width: SIZE.w, height: SIZE.h }, deviceScaleFactor: 1 });
   const marks: Mark[] = [];
   const frameTimes: number[] = [];
   const problems: string[] = [];
-  let driver: Driver | undefined;
   try {
+    for (const from = Date.now(); !output.includes('Prompt box'); ) {
+      if (Date.now() - from > 90_000) throw new Error(`The editor did not start:\n${output}`);
+      if (server.exitCode !== null) throw new Error(`The editor stopped:\n${output}`);
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    if (!output.includes('through your Claude Code sign-in')) throw new Error(`The prompt box is not in Claude Code mode:\n${output}`);
+
     const started = Date.now();
     const now = (): number => (Date.now() - started) / 1000;
     const mark = (m: Omit<Mark, 't'>): void => void marks.push({ ...m, t: now() });
@@ -217,23 +101,30 @@ async function main(): Promise<void> {
     let promptNumber = 0;
     await page.exposeFunction('__entry', (chars: number, tool: string) => mark({ kind: 'entry', chars, tool, prompt: promptNumber }));
 
-    await page.goto(server.url);
+    await page.goto(url);
     await page.locator('[data-testid="scene-list"] li').nth(11).waitFor();
     await page.waitForSelector('[data-testid="stage"] canvas');
-    await page.waitForTimeout(600);
     if (await page.locator('.stage-note').count()) throw new Error(`The page reports missing media: ${await page.locator('.stage-note').innerText()}`);
-
-    await page.addStyleTag({ content: OVERLAY_CSS });
-    await page.evaluate(OVERLAY_JS);
+    // the first screen: the film starts playing by itself
+    await page.getByRole('button', { name: 'Pause', exact: true }).waitFor({ timeout: 60_000 });
     await page.evaluate(`new MutationObserver((records) => {
       for (const r of records) for (const n of r.addedNodes) {
         if (n.nodeType === 1 && n.matches('[data-testid="log-entry"]')) window.__entry(n.innerText.length, n.querySelector('.tool')?.textContent ?? '');
       }
     }).observe(document.querySelector('[data-testid="changelog"] ul'), { childList: true })`);
-    await page.evaluate(`window.__cc.ready(${REGISTRY.tools.length})`);
+    const filmBeforeMs = totalDurationMs((await api('/api/state')).spec);
+    mark({ kind: 'ready' });
+    await page.waitForTimeout(3600);
+
+    if (check) {
+      await page.screenshot({ path: join(RUN_DIR, 'check.png') });
+      console.log(`check ok, screenshot at ${join(RUN_DIR, 'check.png')}, clock ${await page.locator('.transport .clock').innerText()}`);
+      return;
+    }
+
     /** Click the timeline at a film time: the same click a person makes to put the playhead there. */
     const seek = async (sceneId: string, afterMs: number): Promise<void> => {
-      const film = (await store.read()).spec;
+      const film = (await api('/api/state')).spec;
       const span = sceneSpans(film).find((x) => x.sceneId === sceneId);
       if (!span) throw new Error(`No scene ${sceneId} to put the playhead in`);
       const box = await page.locator('[data-testid="timeline"] .track').boundingBox();
@@ -241,42 +132,38 @@ async function main(): Promise<void> {
       await page.mouse.click(box.x + ((span.startMs + afterMs) / totalDurationMs(film)) * box.width, box.y + box.height / 2);
       await page.waitForTimeout(500);
     };
-    await seek(PROMPTS[0].playhead.scene, PROMPTS[0].playhead.afterMs);
-    mark({ kind: 'ready' });
+    await page.getByRole('button', { name: 'Pause', exact: true }).click();
+    await page.waitForTimeout(300);
 
-    if (check) {
-      await page.evaluate(`window.__cc.begin(1, ${PROMPTS.length})`);
-      await page.evaluate(`window.__cc.type(${JSON.stringify(PROMPTS[0].text)}, 1)`);
-      await page.evaluate('window.__cc.working(() => 0)');
-      await page.waitForTimeout(500);
-      await page.screenshot({ path: join(RUN_DIR, 'check.png') });
-      console.log(`check ok, screenshot at ${join(RUN_DIR, 'check.png')}`);
-      return;
-    }
-
-    driver = startClaude(mcpConfig, join(RUN_DIR, 'claude.jsonl'));
-    await page.waitForTimeout(2800); // the viewer reads the film first
     const prompts: PromptRun[] = [];
+    const box = page.locator('[data-testid="prompt-box"] textarea');
     for (const [i, { text, playhead }] of PROMPTS.entries()) {
       promptNumber = i + 1;
-      if (i > 0 && playhead) await seek(playhead.scene, playhead.afterMs);
+      if (playhead) await seek(playhead.scene, playhead.afterMs);
       mark({ kind: 'type', prompt: promptNumber });
-      await page.evaluate(`window.__cc.begin(${promptNumber}, ${PROMPTS.length})`);
-      await page.evaluate(`window.__cc.type(${JSON.stringify(text)}, 32)`);
+      await box.click();
+      await box.pressSequentially(text, { delay: 32 });
       await page.waitForTimeout(500);
-      let calls = 0;
-      await page.evaluate('window.__ccCalls = 0; window.__cc.working(() => window.__ccCalls)');
       const sentAt = now();
       mark({ kind: 'sent', prompt: promptNumber });
-      const answer = await driver.ask(text, () => void page.evaluate(`window.__ccCalls = ${++calls}`).catch(() => undefined));
+      await page.getByRole('button', { name: 'Run', exact: true }).click();
+      await page.locator('.run-note', { hasText: 'working' }).waitFor({ timeout: 15_000 });
+      await page.locator('.run-note', { hasText: 'done in' }).waitFor({ timeout: PROMPT_TIMEOUT_MS });
       const wallSeconds = now() - sentAt;
-      prompts.push({ text, turns: answer.turns, durationMs: answer.durationMs, wallSeconds, totalCostUsd: answer.totalCostUsd, answer: answer.answer });
-      await showResult(page, answer, wallSeconds);
       mark({ kind: 'done', prompt: promptNumber });
-      await page.waitForTimeout(3800); // the viewer looks at the result
+      const note = await page.locator('.run-note').innerText();
+      const parsed = /done in (\d+) turns, \$([\d.]+)/.exec(note);
+      if (!parsed) throw new Error(`The run note has no turns and cost: "${note}"`);
+      await page.waitForTimeout(800);
+      const answers = await page.locator('.answer-entry').allInnerTexts();
+      prompts.push({ text, turns: Number(parsed[1]), wallSeconds, costUsd: Number(parsed[2]), answer: (answers[answers.length - 1] ?? '').replace(/^model\s*/, '').replace(/\s+/g, ' ').trim() });
+      await page.waitForTimeout(3000); // the viewer looks at the result
     }
 
-    // the film plays from where the playhead is: the preview is the real player
+    // the film plays across the new cut: the preview is the real player, on the real footage
+    const film = (await api('/api/state')).spec;
+    const s04 = film.scenes.find((s) => s.id === 's04');
+    if (s04) await seek('s04', Math.max(0, s04.durMs - 1500));
     mark({ kind: 'play' });
     await page.getByRole('button', { name: 'Play', exact: true }).click();
     await page.waitForTimeout(4200);
@@ -284,35 +171,30 @@ async function main(): Promise<void> {
     await page.waitForTimeout(500);
     mark({ kind: 'end' });
 
-    const log = await store.readLog(1000);
+    const state = await api('/api/state');
+    const log = state.log.filter((e) => !e.tool.startsWith('('));
     const count = (mode: string): number => log.filter((e) => e.mode === mode).length;
-    const last = prompts[prompts.length - 1]!;
     const timeline: DemoTimeline = {
       frames: frameTimes,
       size: { ...SIZE },
       marks,
       prompts,
       calls: { total: log.length, reads: count('read'), previews: count('preview'), writes: count('write'), refused: count('refused') },
-      model: driver.model(),
-      totalCostUsd: last.totalCostUsd,
+      model: MODEL,
+      totalCostUsd: prompts.reduce((sum, p) => sum + p.costUsd, 0),
       wallSeconds: prompts.reduce((sum, p) => sum + p.wallSeconds, 0),
+      film: { fromMs: filmBeforeMs, toMs: totalDurationMs(state.spec) },
     };
+    await Promise.all(writes);
     await writeFile(TIMELINE_FILE, `${JSON.stringify(timeline, null, 2)}\n`);
     await page.screenshot({ path: join(RUN_DIR, 'final.png') });
   } finally {
-    await driver?.close().catch(() => undefined);
     await context.close();
     await browser.close();
-    await server.close();
+    killTree(server);
   }
   if (problems.length > 0) console.warn(`The page logged problems:\n${problems.join('\n')}`);
   console.log(`recorded: ${TIMELINE_FILE}`);
-}
-
-/** The result line under the prompt: what Claude Code measured for this prompt, and what it said. */
-async function showResult(page: Page, a: { turns: number; durationMs: number; totalCostUsd: number; answer: string }, wallSeconds: number): Promise<void> {
-  const summary = `done, ${a.turns} turns, ${(a.durationMs / 1000).toFixed(1)} s model time, ${wallSeconds.toFixed(1)} s on the clock, session cost so far $${a.totalCostUsd.toFixed(3)}`;
-  await page.evaluate(`window.__cc.done(${JSON.stringify(summary)}, ${JSON.stringify(a.answer.replace(/\s+/g, ' ').trim())})`);
 }
 
 main().catch((err) => {

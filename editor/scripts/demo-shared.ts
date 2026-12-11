@@ -23,12 +23,10 @@ export interface Mark {
 export interface PromptRun {
   text: string;
   turns: number;
-  /** Claude Code's own measure of the time it spent on this prompt. */
-  durationMs: number;
   /** Seconds of wall time from sending the prompt to its answer. */
   wallSeconds: number;
-  /** Cost of the session so far, as Claude Code reports it (cumulative). */
-  totalCostUsd: number;
+  /** What this prompt cost, as the page shows it after the run (Claude Code's own figure). */
+  costUsd: number;
   answer: string;
 }
 
@@ -40,9 +38,12 @@ export interface DemoTimeline {
   prompts: PromptRun[];
   /** Tool calls the session made, by what the change log recorded. */
   calls: { total: number; reads: number; previews: number; writes: number; refused: number };
-  /** The model that drove the film, as Claude Code reported it. */
+  /** The model the Claude Code session ran on (pinned by the recorder). */
   model: string;
+  /** Sum of the per-prompt costs. */
   totalCostUsd: number;
   /** Sum of the per-prompt wall seconds. */
   wallSeconds: number;
+  /** The film's length before the first prompt and after the last, in milliseconds. */
+  film: { fromMs: number; toMs: number };
 }
