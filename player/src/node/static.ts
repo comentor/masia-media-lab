@@ -1,6 +1,6 @@
 import { createReadStream, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { extname, resolve, sep } from 'node:path';
+import { extname, relative, resolve, sep } from 'node:path';
 
 const MIME: Record<string, string> = {
   '.json': 'application/json',
@@ -20,15 +20,36 @@ const MIME: Record<string, string> = {
 };
 
 /**
+ * A `Host` header that names this machine. A server bound to 127.0.0.1 still answers a page on another name that resolves
+ * here (DNS rebinding), so every local server here refuses any other host.
+ */
+export function isLocalHost(header: string | undefined): boolean {
+  if (!header) return false;
+  const host = header.startsWith('[') ? header.slice(0, header.indexOf(']') + 1) : header.split(':')[0];
+  return host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+}
+
+/** Never served, wherever they sit under the root: the git history and env files (the editor keeps its API key in `.env`). */
+function isPrivate(rel: string): boolean {
+  return rel.split(sep).some((segment) => segment === '.git' || segment.startsWith('.env'));
+}
+
+/**
  * A read-only static file handler for a directory, with Range support (a video decoder reads byte ranges). Serves
- * `prefix + relative path` out of `root`; refuses anything that resolves outside it. Connect-style: `(req, res, next)`;
- * used by the Vite dev server and by the export's capture server, so both resolve a spec's relative `src` the same way.
+ * `prefix + relative path` out of `root` to this machine only; refuses anything that resolves outside it, the git
+ * history and env files. Connect-style: `(req, res, next)`; used by the Vite dev server and by the export's capture
+ * server, so both resolve a spec's relative `src` the same way.
  */
 export function staticHandler(root: string, prefix = '/repo/') {
   const base = resolve(root);
   return (req: IncomingMessage, res: ServerResponse, next: () => void): void => {
     const url = new URL(req.url ?? '/', 'http://localhost');
     if (!url.pathname.startsWith(prefix) || (req.method !== 'GET' && req.method !== 'HEAD')) return next();
+    if (!isLocalHost(req.headers.host)) {
+      res.statusCode = 403;
+      res.end('this server answers only this machine');
+      return;
+    }
     let file: string;
     try {
       file = resolve(base, decodeURIComponent(url.pathname.slice(prefix.length)));
@@ -40,6 +61,11 @@ export function staticHandler(root: string, prefix = '/repo/') {
     if (file !== base && !file.startsWith(base + sep)) {
       res.statusCode = 403;
       res.end('outside the served root');
+      return;
+    }
+    if (isPrivate(relative(base, file))) {
+      res.statusCode = 403;
+      res.end('not served');
       return;
     }
     let size: number;

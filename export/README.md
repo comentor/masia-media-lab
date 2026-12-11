@@ -40,7 +40,7 @@ pnpm --filter @masia-media-lab/export test                                  # 36
 2. `player/capture.html` is built once with `vite build` into `export/.cache/player-dist` and rebuilt only when a
    source under `player/` or `spec/` is newer than the last build.
 3. A loopback server serves that build at `/` and the spec's repository, read-only, at `/repo/` (Range requests
-   included, which video layers need).
+   included, which video layers need). It answers only a loopback host name and never serves `.git` or an `.env` file.
 4. Chromium starts with `--force-color-profile=srgb --font-render-hinting=none --disable-lcd-text --disable-gpu`:
    fixed colour management, glyph placement and a software canvas.
 5. For each frame the page is asked `__MML__.frame(t)`. It runs `prepare(t)` (video decode, async), then `renderAt(t)`

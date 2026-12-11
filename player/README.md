@@ -19,7 +19,8 @@ pnpm --filter @masia-media-lab/player typecheck
 ```
 
 The dev page takes `?spec=<url>` for another film; the repo is served read-only under `/repo/`, so a spec's relative
-`src` paths resolve as they do in the export.
+`src` paths resolve as they do in the export. That folder answers only a `localhost`, `127.0.0.1` or `[::1]` host, and
+never serves `.git` or an `.env` file.
 
 ## Time model
 

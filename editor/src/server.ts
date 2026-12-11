@@ -22,6 +22,7 @@ import { DEMO_FILM } from './config';
 import type { AgentClient, RunEvent } from './llm/loop';
 import { OFF_HELP } from './llm/modes';
 import { apiRunner, type PromptRunner } from './llm/runner';
+import { isLocalHost } from '@masia-media-lab/player/node';
 import type { FilmSpec } from '@masia-media-lab/spec';
 import { REGISTRY, callTool, type FilmStore, type LogEntry, type Registry } from '@masia-media-lab/studio-tools';
 
@@ -78,12 +79,6 @@ const MIME: Record<string, string> = {
   '.mp3': 'audio/mpeg',
   '.wav': 'audio/wav',
 };
-
-function isLocalHost(header: string | undefined): boolean {
-  if (!header) return false;
-  const host = header.startsWith('[') ? header.slice(0, header.indexOf(']') + 1) : header.split(':')[0];
-  return host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
-}
 
 /** An `Origin` header from this machine's page. `null` (a sandboxed frame, a file page) or anything unparsable is foreign. */
 function isLocalOrigin(origin: string): boolean {
