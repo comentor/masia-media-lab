@@ -40,6 +40,12 @@ workflow file name (`release.yml`) and, optionally, an environment name. That ne
 Provenance is attached by the workflow (`NPM_CONFIG_PROVENANCE`), not by a setting in a package, so a manual publish from a
 laptop is not refused.
 
+One-time setup on GitHub, by an owner of the repository: under Settings → Actions → General → Workflow permissions, tick
+"Allow GitHub Actions to create and approve pull requests" and keep the default permissions read-only. Without it the
+`Release` workflow cannot open the Version packages pull request and fails on every push to `main`. The workflow asks for
+write access in its own job, so nothing else gets it. The same from a terminal:
+`gh api -X PUT repos/<owner>/masia-media-lab/actions/permissions/workflow -f default_workflow_permissions=read -F can_approve_pull_request_reviews=true`.
+
 One-time setup on npmjs.com, by an owner of the scope:
 
 1. Create the `masia-media-lab` organization (the free plan is enough for public packages) and turn on two-factor authentication
