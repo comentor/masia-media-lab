@@ -1,13 +1,13 @@
 # masia-media-lab
 
-![Ten seconds of the film, seven scenes](film/media/trailer-preview.webp)
+![Ten seconds of the film, seven scenes](examples/lore-film/media/trailer-preview.webp)
 
 A 4.5-minute animated film built as code: twelve scenes, six render engines, and one JSON spec that a player, an exporter,
 a set of quality gates and a prompt-driven editor all read.
 
 The film is the story film of Masia, a family assistant app. Watch the
 [full English cut](https://media.masia.to/landing-video/story/cut-en.2026-11-21c.1080p.mp4) (4:28, 1080p) or the
-[50-second trailer](film/media/trailer.mp4). This repository rebuilds the pieces that made it as small, tested packages that
+[50-second trailer](examples/lore-film/media/trailer.mp4). This repository rebuilds the pieces that made it as small, tested packages that
 run from a clone, and documents the production harnesses that stay in Masia's private repository, with their real numbers.
 
 ## Seven components
@@ -22,7 +22,7 @@ run from a clone, and documents the production harnesses that stay in Masia's pr
 | Evaluation | PASS/FAIL gates over a finished video: measured series in, a verdict and the frame that failed out. | [`gates/`](gates/) | `cd gates && pnpm gates check <video.mp4>` |
 | Rendering | Where each picture is rendered (FFmpeg, headless Chromium, Three.js, Blender Cycles, RIFE, Remotion) and the number that bounds each. | [`export/`](export/) · [`docs/rendering.md`](docs/rendering.md) | `pnpm --filter @mml/export film render spec/examples/lore-short.json --out export/out/short.mp4` |
 
-The twelve scenes, each with its engine, its harness and the checks it gates on, are in [`film/`](film/).
+The twelve scenes, each with its engine, its harness and the checks it gates on, are in [`examples/lore-film/`](examples/lore-film/).
 
 ## How the film was made
 

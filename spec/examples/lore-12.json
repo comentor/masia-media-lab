@@ -48,7 +48,7 @@
           "opacity": 1,
           "id": "still",
           "kind": "image",
-          "src": "../../film/media/scene-01.jpg",
+          "src": "../../examples/lore-film/media/scene-01.jpg",
           "startMs": 0,
           "endMs": 11220,
           "fit": "cover"
@@ -139,7 +139,7 @@
           "opacity": 1,
           "id": "still",
           "kind": "image",
-          "src": "../../film/media/scene-02.jpg",
+          "src": "../../examples/lore-film/media/scene-02.jpg",
           "startMs": 0,
           "endMs": 16800,
           "fit": "cover"
@@ -230,7 +230,7 @@
           "opacity": 1,
           "id": "still",
           "kind": "image",
-          "src": "../../film/media/scene-03.jpg",
+          "src": "../../examples/lore-film/media/scene-03.jpg",
           "startMs": 0,
           "endMs": 25840,
           "fit": "cover"
@@ -327,7 +327,7 @@
           "opacity": 1,
           "id": "still",
           "kind": "image",
-          "src": "../../film/media/scene-04.jpg",
+          "src": "../../examples/lore-film/media/scene-04.jpg",
           "startMs": 0,
           "endMs": 19280,
           "fit": "cover"
@@ -402,7 +402,7 @@
           "opacity": 1,
           "id": "still",
           "kind": "image",
-          "src": "../../film/media/scene-05.jpg",
+          "src": "../../examples/lore-film/media/scene-05.jpg",
           "startMs": 0,
           "endMs": 18160,
           "fit": "cover"
@@ -495,7 +495,7 @@
           "opacity": 1,
           "id": "still",
           "kind": "image",
-          "src": "../../film/media/scene-06.jpg",
+          "src": "../../examples/lore-film/media/scene-06.jpg",
           "startMs": 0,
           "endMs": 25420,
           "fit": "cover"
@@ -594,7 +594,7 @@
           "opacity": 1,
           "id": "still",
           "kind": "image",
-          "src": "../../film/media/scene-07.jpg",
+          "src": "../../examples/lore-film/media/scene-07.jpg",
           "startMs": 0,
           "endMs": 31520,
           "fit": "cover"
@@ -693,7 +693,7 @@
           "opacity": 1,
           "id": "still",
           "kind": "image",
-          "src": "../../film/media/scene-08.jpg",
+          "src": "../../examples/lore-film/media/scene-08.jpg",
           "startMs": 0,
           "endMs": 28200,
           "fit": "cover"
@@ -768,7 +768,7 @@
           "opacity": 1,
           "id": "still",
           "kind": "image",
-          "src": "../../film/media/scene-09.jpg",
+          "src": "../../examples/lore-film/media/scene-09.jpg",
           "startMs": 0,
           "endMs": 20260,
           "fit": "cover"
@@ -851,7 +851,7 @@
           "opacity": 1,
           "id": "still",
           "kind": "image",
-          "src": "../../film/media/scene-10.jpg",
+          "src": "../../examples/lore-film/media/scene-10.jpg",
           "startMs": 0,
           "endMs": 24860,
           "fit": "cover"
@@ -982,7 +982,7 @@
           "opacity": 1,
           "id": "still",
           "kind": "image",
-          "src": "../../film/media/scene-11.jpg",
+          "src": "../../examples/lore-film/media/scene-11.jpg",
           "startMs": 0,
           "endMs": 27060,
           "fit": "cover"
@@ -1153,7 +1153,7 @@
           "opacity": 1,
           "id": "still",
           "kind": "image",
-          "src": "../../film/media/scene-12.jpg",
+          "src": "../../examples/lore-film/media/scene-12.jpg",
           "startMs": 0,
           "endMs": 19860,
           "fit": "cover"

@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Rebuilds film/media (trailer, README loop, 12 stills) from the published cut.
+// Rebuilds examples/lore-film/media (trailer, README loop, 12 stills) from the published cut.
 // Needs ffmpeg + ffprobe on PATH and Node >= 22. No npm dependencies.
 //
-//   node film/scripts/make-media.mjs fetch   [--dir .cache]
-//   node film/scripts/make-media.mjs trailer [--cut FILE] [--out film/media/trailer.mp4] [--kbps 1350]
-//   node film/scripts/make-media.mjs preview [--cut FILE] [--out film/media/trailer-preview.webp]
-//   node film/scripts/make-media.mjs stills  [--cut FILE] [--out film/media] [--only 7,12]
+//   node examples/lore-film/scripts/make-media.mjs fetch   [--dir .cache]
+//   node examples/lore-film/scripts/make-media.mjs trailer [--cut FILE] [--out examples/lore-film/media/trailer.mp4] [--kbps 1350]
+//   node examples/lore-film/scripts/make-media.mjs preview [--cut FILE] [--out examples/lore-film/media/trailer-preview.webp]
+//   node examples/lore-film/scripts/make-media.mjs stills  [--cut FILE] [--out examples/lore-film/media] [--only 7,12]
 //
 // The encodes are heavy (a 1080p60 source is decoded several times); on a shared machine run them under
 // whatever lock you use for ffmpeg.

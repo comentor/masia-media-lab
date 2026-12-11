@@ -1,9 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { joinGraph } from '../scripts/make-media.mjs';
 import {
-  DOCS_DIR,
   FILM_DIR,
   clock,
   pad2,
@@ -63,18 +62,16 @@ describe('README', () => {
   });
 
   it('links the sibling chapters and the rendering page', () => {
-    expect(readme).toContain('../island/README.md');
-    expect(readme).toContain('../city/README.md');
-    expect(readme).toContain('../docs/rendering.md');
+    expect(readme).toContain('../../island/README.md');
+    expect(readme).toContain('../../city/README.md');
+    expect(readme).toContain('../../docs/rendering.md');
   });
 
-  it('every link into film/ or docs/ resolves', () => {
+  it('every relative link resolves', () => {
     const links = [...readme.matchAll(/\]\(([^)#\s]+)\)/g)].map((m) => m[1]!);
     for (const link of links) {
       if (/^https?:/.test(link)) continue;
-      if (link.startsWith('../island/') || link.startsWith('../city/')) continue; // other chapters
-      const target = link.startsWith('../docs/') ? join(DOCS_DIR, link.slice('../docs/'.length)) : join(FILM_DIR, link);
-      expect(existsSync(target), link).toBe(true);
+      expect(existsSync(resolve(FILM_DIR, link)), link).toBe(true);
     }
   });
 });

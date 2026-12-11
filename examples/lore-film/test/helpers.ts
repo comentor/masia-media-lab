@@ -2,7 +2,10 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 export const FILM_DIR = fileURLToPath(new URL('..', import.meta.url));
-export const DOCS_DIR = fileURLToPath(new URL('../../docs/', import.meta.url));
+/** The folder that holds every example (this one and its siblings). */
+export const EXAMPLES_DIR = fileURLToPath(new URL('../..', import.meta.url));
+export const ROOT_DIR = fileURLToPath(new URL('../../..', import.meta.url));
+export const DOCS_DIR = fileURLToPath(new URL('../../../docs/', import.meta.url));
 
 export const readJson = <T>(rel: string): T =>
   JSON.parse(readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8')) as T;
