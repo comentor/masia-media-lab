@@ -15,6 +15,7 @@ describe('frame grid', () => {
   it('counts the 268.5 s film as 16110 frames at 60 fps', () => {
     expect(framesBefore(268_500, 60)).toBe(16_110);
     expect(framesBefore(2000, 30)).toBe(60);
+    expect(Object.is(framesBefore(0, 30), 0)).toBe(true);
   });
 
   it('maps an instant back to its frame', () => {

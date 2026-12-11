@@ -50,7 +50,7 @@ holds them and a test keeps this table equal to it. "Harness" paths are relative
 | 4 | 0:54-1:13 | The sphere stops, the shells of its nest open and a capsule-sphere flies out in slow motion; a raccoon looks out of the nest | FilmScene v2: earth, capsule occluder, x10 slow-motion model video | `page3-slowmo.mjs`, `lib/slowmo-clock.mjs`, `film-occluder-track.mjs` | One time constant (x10, a one-frame ramp); particle speeds squeezed into one 3.25-21.25 m/s band |
 | 5 | 1:13-1:31 | A fireball lands in a snow-and-aurora world | Baked world C2, 440 frames | `tools/scene-bake/s56` | sha256 of every input and output; rebuilt from scratch with identical bytes |
 | 6 | 1:31-1:57 | The sphere, ice shards and the navigator panel reading SIGNAL LOST | Baked world D3, 581 frames, plus sphere, 6 shards, cockpit map | `tools/scene-bake/s56` | D3 rebuilt byte-identical from its published matte; matte frames 300 and 468 identical (max diff 0) |
-| 7 | 1:57-2:28 | An island fly-over under the aurora; puzzle seams crack the picture at the end | Blender Cycles, 900 frames at 30 fps, then browser-painted cracks | `tools/island`, `render-flight-cracks.mjs` | 256 spp + denoise, 47.6 s per frame measured; seam PSNR check at the splice. See [../island/README.md](../island/README.md) |
+| 7 | 1:57-2:28 | An island fly-over under the aurora; puzzle seams crack the picture at the end | Blender Cycles, 900 frames at 30 fps, then browser-painted cracks | `tools/island`, `render-flight-cracks.mjs` | 256 spp + denoise, 88.41 s per frame in the final run (23.0 h); seam PSNR check at the splice. See [../island/README.md](../island/README.md) |
 | 8 | 2:28-2:56 | A pickup truck drives through a town, passengers react | Deterministic browser render | `apps/hub/scripts/bake/scene8/scene8-render.mjs` | `--check` before any frame: wheel contact <= 2 px on 96 frames, wheel turn = road travel <= 0.5 px |
 | 9 | 2:56-3:17 | Comic strips slide in over the truck | Same render, second part | `scene8-render.mjs --strips` | Strip timing bound to the voice's word list (`bindStripWords`), no millisecond value in code; face-occlusion probe over all 1185 frames of the shared render |
 | 10 | 3:17-3:42 | The comic panes flip over, piece by piece, in a wave that starts at Masia | A second render, 26.9 s | `scene8-render.mjs --page10` | Frame 0 = last frame of scene 9 (checked); flips land on words; everything else unchanged |
@@ -425,7 +425,7 @@ The shared pipeline turns "twelve harnesses" into one film. The picture of it is
 | Occluder gate | no exposed black deeper than 2 px, over each clip frame x 9 phases, at 0, +-1 and +-2 frames of drift |
 | Scene 4 slow motion | x10, one-frame ramp, particle speeds in one 3.25-21.25 m/s band |
 | Scene 5 / 6 bakes | 440 frames, 18.33 s / 581 frames, 24.21 s; both rebuilt with identical bytes |
-| Island | 900 frames, 30 fps, 256 spp + denoise, 47.6 s per frame, about 12 h GPU + 4 h post |
+| Island | 900 frames, 30 fps, 256 spp + denoise, 88.41 s per frame, 23.0 h render + 1.2 h post |
 | Scene 8 gates | wheel contact <= 2 px, wheel travel <= 0.5 px, 1185-frame face-occlusion probe |
 | Scene 11 gates | seam max abs diff 0, same t gives the same bytes |
 | This chapter's media | trailer 9.2 MB / loop 0.6 MB / 12 stills 85-149 KB |

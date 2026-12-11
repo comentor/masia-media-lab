@@ -46,7 +46,7 @@ export const GENERATOR_DEFS: Record<GeneratorId, { doc: string; params: Record<s
   gosper: {
     doc: 'Outline of a Gosper island: the closed fractal made of three Gosper-curve sides.',
     params: {
-      order: { type: 'number', default: 3, min: 1, max: 5, integer: true, doc: 'Fractal order; 7^order segments per side.' },
+      order: { type: 'number', default: 3, min: 1, max: 5, integer: true, doc: 'Fractal order; the island has 7^order cells and a boundary of 6 * 3^order edges.' },
       cx: { type: 'number', default: 0.5, min: 0, max: 1, doc: 'Centre x, fraction of frame width.' },
       cy: { type: 'number', default: 0.55, min: 0, max: 1, doc: 'Centre y, fraction of frame height.' },
       size: { type: 'number', default: 0.6, min: 0.05, max: 2, doc: 'Island diameter, fraction of frame height.' },

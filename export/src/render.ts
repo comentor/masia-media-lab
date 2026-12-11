@@ -1,0 +1,172 @@
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { frameAtMs, framesBefore, readSpec } from '@mml/player/engine';
+import { totalDurationMs, type FilmSpec } from '@mml/spec';
+import { openCapture, type CaptureOptions, type CaptureSession } from './browser.ts';
+import { buildCues, type CueSidecar } from './cues.ts';
+import { bedFilter, masterArgs, type FrameFormat } from './encode.ts';
+import { run, startFrameSink } from './ffmpeg.ts';
+import { probe, type Probe } from './probe.ts';
+
+export interface RenderOptions extends Omit<CaptureOptions, 'specFile'> {
+  specFile: string;
+  out: string;
+  /** Frame rate of the master; the spec's own by default. */
+  fps?: number;
+  /** Excerpt, seconds of film time. */
+  fromS?: number;
+  toS?: number;
+  /** How frames cross from the page to ffmpeg: PNG (default; lossless, about 5x faster at 1080p) or raw RGBA. */
+  format?: FrameFormat;
+  crf?: number;
+  /** Mix the spec's bed into the master (default true; skipped with a warning if the file is missing). */
+  audio?: boolean;
+  onProgress?: (p: Progress) => void;
+}
+
+export interface Progress {
+  done: number;
+  total: number;
+  /** Frames per second of wall time since the start. */
+  rate: number;
+  etaS: number;
+}
+
+export interface RenderResult {
+  out: string;
+  cuesFile: string;
+  frames: number;
+  width: number;
+  height: number;
+  fps: number;
+  durationS: number;
+  elapsedS: number;
+  probe: Probe;
+  warnings: string[];
+}
+
+/** The film frames of an excerpt: indices `first .. first + count - 1` on the grid of `fps`. */
+export function frameRange(totalMs: number, fps: number, fromS?: number, toS?: number): { first: number; count: number; fromMs: number; toMs: number } {
+  const fromMs = Math.max(0, Math.round((fromS ?? 0) * 1000));
+  const toMs = Math.min(totalMs, toS === undefined ? totalMs : Math.round(toS * 1000));
+  if (!(toMs > fromMs)) throw new Error(`empty excerpt: ${fromMs} ms to ${toMs} ms of a ${totalMs} ms film`);
+  const first = framesBefore(fromMs, fps);
+  const end = framesBefore(toMs, fps);
+  if (end <= first) throw new Error(`the excerpt holds no frame at ${fps} fps`);
+  return { first, count: end - first, fromMs, toMs };
+}
+
+/** Read and validate a spec file; the warnings come back with it. */
+export function loadSpecFile(file: string): { spec: FilmSpec; warnings: string[] } {
+  const { spec, warnings } = readSpec(JSON.parse(readFileSync(file, 'utf8')));
+  return { spec, warnings: warnings.map((w) => w.path + ": " + w.message) };
+}
+
+/**
+ * Frames `first .. first + count - 1` of the film, in order, as encoded pixels. The next frame is requested while the
+ * caller still holds the current one, so the browser and the consumer overlap.
+ */
+export async function* captureFrames(session: CaptureSession, fps: number, first: number, count: number, format: FrameFormat): AsyncGenerator<{ index: number; tMs: number; data: Buffer }> {
+  let next: Promise<Buffer> | null = null;
+  const start = (k: number): Promise<Buffer> => session.frame(frameAtMs(k, fps), format);
+  if (count > 0) next = start(first);
+  for (let i = 0; i < count; i += 1) {
+    const k = first + i;
+    const data = await next!;
+    next = i + 1 < count ? start(k + 1) : null;
+    yield { index: k, tMs: frameAtMs(k, fps), data };
+  }
+}
+
+export function sha256(parts: Iterable<Buffer>): string {
+  const h = createHash('sha256');
+  for (const p of parts) h.update(p);
+  return h.digest('hex');
+}
+
+/** Render a spec (or an excerpt) to a master mp4 and its cue sidecar. */
+export async function renderFilm(opts: RenderOptions): Promise<RenderResult> {
+  const warnings: string[] = [];
+  const { spec, warnings: specWarnings } = loadSpecFile(opts.specFile);
+  warnings.push(...specWarnings);
+  const fps = opts.fps ?? spec.fps;
+  const totalMs = totalDurationMs(spec);
+  const range = frameRange(totalMs, fps, opts.fromS, opts.toS);
+  const format = opts.format ?? 'png';
+  const out = resolve(opts.out);
+  mkdirSync(dirname(out), { recursive: true });
+
+  let audio: { file: string; filter: string } | undefined;
+  if (spec.bed && opts.audio !== false) {
+    const file = resolve(dirname(opts.specFile), spec.bed.src);
+    if (existsSync(file)) audio = { file, filter: bedFilter(spec.bed, range.fromMs, range.toMs, totalMs) };
+    else warnings.push(`the bed "${spec.bed.src}" is not on disk; the master is silent`);
+  }
+
+  const started = Date.now();
+  const session = await openCapture({ ...opts, specFile: opts.specFile });
+  const { width, height } = session.info;
+  if (session.info.missing.length) warnings.push(`missing media drawn as placeholders: ${session.info.missing.join(', ')}`);
+  const sink = startFrameSink(
+    masterArgs({ width, height, fps, format, output: out, crf: opts.crf ?? 16, durationS: range.count / fps, audio }),
+  );
+  try {
+    let done = 0;
+    for await (const f of captureFrames(session, fps, range.first, range.count, format)) {
+      await sink.write(f.data);
+      done += 1;
+      if (opts.onProgress && (done % Math.max(1, Math.round(fps)) === 0 || done === range.count)) {
+        const rate = done / Math.max(0.001, (Date.now() - started) / 1000);
+        opts.onProgress({ done, total: range.count, rate, etaS: (range.count - done) / rate });
+      }
+    }
+    await sink.end();
+  } catch (e) {
+    sink.kill();
+    throw e;
+  } finally {
+    await session.close();
+  }
+
+  const t0 = frameAtMs(range.first, fps);
+  const t1 = frameAtMs(range.first + range.count, fps);
+  const sidecar: CueSidecar = buildCues(spec, opts.fromS === undefined && opts.toS === undefined ? undefined : { fromMs: t0, toMs: t1 });
+  const cuesFile = out.replace(/\.[^./]+$/, '') + '.cues.json';
+  writeFileSync(cuesFile, JSON.stringify(sidecar, null, 2) + String.fromCharCode(10));
+  const p = await probe(out);
+  if (p.frames !== range.count) warnings.push(`the file holds ${p.frames} frames, ${range.count} were sent`);
+  return { out, cuesFile, frames: range.count, width, height, fps, durationS: range.count / fps, elapsedS: (Date.now() - started) / 1000, probe: p, warnings };
+}
+
+export interface StillOptions extends CaptureOptions {
+  /** Film time in seconds, snapped to the frame grid. */
+  atS: number;
+  out: string;
+  fps?: number;
+}
+
+/** One frame of the film as a PNG file. */
+export async function renderStill(opts: StillOptions): Promise<{ out: string; tMs: number; width: number; height: number; bytes: number }> {
+  const { spec } = loadSpecFile(opts.specFile);
+  const fps = opts.fps ?? spec.fps;
+  const tMs = frameAtMs(Math.round(opts.atS * fps), fps);
+  if (tMs >= totalDurationMs(spec)) throw new Error(`--at ${opts.atS} s is past the end of the film (${totalDurationMs(spec)} ms)`);
+  const out = resolve(opts.out);
+  mkdirSync(dirname(out), { recursive: true });
+  const session = await openCapture(opts);
+  try {
+    const png = await session.frame(tMs, 'png');
+    // The browser's PNG is lossless but lightly compressed; ffmpeg's deflate at level 100 with adaptive
+    // filters gives the same pixels in a smaller file (about 240 KB to 131 KB for the lore-short still).
+    // If ffmpeg is missing or fails, the browser's file is kept.
+    const raw = out + '.raw.png';
+    writeFileSync(raw, png);
+    const packed = await run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', raw, '-compression_level', '100', '-pred', 'mixed', out]).catch(() => null);
+    if (packed && packed.code === 0 && existsSync(out)) rmSync(raw, { force: true });
+    else renameSync(raw, out);
+    return { out, tMs, width: session.info.width, height: session.info.height, bytes: statSync(out).size };
+  } finally {
+    await session.close();
+  }
+}
