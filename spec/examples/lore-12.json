@@ -1,0 +1,1189 @@
+{
+  "version": 1,
+  "title": "Lore film, English cut",
+  "fps": 30,
+  "size": {
+    "w": 1920,
+    "h": 1080
+  },
+  "languages": [
+    "en"
+  ],
+  "scenes": [
+    {
+      "id": "s01",
+      "title": "Toots",
+      "durMs": 11220,
+      "pauseMs": 0,
+      "parked": false,
+      "sentences": [
+        {
+          "id": "s01.1",
+          "text": {
+            "en": "Toots!"
+          },
+          "startMs": 150,
+          "endMs": 410
+        },
+        {
+          "id": "s01.2",
+          "text": {
+            "en": "I\u2019m Masia."
+          },
+          "startMs": 790,
+          "endMs": 1670
+        },
+        {
+          "id": "s01.3",
+          "text": {
+            "en": "Cosmic fluffball, traveler, as they say, collector of spooky adventures, and, as it turns out, not the best pilot in the galaxy."
+          },
+          "startMs": 1670,
+          "endMs": 10670
+        }
+      ],
+      "layers": [
+        {
+          "z": 0,
+          "opacity": 1,
+          "id": "still",
+          "kind": "image",
+          "src": "../../film/media/scene-01.jpg",
+          "startMs": 0,
+          "endMs": 11220,
+          "fit": "cover"
+        }
+      ],
+      "camera": {
+        "keys": [
+          {
+            "tMs": 0,
+            "x": 0,
+            "y": 0,
+            "zoom": 1,
+            "ease": "inOutSine"
+          },
+          {
+            "tMs": 11220,
+            "x": 0.01,
+            "y": -0.01,
+            "zoom": 1.12
+          }
+        ]
+      },
+      "transitionIn": {
+        "kind": "cut",
+        "ms": 0
+      },
+      "shelf": []
+    },
+    {
+      "id": "s02",
+      "title": "Left turns",
+      "durMs": 16800,
+      "pauseMs": 0,
+      "parked": false,
+      "sentences": [
+        {
+          "id": "s02.1",
+          "text": {
+            "en": "Especially when it comes to turning left."
+          },
+          "startMs": 150,
+          "endMs": 2470
+        },
+        {
+          "id": "s02.2",
+          "text": {
+            "en": "I am deeply afraid of left turns on cosmic highways."
+          },
+          "startMs": 3100,
+          "endMs": 6159
+        },
+        {
+          "id": "s02.3",
+          "text": {
+            "en": "I can get so scared that I'll fly into a neighbouring galaxy just to avoid making one."
+          },
+          "startMs": 6159,
+          "endMs": 10970
+        },
+        {
+          "id": "s02.4",
+          "text": {
+            "en": "Perfectly reasonable strategy, by the way."
+          },
+          "startMs": 11370,
+          "endMs": 13410
+        },
+        {
+          "id": "s02.5",
+          "text": {
+            "en": "Do not judge."
+          },
+          "startMs": 13590,
+          "endMs": 14170
+        },
+        {
+          "id": "s02.6",
+          "text": {
+            "en": "Everyone has their own survival methods."
+          },
+          "startMs": 14330,
+          "endMs": 16250
+        }
+      ],
+      "layers": [
+        {
+          "z": 0,
+          "opacity": 1,
+          "id": "still",
+          "kind": "image",
+          "src": "../../film/media/scene-02.jpg",
+          "startMs": 0,
+          "endMs": 16800,
+          "fit": "cover"
+        }
+      ],
+      "camera": {
+        "keys": [
+          {
+            "tMs": 0,
+            "x": -0.04,
+            "y": 0,
+            "zoom": 1.08,
+            "ease": "inOutSine"
+          },
+          {
+            "tMs": 16800,
+            "x": 0.04,
+            "y": 0,
+            "zoom": 1.08
+          }
+        ]
+      },
+      "transitionIn": {
+        "kind": "crossfade",
+        "ms": 700
+      },
+      "shelf": []
+    },
+    {
+      "id": "s03",
+      "title": "Bam",
+      "durMs": 25840,
+      "pauseMs": 0,
+      "parked": false,
+      "sentences": [
+        {
+          "id": "s03.1",
+          "text": {
+            "en": "Ah, right, where was I."
+          },
+          "startMs": 150,
+          "endMs": 1230
+        },
+        {
+          "id": "s03.2",
+          "text": {
+            "en": "I found myself on Earth after a little mishap with my tiny airplane somewhere in the midst of a long and absolutely wild journey through the stars."
+          },
+          "startMs": 1430,
+          "endMs": 9530
+        },
+        {
+          "id": "s03.3",
+          "text": {
+            "en": "I was flying perfectly fine, trust me."
+          },
+          "startMs": 9970,
+          "endMs": 13230
+        },
+        {
+          "id": "s03.4",
+          "text": {
+            "en": "I wasn\u2019t touching anything."
+          },
+          "startMs": 13430,
+          "endMs": 15270
+        },
+        {
+          "id": "s03.5",
+          "text": {
+            "en": "Almost."
+          },
+          "startMs": 15670,
+          "endMs": 16170
+        },
+        {
+          "id": "s03.6",
+          "text": {
+            "en": "I was thinking about all sorts of cutlets, gazing at the stars, keeping my course more or less where I needed to \u2014 and then bam: something distracted me."
+          },
+          "startMs": 16510,
+          "endMs": 25410
+        }
+      ],
+      "layers": [
+        {
+          "z": 0,
+          "opacity": 1,
+          "id": "still",
+          "kind": "image",
+          "src": "../../film/media/scene-03.jpg",
+          "startMs": 0,
+          "endMs": 25840,
+          "fit": "cover"
+        }
+      ],
+      "camera": {
+        "keys": [
+          {
+            "tMs": 0,
+            "x": 0,
+            "y": 0,
+            "zoom": 1,
+            "ease": "outCubic"
+          },
+          {
+            "tMs": 18088,
+            "x": 0.01,
+            "y": 0.01,
+            "zoom": 1.05
+          },
+          {
+            "tMs": 25840,
+            "x": 0.02,
+            "y": 0.02,
+            "zoom": 1.3
+          }
+        ]
+      },
+      "transitionIn": {
+        "kind": "crossfade",
+        "ms": 700
+      },
+      "shelf": []
+    },
+    {
+      "id": "s04",
+      "title": "The button",
+      "durMs": 19280,
+      "pauseMs": 0,
+      "parked": false,
+      "sentences": [
+        {
+          "id": "s04.1",
+          "text": {
+            "en": "Perhaps, a space raccoon."
+          },
+          "startMs": 150,
+          "endMs": 1890
+        },
+        {
+          "id": "s04.2",
+          "text": {
+            "en": "Perhaps, thoughts about food."
+          },
+          "startMs": 3147,
+          "endMs": 4853
+        },
+        {
+          "id": "s04.3",
+          "text": {
+            "en": "Perhaps, the \"do not press\" button, which of course had to be finally pressed, because why is it just staring at me from my panel."
+          },
+          "startMs": 4853,
+          "endMs": 11090
+        },
+        {
+          "id": "s04.4",
+          "text": {
+            "en": "I just needed to hit it, you know."
+          },
+          "startMs": 11490,
+          "endMs": 13610
+        },
+        {
+          "id": "s04.5",
+          "text": {
+            "en": "Anyway."
+          },
+          "startMs": 15350,
+          "endMs": 15830
+        },
+        {
+          "id": "s04.6",
+          "text": {
+            "en": "I catapulted on to your planet."
+          },
+          "startMs": 16370,
+          "endMs": 18730
+        }
+      ],
+      "layers": [
+        {
+          "z": 0,
+          "opacity": 1,
+          "id": "still",
+          "kind": "image",
+          "src": "../../film/media/scene-04.jpg",
+          "startMs": 0,
+          "endMs": 19280,
+          "fit": "cover"
+        }
+      ],
+      "camera": {
+        "keys": [
+          {
+            "tMs": 0,
+            "x": 0.02,
+            "y": 0,
+            "zoom": 1.08,
+            "ease": "inOutSine"
+          },
+          {
+            "tMs": 19280,
+            "x": -0.02,
+            "y": 0,
+            "zoom": 1
+          }
+        ]
+      },
+      "transitionIn": {
+        "kind": "dip",
+        "ms": 600
+      },
+      "shelf": []
+    },
+    {
+      "id": "s05",
+      "title": "Missing pieces",
+      "durMs": 18160,
+      "pauseMs": 0,
+      "parked": false,
+      "sentences": [
+        {
+          "id": "s05.1",
+          "text": {
+            "en": "Through the impact with the atmosphere, a couple of unsuccessful flips, and one very dramatic hook, I've forgotten some facts about my life."
+          },
+          "startMs": 150,
+          "endMs": 8450
+        },
+        {
+          "id": "s05.2",
+          "text": {
+            "en": "Not completely."
+          },
+          "startMs": 8690,
+          "endMs": 9590
+        },
+        {
+          "id": "s05.3",
+          "text": {
+            "en": "Some parts."
+          },
+          "startMs": 9850,
+          "endMs": 10430
+        },
+        {
+          "id": "s05.4",
+          "text": {
+            "en": "You know, like: the puzzle is there, but someone chewed the box with the picture, and the same raccoon seems to have taken a few pieces."
+          },
+          "startMs": 10710,
+          "endMs": 17610
+        }
+      ],
+      "layers": [
+        {
+          "z": 0,
+          "opacity": 1,
+          "id": "still",
+          "kind": "image",
+          "src": "../../film/media/scene-05.jpg",
+          "startMs": 0,
+          "endMs": 18160,
+          "fit": "cover"
+        }
+      ],
+      "camera": {
+        "keys": [
+          {
+            "tMs": 0,
+            "x": 0,
+            "y": 0,
+            "zoom": 1.1,
+            "rotDeg": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "tMs": 18160,
+            "x": 0,
+            "y": 0,
+            "zoom": 1.1,
+            "rotDeg": 1.5
+          }
+        ]
+      },
+      "transitionIn": {
+        "kind": "crossfade",
+        "ms": 900
+      },
+      "shelf": []
+    },
+    {
+      "id": "s06",
+      "title": "Signal lost",
+      "durMs": 25420,
+      "pauseMs": 0,
+      "parked": false,
+      "sentences": [
+        {
+          "id": "s06.1",
+          "text": {
+            "en": "I remember some fragments."
+          },
+          "startMs": 150,
+          "endMs": 1370
+        },
+        {
+          "id": "s06.2",
+          "text": {
+            "en": "And a feeling that somewhere there's my home, but the navigator is like: \"signal lost,\" and I'm like: great, very informative, thanks."
+          },
+          "startMs": 1370,
+          "endMs": 8850
+        },
+        {
+          "id": "s06.3",
+          "text": {
+            "en": "I have a different logic, different habits, a different level of tolerance for chaos and water."
+          },
+          "startMs": 9190,
+          "endMs": 15570
+        },
+        {
+          "id": "s06.4",
+          "text": {
+            "en": "Especially water."
+          },
+          "startMs": 15870,
+          "endMs": 18050
+        },
+        {
+          "id": "s06.5",
+          "text": {
+            "en": "Water is generally a suspicious substance, behaving too confidently for a liquid."
+          },
+          "startMs": 18410,
+          "endMs": 23330
+        },
+        {
+          "id": "s06.6",
+          "text": {
+            "en": "But that's a different story."
+          },
+          "startMs": 23510,
+          "endMs": 25010
+        }
+      ],
+      "layers": [
+        {
+          "z": 0,
+          "opacity": 1,
+          "id": "still",
+          "kind": "image",
+          "src": "../../film/media/scene-06.jpg",
+          "startMs": 0,
+          "endMs": 25420,
+          "fit": "cover"
+        }
+      ],
+      "camera": {
+        "keys": [
+          {
+            "tMs": 0,
+            "x": 0,
+            "y": 0,
+            "zoom": 1.2,
+            "ease": "outCubic"
+          },
+          {
+            "tMs": 25420,
+            "x": 0,
+            "y": 0,
+            "zoom": 1
+          }
+        ]
+      },
+      "transitionIn": {
+        "kind": "crossfade",
+        "ms": 900
+      },
+      "shelf": []
+    },
+    {
+      "id": "s07",
+      "title": "Aurora",
+      "durMs": 31520,
+      "pauseMs": 0,
+      "parked": false,
+      "sentences": [
+        {
+          "id": "s07.1",
+          "text": {
+            "en": "There are things on your planet that I really like."
+          },
+          "startMs": 150,
+          "endMs": 2710
+        },
+        {
+          "id": "s07.2",
+          "text": {
+            "en": "For example, mountains."
+          },
+          "startMs": 3310,
+          "endMs": 5190
+        },
+        {
+          "id": "s07.3",
+          "text": {
+            "en": "Snowy forests."
+          },
+          "startMs": 6510,
+          "endMs": 7330
+        },
+        {
+          "id": "s07.4",
+          "text": {
+            "en": "The night sky."
+          },
+          "startMs": 7610,
+          "endMs": 8290
+        },
+        {
+          "id": "s07.5",
+          "text": {
+            "en": "The aurora that visits you and looks as if someone accidentally spilled magic across the atmosphere."
+          },
+          "startMs": 8650,
+          "endMs": 14590
+        },
+        {
+          "id": "s07.6",
+          "text": {
+            "en": "It reminds me of the landscapes of my home planet \u2014 at least what I remember of them."
+          },
+          "startMs": 15490,
+          "endMs": 21830
+        },
+        {
+          "id": "s07.7",
+          "text": {
+            "en": "I look at the aurora, the mountains and I think: someone is calling me home, but it's not quite connecting."
+          },
+          "startMs": 22130,
+          "endMs": 29430
+        }
+      ],
+      "layers": [
+        {
+          "z": 0,
+          "opacity": 1,
+          "id": "still",
+          "kind": "image",
+          "src": "../../film/media/scene-07.jpg",
+          "startMs": 0,
+          "endMs": 31520,
+          "fit": "cover"
+        }
+      ],
+      "camera": {
+        "keys": [
+          {
+            "tMs": 0,
+            "x": 0,
+            "y": 0.04,
+            "zoom": 1.08,
+            "ease": "inOutSine"
+          },
+          {
+            "tMs": 31520,
+            "x": 0,
+            "y": -0.04,
+            "zoom": 1.08
+          }
+        ]
+      },
+      "transitionIn": {
+        "kind": "dip",
+        "ms": 800
+      },
+      "shelf": []
+    },
+    {
+      "id": "s08",
+      "title": "Human chaos",
+      "durMs": 28200,
+      "pauseMs": 0,
+      "parked": false,
+      "sentences": [
+        {
+          "id": "s08.1",
+          "text": {
+            "en": "But what can I say?"
+          },
+          "startMs": 150,
+          "endMs": 930
+        },
+        {
+          "id": "s08.2",
+          "text": {
+            "en": "I\u2019ve been here a while, and you humans have your own chaos."
+          },
+          "startMs": 1150,
+          "endMs": 4230
+        },
+        {
+          "id": "s08.3",
+          "text": {
+            "en": "Your weird traditions, your \u201cwe needed this yesterday,\u201d your seventeen-page forms and little household disasters."
+          },
+          "startMs": 4730,
+          "endMs": 10790
+        },
+        {
+          "id": "s08.4",
+          "text": {
+            "en": "And half of you have no bloody clue what\u2019s going on, where you\u2019re headed, or which way to run."
+          },
+          "startMs": 11350,
+          "endMs": 16770
+        },
+        {
+          "id": "s08.5",
+          "text": {
+            "en": "Honestly, I crashed a spaceship and somehow you lot still look like you\u2019re having a worse day."
+          },
+          "startMs": 17230,
+          "endMs": 22410
+        },
+        {
+          "id": "s08.6",
+          "text": {
+            "en": "And then you invented parents\u2019 group chats."
+          },
+          "startMs": 22410,
+          "endMs": 25670
+        },
+        {
+          "id": "s08.7",
+          "text": {
+            "en": "As if things weren\u2019t bad enough."
+          },
+          "startMs": 25850,
+          "endMs": 27710
+        }
+      ],
+      "layers": [
+        {
+          "z": 0,
+          "opacity": 1,
+          "id": "still",
+          "kind": "image",
+          "src": "../../film/media/scene-08.jpg",
+          "startMs": 0,
+          "endMs": 28200,
+          "fit": "cover"
+        }
+      ],
+      "camera": {
+        "keys": [
+          {
+            "tMs": 0,
+            "x": -0.03,
+            "y": 0,
+            "zoom": 1.06,
+            "ease": "inOutSine"
+          },
+          {
+            "tMs": 28200,
+            "x": 0.03,
+            "y": 0,
+            "zoom": 1.06
+          }
+        ]
+      },
+      "transitionIn": {
+        "kind": "crossfade",
+        "ms": 700
+      },
+      "shelf": []
+    },
+    {
+      "id": "s09",
+      "title": "Heart",
+      "durMs": 20260,
+      "pauseMs": 0,
+      "parked": false,
+      "sentences": [
+        {
+          "id": "s09.1",
+          "text": {
+            "en": "So I can see that life here is not easy for many of you."
+          },
+          "startMs": 150,
+          "endMs": 3230
+        },
+        {
+          "id": "s09.2",
+          "text": {
+            "en": "Honestly, my heart goes out to you."
+          },
+          "startMs": 3470,
+          "endMs": 5450
+        },
+        {
+          "id": "s09.3",
+          "text": {
+            "en": "You are constantly figuring something out, rushing somewhere, filling things in, saving someone, fixing something, explaining something, putting up with something."
+          },
+          "startMs": 5450,
+          "endMs": 15630
+        },
+        {
+          "id": "s09.4",
+          "text": {
+            "en": "So here is the thing: I can and want to help."
+          },
+          "startMs": 15930,
+          "endMs": 19330
+        }
+      ],
+      "layers": [
+        {
+          "z": 0,
+          "opacity": 1,
+          "id": "still",
+          "kind": "image",
+          "src": "../../film/media/scene-09.jpg",
+          "startMs": 0,
+          "endMs": 20260,
+          "fit": "cover"
+        }
+      ],
+      "camera": {
+        "keys": [
+          {
+            "tMs": 0,
+            "x": 0,
+            "y": 0,
+            "zoom": 1,
+            "ease": "inOutSine"
+          },
+          {
+            "tMs": 20260,
+            "x": 0,
+            "y": 0,
+            "zoom": 1.08
+          }
+        ]
+      },
+      "transitionIn": {
+        "kind": "crossfade",
+        "ms": 900
+      },
+      "shelf": []
+    },
+    {
+      "id": "s10",
+      "title": "How I help",
+      "durMs": 24860,
+      "pauseMs": 0,
+      "parked": false,
+      "sentences": [
+        {
+          "id": "s10.1",
+          "text": {
+            "en": "Until I remember where my little spaceship is, who I am according to my galactic passport, and why I was travelling across half the universe in the first place, I can stay close."
+          },
+          "startMs": 150,
+          "endMs": 9070
+        },
+        {
+          "id": "s10.2",
+          "text": {
+            "en": "I can untangle chaos."
+          },
+          "startMs": 9310,
+          "endMs": 11070
+        },
+        {
+          "id": "s10.3",
+          "text": {
+            "en": "Come up with plans, texts, stories, and solutions."
+          },
+          "startMs": 11290,
+          "endMs": 14170
+        },
+        {
+          "id": "s10.4",
+          "text": {
+            "en": "Point out what is a complete disaster, what is actually fine, and what needs us to move fast while pretending it was the plan all along."
+          },
+          "startMs": 14610,
+          "endMs": 22190
+        },
+        {
+          "id": "s10.5",
+          "text": {
+            "en": "Whatever you need, I can probably do it."
+          },
+          "startMs": 22370,
+          "endMs": 24510
+        }
+      ],
+      "layers": [
+        {
+          "z": 0,
+          "opacity": 1,
+          "id": "still",
+          "kind": "image",
+          "src": "../../film/media/scene-10.jpg",
+          "startMs": 0,
+          "endMs": 24860,
+          "fit": "cover"
+        }
+      ],
+      "camera": {
+        "keys": [
+          {
+            "tMs": 0,
+            "x": 0,
+            "y": 0,
+            "zoom": 1.08,
+            "ease": "inOutSine"
+          },
+          {
+            "tMs": 24860,
+            "x": 0,
+            "y": 0,
+            "zoom": 1
+          }
+        ]
+      },
+      "transitionIn": {
+        "kind": "crossfade",
+        "ms": 900
+      },
+      "shelf": []
+    },
+    {
+      "id": "s11",
+      "title": "The brief",
+      "durMs": 27060,
+      "pauseMs": 0,
+      "parked": false,
+      "sentences": [
+        {
+          "id": "s11.1",
+          "text": {
+            "en": "But there\u2019s one tiny detail."
+          },
+          "startMs": 150,
+          "endMs": 1590
+        },
+        {
+          "id": "s11.2",
+          "text": {
+            "en": "I need a clear brief."
+          },
+          "startMs": 1850,
+          "endMs": 2790
+        },
+        {
+          "id": "s11.3",
+          "text": {
+            "en": "Because yes, I\u2019m a cosmic floof."
+          },
+          "startMs": 2950,
+          "endMs": 4810
+        },
+        {
+          "id": "s11.4",
+          "text": {
+            "en": "But I can\u2019t read minds."
+          },
+          "startMs": 4950,
+          "endMs": 6250
+        },
+        {
+          "id": "s11.5",
+          "text": {
+            "en": "At least, not since the crash."
+          },
+          "startMs": 6470,
+          "endMs": 8050
+        },
+        {
+          "id": "s11.6",
+          "text": {
+            "en": "So be specific about what you want."
+          },
+          "startMs": 8270,
+          "endMs": 10270
+        },
+        {
+          "id": "s11.7",
+          "text": {
+            "en": "Tell me \u201cmake it pretty,\u201d and I might do exactly that."
+          },
+          "startMs": 10470,
+          "endMs": 13310
+        },
+        {
+          "id": "s11.8",
+          "text": {
+            "en": "Or I might accidentally open a portal, summon a raccoon, and press that button nobody was supposed to touch."
+          },
+          "startMs": 13550,
+          "endMs": 19630
+        },
+        {
+          "id": "s11.9",
+          "text": {
+            "en": "Next thing I know, I\u2019m flying without the spaceship."
+          },
+          "startMs": 19870,
+          "endMs": 22610
+        },
+        {
+          "id": "s11.10",
+          "text": {
+            "en": "Nobody mentioned a raccoon in the brief."
+          },
+          "startMs": 22970,
+          "endMs": 24610
+        },
+        {
+          "id": "s11.11",
+          "text": {
+            "en": "But nobody ruled one out either!"
+          },
+          "startMs": 24770,
+          "endMs": 26510
+        }
+      ],
+      "layers": [
+        {
+          "z": 0,
+          "opacity": 1,
+          "id": "still",
+          "kind": "image",
+          "src": "../../film/media/scene-11.jpg",
+          "startMs": 0,
+          "endMs": 27060,
+          "fit": "cover"
+        }
+      ],
+      "camera": {
+        "keys": [
+          {
+            "tMs": 0,
+            "x": 0,
+            "y": 0,
+            "zoom": 1,
+            "ease": "inOutSine"
+          },
+          {
+            "tMs": 27060,
+            "x": 0.01,
+            "y": 0.01,
+            "zoom": 1.1
+          }
+        ]
+      },
+      "transitionIn": {
+        "kind": "cut",
+        "ms": 0
+      },
+      "shelf": []
+    },
+    {
+      "id": "s12",
+      "title": "Masia City",
+      "durMs": 19860,
+      "pauseMs": 4,
+      "parked": false,
+      "sentences": [
+        {
+          "id": "s12.1",
+          "text": {
+            "en": "What was I saying\u2026"
+          },
+          "startMs": 150,
+          "endMs": 1968
+        },
+        {
+          "id": "s12.2",
+          "text": {
+            "en": "Oh!"
+          },
+          "startMs": 1968,
+          "endMs": 2190
+        },
+        {
+          "id": "s12.3",
+          "text": {
+            "en": "I haven\u2019t shown you where I live."
+          },
+          "startMs": 2230,
+          "endMs": 2710
+        },
+        {
+          "id": "s12.4",
+          "text": {
+            "en": "See that sphere?"
+          },
+          "startMs": 2750,
+          "endMs": 3510
+        },
+        {
+          "id": "s12.5",
+          "text": {
+            "en": "That one\u2019s mine."
+          },
+          "startMs": 3750,
+          "endMs": 4570
+        },
+        {
+          "id": "s12.6",
+          "text": {
+            "en": "Other families live next door."
+          },
+          "startMs": 4830,
+          "endMs": 6530
+        },
+        {
+          "id": "s12.7",
+          "text": {
+            "en": "Further out, whole clusters."
+          },
+          "startMs": 7050,
+          "endMs": 8690
+        },
+        {
+          "id": "s12.8",
+          "text": {
+            "en": "And over there?"
+          },
+          "startMs": 8990,
+          "endMs": 9570
+        },
+        {
+          "id": "s12.9",
+          "text": {
+            "en": "Masia City."
+          },
+          "startMs": 9570,
+          "endMs": 10390
+        },
+        {
+          "id": "s12.10",
+          "text": {
+            "en": "We started with one sphere."
+          },
+          "startMs": 10890,
+          "endMs": 12330
+        },
+        {
+          "id": "s12.11",
+          "text": {
+            "en": "Things may have got slightly out of hand."
+          },
+          "startMs": 12630,
+          "endMs": 14510
+        },
+        {
+          "id": "s12.12",
+          "text": {
+            "en": "Come join us."
+          },
+          "startMs": 14790,
+          "endMs": 15490
+        },
+        {
+          "id": "s12.13",
+          "text": {
+            "en": "There\u2019s room for everyone."
+          },
+          "startMs": 15610,
+          "endMs": 16690
+        },
+        {
+          "id": "s12.14",
+          "text": {
+            "en": "I\u2019ll be there to meet you."
+          },
+          "startMs": 16830,
+          "endMs": 17950
+        },
+        {
+          "id": "s12.15",
+          "text": {
+            "en": "Pinky promise."
+          },
+          "startMs": 18090,
+          "endMs": 18650
+        },
+        {
+          "id": "s12.16",
+          "text": {
+            "en": "Metaphorically."
+          },
+          "startMs": 18770,
+          "endMs": 19450
+        }
+      ],
+      "layers": [
+        {
+          "z": 0,
+          "opacity": 1,
+          "id": "still",
+          "kind": "image",
+          "src": "../../film/media/scene-12.jpg",
+          "startMs": 0,
+          "endMs": 19860,
+          "fit": "cover"
+        }
+      ],
+      "camera": {
+        "keys": [
+          {
+            "tMs": 0,
+            "x": 0,
+            "y": 0,
+            "zoom": 1.25,
+            "ease": "outCubic"
+          },
+          {
+            "tMs": 19860,
+            "x": 0,
+            "y": 0,
+            "zoom": 1
+          }
+        ]
+      },
+      "transitionIn": {
+        "kind": "dip",
+        "ms": 1200
+      },
+      "shelf": []
+    }
+  ],
+  "draft": {
+    "version": 0
+  }
+}

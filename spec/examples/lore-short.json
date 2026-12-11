@@ -13,7 +13,7 @@
     {
       "id": "s01",
       "title": "Far out",
-      "durMs": 7500,
+      "durMs": 6700,
       "pauseMs": 0,
       "parked": false,
       "sentences": [
@@ -22,16 +22,16 @@
           "text": {
             "en": "Toots! I'm Masia."
           },
-          "startMs": 500,
-          "endMs": 1714
+          "startMs": 400,
+          "endMs": 1533
         },
         {
           "id": "s01.2",
           "text": {
             "en": "Cosmic fluffball, traveler, and not the best pilot in the galaxy."
           },
-          "startMs": 2064,
-          "endMs": 6707
+          "startMs": 1833,
+          "endMs": 6166
         }
       ],
       "layers": [
@@ -47,7 +47,7 @@
             "angleDeg": 180
           },
           "startMs": 0,
-          "endMs": 7500
+          "endMs": 6700
         },
         {
           "z": 4,
@@ -62,7 +62,7 @@
             "drift": 0.004
           },
           "startMs": 0,
-          "endMs": 7500
+          "endMs": 6700
         },
         {
           "z": 0.5,
@@ -78,7 +78,7 @@
             "color": "#cfe3ff"
           },
           "startMs": 0,
-          "endMs": 7500,
+          "endMs": 6700,
           "blend": "screen"
         },
         {
@@ -87,7 +87,7 @@
           "id": "title",
           "kind": "text",
           "startMs": 600,
-          "endMs": 6700,
+          "endMs": 5900,
           "text": {
             "value": {
               "en": "Masia"
@@ -106,7 +106,7 @@
             "ease": "inOutSine"
           },
           {
-            "tMs": 7500,
+            "tMs": 6700,
             "x": 0.02,
             "y": -0.01,
             "zoom": 1.18
@@ -122,7 +122,7 @@
     {
       "id": "s02",
       "title": "Left turns",
-      "durMs": 8300,
+      "durMs": 7500,
       "pauseMs": 0,
       "parked": false,
       "sentences": [
@@ -131,16 +131,16 @@
           "text": {
             "en": "I am deeply afraid of left turns on cosmic highways."
           },
-          "startMs": 500,
-          "endMs": 4214
+          "startMs": 400,
+          "endMs": 3867
         },
         {
           "id": "s02.2",
           "text": {
             "en": "Perfectly reasonable strategy, by the way."
           },
-          "startMs": 4564,
-          "endMs": 7564
+          "startMs": 4167,
+          "endMs": 6967
         }
       ],
       "layers": [
@@ -156,7 +156,7 @@
             "angleDeg": 180
           },
           "startMs": 0,
-          "endMs": 8300
+          "endMs": 7500
         },
         {
           "z": 4,
@@ -171,7 +171,7 @@
             "drift": 0.01
           },
           "startMs": 0,
-          "endMs": 8300
+          "endMs": 7500
         },
         {
           "z": 1,
@@ -190,7 +190,7 @@
             "bottom": 0.72
           },
           "startMs": 0,
-          "endMs": 8300
+          "endMs": 7500
         },
         {
           "z": 0,
@@ -198,7 +198,7 @@
           "id": "caption",
           "kind": "text",
           "startMs": 900,
-          "endMs": 7800,
+          "endMs": 7000,
           "text": {
             "value": {
               "en": "left turn: no"
@@ -217,7 +217,7 @@
             "ease": "inOutSine"
           },
           {
-            "tMs": 8300,
+            "tMs": 7500,
             "x": 0.08,
             "y": 0,
             "zoom": 1.05
@@ -233,8 +233,8 @@
     {
       "id": "s03",
       "title": "Bam",
-      "durMs": 7900,
-      "pauseMs": 500,
+      "durMs": 7100,
+      "pauseMs": 300,
       "parked": false,
       "sentences": [
         {
@@ -242,16 +242,16 @@
           "text": {
             "en": "Ah, right, where was I."
           },
-          "startMs": 500,
-          "endMs": 2143
+          "startMs": 400,
+          "endMs": 1933
         },
         {
           "id": "s03.2",
           "text": {
             "en": "I was gazing at the stars, and then bam: something distracted me."
           },
-          "startMs": 2493,
-          "endMs": 7136
+          "startMs": 2233,
+          "endMs": 6566
         }
       ],
       "layers": [
@@ -267,7 +267,7 @@
             "angleDeg": 180
           },
           "startMs": 0,
-          "endMs": 7900
+          "endMs": 7100
         },
         {
           "z": 4,
@@ -282,7 +282,7 @@
             "drift": 0
           },
           "startMs": 0,
-          "endMs": 7900
+          "endMs": 7100
         },
         {
           "z": 0.8,
@@ -301,7 +301,7 @@
             "bottom": 0.5
           },
           "startMs": 1500,
-          "endMs": 7900
+          "endMs": 7100
         }
       ],
       "camera": {
@@ -314,13 +314,13 @@
             "ease": "outCubic"
           },
           {
-            "tMs": 5530,
+            "tMs": 4970,
             "x": 0.03,
             "y": 0.04,
             "zoom": 1.45
           },
           {
-            "tMs": 7900,
+            "tMs": 7100,
             "x": 0.03,
             "y": 0.04,
             "zoom": 1.5
@@ -336,7 +336,7 @@
     {
       "id": "s04",
       "title": "Island",
-      "durMs": 8700,
+      "durMs": 7800,
       "pauseMs": 0,
       "parked": false,
       "sentences": [
@@ -345,16 +345,16 @@
           "text": {
             "en": "I found myself on Earth after a little mishap with my tiny airplane."
           },
-          "startMs": 500,
-          "endMs": 5357
+          "startMs": 400,
+          "endMs": 4933
         },
         {
           "id": "s04.2",
           "text": {
             "en": "I catapulted on to your planet."
           },
-          "startMs": 5707,
-          "endMs": 7921
+          "startMs": 5233,
+          "endMs": 7300
         }
       ],
       "layers": [
@@ -370,7 +370,7 @@
             "angleDeg": 180
           },
           "startMs": 0,
-          "endMs": 8700
+          "endMs": 7800
         },
         {
           "z": 5,
@@ -385,7 +385,7 @@
             "drift": 0.005
           },
           "startMs": 0,
-          "endMs": 5220
+          "endMs": 4680
         },
         {
           "z": 0,
@@ -404,7 +404,7 @@
             "drawOnMs": 3500
           },
           "startMs": 300,
-          "endMs": 8700
+          "endMs": 7800
         },
         {
           "z": -0.2,
@@ -423,7 +423,7 @@
             "bottom": 0.9
           },
           "startMs": 0,
-          "endMs": 8700
+          "endMs": 7800
         },
         {
           "z": 0,
@@ -431,7 +431,7 @@
           "id": "caption",
           "kind": "text",
           "startMs": 800,
-          "endMs": 8300,
+          "endMs": 7400,
           "text": {
             "value": {
               "en": "Earth"
@@ -450,7 +450,7 @@
             "ease": "inOutSine"
           },
           {
-            "tMs": 8700,
+            "tMs": 7800,
             "x": 0.04,
             "y": 0,
             "zoom": 1
@@ -463,7 +463,7 @@
       },
       "masia": {
         "startMs": 1200,
-        "endMs": 8300,
+        "endMs": 7400,
         "seat": {
           "x": 0.82,
           "y": 0.7,
