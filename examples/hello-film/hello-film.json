@@ -1,0 +1,225 @@
+{
+  "version": 1,
+  "title": "Hello, film",
+  "fps": 30,
+  "size": { "w": 1280, "h": 720 },
+  "languages": ["en"],
+  "scenes": [
+    {
+      "id": "s01",
+      "title": "Before sunrise",
+      "durMs": 7000,
+      "pauseMs": 0,
+      "parked": false,
+      "sentences": [],
+      "layers": [
+        {
+          "id": "sky", "kind": "procedural", "generator": "gradient", "startMs": 0, "endMs": 7000, "z": 9, "opacity": 1,
+          "params": { "from": "#0a0e2e", "to": "#6b4a8e", "angleDeg": 180 }
+        },
+        {
+          "id": "glow", "kind": "procedural", "generator": "gradient", "startMs": 0, "endMs": 7000, "z": 9, "opacity": 0.5, "blend": "screen",
+          "params": { "from": "#000000", "to": "#ff8a5c", "angleDeg": 180 }
+        },
+        {
+          "id": "stars", "kind": "procedural", "generator": "starfield", "startMs": 0, "endMs": 7000, "z": 8, "opacity": 1,
+          "params": { "count": 420, "seed": 7, "twinkle": 0.5, "drift": 0.002, "color": "#dfe6ff" }
+        },
+        {
+          "id": "ridge-far-a", "kind": "procedural", "generator": "gosper", "startMs": 0, "endMs": 7000, "z": 5, "opacity": 1,
+          "params": { "order": 3, "width": 1.6, "cx": 0.08, "cy": 1, "size": 0.85, "rotDeg": 12, "fill": "#4a3a7e", "stroke": "#8a62a0" }
+        },
+        {
+          "id": "ridge-far-b", "kind": "procedural", "generator": "gosper", "startMs": 0, "endMs": 7000, "z": 5, "opacity": 1,
+          "params": { "order": 3, "width": 1.6, "cx": 0.42, "cy": 1, "size": 0.95, "rotDeg": -8, "fill": "#4a3a7e", "stroke": "#8a62a0" }
+        },
+        {
+          "id": "ridge-far-c", "kind": "procedural", "generator": "gosper", "startMs": 0, "endMs": 7000, "z": 5, "opacity": 1,
+          "params": { "order": 3, "width": 1.6, "cx": 0.9, "cy": 1, "size": 0.9, "rotDeg": 20, "fill": "#4a3a7e", "stroke": "#8a62a0" }
+        },
+        {
+          "id": "ridge-mid-a", "kind": "procedural", "generator": "gosper", "startMs": 0, "endMs": 7000, "z": 2.5, "opacity": 1,
+          "params": { "order": 3, "width": 1.6, "cx": 0.18, "cy": 1, "size": 0.8, "rotDeg": 25, "fill": "#302c68", "stroke": "#6a4a90" }
+        },
+        {
+          "id": "ridge-mid-b", "kind": "procedural", "generator": "gosper", "startMs": 0, "endMs": 7000, "z": 2.5, "opacity": 1,
+          "params": { "order": 3, "width": 1.6, "cx": 0.78, "cy": 1, "size": 0.75, "rotDeg": -10, "fill": "#302c68", "stroke": "#6a4a90" }
+        },
+        {
+          "id": "ridge-near-a", "kind": "procedural", "generator": "gosper", "startMs": 0, "endMs": 7000, "z": 1, "opacity": 1,
+          "params": { "order": 3, "width": 1.6, "cx": 0.36, "cy": 1, "size": 0.55, "rotDeg": -20, "fill": "#1c1e4c", "stroke": "#4a3a78" }
+        },
+        {
+          "id": "ridge-near-b", "kind": "procedural", "generator": "gosper", "startMs": 0, "endMs": 7000, "z": 1, "opacity": 1,
+          "params": { "order": 3, "width": 1.6, "cx": 0.7, "cy": 1, "size": 0.5, "rotDeg": 5, "fill": "#1c1e4c", "stroke": "#4a3a78" }
+        },
+        {
+          "id": "ridge-near-c", "kind": "procedural", "generator": "gosper", "startMs": 0, "endMs": 7000, "z": 1, "opacity": 1,
+          "params": { "order": 3, "width": 1.6, "cx": 0.96, "cy": 1, "size": 0.6, "rotDeg": 15, "fill": "#1c1e4c", "stroke": "#4a3a78" }
+        },
+        {
+          "id": "title", "kind": "text", "startMs": 900, "endMs": 5200, "z": 0, "opacity": 1,
+          "text": { "value": { "en": "Hello, film." }, "style": "title" }
+        },
+        {
+          "id": "caption-1", "kind": "text", "startMs": 3400, "endMs": 6500, "z": 0, "opacity": 1,
+          "text": { "value": { "en": "A film is one JSON file: scenes, layers and camera keys." }, "style": "caption" }
+        }
+      ],
+      "camera": { "keys": [ { "tMs": 0, "x": -0.04, "y": 0.06, "zoom": 1, "ease": "inOutSine" }, { "tMs": 7000, "x": 0.04, "y": 0, "zoom": 1.1 } ] },
+      "transitionIn": { "kind": "dip", "ms": 1200 },
+      "shelf": []
+    },
+    {
+      "id": "s02",
+      "title": "Sunrise",
+      "durMs": 7000,
+      "pauseMs": 0,
+      "parked": false,
+      "sentences": [],
+      "layers": [
+        {
+          "id": "sky", "kind": "procedural", "generator": "gradient", "startMs": 0, "endMs": 7000, "z": 9, "opacity": 1,
+          "params": { "from": "#1b1a54", "to": "#d0607a", "angleDeg": 180 }
+        },
+        {
+          "id": "glow", "kind": "procedural", "generator": "gradient", "startMs": 0, "endMs": 7000, "z": 9, "opacity": 0.6, "blend": "screen",
+          "params": { "from": "#000000", "to": "#ffb070", "angleDeg": 180 }
+        },
+        {
+          "id": "stars", "kind": "procedural", "generator": "starfield", "startMs": 0, "endMs": 7000, "z": 8, "opacity": 0.3,
+          "params": { "count": 220, "seed": 7, "twinkle": 0.4, "drift": 0.002, "color": "#dfe6ff" }
+        },
+        {
+          "id": "sun-halo-2", "kind": "procedural", "generator": "gosper", "startMs": 0, "endMs": 7000, "z": 7, "opacity": 0.1, "blend": "screen",
+          "params": { "order": 1, "cx": 0.66, "cy": 0.66, "size": 0.51, "rotDeg": 0, "fill": "#ff9a68", "stroke": "#ff9a68", "width": 0.5 }
+        },
+        {
+          "id": "sun-halo-1", "kind": "procedural", "generator": "gosper", "startMs": 0, "endMs": 7000, "z": 7, "opacity": 0.2, "blend": "screen",
+          "params": { "order": 1, "cx": 0.66, "cy": 0.66, "size": 0.285, "rotDeg": 0, "fill": "#ff9a68", "stroke": "#ff9a68", "width": 0.5 }
+        },
+        {
+          "id": "sun", "kind": "procedural", "generator": "gosper", "startMs": 0, "endMs": 7000, "z": 7, "opacity": 1,
+          "params": { "order": 1, "cx": 0.66, "cy": 0.66, "size": 0.15, "rotDeg": 0, "fill": "#ffe2a8", "stroke": "#ffe2a8", "width": 1 }
+        },
+        {
+          "id": "ridge-far-a", "kind": "procedural", "generator": "gosper", "startMs": 0, "endMs": 7000, "z": 5, "opacity": 1,
+          "params": { "order": 3, "width": 1.6, "cx": 0.08, "cy": 1, "size": 0.85, "rotDeg": 12, "fill": "#7a4c8a", "stroke": "#ffa078" }
+        },
+        {
+          "id": "ridge-far-b", "kind": "procedural", "generator": "gosper", "startMs": 0, "endMs": 7000, "z": 5, "opacity": 1,
+          "params": { "order": 3, "width": 1.6, "cx": 0.42, "cy": 1, "size": 0.95, "rotDeg": -8, "fill": "#7a4c8a", "stroke": "#ffa078" }
+        },
+        {
+          "id": "ridge-far-c", "kind": "procedural", "generator": "gosper", "startMs": 0, "endMs": 7000, "z": 5, "opacity": 1,
+          "params": { "order": 3, "width": 1.6, "cx": 0.9, "cy": 1, "size": 0.9, "rotDeg": 20, "fill": "#7a4c8a", "stroke": "#ffa078" }
+        },
+        {
+          "id": "ridge-mid-a", "kind": "procedural", "generator": "gosper", "startMs": 0, "endMs": 7000, "z": 2.5, "opacity": 1,
+          "params": { "order": 3, "width": 1.6, "cx": 0.18, "cy": 1, "size": 0.8, "rotDeg": 25, "fill": "#4a3478", "stroke": "#e0807c" }
+        },
+        {
+          "id": "ridge-mid-b", "kind": "procedural", "generator": "gosper", "startMs": 0, "endMs": 7000, "z": 2.5, "opacity": 1,
+          "params": { "order": 3, "width": 1.6, "cx": 0.78, "cy": 1, "size": 0.75, "rotDeg": -10, "fill": "#4a3478", "stroke": "#e0807c" }
+        },
+        {
+          "id": "ridge-near-a", "kind": "procedural", "generator": "gosper", "startMs": 0, "endMs": 7000, "z": 1, "opacity": 1,
+          "params": { "order": 3, "width": 1.6, "cx": 0.36, "cy": 1, "size": 0.55, "rotDeg": -20, "fill": "#26224f", "stroke": "#a05a7e" }
+        },
+        {
+          "id": "ridge-near-b", "kind": "procedural", "generator": "gosper", "startMs": 0, "endMs": 7000, "z": 1, "opacity": 1,
+          "params": { "order": 3, "width": 1.6, "cx": 0.7, "cy": 1, "size": 0.5, "rotDeg": 5, "fill": "#26224f", "stroke": "#a05a7e" }
+        },
+        {
+          "id": "ridge-near-c", "kind": "procedural", "generator": "gosper", "startMs": 0, "endMs": 7000, "z": 1, "opacity": 1,
+          "params": { "order": 3, "width": 1.6, "cx": 0.96, "cy": 1, "size": 0.6, "rotDeg": 15, "fill": "#26224f", "stroke": "#a05a7e" }
+        },
+        {
+          "id": "birds", "kind": "procedural", "generator": "traffic", "startMs": 0, "endMs": 7000, "z": 3, "opacity": 1,
+          "params": { "count": 7, "lanes": 3, "seed": 3, "speed": 0.03, "radius": 0.0032, "color": "#2a2250", "top": 0.2, "bottom": 0.36 }
+        },
+        {
+          "id": "caption-2", "kind": "text", "startMs": 1500, "endMs": 6500, "z": 0, "opacity": 1,
+          "text": { "value": { "en": "Every frame is a pure function of time. Generators are seeded." }, "style": "caption" }
+        }
+      ],
+      "camera": { "keys": [ { "tMs": 0, "x": -0.07, "y": 0.1, "zoom": 1.04, "ease": "inOutSine" }, { "tMs": 7000, "x": 0.07, "y": -0.04, "zoom": 1.1 } ] },
+      "transitionIn": { "kind": "crossfade", "ms": 1400 },
+      "shelf": []
+    },
+    {
+      "id": "s03",
+      "title": "Morning",
+      "durMs": 6500,
+      "pauseMs": 0,
+      "parked": false,
+      "sentences": [],
+      "layers": [
+        {
+          "id": "sky", "kind": "procedural", "generator": "gradient", "startMs": 0, "endMs": 6500, "z": 9, "opacity": 1,
+          "params": { "from": "#3f74c4", "to": "#ffd2a0", "angleDeg": 180 }
+        },
+        {
+          "id": "glow", "kind": "procedural", "generator": "gradient", "startMs": 0, "endMs": 6500, "z": 9, "opacity": 0.22, "blend": "screen",
+          "params": { "from": "#000000", "to": "#ff9a5a", "angleDeg": 180 }
+        },
+        {
+          "id": "sun-halo-2", "kind": "procedural", "generator": "gosper", "startMs": 0, "endMs": 6500, "z": 7, "opacity": 0.1, "blend": "screen",
+          "params": { "order": 1, "cx": 0.66, "cy": 0.36, "size": 0.442, "rotDeg": 0, "fill": "#ffd49a", "stroke": "#ffd49a", "width": 0.5 }
+        },
+        {
+          "id": "sun-halo-1", "kind": "procedural", "generator": "gosper", "startMs": 0, "endMs": 6500, "z": 7, "opacity": 0.2, "blend": "screen",
+          "params": { "order": 1, "cx": 0.66, "cy": 0.36, "size": 0.247, "rotDeg": 0, "fill": "#ffd49a", "stroke": "#ffd49a", "width": 0.5 }
+        },
+        {
+          "id": "sun", "kind": "procedural", "generator": "gosper", "startMs": 0, "endMs": 6500, "z": 7, "opacity": 1,
+          "params": { "order": 1, "cx": 0.66, "cy": 0.36, "size": 0.13, "rotDeg": 0, "fill": "#fff6dc", "stroke": "#fff6dc", "width": 1 }
+        },
+        {
+          "id": "ridge-far-a", "kind": "procedural", "generator": "gosper", "startMs": 0, "endMs": 6500, "z": 5, "opacity": 1,
+          "params": { "order": 3, "width": 1.6, "cx": 0.08, "cy": 1, "size": 0.85, "rotDeg": 12, "fill": "#86a6b8", "stroke": "#fff0cc" }
+        },
+        {
+          "id": "ridge-far-b", "kind": "procedural", "generator": "gosper", "startMs": 0, "endMs": 6500, "z": 5, "opacity": 1,
+          "params": { "order": 3, "width": 1.6, "cx": 0.42, "cy": 1, "size": 0.95, "rotDeg": -8, "fill": "#86a6b8", "stroke": "#fff0cc" }
+        },
+        {
+          "id": "ridge-far-c", "kind": "procedural", "generator": "gosper", "startMs": 0, "endMs": 6500, "z": 5, "opacity": 1,
+          "params": { "order": 3, "width": 1.6, "cx": 0.9, "cy": 1, "size": 0.9, "rotDeg": 20, "fill": "#86a6b8", "stroke": "#fff0cc" }
+        },
+        {
+          "id": "ridge-mid-a", "kind": "procedural", "generator": "gosper", "startMs": 0, "endMs": 6500, "z": 2.5, "opacity": 1,
+          "params": { "order": 3, "width": 1.6, "cx": 0.18, "cy": 1, "size": 0.8, "rotDeg": 25, "fill": "#4c8890", "stroke": "#ffe6b0" }
+        },
+        {
+          "id": "ridge-mid-b", "kind": "procedural", "generator": "gosper", "startMs": 0, "endMs": 6500, "z": 2.5, "opacity": 1,
+          "params": { "order": 3, "width": 1.6, "cx": 0.78, "cy": 1, "size": 0.75, "rotDeg": -10, "fill": "#4c8890", "stroke": "#ffe6b0" }
+        },
+        {
+          "id": "ridge-near-a", "kind": "procedural", "generator": "gosper", "startMs": 0, "endMs": 6500, "z": 1, "opacity": 1,
+          "params": { "order": 3, "width": 1.6, "cx": 0.36, "cy": 1, "size": 0.55, "rotDeg": -20, "fill": "#1f5560", "stroke": "#e8d090" }
+        },
+        {
+          "id": "ridge-near-b", "kind": "procedural", "generator": "gosper", "startMs": 0, "endMs": 6500, "z": 1, "opacity": 1,
+          "params": { "order": 3, "width": 1.6, "cx": 0.7, "cy": 1, "size": 0.5, "rotDeg": 5, "fill": "#1f5560", "stroke": "#e8d090" }
+        },
+        {
+          "id": "ridge-near-c", "kind": "procedural", "generator": "gosper", "startMs": 0, "endMs": 6500, "z": 1, "opacity": 1,
+          "params": { "order": 3, "width": 1.6, "cx": 0.96, "cy": 1, "size": 0.6, "rotDeg": 15, "fill": "#1f5560", "stroke": "#e8d090" }
+        },
+        {
+          "id": "fireflies", "kind": "procedural", "generator": "traffic", "startMs": 800, "endMs": 6500, "z": 0.6, "opacity": 1,
+          "params": { "count": 22, "lanes": 4, "seed": 3, "speed": 0.02, "radius": 0.0035, "color": "#fff0b0", "top": 0.62, "bottom": 0.9 }
+        },
+        {
+          "id": "caption-3", "kind": "text", "startMs": 1200, "endMs": 6100, "z": 0, "opacity": 1,
+          "text": { "value": { "en": "Same file, same pixels. Edit it by hand, by script or by prompt." }, "style": "caption" }
+        }
+      ],
+      "camera": { "keys": [ { "tMs": 0, "x": 0.06, "y": -0.04, "zoom": 1.15, "ease": "inOutSine" }, { "tMs": 6500, "x": -0.04, "y": 0.03, "zoom": 1 } ] },
+      "transitionIn": { "kind": "crossfade", "ms": 1400 },
+      "shelf": []
+    }
+  ],
+  "draft": { "version": 0 }
+}

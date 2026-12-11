@@ -5,6 +5,8 @@
   "packageManager": "pnpm@10.0.0",
   "engines": { "node": ">=22" },
   "scripts": {
+    "dev": "pnpm --filter @mml/editor dev",
+    "film": "pnpm --filter @mml/export film",
     "test": "pnpm -r --if-present test",
     "typecheck": "pnpm -r --if-present typecheck"
   }
