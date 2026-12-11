@@ -162,3 +162,30 @@ describe('editor server with a scripted model', () => {
     expect(hello.body['llm']).toEqual({ configured: true, model: DEFAULT_MODEL });
   });
 });
+
+describe('editor server media route', () => {
+  beforeEach(async () => {
+    srv = await createEditorServer({ store: b.store, agent: null });
+  });
+
+  it('serves a file that sits next to the film, with byte ranges', async () => {
+    await writeFile(join(b.dir, 'clip.mp4'), '0123456789');
+    const whole = await fetch(`http://127.0.0.1:${srv!.port}/media/clip.mp4`);
+    expect(whole.status).toBe(200);
+    expect(whole.headers.get('content-type')).toBe('video/mp4');
+    expect(await whole.text()).toBe('0123456789');
+    const part = await fetch(`http://127.0.0.1:${srv!.port}/media/clip.mp4`, { headers: { range: 'bytes=2-5' } });
+    expect(part.status).toBe(206);
+    expect(part.headers.get('content-range')).toBe('bytes 2-5/10');
+    expect(await part.text()).toBe('2345');
+    const tail = await fetch(`http://127.0.0.1:${srv!.port}/media/clip.mp4`, { headers: { range: 'bytes=-3' } });
+    expect(await tail.text()).toBe('789');
+  });
+
+  it('does not serve anything outside the film folder, or what is not there', async () => {
+    for (const path of ['/media/missing.png', '/media/..%2Fsecret.txt', '/media/%2e%2e/%2e%2e/etc/hosts', '/media/']) {
+      const res = await fetch(`http://127.0.0.1:${srv!.port}${path}`);
+      expect(res.status, path).toBe(404);
+    }
+  });
+});

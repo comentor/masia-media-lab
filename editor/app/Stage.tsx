@@ -1,84 +1,101 @@
 /**
- * The preview. Until the player package is wired in this is a stand-in: it draws the layers that are on at the playhead as
- * labelled cards (generators as their CSS look), moved by the same camera maths the player uses, so a camera edit, a layer
- * shelved or a scene reordered is visible. It is NOT the film's renderer.
+ * The preview: the film's own renderer (the player package) drawing the draft into a canvas at the playhead.
+ *
+ * One player per spec version: it loads the pictures the spec names, so an edit that adds or swaps media needs a fresh one.
+ * Drawing is asynchronous only when a clip frame has to be decoded; a procedural film draws in the same tick.
  */
-import { layerView, sampleCamera, type FilmSpec, type Layer } from '@mml/spec';
-import { activeLayers, activeSentence, basenameOf, momentAt, pickLang } from './model';
+import { FilmPlayer } from '@mml/player';
+import type { FilmSpec } from '@mml/spec';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { momentAt } from './model';
 
-function Visual({ layer }: { layer: Layer }): React.ReactElement {
-  const p = layer.params ?? {};
-  if (layer.kind === 'procedural') {
-    if (layer.generator === 'gradient') {
-      const background = `linear-gradient(${Number(p['angleDeg'] ?? 180)}deg, ${String(p['from'] ?? '#0b1030')}, ${String(p['to'] ?? '#5b7fb5')})`;
-      return <div className="visual fill" style={{ background }} />;
-    }
-    if (layer.generator === 'solid') return <div className="visual fill" style={{ background: String(p['color'] ?? '#111') }} />;
-    if (layer.generator === 'starfield') {
-      return (
-        <div
-          className="visual fill stars"
-          style={{ backgroundImage: 'radial-gradient(1.5px 1.5px at 20% 30%, #fff, transparent), radial-gradient(1px 1px at 70% 20%, #fff, transparent), radial-gradient(1.5px 1.5px at 45% 75%, #fff, transparent), radial-gradient(1px 1px at 85% 60%, #fff, transparent), radial-gradient(1px 1px at 10% 80%, #fff, transparent)', backgroundSize: '210px 160px' }}
-        />
-      );
-    }
-    return <div className="visual card">{layer.generator ?? 'procedural'}</div>;
-  }
-  if (layer.kind === 'text') {
-    const value = layer.text ? Object.values(layer.text.value)[0] : '';
-    return <div className={`visual text ${layer.text?.style ?? 'caption'}`}>{value}</div>;
-  }
-  return (
-    <div className="visual card">
-      <span className="tag">{layer.kind}</span> {basenameOf(layer.src)}
-    </div>
-  );
-}
+/** The player carries its own copy of the spec types until the packages share one; the data is the same. */
+type PlayerSpec = Parameters<typeof FilmPlayer.create>[0]['spec'];
+
+const MAX_PREVIEW_WIDTH = 960;
 
 export function Stage({ spec, tMs }: { spec: FilmSpec; tMs: number }): React.ReactElement {
-  const moment = momentAt(spec, tMs);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [player, setPlayer] = useState<FilmPlayer | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [missing, setMissing] = useState<string[]>([]);
+  const wanted = useRef<number | null>(null);
+  const busy = useRef(false);
+  const played = spec.scenes.some((s) => !s.parked);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !played) return;
+    let cancelled = false;
+    let made: FilmPlayer | null = null;
+    FilmPlayer.create({
+      spec: spec as unknown as PlayerSpec,
+      // media paths in the spec resolve against the folder the film file lives in, which the server serves under /media/
+      specUrl: new URL('/media/film.json', window.location.href).href,
+      canvas,
+      scale: Math.min(1, MAX_PREVIEW_WIDTH / spec.size.w),
+      captions: 'sentence',
+    })
+      .then((p) => {
+        if (cancelled) {
+          p.dispose();
+          return;
+        }
+        made = p;
+        setMissing([...p.assets.missing]);
+        setProblem(null);
+        setPlayer(p);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setProblem(err instanceof Error ? err.message : String(err));
+      });
+    return () => {
+      cancelled = true;
+      made?.dispose();
+    };
+  }, [spec, played]);
+
+  const pump = useCallback(async (p: FilmPlayer): Promise<void> => {
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      while (wanted.current !== null) {
+        const at = wanted.current;
+        wanted.current = null;
+        await p.show(at);
+      }
+    } catch (err) {
+      setProblem(err instanceof Error ? err.message : String(err));
+    } finally {
+      busy.current = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!player) return;
+    wanted.current = Math.max(0, Math.min(tMs, player.totalMs - 1));
+    void pump(player);
+  }, [player, tMs, pump]);
+
   const aspect = `${spec.size.w} / ${spec.size.h}`;
-  if (!moment) return <div className="stage empty" style={{ aspectRatio: aspect }}>The film has no played scenes.</div>;
+  if (!played) return <div className="stage empty" style={{ aspectRatio: aspect }}>The film has no played scenes.</div>;
 
-  const { scene, localMs } = moment;
-  const camera = sampleCamera(scene.camera, localMs);
-  const layers = activeLayers(scene, localMs);
-  const sentence = activeSentence(scene, localMs);
-  const masiaOn = scene.masia !== undefined && localMs >= scene.masia.startMs && localMs < scene.masia.endMs;
-
+  const moment = momentAt(spec, tMs);
   return (
     <div className="stage" style={{ aspectRatio: aspect }} data-testid="stage">
-      {layers.map((layer) => {
-        const v = layerView(camera, layer);
-        return (
-          <div
-            key={layer.id}
-            className="layer"
-            style={{
-              opacity: layer.opacity,
-              mixBlendMode: layer.blend === 'screen' || layer.blend === 'multiply' ? layer.blend : 'normal',
-              transform: `translate(${v.dx * 100}%, ${v.dy * 100}%) scale(${v.scale}) rotate(${v.rotDeg}deg)`,
-            }}
-          >
-            <Visual layer={layer} />
-          </div>
-        );
-      })}
-      {masiaOn && scene.masia ? (
-        <div
-          className="masia-seat"
-          title="Masia (character overlay)"
-          style={{ left: `${scene.masia.seat.x * 100}%`, top: `${scene.masia.seat.y * 100}%`, height: `${scene.masia.seat.scale * 100}%`, transform: `translate(-50%, -50%) rotate(${scene.masia.seat.tiltDeg}deg)` }}
-        >
-          {scene.masia.porthole ? 'porthole' : 'M'}
+      <canvas ref={canvasRef} className="film" />
+      {moment ? (
+        <div className="hud">
+          <span>
+            {moment.scene.id} · {moment.scene.title}
+          </span>
+          <span>
+            {(moment.localMs / 1000).toFixed(1)} s{moment.inPause ? ' (pause)' : ''}
+          </span>
         </div>
       ) : null}
-      <div className="hud">
-        <span>{scene.id} · {scene.title}</span>
-        <span>{(localMs / 1000).toFixed(1)} s{moment.inPause ? ' (pause)' : ''}</span>
-      </div>
-      {sentence ? <div className="caption">{pickLang(sentence.text, spec.languages)}</div> : null}
-      <div className="stand-in">stand-in preview</div>
+      {problem ? <div className="stage-note bad">{problem}</div> : null}
+      {!problem && missing.length > 0 ? <div className="stage-note">Media not found, placeholders drawn: {missing.join(', ')}</div> : null}
     </div>
   );
 }

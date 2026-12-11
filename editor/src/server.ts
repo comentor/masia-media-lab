@@ -14,6 +14,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import { watch, type FSWatcher } from 'node:fs';
+import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -67,6 +68,12 @@ const MIME: Record<string, string> = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.woff2': 'font/woff2',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
 };
 
 function isLocalHost(header: string | undefined): boolean {
@@ -259,6 +266,32 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
     res.end(await readFile(file));
   }
 
+  /** The film's media: files next to the spec file, read-only, with byte ranges so a clip can be seeked. */
+  async function serveMedia(req: IncomingMessage, res: ServerResponse, rel: string): Promise<void> {
+    const root = dirname(store.path);
+    const file = normalize(join(root, decodeURIComponent(rel)));
+    const info = file.startsWith(root + sep) ? await stat(file).catch(() => null) : null;
+    if (!info?.isFile()) {
+      res.writeHead(404).end('Not found');
+      return;
+    }
+    const type = MIME[extname(file).toLowerCase()] ?? 'application/octet-stream';
+    const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
+    if (range && (range[1] !== '' || range[2] !== '')) {
+      const start = range[1] === '' ? Math.max(0, info.size - Number(range[2])) : Number(range[1]);
+      const end = range[1] === '' || range[2] === '' ? info.size - 1 : Math.min(Number(range[2]), info.size - 1);
+      if (start > end || start >= info.size) {
+        res.writeHead(416, { 'content-range': `bytes */${info.size}` }).end();
+        return;
+      }
+      res.writeHead(206, { 'content-type': type, 'accept-ranges': 'bytes', 'content-range': `bytes ${start}-${end}/${info.size}`, 'content-length': end - start + 1 });
+      createReadStream(file, { start, end }).pipe(res);
+      return;
+    }
+    res.writeHead(200, { 'content-type': type, 'accept-ranges': 'bytes', 'content-length': info.size });
+    createReadStream(file).pipe(res);
+  }
+
   const server = createServer((req, res) => {
     void (async () => {
       try {
@@ -272,6 +305,10 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
           return;
         }
         const path = new URL(req.url ?? '/', 'http://localhost').pathname;
+        if (req.method === 'GET' && path.startsWith('/media/')) {
+          await serveMedia(req, res, path.slice('/media/'.length));
+          return;
+        }
         if (path.startsWith('/api/')) {
           if (await handleApi(req, res, path)) return;
           json(res, 404, { error: 'No such endpoint.' });

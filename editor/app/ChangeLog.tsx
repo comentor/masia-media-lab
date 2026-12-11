@@ -54,7 +54,9 @@ function Entry({ entry }: { entry: LogEntry }): React.ReactElement {
 export function ChangeLog({ log, run }: { log: LogEntry[]; run: RunView }): React.ReactElement {
   const end = useRef<HTMLDivElement>(null);
   const shown = useMemo(() => log, [log]);
-  useEffect(() => end.current?.scrollIntoView({ block: 'end' }), [shown.length, run.steps.length, run.steps]);
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'end' });
+  }, [shown.length, run.steps.length, run.steps]);
 
   return (
     <section className="changelog" data-testid="changelog">
