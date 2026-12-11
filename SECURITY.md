@@ -9,7 +9,6 @@ Claude Code), and installs. The API key stays in your environment or in `editor/
 ## Reporting a problem
 
 Please keep the details out of public issues. Use GitHub's private vulnerability reporting: **Report a vulnerability** on the
-[Security tab](https://github.com/comentor/masia-media-lab/security). If the button is not there, open an issue that says
-only that you have a security report, and you will get a private way to send it.
+[Security tab](https://github.com/comentor/masia-media-lab/security). The report reaches the author only.
 
 Fixes land on `main`; there are no older versions to patch.
