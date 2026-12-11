@@ -56,8 +56,7 @@ describe('the headless Claude Code session', () => {
   it('stops a run when told to, and starts a fresh process for the next prompt', async () => {
     const s = start();
     const controller = new AbortController();
-    const hung = s.ask('hang forever', {}, controller.signal);
-    setTimeout(() => controller.abort(), 150);
+    const hung = s.ask('hang forever', { onText: () => controller.abort() }, controller.signal);
     await expect(hung).rejects.toMatchObject({ name: 'AbortError' });
     const next = await s.ask('after the stop');
     expect(next.answer).toBe('Done.');

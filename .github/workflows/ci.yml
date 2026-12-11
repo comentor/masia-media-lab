@@ -63,6 +63,24 @@ jobs:
       # offline: no network, no API key; the one test that needs the published word-timing file skips itself
       - run: pnpm -r --no-bail test
 
+  # The author works on Windows, and one bug so far showed only there (finding `claude` on PATH). The export and the
+  # gates drive ffmpeg and Chromium, which run on Ubuntu above; every other package runs here.
+  test-windows:
+    name: Tests (Windows)
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -r --no-bail --filter "!@masia-media-lab/export" --filter "!@masia-media-lab/gates" test
+
   secrets:
     name: Secret scan (gitleaks)
     runs-on: ubuntu-24.04

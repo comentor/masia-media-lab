@@ -1,6 +1,7 @@
 {
   "name": "@masia-media-lab/example-hello-film",
   "version": "0.1.0",
+  "license": "MIT",
   "private": true,
   "description": "A 20 s film with no media files: seeded generators, camera moves, transitions and captions, in one JSON spec.",
   "type": "module",

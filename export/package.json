@@ -1,6 +1,7 @@
 {
   "name": "@masia-media-lab/export",
   "version": "0.1.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "description": "Spec to mp4: drives the player page with the virtual clock, pipes frames to ffmpeg, cuts the rung ladder.",

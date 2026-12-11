@@ -1,6 +1,7 @@
 {
   "name": "@masia-media-lab/gates",
   "version": "0.1.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "description": "Evaluation: automated quality gates for finished videos. Pure judgement functions over measured series, a thin ffmpeg layer, a PASS/FAIL CLI.",

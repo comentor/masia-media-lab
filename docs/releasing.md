@@ -74,5 +74,6 @@ If a publish run fails after the configuration exists, fix the cause and start t
 ## Toolchain
 
 `packageManager` in the root `package.json` pins pnpm, `.node-version` pins Node, and `engines` states the floor (Node 22,
-pnpm 10). CI reads both files instead of repeating the versions, and tests on Node 22 and 24. Every action in the workflows is
-pinned to a full commit SHA.
+pnpm 10). CI reads both files instead of repeating the versions, and tests on Node 22 and 24 on Ubuntu, and on Windows every
+package but the export and the gates (those need ffmpeg and Chromium). Every action in the workflows is pinned to a full
+commit SHA.

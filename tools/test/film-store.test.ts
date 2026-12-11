@@ -98,10 +98,14 @@ describe.each(makers)('the FilmStore contract: $name', ({ make }) => {
     await store.appendLog(entry('a'));
     await vi.waitFor(() => expect(heard.mock.calls.length).toBeGreaterThan(calls));
     stop();
-    await new Promise((resolve) => setTimeout(resolve, 150));
     const settled = heard.mock.calls.length;
+    // a second watcher hears the next write; once it has, the stopped one would have heard it too
+    const control = vi.fn();
+    const stopControl = store.watch(control);
     await store.write(bump((await store.read()).spec, 'unwatched'), 1);
-    await new Promise((resolve) => setTimeout(resolve, 150));
+    await vi.waitFor(() => expect(control).toHaveBeenCalled());
+    await new Promise((resolve) => setImmediate(resolve));
+    stopControl();
     expect(heard.mock.calls.length).toBe(settled);
   });
 

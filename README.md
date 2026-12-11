@@ -1,7 +1,8 @@
 # masia-media-lab
 
 By Eugene, from [Masia](https://masia.to), a family assistant app. Its 4.5-minute story film was cut with the studio tools
-this editor rebuilds in the open.
+this editor rebuilds in the open. The idea, the decisions and the review are Eugene's; most of the code was written by
+Claude Code under his direction.
 
 A video editor you drive with prompts. The film is a JSON spec and every edit is a typed tool call, so the same 18 tools
 work from the page's prompt box, from a script, or from any MCP client.
@@ -154,5 +155,6 @@ production tools (the city and island chapters), or a render made by the code he
 
 ## License
 
-The code is under the [MIT license](LICENSE), and so is everything the code renders. The lore film's own media and words (its
-images, videos, narration and scene script) are not: [`MEDIA-LICENSE.md`](MEDIA-LICENSE.md) says which files those are.
+Everything here, the code and the film's media, is under the [MIT license](LICENSE), with one exception: the narrator's voice
+in the film's sound is the cloned voice of a real person. Play it with the film, but do not use it to make new speech or to
+clone the voice. To report a security problem, see [`SECURITY.md`](SECURITY.md).

@@ -1,6 +1,7 @@
 {
   "name": "@masia-media-lab/island",
   "version": "0.1.0",
+  "license": "MIT",
   "private": true,
   "description": "Procedural terrain: seeded heightmaps inside a Gosper outline, a welded seam and a meter that scores the weld. The film used it for scene 7.",
   "type": "module",

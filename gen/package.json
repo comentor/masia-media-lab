@@ -1,6 +1,7 @@
 {
   "name": "@masia-media-lab/gen",
   "version": "0.1.0",
+  "license": "MIT",
   "private": true,
   "description": "Video generation orchestration: stages, cost cap, content-addressed cache, generation log, anchor frames with a shape-retention score, exact-time interpolation planning.",
   "type": "module",

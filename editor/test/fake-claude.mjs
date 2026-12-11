@@ -11,7 +11,11 @@ rl.on('line', (line) => {
   if (turn === 0) out({ type: 'system', subtype: 'init', model: 'fake-model-1' });
   turn++;
   if (text.includes('crash')) process.exit(3);
-  if (text.includes('hang')) return;
+  if (text.includes('hang')) {
+    // one line, so a test can stop the run once it is under way instead of after a guessed delay
+    out({ type: 'assistant', message: { content: [{ type: 'text', text: 'Thinking.' }] } });
+    return;
+  }
   const id = `toolu_${turn}`;
   out({ type: 'assistant', message: { content: [{ type: 'text', text: 'Looking at the film.' }] } });
   // the real CLI first loads a deferred tool with a tool search: that call is not one of the editor's tools

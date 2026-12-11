@@ -1,6 +1,7 @@
 {
   "name": "@masia-media-lab/editor",
   "version": "0.1.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "description": "Experimental media editor: the film spec edited by an LLM through the same tools that edited the film.",
