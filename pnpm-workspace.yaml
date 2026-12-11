@@ -6,3 +6,4 @@ packages:
   - "gen"
   - "gates"
   - "island"
+  - "city"
