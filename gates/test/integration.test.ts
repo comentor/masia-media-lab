@@ -1,0 +1,214 @@
+/**
+ * The gates on real files: each fixture carries one flaw (or none) and the CLI's own code path measures it.
+ * Needs ffmpeg and ffprobe on the PATH (or FFMPEG / FFPROBE); nothing else.
+ */
+import { spawnSync } from 'node:child_process';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { check, run, type GateId } from '../src/cli.ts';
+import { probe } from '../src/ffmpeg.ts';
+import type { GateResult } from '../src/types.ts';
+import { buildFixtures, FPS, type Fixtures } from './fixtures.ts';
+
+let fx: Fixtures;
+beforeAll(async () => {
+  fx = await buildFixtures();
+}, 240_000);
+afterAll(async () => {
+  await fx?.cleanup();
+});
+
+async function gate(file: string, id: GateId, opts: Parameters<typeof check>[1] = {}): Promise<GateResult> {
+  const { results } = await check(file, { ...opts, only: [id] });
+  return results[0]!;
+}
+
+describe('a clean film', () => {
+  it('passes every gate that can be measured, and skips the ones that need a second file', async () => {
+    const { results } = await check(fx.path.good, { expectFps: FPS, expectDurationS: 6 });
+    const byId = Object.fromEntries(results.map((r) => [r.id, r]));
+    for (const id of ['media', 'cadence', 'black-frozen', 'loudness', 'silence', 'flicker']) {
+      expect(byId[id]!.status, `${id}: ${byId[id]!.measured} ${byId[id]!.detail.join('; ')}`).toBe('PASS');
+    }
+    expect(byId.seam!.status).toBe('SKIP');
+    expect(byId.sidecar!.status).toBe('SKIP');
+  });
+
+  it('reads the loudness of a sine at -11 dBFS as about -14 LUFS', async () => {
+    const r = await gate(fx.path.good, 'loudness');
+    expect(r.data.integratedLufs as number).toBeGreaterThan(-14.5);
+    expect(r.data.integratedLufs as number).toBeLessThan(-13.5);
+  });
+});
+
+describe('media', () => {
+  it('fails a film promised at another rate or length', async () => {
+    expect((await gate(fx.path.good, 'media', { expectFps: 60 })).status).toBe('FAIL');
+    expect((await gate(fx.path.good, 'media', { expectDurationS: 268.5 })).status).toBe('FAIL');
+    expect((await gate(fx.path.good, 'media', { expectWidth: 1920, expectHeight: 1080 })).status).toBe('FAIL');
+  });
+});
+
+describe('cadence', () => {
+  it('fails a 24 fps picture on a 30 fps grid: a repeat every fifth frame', async () => {
+    const r = await gate(fx.path.judder, 'cadence');
+    expect(r.status).toBe('FAIL');
+    expect(r.data.repeated as number).toBeGreaterThan(20);
+  });
+
+  it('sees a single repeated frame and tolerates it', async () => {
+    const r = await gate(fx.path.dup, 'cadence');
+    expect(r.data.repeated as number).toBeGreaterThanOrEqual(1);
+    expect(r.status).toBe('PASS');
+  });
+});
+
+describe('black and frozen', () => {
+  it('fails half a second of black', async () => {
+    const r = await gate(fx.path.black, 'black-frozen');
+    expect(r.status).toBe('FAIL');
+    expect(r.detail[0]).toMatch(/^black 0:02\./);
+  });
+
+  it('fails a picture that stops for four seconds, and lets a declared hold through', async () => {
+    expect((await gate(fx.path.frozen, 'black-frozen')).status).toBe('FAIL');
+    expect((await gate(fx.path.frozen, 'black-frozen', { hold: [[2.5, 7.5]] })).status).toBe('PASS');
+  });
+});
+
+describe('loudness and silence', () => {
+  it('fails a clip at full scale', async () => {
+    const r = await gate(fx.path.loud, 'loudness');
+    expect(r.status).toBe('FAIL');
+    expect(r.detail.join(' ')).toContain('true peak');
+  });
+
+  it('fails a three second hole in the sound', async () => {
+    const r = await gate(fx.path.gap, 'silence');
+    expect(r.status).toBe('FAIL');
+    expect(r.detail[0]).toMatch(/^gap 0:02/);
+  });
+});
+
+describe('flicker', () => {
+  it('fails a 12 Hz pulse of the whole picture', async () => {
+    const r = await gate(fx.path.flicker, 'flicker');
+    expect(r.status).toBe('FAIL');
+    expect(r.data.strongestHz as number).toBeGreaterThan(11);
+    expect(r.data.strongestHz as number).toBeLessThan(13);
+  });
+});
+
+describe('seam', () => {
+  it('passes a scene that starts on the last frame of the one before, with difference 0', async () => {
+    const r = await gate(fx.path.seamCont, 'seam', { prev: fx.path.seamA });
+    expect(r.status).toBe('PASS');
+    expect(r.data.worstMaxAbs).toBe(0);
+  });
+
+  it('fails a scene that starts on another picture', async () => {
+    const r = await gate(fx.path.seamJump, 'seam', { prev: fx.path.seamA });
+    expect(r.status).toBe('FAIL');
+  });
+
+  it('judges a cut inside one file', async () => {
+    expect((await gate(fx.path.inCont, 'seam', { seams: ['3'] })).status).toBe('PASS');
+    expect((await gate(fx.path.inJump, 'seam', { seams: ['3'] })).status).toBe('FAIL');
+  });
+
+  it('fails pictures of different sizes', async () => {
+    expect((await gate(fx.path.goodHalf, 'seam', { prev: fx.path.seamA })).status).toBe('FAIL');
+  });
+});
+
+describe('sidecar', () => {
+  const sidecarFor = async (file: string, edit: (sc: ReturnType<typeof base>) => void = () => undefined): Promise<string> => {
+    const info = await probe(file);
+    const ms = Math.round((info.durationS ?? 0) * 1000);
+    const sc = base(ms);
+    edit(sc);
+    const out = join(fx.dir, `sidecar-${Math.random().toString(36).slice(2)}.json`);
+    await writeFile(out, JSON.stringify(sc));
+    return out;
+  };
+  const base = (ms: number) => ({
+    schema: 1,
+    lang: 'en',
+    durationMs: ms,
+    pages: [
+      { blockId: 'a', startMs: 0, pageMs: 2000, voiceMs: 1800, words: [{ text: 'one', startMs: 100, endMs: 500 }] },
+      { blockId: 'b', startMs: 2000, pageMs: ms - 2000, voiceMs: 3000, words: [{ text: 'two', startMs: 100, endMs: 500 }] },
+    ],
+  });
+
+  it('passes a sidecar that spans the film and a rendition that decimates it', async () => {
+    const sidecar = await sidecarFor(fx.path.good);
+    const r = await gate(fx.path.good, 'sidecar', { sidecar, rungs: [fx.path.goodHalf] });
+    expect(r.status, r.detail.join('; ')).toBe('PASS');
+  });
+
+  it('fails a sidecar whose words overlap', async () => {
+    const sidecar = await sidecarFor(fx.path.good, (sc) => {
+      sc.pages[0]!.words = [
+        { text: 'one', startMs: 100, endMs: 700 },
+        { text: 'two', startMs: 600, endMs: 900 },
+      ];
+    });
+    const r = await gate(fx.path.good, 'sidecar', { sidecar });
+    expect(r.status).toBe('FAIL');
+  });
+
+  it('judges the cadence of each page on its own when a sidecar is given', async () => {
+    const sidecar = await sidecarFor(fx.path.judder);
+    const r = await gate(fx.path.judder, 'cadence', { sidecar });
+    expect(r.status).toBe('FAIL');
+    expect(r.detail.join(' ')).toContain('page 1');
+  });
+});
+
+describe('the command line', () => {
+  const capture = async (argv: string[]): Promise<{ code: number; out: string; err: string }> => {
+    const out: string[] = [];
+    const err: string[] = [];
+    const code = await run(argv, (l) => out.push(l), (l) => err.push(l));
+    return { code, out: out.join('\n'), err: err.join('\n') };
+  };
+
+  it('exits 0 and prints a table for a clean film', async () => {
+    const r = await capture(['check', fx.path.good, '--expect-fps', '30', '--expect-duration', '6']);
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('GATE');
+    expect(r.out).toContain('cadence');
+    expect(r.out).toMatch(/PASS {2}\(\d+ pass, 0 fail, 2 skipped\)/);
+  });
+
+  it('exits 1 for a film with a failing gate and says which', async () => {
+    const r = await capture(['check', fx.path.judder]);
+    expect(r.code).toBe(1);
+    expect(r.out).toMatch(/cadence\s+FAIL/);
+  });
+
+  it('turns a skipped gate into a failure with --strict', async () => {
+    expect((await capture(['check', fx.path.good, '--strict'])).code).toBe(1);
+  });
+
+  it('prints JSON with every gate', async () => {
+    const r = await capture(['check', fx.path.good, '--json']);
+    const parsed = JSON.parse(r.out) as { status: string; gates: Array<{ id: string; status: string }> };
+    expect(parsed.gates.map((g) => g.id)).toEqual(['media', 'cadence', 'black-frozen', 'loudness', 'silence', 'seam', 'flicker', 'sidecar']);
+    expect(parsed.status).toBe('PASS');
+  });
+
+  it('exits 2 for a file that is not there and for a flag that is not known', async () => {
+    expect((await capture(['check', join(fx.dir, 'missing.mp4')])).code).toBe(2);
+    expect((await capture(['check', fx.path.good, '--nope'])).code).toBe(2);
+    expect((await capture(['check', fx.path.good, '--expect-fps', 'fast'])).code).toBe(2);
+  });
+
+  it('runs from the bin launcher too', () => {
+    const r = spawnSync(process.execPath, [join(import.meta.dirname, '..', 'bin', 'gates.mjs'), 'check', fx.path.good, '--only', 'media', '--json'], { encoding: 'utf8' });
+    expect(r.status).toBe(0);
+    expect((JSON.parse(r.stdout) as { gates: unknown[] }).gates).toHaveLength(1);
+  });
+});

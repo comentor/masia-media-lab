@@ -1,0 +1,49 @@
+/**
+ * loudness: the sound is there, at the level of the master, and no peak goes past the ceiling.
+ *
+ * EBU R128 integrated loudness (LUFS) and true peak (dBTP) of the whole file, as ffmpeg's `ebur128` measures them.
+ * True peak, not sample peak: the film's mix had ~40 transients a pass at full scale, and the AAC encode adds about
+ * 1 dB of overshoot of its own, so a limiter ceiling of -1 dBFS left the delivered file at -0.5 dBTP. The ceiling is
+ * judged on the delivered file, never on the mix.
+ *
+ * Another defect it exists for: a bed mastered 11.7 LU under the voice after the voice was re-mastered (-28.4 LUFS
+ * against -16.7). No error anywhere, and no way to see it in a waveform; one number gives it away.
+ */
+import { DEFAULTS, type Thresholds } from '../thresholds.ts';
+import { level, round } from '../stats.ts';
+import type { GateResult, Loudness } from '../types.ts';
+
+export interface LoudnessOptions {
+  readonly targetLufs?: number;
+  readonly toleranceLu?: number;
+  readonly truePeakMaxDb?: number;
+  readonly lraMax?: number;
+}
+
+export function gateLoudness(l: Loudness | null, opts: LoudnessOptions = {}, th: Thresholds = DEFAULTS): GateResult {
+  const target = opts.targetLufs ?? th.targetLufs;
+  const tol = opts.toleranceLu ?? th.lufsTolLu;
+  const ceiling = opts.truePeakMaxDb ?? th.truePeakMaxDb;
+  const lraMax = opts.lraMax ?? th.lraMax;
+  const rule = `integrated ${target} +/- ${tol} LUFS, true peak at or under ${ceiling} dBTP, loudness range at or under ${lraMax} LU, not silence (over ${th.silentLufs} LUFS)`;
+
+  if (!l || Number.isNaN(l.integrated)) {
+    return { id: 'loudness', status: 'SKIP', measured: 'the loudness pass gave nothing', rule, detail: [], data: {} };
+  }
+
+  const problems: string[] = [];
+  const silent = !Number.isFinite(l.integrated) || l.integrated < th.silentLufs;
+  if (silent) problems.push(`the sound is silence (${level(l.integrated)} LUFS)`);
+  else if (Math.abs(l.integrated - target) > tol + 1e-9) problems.push(`${level(l.integrated)} LUFS is ${round(Math.abs(l.integrated - target), 1)} LU from the target ${target}`);
+  if (Number.isFinite(l.truePeak) && l.truePeak > ceiling + 1e-9) problems.push(`true peak ${level(l.truePeak)} dBTP is over the ${ceiling} ceiling`);
+  if (Number.isFinite(l.range) && l.range > lraMax + 1e-9) problems.push(`loudness range ${level(l.range)} LU is over ${lraMax}`);
+
+  return {
+    id: 'loudness',
+    status: problems.length === 0 ? 'PASS' : 'FAIL',
+    measured: `${level(l.integrated)} LUFS integrated, true peak ${level(l.truePeak)} dBTP, range ${level(l.range)} LU`,
+    rule,
+    detail: problems,
+    data: { integratedLufs: round(l.integrated, 2), truePeakDb: round(l.truePeak, 2), rangeLu: round(l.range, 2), targetLufs: target },
+  };
+}
