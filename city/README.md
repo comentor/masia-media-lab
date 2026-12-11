@@ -1,8 +1,9 @@
-# city: scene 12, the flight over Masia's world
+# city: a seeded sphere city, flown by a camera path
 
-Scene 12 is the last scene of the film (4:09 to 4:28 of the 268.5 s cut): a camera that starts on one home, pulls back through
-a family, a node and the city floor, and lands on the whole city, a sphere of 99,360 spheres under an aurora. It is a
-three.js scene driven by a camera path, baked frame by frame. This folder explains how, with real numbers, and ships a
+A procedural city generator and flight renderer: one seed builds a city of spheres arranged as a sphere (99,360 of them at film scale),
+a camera path flies from a single home out to the whole city, and three.js draws every frame in headless Chromium at t = i / fps. The film used
+it for scene 12, the last scene (4:09 to 4:28 of the 268.5 s cut): a camera that starts on one home, pulls back through
+a family, a node and the city floor, and lands on the whole city under an aurora. This folder explains how, with real numbers, and ships a
 miniature of the same idea that you can run: a seeded city, a flight with beats, and a deterministic headless render
 (180 frames in about 80 s on software GL, identical bytes on every run).
 

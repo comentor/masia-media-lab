@@ -1,7 +1,9 @@
-# island: one procedural island, 900 frames
+# island: procedural terrain with a welded seam, and a meter for the seam
 
-Scene 7 of the film (1:57 to 2:28 of https://media.masia.to/landing-video/story/cut-en.2026-11-21c.1080p.mp4,
-900 frames at 30 fps) is a flyover of a procedural island. The data that rebuilds those 900 frames is 3,288,129,659 bytes in 38 manifest entries
+A procedural-terrain generator: seeded Perlin heightmaps inside a Gosper-island outline, a band-matched weld that joins a pasted piece
+of ground to the world around it, and a seam meter (slope break, in degrees per 100 m) that tells whether the join shows. The film used
+it for scene 7 (1:57 to 2:28 of https://media.masia.to/landing-video/story/cut-en.2026-11-21c.1080p.mp4, 900 frames at 30 fps), a
+flyover of the island. The data that rebuilds those 900 frames is 3,288,129,659 bytes in 38 manifest entries
 (1,136 files, 17 constants, route `s7v4`). This folder explains how the island is made and measured, and
 ships a TypeScript miniature of the terrain weld that runs in a few seconds: no GPU, no key, no network.
 The 3.3 GB package itself lives in the Masia monorepo (`tools/island`) and is not mirrored here.
