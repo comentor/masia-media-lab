@@ -19,14 +19,15 @@ host as it plays. Three suggested prompts sit under the preview, and clicking on
 1. The film starts playing by itself: twelve scenes of the published English cut, picture and voice, with the clock, a timeline with
    sentence ticks and a scene list. The browser lets a page play sound only after a click or a key press; until then a pill says so,
    and the first click anywhere turns the sound on. Space plays and pauses. "Sound off" mutes it and is remembered.
-2. Under the preview, three prompts that work on this film. Click one: Claude Code answers in 6 to 10 s, the change log fills with
-   the tool calls it made, and the scene list, timeline and preview change. Measured through the page, on the 12-scene film:
+2. Under the preview, three prompts that work on this film. Click one: Claude Code answers in 3 to 10 s, the change log fills with
+   the tool calls it made, and the scene list, timeline and preview change. They work in any order. Measured through the page,
+   on the 12-scene film, clicked one after another in one conversation (the later ones reuse its cached context, so they cost less):
 
    | Prompt | Turns | Time | Cost |
    |---|---|---|---|
-   | Split the button scene before the sentence "I just needed to hit it". | 5 | 9.7 s | $0.070 |
-   | Move the Masia City scene to right after the button scene. | 4 | 9.4 s | $0.068 |
-   | Park the Human chaos scene and tell me how long the film is now. | 4 | 6.1 s | $0.038 |
+   | Split the button scene before the sentence "I just needed to hit it". | 5 | 9.2 s | $0.071 |
+   | Move the Masia City scene to right before the Missing pieces scene. | 4 | 4.3 s | $0.022 |
+   | Park the Human chaos scene and tell me how long the film is now. | 4 | 3.5 s | $0.015 |
 
 3. Press Play after an edit and it plays the edited film: a split continues the footage where the first half stopped, a moved
    scene brings its own footage and voice with it, a parked scene is skipped. Splits fall in the silence between words
@@ -49,7 +50,8 @@ The page header shows which of these is active.
 To turn it on without a key: `npm install -g @anthropic-ai/claude-code`, run `claude` once to sign in, restart `pnpm dev`.
 A key wins when both exist; `MML_PROMPT_MODE=cli`, `api` or `off` forces one, `MML_CLAUDE_BIN=<path>` points at a `claude` that
 is not on PATH. The Claude Code session keeps one conversation going between prompts (in the demo, "the two button scenes" refers to the
-split made one prompt earlier) and the page shows each prompt's turns and cost when it finishes.
+split made one prompt earlier) and the page shows each prompt's turns and cost when it finishes. "reset demo" starts that
+conversation over together with the film, so the model never answers from turns about a film that is gone.
 
 ## Real footage
 

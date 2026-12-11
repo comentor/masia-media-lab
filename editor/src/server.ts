@@ -6,7 +6,7 @@
  *   POST /api/tool     one studio tool call from the page (a drag, an inspector field); same tools, same log
  *   POST /api/prompt   start a prompt-box run: an LLM tool-use loop over the same tools
  *   POST /api/stop     stop the run in flight
- *   POST /api/reset    put the demo film back and empty the change log
+ *   POST /api/reset    put the demo film back, empty the change log, start the prompt box's conversation over
  *
  * The file is the only state: an MCP client editing it from another process shows up on the page because this server
  * watches the file, not because it was told. It binds to the loopback interface and refuses foreign Host/Origin headers,
@@ -259,6 +259,8 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
           return true;
         }
         await store.reset(await (opts.reseed ?? defaultReseed)());
+        // A conversation about the old film answers from memory ("that split is already done"), so it starts over.
+        await runner?.forget?.().catch(() => undefined);
         await publishChanges();
         json(res, 200, { ok: true });
         return true;

@@ -5,10 +5,11 @@ frame, attach a character, set the music bed), and the `FilmStore` port they run
 server and its prompt box all call these tools. So can your own agent, script or service.
 
 ```bash
-npm install @masia-media-lab/studio-tools zod
+npm install @masia-media-lab/studio-tools zod   # once the first release is out; until then, from a clone
 ```
 
-`zod` 4 is a peer dependency. Node 22 or newer.
+Not on npm yet: the first release waits on the npm setup in [`docs/releasing.md`](../docs/releasing.md). `zod` 4 is a peer
+dependency. Node 22 or newer.
 
 ```ts
 import { emptyFilm } from '@masia-media-lab/spec';

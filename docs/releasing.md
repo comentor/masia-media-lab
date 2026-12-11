@@ -1,6 +1,7 @@
 # Releasing
 
-Two packages are published to npm under the `@masia-media-lab` scope:
+Two packages are released to npm under the `@masia-media-lab` scope (none is out yet: the first release follows the one-time
+setup below):
 
 | Package | What it is |
 |---|---|

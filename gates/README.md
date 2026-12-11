@@ -37,7 +37,7 @@ sidecar       PASS    12 pages, 741 word cues, spans 268484 ms (file 268483.3 ms
 PASS  (8 pass, 0 fail, 0 skipped)
 ```
 
-Exit 0 pass, 1 a gate failed, 2 bad usage or no ffmpeg. `--json` prints the verdicts, `-v --rules` adds each gate's particulars and the rule it judged by, `--only seam,loudness` runs some, `--strict` makes a skipped gate fail. A scene file against the one before it: `gates check scene11.mp4 --prev scene10.mp4 --seam-exact`.
+Exit 0 pass, 1 a gate failed, 2 bad usage or no ffmpeg. `--json` prints the verdicts, `-v --rules` adds each gate's particulars and the rule it judged by, `--only seam,loudness` runs some, `--strict` makes a skipped gate fail, `--no-sound` lets a silent film pass (loudness and silence are skipped; the rendered `examples/hello-film` passes that way, with 4 gates run and 4 skipped). A scene file against the one before it: `gates check scene11.mp4 --prev scene10.mp4 --seam-exact`.
 
 ## The gates, their thresholds, and what each one caught
 

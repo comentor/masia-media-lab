@@ -1,10 +1,11 @@
 # @masia-media-lab/spec - FilmSpec v1
 
 ```bash
-npm install @masia-media-lab/spec zod
+npm install @masia-media-lab/spec zod   # once the first release is out; until then, from a clone
 ```
 
-`zod` 4 is a peer dependency. Node 22 or newer, or any bundler. The package is plain ESM with `.d.ts` files and no side effects, so
+Not on npm yet: the first release waits on the npm setup in [`docs/releasing.md`](../docs/releasing.md). `zod` 4 is a peer
+dependency. Node 22 or newer, or any bundler. The package is plain ESM with `.d.ts` files and no side effects, so
 unused parts are dropped by a bundler. Releases and their changelog: [`CHANGELOG.md`](CHANGELOG.md) once the first one is out.
 
 ```ts

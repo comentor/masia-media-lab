@@ -6,7 +6,8 @@
  *
  * One process serves every prompt of a session, so a follow-up ("now undo the last one") sees the earlier turns, and the
  * model's prompt cache carries over. It starts on the first prompt, not at start-up, so an idle editor costs nothing.
- * Stopping a run kills the process; the next prompt starts a fresh one.
+ * Stopping a run kills the process, and a demo reset closes it (its turns describe a film that is gone); either way the
+ * next prompt starts a fresh one.
  */
 import { spawn, type ChildProcessByStdio } from 'node:child_process';
 import { once } from 'node:events';
@@ -152,6 +153,12 @@ export class ClaudeSession {
     });
   }
 
+  /** Close the process so the next prompt starts a fresh conversation (the earlier turns no longer match the film). */
+  async forget(): Promise<void> {
+    await this.close();
+    this.child = null;
+  }
+
   async close(): Promise<void> {
     const child = this.child;
     if (!child) return;
@@ -181,6 +188,8 @@ export class ClaudeSession {
     this.child = child;
     this.buffer = '';
     this.stderr = '';
+    // Claude Code reports cost as a running total per process, so a new process counts from zero.
+    this.totalCost = 0;
     child.stdout.setEncoding('utf8');
     child.stderr.setEncoding('utf8');
     child.stderr.on('data', (chunk: string) => {
@@ -303,6 +312,7 @@ export function cliRunner(session: ClaudeSession): PromptRunner {
         onEvent({ type: 'done', runId, stopReason: 'error', turns: 0, usage: { input: 0, output: 0 } });
       }
     },
+    forget: () => session.forget(),
     close: () => session.close(),
   };
 }

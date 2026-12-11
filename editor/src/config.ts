@@ -33,13 +33,15 @@ export const DEMO_FILM = requireFromHere.resolve(DEMOS['lore-short']);
 
 /**
  * One-click prompts per film, each one tried against the real film with Claude Code before it was listed. They are the
- * first thing the prompt box offers, so they are the three edits that show the most in the shortest time.
+ * first thing the prompt box offers, so they are the three edits that show the most in the shortest time. They are clicked
+ * in any order, so none may lean on a scene another one makes: after the split there are two button scenes, and "right
+ * after the button scene" made the model ask which one.
  */
 export const DEMO_PROMPTS: Readonly<Record<DemoName, readonly string[]>> = {
   'lore-short': ['Park the last scene.', 'Move the second scene to the end.', 'Split the Left turns scene before its second sentence.'],
   'lore-12': [
     'Split the button scene before the sentence "I just needed to hit it".',
-    'Move the Masia City scene to right after the button scene.',
+    'Move the Masia City scene to right before the Missing pieces scene.',
     'Park the Human chaos scene and tell me how long the film is now.',
   ],
   'hello-film': ['Swap the Sunrise and Morning scenes.', 'Park the Before sunrise scene.', 'Give the Morning scene two more seconds.'],

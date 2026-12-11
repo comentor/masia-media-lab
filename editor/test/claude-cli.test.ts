@@ -61,6 +61,19 @@ describe('the headless Claude Code session', () => {
     await expect(hung).rejects.toMatchObject({ name: 'AbortError' });
     const next = await s.ask('after the stop');
     expect(next.answer).toBe('Done.');
+    // the fresh process counts its cost from zero, so this prompt is not shown as free
+    expect(next.costUsd).toBeCloseTo(0.0125, 6);
+  });
+
+  it('forgets the conversation on request: the next prompt runs in a fresh process and pays its own cost', async () => {
+    const s = start();
+    await s.ask('first');
+    await s.ask('second');
+    await s.forget();
+    const after = await s.ask('after the reset');
+    expect(after.answer).toBe('Done.');
+    expect(after.totalCostUsd).toBeCloseTo(0.0125, 6);
+    expect(after.costUsd).toBeCloseTo(0.0125, 6);
   });
 
   it('says so when Claude Code exits instead of answering', async () => {

@@ -19,6 +19,8 @@ export interface PromptRunner {
   readonly label: string;
   /** Run one prompt to its end; never throws (a failure is a run event). */
   run(input: PromptRunInput): Promise<void>;
+  /** Drop the conversation so far: the next prompt starts a fresh one. Called when the demo film is put back. */
+  forget?(): Promise<void>;
   close?(): Promise<void>;
 }
 

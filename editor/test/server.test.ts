@@ -225,6 +225,13 @@ describe('editor server with another prompt runner (Claude Code over MCP)', () =
     });
   });
 
+  it('starts the conversation over when the demo film is put back, so the model cannot answer from the old film', async () => {
+    let forgotten = 0;
+    srv = await createEditorServer({ store: b.store, agent: null, runner: { ...runner(), forget: async () => void forgotten++ }, reseed: async () => film() });
+    expect((await post('/api/reset', {})).body).toEqual({ ok: true });
+    expect(forgotten).toBe(1);
+  });
+
   it('when no runner is available, says what the person has to run, as it was told to', async () => {
     srv = await createEditorServer({ store: b.store, agent: null, runner: null, offHelp: 'Run: claude' });
     const { body } = await get('/api/state');

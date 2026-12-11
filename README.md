@@ -25,8 +25,8 @@ reorder, retime, park, place a frame, attach a character) and reports what moved
 apply only with that plan's hash. Every write checks the spec version, so a stale edit cannot overwrite a newer one.
 
 The editor reads and writes films through a `FilmStore` port. This repository ships a JSON-file store and an in-memory one,
-and a database store plugs in at the same seam. The plan is for Masia's studio, where these tools edited the real film, to
-run on this core through such an adapter. That work has not started.
+and a database store plugs in at the same seam. Masia's studio, where these tools edited the real film, is being moved onto
+this core through such an adapter over its Postgres tables. That work is in progress; the studio does not run on it yet.
 
 More in [`editor/`](editor/): who answers the prompt box, how the footage streams, and the recorded session in numbers.
 
@@ -38,23 +38,23 @@ More in [`editor/`](editor/): who answers the prompt box, how the footage stream
 | Film engine | A film is one validated JSON document (FilmSpec v1): scenes, narration, layers, camera keys, transitions. Edits are pure ops with dry runs and optimistic concurrency. | [`spec/`](spec/) | `pnpm --filter @masia-media-lab/spec test` |
 | Animation engine | Every frame is a pure function of `t`: one clock, camera paths, transitions, seeded generators. Scrubbing to second 93.2 shows the same pixels as playing up to it. | [`player/`](player/) | `pnpm --filter @masia-media-lab/player dev` |
 | Rendering | Headless Chromium on a virtual 60 fps clock, then FFmpeg: a 540p, 720p and 1080p ladder and a word-level caption sidecar. [`docs/rendering.md`](docs/rendering.md) covers each renderer the film used and the number that bounds it. | [`export/`](export/) | `pnpm film render examples/hello-film/hello-film.json --out examples/hello-film/out/hello-film.mp4` |
-| Evaluation | Eight PASS/FAIL gates over a finished video: cadence, black and frozen frames, loudness, silence, seams, flicker, the caption sidecar. Each threshold comes from a real failure. | [`gates/`](gates/) | `cd gates && pnpm gates check <video.mp4>` |
+| Evaluation | Eight PASS/FAIL gates over a finished video: cadence, black and frozen frames, loudness, silence, seams, flicker, the caption sidecar. Each threshold comes from a real failure. | [`gates/`](gates/) | `cd gates && pnpm gates check ../examples/hello-film/out/hello-film.mp4 --no-sound` (that example is silent) |
 | Video generation | Generation as a pipeline: named stages, a dollar cap, a content-addressed cache, a log of every call, anchor frames scored for shape drift, interpolation timed to the output frame grid. | [`gen/`](gen/) | `pnpm --filter @masia-media-lab/gen demo` |
 | Procedural worlds | An island on real elevation data inside a Gosper outline, rendered in Blender Cycles and checked by a meter that finds seams; a city of 99,360 spheres in three.js, flown by a camera path. | [`island/`](island/) · [`city/`](city/) | `pnpm --filter @masia-media-lab/island demo` |
 
-## Use it as a dependency
+## Use it as a library
 
-Two packages are published to npm under the `@masia-media-lab` scope. Both are plain ESM with `.d.ts` files, have no side
-effects, need Node 22 or newer and take `zod` 4 as a peer dependency.
+Two packages are built to be published to npm under the `@masia-media-lab` scope. Both are plain ESM with `.d.ts` files,
+have no side effects, need Node 22 or newer and take `zod` 4 as a peer dependency.
 
 | Package | What you get |
 |---|---|
 | [`@masia-media-lab/spec`](spec/) | FilmSpec v1: the zod schema, `validate`, derived time, the camera model and every pure edit op |
 | [`@masia-media-lab/studio-tools`](tools/) | the 18 studio tools, `callTool`, and the `FilmStore` port with a JSON-file store and an in-memory store |
 
-```bash
-npm install @masia-media-lab/studio-tools @masia-media-lab/spec zod
-```
+They are not on npm yet: the first release waits on the one-time npm setup in [`docs/releasing.md`](docs/releasing.md).
+Until then, use them from a clone: `pnpm build && pnpm check:packages` packs both the way a release will, installs the
+tarballs into an empty project, imports every entry point and type-checks a consumer against the shipped `.d.ts` files.
 
 ```ts
 import { emptyFilm } from '@masia-media-lab/spec';
@@ -103,7 +103,7 @@ editor here is that loop, rebuilt on the open spec so it runs without the produc
 | City | 99,360 spheres; the miniature renders 180 frames with identical bytes on every run |
 | Delivery | 540p30 at 1700, 720p60 at 3900, 1080p60 at 7000 kb/s, two-pass x264 |
 | Gates | the published cut passes all 8 in about 95 s |
-| Tests | 800 offline tests in eleven packages, all passing from a clean install; no network, API key or GPU needed (one more runs once the published sidecar is cached) |
+| Tests | 802 offline tests in eleven packages, all passing from a clean install; no network, API key or GPU needed (one more runs once the published sidecar is cached) |
 
 ## Everything else
 
