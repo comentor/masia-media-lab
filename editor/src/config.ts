@@ -1,28 +1,111 @@
 /** Where the working copy of the film lives, and how a process finds it. One answer for the MCP server, the web server and the scripts. */
-import { copyFile, mkdir } from 'node:fs/promises';
+import type { FilmSpec } from '@mml/spec';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { dirname, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SpecStore } from './store';
 
 export const PACKAGE_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-/** The film the editor starts from: the spec package's own example (the same cut the player and the exporter use). */
-export const DEMO_FILM = createRequire(import.meta.url).resolve('@mml/spec/examples/lore-short.json');
+const requireFromHere = createRequire(import.meta.url);
+
+/** The films the editor can start from: the spec package's own examples (the same cuts the player and the exporter use). */
+export const DEMOS = {
+  /** Four scenes, 29 s, no stills: the quick one. */
+  'lore-short': '@mml/spec/examples/lore-short.json',
+  /** Twelve scenes, 4:28, one still each: the full lore film, the one the demo video edits. */
+  'lore-12': '@mml/spec/examples/lore-12.json',
+} as const;
+export type DemoName = keyof typeof DEMOS;
+export const DEFAULT_DEMO: DemoName = 'lore-short';
+export const DEMO_FILM = requireFromHere.resolve(DEMOS[DEFAULT_DEMO]);
 export const DEFAULT_SPEC = resolve(PACKAGE_DIR, '.work/film.json');
 
-/** `--spec <file>` wins, then MML_FILM_SPEC, then the default working copy. */
+export function isDemoName(name: string): name is DemoName {
+  return Object.hasOwn(DEMOS, name);
+}
+
+/** `--demo <name>` wins, then MML_EDITOR_DEMO, then the short film. An unknown name is an error, not a silent default. */
+export function resolveDemo(argv: readonly string[], env: NodeJS.ProcessEnv): DemoName {
+  const at = argv.indexOf('--demo');
+  const name = (at >= 0 ? argv[at + 1] : undefined) ?? env['MML_EDITOR_DEMO'] ?? DEFAULT_DEMO;
+  if (!isDemoName(name)) throw new Error(`Unknown demo film "${name}". Available: ${Object.keys(DEMOS).join(', ')}.`);
+  return name;
+}
+
+/**
+ * `--spec <file>` wins, then MML_FILM_SPEC, then the default working copy of the chosen demo
+ * (`.work/film.json` for the short film, `.work/<name>/film.json` for the others, so two demos never share a file).
+ */
 export function resolveSpecPath(argv: readonly string[], env: NodeJS.ProcessEnv): string {
   const at = argv.indexOf('--spec');
   const fromArg = at >= 0 ? argv[at + 1] : undefined;
-  return resolve(fromArg ?? env['MML_FILM_SPEC'] ?? DEFAULT_SPEC);
+  if (fromArg ?? env['MML_FILM_SPEC']) return resolve((fromArg ?? env['MML_FILM_SPEC']) as string);
+  const demo = resolveDemo(argv, env);
+  return demo === DEFAULT_DEMO ? DEFAULT_SPEC : resolve(PACKAGE_DIR, '.work', demo, 'film.json');
 }
 
-/** Open the store; a missing film is seeded with a copy of the demo film (an existing one is never touched). */
-export async function openStore(path: string): Promise<SpecStore> {
-  const store = new SpecStore(path);
-  if (!(await store.exists())) {
-    await mkdir(dirname(path), { recursive: true });
-    await copyFile(DEMO_FILM, path);
+/**
+ * The film a demo starts as, ready to be written at `target`. The page serves media only from the film file's own folder,
+ * so the stills an example points at (relative paths that climb out of the examples folder) are copied to
+ * `<target folder>/media/` and the returned film refers to them there. A film without relative media comes back untouched.
+ */
+export async function demoSpec(demo: DemoName, target: string): Promise<FilmSpec> {
+  const source = requireFromHere.resolve(DEMOS[demo]);
+  const film = JSON.parse(await readFile(source, 'utf8')) as FilmSpec;
+  const wanted = new Set<string>();
+  collectRelativeSources(film, wanted);
+  if (wanted.size === 0) return film;
+  const mediaDir = join(dirname(target), 'media');
+  await mkdir(mediaDir, { recursive: true });
+  const moved = new Map<string, string>();
+  for (const original of wanted) {
+    const name = basename(original);
+    await copyFile(resolve(dirname(source), original), join(mediaDir, name));
+    moved.set(original, `media/${name}`);
   }
+  localizeSources(film, moved);
+  return film;
+}
+
+/** Write the working copy of a demo film at `target` (see {@link demoSpec}). */
+export async function seedDemo(demo: DemoName, target: string): Promise<void> {
+  const film = await demoSpec(demo, target);
+  await mkdir(dirname(target), { recursive: true });
+  await writeFile(target, `${JSON.stringify(film, null, 2)}\n`);
+}
+
+function isRelativeMedia(src: string): boolean {
+  return !isAbsolute(src) && !/^[a-z][a-z0-9+.-]*:/i.test(src);
+}
+
+function collectRelativeSources(node: unknown, into: Set<string>): void {
+  if (Array.isArray(node)) {
+    for (const item of node) collectRelativeSources(item, into);
+  } else if (node && typeof node === 'object') {
+    for (const [key, value] of Object.entries(node)) {
+      if (key === 'src' && typeof value === 'string') {
+        if (isRelativeMedia(value)) into.add(value);
+      } else collectRelativeSources(value, into);
+    }
+  }
+}
+
+function localizeSources(node: unknown, map: ReadonlyMap<string, string>): void {
+  if (Array.isArray(node)) {
+    for (const item of node) localizeSources(item, map);
+  } else if (node && typeof node === 'object') {
+    const record = node as Record<string, unknown>;
+    for (const [key, value] of Object.entries(record)) {
+      if (key === 'src' && typeof value === 'string') record[key] = map.get(value) ?? value;
+      else localizeSources(value, map);
+    }
+  }
+}
+
+/** Open the store; a missing film is seeded from the chosen demo (an existing one is never touched). */
+export async function openStore(path: string, demo: DemoName = DEFAULT_DEMO): Promise<SpecStore> {
+  const store = new SpecStore(path);
+  if (!(await store.exists())) await seedDemo(demo, path);
   return store;
 }

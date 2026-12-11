@@ -4,7 +4,7 @@ A film is a JSON spec. This editor changes it the way the lore film was changed:
 studio tools, each tool is one pure spec op, the result is written to the spec file, and the preview redraws.
 In one real Claude Code session on the short film (6 turns, 9.7 s, $0.06) the model read two scenes, dry-ran a scene split,
 applied it with the plan's hash and attached the character. The film stayed 29 400 ms and `validate` found 0 problems.
-132 offline tests cover the 18 tools. The page is a working sketch, not a product.
+148 offline tests cover the 18 tools. The page is a working sketch, not a product.
 
 ![The page after that session: scene s04 cut into s04 and s05, Masia on s02, both calls in the change log](docs/editor.png)
 
@@ -34,6 +34,10 @@ pnpm --filter @mml/editor build && pnpm --filter @mml/editor start   # the built
 The working film is `editor/.work/film.json` (git-ignored), seeded from `@mml/spec/examples/lore-short.json`: 4 scenes, 29.4 s,
 procedural layers, no media files needed. `--spec <file>` or `MML_FILM_SPEC` picks another file; the page, the server and the MCP
 server must point at the same one. The change log is `film.json.changelog.jsonl` beside it. "reset demo" restores the seed.
+
+`--demo lore-12` (or `MML_EDITOR_DEMO=lore-12`) starts from the full film instead: 12 scenes, 4:28, one still each, working copy at
+`editor/.work/lore-12/film.json`. Its twelve stills are copied to `editor/.work/lore-12/media/` and the copy points at them, because
+the page serves media only from the film file's own folder. Give the MCP server the same flag (`"--demo", "lore-12"`) so it opens the same file.
 
 The prompt box needs `ANTHROPIC_API_KEY` (in `editor/.env`, git-ignored, or exported); the model is `claude-opus-5-5`, override
 with `MML_EDITOR_MODEL`. Without a key the box says how to set one and everything else works. The server binds to 127.0.0.1 only.
@@ -86,10 +90,11 @@ The result is the picture above. The editor's system prompt (`src/llm/system-pro
 
 ## Tests
 
-`pnpm --filter @mml/editor test` runs 132 tests in 1 to 19 s with no key, no network and no GPU: every tool (happy path,
+`pnpm --filter @mml/editor test` runs 148 tests in 14 files in 1 to 19 s with no key, no network and no GPU: every tool (happy path,
 dry run then apply, stale `expectedDraftVersion`, stale `planHash`), the same tools on the 12-scene film (268.484 s), the store's
-lock and two-writer race, the MCP server over an in-memory transport, the model loop against a scripted client, and the HTTP
-server (SSE, media route, loopback guard). `scripts/smoke-page.ts` drives the built page in a real browser (manual check).
+lock and two-writer race, the MCP server over an in-memory transport, the model loop against a scripted client, the HTTP
+server (SSE, media route, loopback guard), the `--demo` seeding, and the retiming plan of the demo video. `scripts/smoke-page.ts` drives the
+built page in a real browser (manual check); `scripts/record-demo.ts` and `scripts/encode-demo.ts` make the video (see Demo).
 
 ## Honest limits
 
@@ -101,7 +106,20 @@ server (SSE, media route, loopback guard). `scripts/smoke-page.ts` drives the bu
   `detail: true` on `studio_scenes_get` (sentence ids and text, layer ids; without it a model cannot name a sentence) and the
   preview-then-`apply` gate on retime, camera and bed.
 - It edits a file, not a database: one film, one machine, no accounts. Media must sit next to the film file (served read-only from
-  there). `lore-12.json` points at images that are not in this repo, so it edits fine but previews without pictures.
+  there); `--demo lore-12` copies the stills it needs. Only the film file's folder is served, so a film that points at media
+  elsewhere previews with placeholders until the files are copied next to it.
 - The preview is the real player at up to 960 px, without sound. Tool calls from the model run one at a time.
 
-<!-- demo video -->
+## Demo
+
+[![Screen recording: three prompts to Claude Code, the change log fills with MCP tool calls while the scene list, timeline and preview update](docs/demo.webp)](docs/demo.mp4)
+
+Three prompts to one Claude Code session over MCP on the 12-scene film (`--demo lore-12`): "Split the button scene before its second
+sentence", "Move the Masia City scene to right after the button scenes and renumber the scenes", "Give scene 3 one more second and
+keep the film under 4:30". Real cost: 8 tool calls (2 reads, 2 previews, 4 writes), 18.3 s of model time, $0.10 on
+`claude-sonnet-5-5`; the film went from 4:28.484 to 4:29.484 and stayed under the limit.
+
+The video is edited, not live: the 48 s recording is shown as 67 s. Waiting for the model is sped up 3x (the "waiting, sped up 3x"
+badge), each tool call is held 2.4 to 5 s so it can be read, typing and the final playback run at real speed. The full file is
+`docs/demo.mp4` (3 MB, 1440x900, no audio); the loop above is a 10 s cut of it. After `pnpm --filter @mml/editor build`, `pnpm --filter @mml/editor demo`
+records and encodes it again (needs the `claude` CLI, Edge or another Chromium browser via `MML_BROWSER`, ffmpeg; spends about ten cents).

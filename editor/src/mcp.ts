@@ -7,7 +7,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { pathToFileURL } from 'node:url';
-import { openStore, resolveSpecPath } from './config';
+import { openStore, resolveDemo, resolveSpecPath } from './config';
 import type { SpecStore } from './store';
 import { callTool, resultText, type Registry } from './tools/define';
 import { REGISTRY } from './tools';
@@ -33,8 +33,9 @@ export function buildMcpServer(store: SpecStore, registry: Registry = REGISTRY):
 }
 
 export async function main(): Promise<void> {
-  const specPath = resolveSpecPath(process.argv.slice(2), process.env);
-  const store = await openStore(specPath);
+  const args = process.argv.slice(2);
+  const specPath = resolveSpecPath(args, process.env);
+  const store = await openStore(specPath, resolveDemo(args, process.env));
   const server = buildMcpServer(store);
   await server.connect(new StdioServerTransport());
   console.error(`mml-editor MCP server ready, editing ${specPath}`);

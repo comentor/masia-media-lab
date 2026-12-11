@@ -69,7 +69,7 @@ async function sse(until: (events: Array<{ event: string; data: any }>) => boole
 
 describe('editor server, no API key', () => {
   beforeEach(async () => {
-    srv = await createEditorServer({ store: b.store, agent: null, demoFilm: join(b.dir, 'demo.json') });
+    srv = await createEditorServer({ store: b.store, agent: null, reseed: async () => film() });
   });
 
   it('serves the state: the film, the change log, the tool list and the no-key help', async () => {
@@ -114,7 +114,6 @@ describe('editor server, no API key', () => {
   });
 
   it('resets the demo film and empties the log', async () => {
-    await writeFile(join(b.dir, 'demo.json'), JSON.stringify(film()));
     await b.call('studio_scene_park', { scene: 's01', parked: true });
     const { body } = await post('/api/reset', {});
     expect(body).toEqual({ ok: true });

@@ -45,8 +45,8 @@ export interface EditorServerOptions {
   /** Dev middleware (Vite) that gets every request this server does not answer itself. */
   fallback?: (req: IncomingMessage, res: ServerResponse, next: () => void) => void;
   port?: number;
-  /** Where the demo film to reset to lives. */
-  demoFilm?: string;
+  /** The film the demo reset puts back (default: the spec package's short example). */
+  reseed?: () => Promise<FilmSpec>;
 }
 
 export interface EditorServer {
@@ -81,6 +81,8 @@ function isLocalHost(header: string | undefined): boolean {
   const host = header.startsWith('[') ? header.slice(0, header.indexOf(']') + 1) : header.split(':')[0];
   return host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
 }
+
+const defaultReseed = async (): Promise<FilmSpec> => JSON.parse(await readFile(DEMO_FILM, 'utf8')) as FilmSpec;
 
 export async function createEditorServer(opts: EditorServerOptions): Promise<EditorServer> {
   const { store, agent } = opts;
@@ -245,7 +247,7 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
           json(res, 409, { ok: false, help: 'Stop the running prompt first.' });
           return true;
         }
-        await store.reset(JSON.parse(await readFile(opts.demoFilm ?? DEMO_FILM, 'utf8')) as FilmSpec);
+        await store.reset(await (opts.reseed ?? defaultReseed)());
         await publishChanges();
         json(res, 200, { ok: true });
         return true;
