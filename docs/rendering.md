@@ -12,7 +12,7 @@ number that bounds it. The scene harnesses are described in [`../film/README.md`
 | Browser compositor | Scenes 1 to 6 as layers, and the export of the whole film | Headless Chromium driven by Playwright | A 60 fps virtual clock; one exact seek per frame |
 | Browser harnesses | Scenes 8 to 11 as video layers | Headless Chromium, software rasteriser for WebGL | Same `t` twice gives the same bytes |
 | Three.js | Scene 12 (city flight) baked to a video | Headless Chromium | Frame i is drawn at `t = i / fps` |
-| Blender (Cycles) | Scene 7 (island), 900 frames | A GPU worker | 256 spp + OIDN, 47.6 s per frame |
+| Blender (Cycles) | Scene 7 (island), 900 frames | A GPU worker | 256 spp + OIDN, 88.41 s per frame (23.0 h for the flight) |
 | RIFE | Exact-time copies of the clips that move | A local GPU worker (PyTorch) | PTS < t and t - PTS <= 11 us |
 | Remotion | Short promo films of the app, not the lore film | A developer's machine | A second road, see the last section |
 
@@ -109,8 +109,8 @@ treats it with its own flow scale (2), because its slow opening snapped to the o
 ## Blender
 
 Scene 7 is a fly-over of a terrain island, rendered with Cycles in Blender 5.2:
-900 frames at 30 fps, 256 samples per pixel with OpenImageDenoise and adaptive sampling off, which measured 47.6 s per frame
-(about 12 hours of GPU for the flight, plus about 4 hours of post). A 32 spp preview quality exists for looking at a route before the real render. The render
+900 frames at 30 fps, 256 samples per pixel with OpenImageDenoise and adaptive sampling off, which took 88.41 s per frame
+in the final run (23.0 h of render wall time for the flight, plus 4.74 s per frame of post on 3 workers, about 1.2 h). An earlier bench of the old chain measured 47.6 s per frame. A 32 spp preview quality exists for looking at a route before the real render. The render
 runs in chunks of 75 frames, one Blender process each; a compositing step (grain, passes) and an encode (libx264, crf 16) follow.
 The settings live in one file with a "why" per value, and a change has to come through a gate that measures it. The post step
 reproduces the reference frames of the earlier chain exactly: 8 of 8 key frames, 0 pixels differ. See [`../island/README.md`](../island/README.md).

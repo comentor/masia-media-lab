@@ -13,7 +13,7 @@ describe('docs/rendering.md', () => {
   });
 
   it('carries the ladder and the island numbers', () => {
-    for (const n of ['540p30', '720p60', '1080p60', '1700', '3900', '7000', '256', '47.6 s', '900 frames', '60 fps']) {
+    for (const n of ['540p30', '720p60', '1080p60', '1700', '3900', '7000', '256', '88.41 s', '900 frames', '60 fps']) {
       expect(page, n).toContain(n);
     }
   });
