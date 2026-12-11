@@ -28,7 +28,7 @@ export interface CheckOptions {
   readonly prev?: string;
   /** Rendition files of the same cut, for the ladder check of the sidecar gate. */
   readonly rungs?: readonly string[];
-  /** Cuts inside the file that must be seamless: seconds, or `pN` for the start of page N of the sidecar. */
+  /** Cuts inside the file that must continue the picture: seconds, or `pN` for the start of page N of the sidecar. */
   readonly seams?: readonly string[];
   readonly expectFps?: number;
   readonly expectDurationS?: number;
@@ -149,7 +149,7 @@ export async function check(file: string, opts: CheckOptions = {}): Promise<{ re
       else if (pv.width !== v.width || pv.height !== v.height) seams.push({ label: `${basename(opts.prev)} -> ${basename(file)}`, diff: null, sizes: `${pv.width}x${pv.height} against ${v.width}x${v.height}` });
       else {
         const [a, b] = await Promise.all([grabFrame(opts.prev, v.width, v.height, 'last'), grabFrame(file, v.width, v.height, 'first')]);
-        seams.push({ label: `${basename(opts.prev)} -> ${basename(file)}`, diff: diffFrames(a.rgb, b.rgb, v.width, v.height) });
+        seams.push({ label: `${basename(opts.prev)} -> ${basename(file)}`, diff: diffFrames(a.rgb, b.rgb, v.width, v.height, th.seamBigLevels) });
       }
     }
     for (const token of opts.seams ?? []) {
@@ -176,7 +176,7 @@ export async function check(file: string, opts: CheckOptions = {}): Promise<{ re
       }
       say(`comparing the frames either side of ${label}`);
       const pair = await grabPairAt(file, v.width, v.height, fps, n);
-      seams.push({ label, diff: diffFrames(pair.before.rgb, pair.after.rgb, v.width, v.height) });
+      seams.push({ label, diff: diffFrames(pair.before.rgb, pair.after.rgb, v.width, v.height, th.seamBigLevels) });
     }
     results.push(gateSeam(seams, th));
   }
@@ -210,7 +210,7 @@ frames), black-frozen, loudness (EBU R128, true peak), silence, seam, flicker, s
   --sidecar <cut.json>        the cut's sidecar: its pages become the spans of the cadence gate, and it is checked itself
   --rung <file.mp4>           another rendition of the same cut (repeatable): the ladder check of the sidecar gate
   --prev <prev.mp4>           the scene before this one: its last frame must continue into this first frame
-  --seams <list>              cuts inside the file that must be seamless: seconds or pN (start of page N), comma-separated
+  --seams <list>              cuts inside the file that must continue the picture: seconds or pN (start of page N), comma-separated
   --expect-fps <n>            the frame rate the film must have (default: do not check, use the file's own)
   --expect-duration <s>       the length it must have, within ${DEFAULTS.durationTolS} s
   --expect-size <WxH>         the picture size it must have
@@ -219,6 +219,7 @@ frames), black-frozen, loudness (EBU R128, true peak), silence, seam, flicker, s
   --target-lufs <n>           integrated loudness target (default ${DEFAULTS.targetLufs}, +/- ${DEFAULTS.lufsTolLu} LU)
   --max-true-peak <n>         true peak ceiling in dBTP (default ${DEFAULTS.truePeakMaxDb})
   --strict-cadence            count every repeated or double-step frame, not only those outside the picture's own jitter
+  --seam-exact                a seam must match to the last bit (for lossless frames); default is mean + share of big differences
   --only <ids>                run only these gates, comma-separated (${GATE_IDS.join(', ')})
   --json                      print the verdicts as JSON
   --strict                    a skipped gate fails the run
@@ -265,6 +266,7 @@ export async function run(argv: readonly string[], out: (line: string) => void =
         'target-lufs': { type: 'string' },
         'max-true-peak': { type: 'string' },
         'strict-cadence': { type: 'boolean' },
+        'seam-exact': { type: 'boolean' },
         only: { type: 'string' },
         json: { type: 'boolean' },
         strict: { type: 'boolean' },
@@ -293,7 +295,9 @@ export async function run(argv: readonly string[], out: (line: string) => void =
     if (values['expect-size'] && !size) throw new UsageError(`--expect-size wants WxH, got '${values['expect-size']}'`);
     const only = values.only ? values.only.split(',').map((s) => s.trim()) : undefined;
     for (const id of only ?? []) if (!(GATE_IDS as readonly string[]).includes(id)) throw new UsageError(`--only: no gate '${id}' (${GATE_IDS.join(', ')})`);
-    const thresholds: Thresholds = values['strict-cadence'] ? { ...DEFAULTS, cadenceNoiseK: 0 } : DEFAULTS;
+    let thresholds: Thresholds = DEFAULTS;
+    if (values['strict-cadence']) thresholds = { ...thresholds, cadenceNoiseK: 0 };
+    if (values['seam-exact']) thresholds = { ...thresholds, seamMaxAbs: 0, seamMeanAbs: 0, seamBigShare: 0 };
 
     const { results, facts } = await check(file, {
       sidecar: values.sidecar,

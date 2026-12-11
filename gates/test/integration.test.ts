@@ -19,6 +19,13 @@ afterAll(async () => {
   await fx?.cleanup();
 });
 
+async function capture(argv: string[]): Promise<{ code: number; out: string; err: string }> {
+  const out: string[] = [];
+  const err: string[] = [];
+  const code = await run(argv, (l) => out.push(l), (l) => err.push(l));
+  return { code, out: out.join('\n'), err: err.join('\n') };
+}
+
 async function gate(file: string, id: GateId, opts: Parameters<typeof check>[1] = {}): Promise<GateResult> {
   const { results } = await check(file, { ...opts, only: [id] });
   return results[0]!;
@@ -107,6 +114,13 @@ describe('seam', () => {
     expect(r.data.worstMaxAbs).toBe(0);
   });
 
+  it('passes the same seam under --seam-exact, the lossless frames being identical', async () => {
+    const r = await capture(['check', fx.path.seamCont, '--only', 'seam', '--prev', fx.path.seamA, '--seam-exact', '--json']);
+    expect(r.code).toBe(0);
+    expect((JSON.parse(r.out) as { gates: Array<{ data: { worstBigShare: number } }> }).gates[0]!.data.worstBigShare).toBe(0);
+    expect((await capture(['check', fx.path.seamJump, '--only', 'seam', '--prev', fx.path.seamA, '--seam-exact'])).code).toBe(1);
+  });
+
   it('fails a scene that starts on another picture', async () => {
     const r = await gate(fx.path.seamJump, 'seam', { prev: fx.path.seamA });
     expect(r.status).toBe('FAIL');
@@ -168,13 +182,6 @@ describe('sidecar', () => {
 });
 
 describe('the command line', () => {
-  const capture = async (argv: string[]): Promise<{ code: number; out: string; err: string }> => {
-    const out: string[] = [];
-    const err: string[] = [];
-    const code = await run(argv, (l) => out.push(l), (l) => err.push(l));
-    return { code, out: out.join('\n'), err: err.join('\n') };
-  };
-
   it('exits 0 and prints a table for a clean film', async () => {
     const r = await capture(['check', fx.path.good, '--expect-fps', '30', '--expect-duration', '6']);
     expect(r.code).toBe(0);

@@ -93,4 +93,6 @@ export interface FrameDiff {
   readonly meanAbs: number;
   /** Share of channel values that differ at all. */
   readonly changedShare: number;
+  /** Share of channel values that differ by more than the "big" level (default 32): a different picture, not codec noise. */
+  readonly bigShare: number;
 }

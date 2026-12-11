@@ -1,0 +1,69 @@
+# gates
+
+Evaluation chapter of masia-media-lab. `gates check film.mp4` measures a finished video with ffmpeg and judges it by eight gates. On the published 4:28 cut (1080p60, 16 109 frames) it takes about 95 s on a shared dev machine and passes 8 of 8. Each gate is a pure function over a measured series; 96 tests cover them on ffmpeg-generated fixtures and need nothing but ffmpeg (no keys, no GPU, no network).
+
+## Why gates
+
+The film has twelve scenes from different engines: a 2D comic harness, a page of 3D tetrahedra, a Blender island at 256 samples a frame, a three.js flight, clips from a video model re-timed with RIFE, a papyrus page at 25 fps. Each scene passes its own checks. The film can still go wrong where they meet: a clip that steps unevenly on the 60 fps grid, a cut that jumps, a mix that clips only where voice, bed and effects add up. The gates judge the delivered mp4, so twelve scenes stay one film.
+
+`src/gates/*.ts` hold the judgements (no I/O; tests feed them synthetic series), `src/ffmpeg.ts` is the measuring layer (signalstats, ebur128, silencedetect, ffprobe), `src/thresholds.ts` holds every number.
+
+## Run it on the published film
+
+```sh
+pnpm install
+pnpm --filter @mml/gates test                  # 96 tests, about 6 s
+cd gates
+base=https://media.masia.to/landing-video/story
+for f in 1080p.mp4 720p.mp4 540p.mp4 json; do curl -sSfO "$base/cut-en.2026-11-21c.$f"; done   # 410 MB
+pnpm gates check cut-en.2026-11-21c.1080p.mp4 --sidecar cut-en.2026-11-21c.json \
+  --rung cut-en.2026-11-21c.720p.mp4 --rung cut-en.2026-11-21c.540p.mp4 \
+  --seams p10,p11 --expect-fps 60 --expect-duration 268.5
+```
+
+```
+gates check cut-en.2026-11-21c.1080p.mp4  (1920x1080, 60 fps, 268.483 s)
+
+GATE          STATUS  MEASURED
+media         PASS    1920x1080, 60 fps, 268.483 s, 16109 frames, aac 48000 Hz
+cadence       PASS    16 repeated + 35 double-step frames; worst page 6 0.59/s; 12038/16109 frames judged; 0 timestamp irregularities
+black-frozen  PASS    0 black runs (longest 0 s), 112 frozen runs (longest 2 s)
+loudness      PASS    -13.4 LUFS integrated, true peak -1.5 dBTP, range 3.3 LU
+silence       PASS    0 quiet stretches below -50 dBFS, longest 0 s
+seam          PASS    2 seams; worst mean |diff| 1.914, worst big share 0.492 %, worst max 195
+flicker       PASS    267 windows; strongest tone 0.6 levels at 6 Hz (17.5x median); 0 flickering windows, 0 pops
+sidecar       PASS    12 pages, 741 word cues, spans 268484 ms (file 268483.3 ms); 2 other renditions checked
+
+PASS  (8 pass, 0 fail, 0 skipped)
+```
+
+Exit 0 pass, 1 a gate failed, 2 bad usage or no ffmpeg. `--json` prints the verdicts, `-v --rules` adds each gate's particulars and the rule it judged by, `--only seam,loudness` runs some, `--strict` makes a skipped gate fail. A scene file against the one before it: `gates check scene11.mp4 --prev scene10.mp4 --seam-exact`.
+
+## The gates, their thresholds, and what each one caught
+
+**media.** Length within 0.5 s of `--expect-duration`, fps and size as promised, decoded frame count agrees with the rate, sound ends within 0.1 s of the picture. It turns the film's promises (60 fps, 268.5 s) into an exit code; no incident on record, it exists so a re-export at the wrong rate cannot ship quietly.
+
+**cadence.** YDIF (frame-to-frame luma change, ffmpeg `signalstats`) against the median of its four neighbours: under 0.5x is a repeated frame, over 1.5x a double step, near-still pictures are not judged. A span (a page of the sidecar) fails at one hitch per second or more, counting only hitches outside 3 sigma of the picture's own jitter; frame times must sit on the grid within half a frame. Caught: on a 25 fps grid the 24 and 30 fps clips stepped unevenly, a double step twice a second on page 4 and a 1-1-1-2 staircase on page 7 (founder review, 21 Nov). The fix was one 60 fps grid and RIFE bakes timed to the exact frame. The published cut reads 0.00 hitches/s on page 4 and 0.10 on page 7. The release's own YDIF check of the German cut found page 9 with 59 repeats: at RIFE flow scale 2 its in-betweens shimmer (YDIF per film frame 0.30 to 1.11, twice the source's own step), so it ships at scale 1 with a slight snap. `--strict-cadence` counts every repeat: on the English cut that is 56 on page 9, 3.31/s, a FAIL where the default reads 0.39/s.
+
+**black-frozen.** Black: brightest pixel at luma 40 or under for 0.1 s or more (a fade on the first or last frame may last 1 s). Frozen: YDIF at 0.02 or under for 3 s or more; `--hold 10-14` lifts it for an intended hold, single keyframe-refresh blips are bridged. No black or frozen frame is on record in the published cut (its longest still is 2 s). The promo tool's acceptance gates ran length, loudness and frozen frames on a clip that passed 18 of 18 and was still rejected by the founder, its first readable claim at 17.0 s; pace is why this chapter says what it does not judge (below).
+
+**loudness.** EBU R128 through `ebur128=peak=true`: integrated -14 +/- 2 LUFS, true peak at or under -1 dBTP, loudness range at or under 12 LU. Caught: an offline render of the film in November summed voice, bed and effects to +2.6 dBTP in about 40 places from 54 s, because the player has no limiter. The exporter now limits at -1 dBTP and this gate holds the delivered AAC to the same line (AAC adds about 1 dB of overshoot). Published cuts: English -13.4 LUFS / -1.5 dBTP / 3.3 LU, Ukrainian -13.5 / -1.9, German -13.8 / -1.6.
+
+**silence.** No gap of 2 s or more below -50 dBFS (`silencedetect`), sound begun within 1 s, at most 3 s of silence at the end. A 272 s sound-bed render was found silent at -97 dB nearly throughout, sound only at 220-230 s and 240-250 s; found by hand, after the master EQ had been tuned against it. This gate fails that file at its first 2 s gap (fixture `gap` has the same shape).
+
+**seam.** The next scene starts on the picture the last one ended on. Scene 11's own check demands frame 0 equal scene 10's last frame, max channel difference 0, and the same `t` twice gives the same bytes; scenes 8 to 10 keep a contact sheet of the join. `--seam-exact` demands that on lossless frames. On the delivered mp4 two encodes of one picture differ by codec noise and a small moving overlay can swing a few pixels by 200 levels, so the default judges mean difference at 3 or under and at most 1 % of values over 32 levels. A different picture (the `seamJump` test fixture) scores mean 88.8 and 75.5 % of values over 32. The published page 9 to 10 cut reads mean 1.91, 0.49 % of values over 32, max 195: a small element, not a new picture; the amplified difference image is flat apart from a faint ring around the central sphere. No seam defect with a pixel number is on record; this gate is the precondition the scene checks enforce.
+
+**flicker.** Spectrum (Hann window, direct DFT, 2 s windows) of the frame-to-frame change of mean luma, band 3-30 Hz. Fails a tone over 1 luma level that stands 6x over the band median, or a one-frame pop over 6 levels from both neighbours. Published cut: strongest tone 0.6 levels at 6 Hz, no pops. The incident behind it was in the island render, where the lighting pass shimmered under a frozen seed: 239 light events and 27 albedo events on the baseline run, 108 of 266 in frames 660-719 where sun and moon glints slide on the ripples, and one flash at frame 328 (+10.06 levels, thin squiggles in a dark forest). This gate sees none of those: it sees whole-frame pumping.
+
+**sidecar.** The cut's `json` parses; pages sorted, from 0, contiguous, ending at the film's end (+/- 33.3 ms, one frame of the coarsest rendition); every word cue inside its page and the film, sorted, not overlapping. Ladder: each `--rung` has the same length within one frame, a whole-step frame rate (540p30 is every second frame of the master, not a resample) and the decimated frame count. Measured here: 741 cues, 33 under 20 ms (an aligner clamped the word; the karaoke lights each for one frame), noted and not failed.
+
+## What it does not do
+
+- Cadence cannot judge mostly-still pages (coverage in `-v`: page 5 40 %, page 6 34 %, page 10 11 %) and cannot tell generated jitter from a hitch. Hence the 3 sigma default and `--strict-cadence`; page 9 is the case where they disagree.
+- Flicker reads whole-frame luma. Per-pixel shimmer needs a per-pixel flow meter.
+- Not judged: pace, text legibility, and whether the voice and the karaoke words line up. On a Nov 7 render the karaoke lit words 320 to 550 ms before the voice (word times started at 0 ms of clips with 130-570 ms of room tone); the sidecar gate checks structure, not that alignment.
+- A pass is a floor. Passing 8 of 8 says the cut is intact, not that it is good.
+
+## Layout
+
+`src/cli.ts` holds the orchestration and flags, `src/report.ts` the table, JSON and exit code, `src/index.ts` the library exports, `test/fixtures.ts` the lavfi fixtures (moving texture, sine, a duplicated frame, a black gap, a seam jump, a loud clip). Node 22 or newer; the bin launcher runs the TypeScript directly on 22.18+, `pnpm gates` goes through tsx on older ones.

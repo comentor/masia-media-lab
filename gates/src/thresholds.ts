@@ -24,7 +24,7 @@ export interface Thresholds {
   readonly hitchesPerSecMax: number;
   /**
    * A frame must also stand out from the picture's own jitter: its deviation from the neighbour median must exceed this
-   * many robust sigmas (1.4826 x MAD) of the deviations around it. 0 switches the test off (the strict, plain rule).
+   * many MAD-based sigmas (1.4826 x MAD) of the deviations around it. 0 switches the test off (the strict, plain rule).
    */
   readonly cadenceNoiseK: number;
   /** Half-width of the stretch the jitter is measured over, seconds. */
@@ -67,10 +67,14 @@ export interface Thresholds {
   readonly tailMaxS: number;
 
   // seam
-  /** Largest per-channel difference allowed between the last frame of the previous scene and the first of this one. */
-  readonly seamMaxAbs: number;
-  /** Mean absolute difference allowed (the seam of two encodes of one picture is noise, a jump is a different picture). */
+  /** Mean absolute difference allowed between the last frame of the previous scene and the first of this one. */
   readonly seamMeanAbs: number;
+  /** A channel value that differs by more than this many levels counts as "big" (codec noise stays far under it). */
+  readonly seamBigLevels: number;
+  /** Share of channel values that may be big: a small overlay moving over a continuous picture is allowed, a new picture is not. */
+  readonly seamBigShare: number;
+  /** Largest single per-channel difference allowed. 255 (no bound) on lossy files; 0 with --seam-exact on lossless frames. */
+  readonly seamMaxAbs: number;
 
   // flicker
   /** Window the spectrum is taken over, seconds. */
@@ -116,7 +120,7 @@ export const DEFAULTS: Thresholds = Object.freeze({
   frozenBlipYdif: 0.5,
   frozenMinS: 3,
 
-  // Web streaming norm. The published cuts measure -13.5 .. -13.8 LUFS with a true peak of -1.6 .. -1.9 dBTP; the
+  // Web streaming norm. The published English cut measures -13.4 LUFS with a true peak of -1.5 dBTP; the
   // exporter's own gate is a true peak of -1 dBTP on the DELIVERED file (AAC adds ~1 dB of overshoot).
   targetLufs: -14,
   lufsTolLu: 2,
@@ -129,8 +133,10 @@ export const DEFAULTS: Thresholds = Object.freeze({
   leadMaxS: 1,
   tailMaxS: 3,
 
-  seamMaxAbs: 16,
-  seamMeanAbs: 2,
+  seamMeanAbs: 3,
+  seamBigLevels: 32,
+  seamBigShare: 0.01,
+  seamMaxAbs: 255,
 
   flickerWindowS: 2,
   flickerBandLoHz: 3,
