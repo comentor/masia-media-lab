@@ -1,0 +1,28 @@
+{
+  "about": "approach arc: two takes of one start/end pair, scored against our own renders",
+  "minScore": 70,
+  "anchors": [
+    { "name": "a0", "at": 0, "file": "anchors/a0.png" },
+    { "name": "a1", "at": 0.5, "file": "anchors/a1.png" },
+    { "name": "a2", "at": 1, "file": "anchors/a2.png" }
+  ],
+  "takes": [
+    {
+      "id": "kling-std",
+      "provider": "replicate",
+      "model": "kwaivgi/kling-v3-video",
+      "prompt": "slow approach over the ridge, same landforms, no new objects",
+      "params": { "mode": "standard" },
+      "seed": null,
+      "seconds": 5
+    },
+    {
+      "id": "seedance",
+      "provider": "replicate",
+      "model": "bytedance/seedance-1.5-pro",
+      "prompt": "slow approach over the ridge, same landforms, no new objects",
+      "seed": 7,
+      "seconds": 5
+    }
+  ]
+}
