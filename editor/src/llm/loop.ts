@@ -15,6 +15,7 @@ type Client = Anthropic;
 export type StreamParams = Parameters<Client['beta']['messages']['stream']>[0];
 type Message = Anthropic.Beta.Messages.BetaMessage;
 type MessageParam = Anthropic.Beta.Messages.BetaMessageParam;
+type AssistantContent = Anthropic.Beta.Messages.BetaAssistantMessageParam['content'];
 type ToolUse = Anthropic.Beta.Messages.BetaToolUseBlock;
 type ToolResultBlock = Anthropic.Beta.Messages.BetaToolResultBlockParam;
 
@@ -101,7 +102,7 @@ export async function runPrompt(opts: RunOptions): Promise<void> {
       }
 
       const calls = message.content.filter((b): b is ToolUse => b.type === 'tool_use');
-      messages.push({ role: 'assistant', content: message.content as MessageParam['content'] });
+      messages.push({ role: 'assistant', content: message.content as AssistantContent });
       if (calls.length === 0) return done(message.stop_reason ?? 'end_turn', turn);
 
       const results: ToolResultBlock[] = [];
