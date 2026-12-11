@@ -125,13 +125,14 @@ export class SpecStore {
       return [];
     }
     const lines = text.split('\n').filter((l) => l.trim() !== '');
-    return lines.slice(-limit).flatMap((line) => {
+    const entries = lines.flatMap((line) => {
       try {
         return [JSON.parse(line) as LogEntry];
       } catch {
         return [];
       }
     });
+    return entries.slice(-limit);
   }
 
   private async replace(spec: FilmSpec): Promise<void> {

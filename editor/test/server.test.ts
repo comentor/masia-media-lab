@@ -1,0 +1,164 @@
+import { request } from 'node:http';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_MODEL } from '../src/llm/loop';
+import { NO_KEY_HELP, createEditorServer, type EditorServer } from '../src/server';
+import { SpecStore } from '../src/store';
+import { scripted } from './fake-client';
+import { bench, film, type Bench } from './helpers';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+let b: Bench;
+let srv: EditorServer | undefined;
+beforeEach(async () => {
+  b = await bench();
+});
+afterEach(async () => {
+  await srv?.close();
+  srv = undefined;
+  await b.cleanup();
+});
+
+const parse = (text: string): Record<string, any> => {
+  try {
+    return JSON.parse(text) as Record<string, any>;
+  } catch {
+    return { text };
+  }
+};
+const post = async (path: string, body: unknown, headers: Record<string, string> = {}) => {
+  const res = await fetch(`http://127.0.0.1:${srv!.port}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
+  const text = await res.text();
+  return { status: res.status, body: parse(text) };
+};
+const get = async (path: string) => {
+  const res = await fetch(`http://127.0.0.1:${srv!.port}${path}`);
+  return { status: res.status, body: parse(await res.text()) };
+};
+
+/** Read server-sent events until `until` says stop; returns what was seen. */
+async function sse(until: (events: Array<{ event: string; data: any }>) => boolean, act?: () => Promise<void>) {
+  const res = await fetch(`http://127.0.0.1:${srv!.port}/api/events`);
+  const reader = res.body!.getReader();
+  const decoder = new TextDecoder();
+  const seen: Array<{ event: string; data: any }> = [];
+  let buffer = '';
+  let acted = false;
+  const deadline = Date.now() + 8000;
+  while (Date.now() < deadline) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value);
+    let cut: number;
+    while ((cut = buffer.indexOf('\n\n')) >= 0) {
+      const block = buffer.slice(0, cut);
+      buffer = buffer.slice(cut + 2);
+      const event = /^event: (.*)$/m.exec(block)?.[1];
+      const data = /^data: (.*)$/m.exec(block)?.[1];
+      if (event && data) seen.push({ event, data: JSON.parse(data) });
+    }
+    if (!acted && seen.some((e) => e.event === 'spec') && act) {
+      acted = true;
+      await act();
+    }
+    if (until(seen)) break;
+  }
+  await reader.cancel();
+  return seen;
+}
+
+describe('editor server, no API key', () => {
+  beforeEach(async () => {
+    srv = await createEditorServer({ store: b.store, agent: null, demoFilm: join(b.dir, 'demo.json') });
+  });
+
+  it('serves the state: the film, the change log, the tool list and the no-key help', async () => {
+    const { status, body } = await get('/api/state');
+    expect(status).toBe(200);
+    expect(body['spec'].title).toBe(film().title);
+    expect(body['llm']).toEqual({ configured: false, help: NO_KEY_HELP });
+    expect(body['tools'].length).toBeGreaterThanOrEqual(5);
+  });
+
+  it('answers a prompt with how to set a key, and nothing fails', async () => {
+    const { status, body } = await post('/api/prompt', { prompt: 'make scene 2 shorter' });
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ ok: false, configured: false });
+    expect(body['help']).toContain('ANTHROPIC_API_KEY');
+    expect(await b.version()).toBe(0);
+  });
+
+  it('runs a tool call from the page, logged as the UI', async () => {
+    const { body } = await post('/api/tool', { name: 'studio_scene_park', args: { scene: 's02', parked: true, expectedDraftVersion: 0 } });
+    expect(body['result']).toMatchObject({ success: true, draftVersion: 1 });
+    expect((await b.store.readLog()).at(-1)).toMatchObject({ actor: 'ui', tool: 'studio_scene_park' });
+  });
+
+  it('refuses a stale page edit as an answer', async () => {
+    await b.call('studio_scene_set', { scene: 's01', title: 'moved on' });
+    const { body } = await post('/api/tool', { name: 'studio_scene_set', args: { scene: 's01', title: 'late', expectedDraftVersion: 0 } });
+    expect(body['result']).toMatchObject({ success: false, stale: true });
+  });
+
+  it('pushes a spec event when ANOTHER process edits the file', async () => {
+    const seen = await sse(
+      (events) => events.some((e) => e.event === 'spec' && e.data.draft.version === 1),
+      async () => {
+        const other = new SpecStore(b.store.path);
+        const spec = await other.read();
+        await other.write({ ...spec, title: 'edited elsewhere', draft: { version: 1 } }, 0);
+      },
+    );
+    const last = [...seen].reverse().find((e) => e.event === 'spec');
+    expect(last?.data).toMatchObject({ title: 'edited elsewhere', draft: { version: 1 } });
+  });
+
+  it('resets the demo film and empties the log', async () => {
+    await writeFile(join(b.dir, 'demo.json'), JSON.stringify(film()));
+    await b.call('studio_scene_park', { scene: 's01', parked: true });
+    const { body } = await post('/api/reset', {});
+    expect(body).toEqual({ ok: true });
+    expect((await b.spec()).scenes[0]!.parked).toBe(false);
+    expect(await b.store.readLog()).toEqual([]);
+  });
+
+  it('only talks to the loopback interface: a foreign Host or Origin is refused', async () => {
+    const forged = await new Promise<number>((resolve, reject) => {
+      const req = request({ host: '127.0.0.1', port: srv!.port, path: '/api/state', headers: { host: 'evil.example' } }, (res) => resolve(res.statusCode ?? 0));
+      req.on('error', reject);
+      req.end();
+    });
+    expect(forged).toBe(403);
+    const cross = await post('/api/tool', { name: 'studio_scenes_get', args: {} }, { origin: 'http://evil.example' });
+    expect(cross.status).toBe(403);
+  });
+
+  it('refuses a non-JSON POST and an empty prompt, and 404s an unknown endpoint', async () => {
+    const res = await fetch(`http://127.0.0.1:${srv!.port}/api/tool`, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: 'x' });
+    expect(res.status).toBe(415);
+    expect((await post('/api/prompt', { prompt: '  ' })).status).toBe(400);
+    expect((await get('/api/nothing')).status).toBe(404);
+  });
+});
+
+describe('editor server with a scripted model', () => {
+  it('runs a prompt: streams the steps, edits the film, logs the answer', async () => {
+    const client = scripted([{ calls: [{ name: 'studio_scene_set', input: { scene: 's03', title: 'Bam!', expectedDraftVersion: 0 } }] }, { text: 'Renamed s03.' }]);
+    srv = await createEditorServer({ store: b.store, agent: { client, model: DEFAULT_MODEL } });
+    const seen = await sse(
+      (events) => events.some((e) => e.event === 'run' && e.data.type === 'done'),
+      async () => {
+        const { body } = await post('/api/prompt', { prompt: 'rename scene 3 to Bam!' });
+        expect(body['ok']).toBe(true);
+      },
+    );
+    const runTypes = seen.filter((e) => e.event === 'run').map((e) => e.data.type);
+    expect(runTypes).toEqual(['start', 'tool_call', 'tool_result', 'text', 'done']);
+    expect((await b.spec()).scenes[2]!.title).toBe('Bam!');
+    await vi.waitFor(async () => {
+      expect((await b.store.readLog()).map((e) => e.tool)).toEqual(['(prompt)', 'studio_scene_set', '(answer)']);
+    });
+    const hello = await get('/api/state');
+    expect(hello.body['llm']).toEqual({ configured: true, model: DEFAULT_MODEL });
+  });
+});
