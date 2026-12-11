@@ -12,7 +12,7 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
-import { SpecStore } from '../src/store';
+import { JsonFileStore } from '../src/json-file-store';
 import { REGISTRY, callTool } from '../src/tools';
 
 const url = process.argv[2] ?? 'http://localhost:4310';
@@ -48,7 +48,7 @@ if (filmFile) {
   const parked = await page.getByText(/draft v1\b/).waitFor({ timeout: 5000 }).then(() => true, () => false);
   console.log(`page edit (park s02) reached the file and the header: ${parked}`);
   // 2. an edit made by another process on the same file
-  const store = new SpecStore(filmFile);
+  const store = new JsonFileStore(filmFile);
   const answer = await callTool(REGISTRY, 'studio_scene_set', { scene: 's01', title: 'Edited from outside' }, { store, actor: 'mcp', client: 'smoke-script' });
   const seen = await page.getByText('Edited from outside').first().waitFor({ timeout: 5000 }).then(() => true, () => false);
   console.log(`outside edit (${answer.result.message}) appeared on the page without a reload: ${seen}`);

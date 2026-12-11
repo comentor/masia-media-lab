@@ -2,7 +2,8 @@ import { request } from 'node:http';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_MODEL } from '../src/llm/loop';
 import { NO_KEY_HELP, createEditorServer, type EditorServer } from '../src/server';
-import { SpecStore } from '../src/store';
+import { JsonFileStore } from '../src/json-file-store';
+import type { PromptRunner } from '../src/llm/runner';
 import { scripted } from './fake-client';
 import { bench, film, type Bench } from './helpers';
 import { writeFile } from 'node:fs/promises';
@@ -76,7 +77,7 @@ describe('editor server, no API key', () => {
     const { status, body } = await get('/api/state');
     expect(status).toBe(200);
     expect(body['spec'].title).toBe(film().title);
-    expect(body['llm']).toEqual({ configured: false, help: NO_KEY_HELP });
+    expect(body['llm']).toEqual({ configured: false, mode: 'off', label: 'off', help: NO_KEY_HELP });
     expect(body['tools'].length).toBeGreaterThanOrEqual(5);
   });
 
@@ -104,8 +105,8 @@ describe('editor server, no API key', () => {
     const seen = await sse(
       (events) => events.some((e) => e.event === 'spec' && e.data.draft.version === 1),
       async () => {
-        const other = new SpecStore(b.store.path);
-        const spec = await other.read();
+        const other = new JsonFileStore(b.store.path);
+        const spec = (await other.read()).spec;
         await other.write({ ...spec, title: 'edited elsewhere', draft: { version: 1 } }, 0);
       },
     );
@@ -158,7 +159,7 @@ describe('editor server with a scripted model', () => {
       expect((await b.store.readLog()).map((e) => e.tool)).toEqual(['(prompt)', 'studio_scene_set', '(answer)']);
     });
     const hello = await get('/api/state');
-    expect(hello.body['llm']).toEqual({ configured: true, model: DEFAULT_MODEL });
+    expect(hello.body['llm']).toEqual({ configured: true, mode: 'api', label: DEFAULT_MODEL });
   });
 });
 
@@ -186,5 +187,60 @@ describe('editor server media route', () => {
       const res = await fetch(`http://127.0.0.1:${srv!.port}${path}`);
       expect(res.status, path).toBe(404);
     }
+  });
+});
+
+describe('editor server with another prompt runner (Claude Code over MCP)', () => {
+  const runner = (calls: string[] = []): PromptRunner => ({
+    mode: 'cli',
+    label: 'Claude Code',
+    async run({ prompt, runId, onEvent }) {
+      calls.push(prompt);
+      onEvent({ type: 'start', runId, prompt, model: 'Claude Code' });
+      onEvent({ type: 'text', runId, delta: 'Parked it.' });
+      onEvent({ type: 'done', runId, stopReason: 'end_turn', turns: 2, usage: { input: 0, output: 0 }, costUsd: 0.02 });
+    },
+  });
+
+  it('says which mode is active and offers the prompts written for this film', async () => {
+    srv = await createEditorServer({ store: b.store, agent: null, runner: runner(), suggestions: ['Park the last scene.', 'Swap scenes 1 and 2.'] });
+    const { body } = await get('/api/state');
+    expect(body['llm']).toEqual({ configured: true, mode: 'cli', label: 'Claude Code' });
+    expect(body['suggestions']).toEqual(['Park the last scene.', 'Swap scenes 1 and 2.']);
+  });
+
+  it('runs a prompt through it, streams its events and logs the prompt and the answer', async () => {
+    const calls: string[] = [];
+    srv = await createEditorServer({ store: b.store, agent: null, runner: runner(calls) });
+    const seen = await sse(
+      (events) => events.some((e) => e.event === 'run' && e.data.type === 'done'),
+      async () => {
+        expect((await post('/api/prompt', { prompt: 'park the last scene' })).body['ok']).toBe(true);
+      },
+    );
+    expect(calls).toEqual(['park the last scene']);
+    expect(seen.filter((e) => e.event === 'run').map((e) => e.data.type)).toEqual(['start', 'text', 'done']);
+    await vi.waitFor(async () => {
+      expect((await b.store.readLog()).map((e) => e.tool)).toEqual(['(prompt)', '(answer)']);
+    });
+  });
+
+  it('when no runner is available, says what the person has to run, as it was told to', async () => {
+    srv = await createEditorServer({ store: b.store, agent: null, runner: null, offHelp: 'Run: claude' });
+    const { body } = await get('/api/state');
+    expect(body['llm']).toEqual({ configured: false, mode: 'off', label: 'off', help: 'Run: claude' });
+    expect((await post('/api/prompt', { prompt: 'x' })).body).toMatchObject({ ok: false, help: 'Run: claude' });
+  });
+
+  it('tries the next port when the first is taken, only when asked to', async () => {
+    srv = await createEditorServer({ store: b.store, agent: null });
+    const taken = srv.port;
+    const other = await bench();
+    await expect(createEditorServer({ store: other.store, agent: null, port: taken })).rejects.toMatchObject({ code: 'EADDRINUSE' });
+    const next = await createEditorServer({ store: other.store, agent: null, port: taken, portTries: 5 });
+    expect(next.port).toBeGreaterThan(taken);
+    expect(next.port).toBeLessThan(taken + 5);
+    await next.close();
+    await other.cleanup();
   });
 });

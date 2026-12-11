@@ -7,12 +7,14 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { pathToFileURL } from 'node:url';
-import { openStore, resolveDemo, resolveSpecPath } from './config';
-import type { SpecStore } from './store';
+import { PACKAGE_DIR, openStore, resolveDemo, resolveSpecPath } from './config';
+import { resolveFootage } from './footage-source';
+import { join } from 'node:path';
+import type { FilmStore } from './film-store';
 import { callTool, resultText, type Registry } from './tools/define';
 import { REGISTRY } from './tools';
 
-export function buildMcpServer(store: SpecStore, registry: Registry = REGISTRY): McpServer {
+export function buildMcpServer(store: FilmStore, registry: Registry = REGISTRY): McpServer {
   const server = new McpServer({ name: 'mml-editor', version: '0.1.0' });
   for (const tool of registry.tools) {
     server.registerTool(
@@ -35,7 +37,10 @@ export function buildMcpServer(store: SpecStore, registry: Registry = REGISTRY):
 export async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const specPath = resolveSpecPath(args, process.env);
-  const store = await openStore(specPath, resolveDemo(args, process.env));
+  const demo = resolveDemo(args, process.env);
+  // stdout is the protocol channel: progress lines go to stderr
+  const footage = await resolveFootage(demo, process.env, { cacheDir: join(PACKAGE_DIR, '.work', 'footage'), log: (line) => console.error(line) });
+  const store = await openStore(specPath, demo, footage);
   const server = buildMcpServer(store);
   await server.connect(new StdioServerTransport());
   console.error(`mml-editor MCP server ready, editing ${specPath}`);

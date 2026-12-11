@@ -1,6 +1,7 @@
 import { mkdir, readFile, readdir, utimes, writeFile } from 'node:fs/promises';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { SpecStore, StaleDraftError } from '../src/store';
+import { StaleDraftError } from '../src/film-store';
+import { JsonFileStore } from '../src/json-file-store';
 import { bench, film, type Bench } from './helpers';
 
 let b: Bench;
@@ -13,11 +14,11 @@ afterEach(async () => {
 
 const bump = (spec: ReturnType<typeof film>, title: string) => ({ ...spec, title, draft: { version: spec.draft.version + 1 } });
 
-describe('SpecStore', () => {
+describe('JsonFileStore', () => {
   it('writes a new version atomically and reads it back', async () => {
-    const before = await b.store.read();
+    const before = (await b.store.read()).spec;
     await b.store.write(bump(before, 'changed'), 0);
-    const after = await b.store.read();
+    const after = (await b.store.read()).spec;
     expect(after).toMatchObject({ title: 'changed', draft: { version: 1 } });
     // no temp files or lock left behind
     const left = (await readdir(b.dir)).filter((f) => f.endsWith('.tmp') || f.endsWith('.lock'));
@@ -25,25 +26,25 @@ describe('SpecStore', () => {
   });
 
   it('refuses a write made against an older version', async () => {
-    const before = await b.store.read();
+    const before = (await b.store.read()).spec;
     await b.store.write(bump(before, 'first'), 0);
     await expect(b.store.write(bump(before, 'second'), 0)).rejects.toBeInstanceOf(StaleDraftError);
-    expect((await b.store.read()).title).toBe('first');
+    expect((await b.store.read()).spec.title).toBe('first');
   });
 
   it('refuses a write that does not move the version forward', async () => {
-    const before = await b.store.read();
+    const before = (await b.store.read()).spec;
     await expect(b.store.write(before, 0)).rejects.toThrow(/bump/);
   });
 
   it('two writers racing on one version: exactly one wins, the other is told it is stale', async () => {
-    const other = new SpecStore(b.store.path);
-    const before = await b.store.read();
+    const other = new JsonFileStore(b.store.path);
+    const before = (await b.store.read()).spec;
     const results = await Promise.allSettled([b.store.write(bump(before, 'one'), 0), other.write(bump(before, 'two'), 0)]);
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     const lost = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
     expect(lost.reason).toBeInstanceOf(StaleDraftError);
-    expect((await b.store.read()).draft.version).toBe(1);
+    expect((await b.store.read()).spec.draft.version).toBe(1);
   });
 
   it('takes over a stale lock left by a crashed writer', async () => {
@@ -51,9 +52,9 @@ describe('SpecStore', () => {
     await writeFile(lock, '99999');
     const old = new Date(Date.now() - 60_000);
     await utimes(lock, old, old);
-    const before = await b.store.read();
+    const before = (await b.store.read()).spec;
     await b.store.write(bump(before, 'after crash'), 0);
-    expect((await b.store.read()).title).toBe('after crash');
+    expect((await b.store.read()).spec.title).toBe('after crash');
   });
 
   it('appends change-log lines and reads the tail, skipping a damaged line', async () => {
@@ -70,7 +71,7 @@ describe('SpecStore', () => {
   });
 
   it('returns an empty log when there is none yet, and exists() tells the truth', async () => {
-    const fresh = new SpecStore(`${b.dir}/nested/none.json`);
+    const fresh = new JsonFileStore(`${b.dir}/nested/none.json`);
     expect(await fresh.readLog()).toEqual([]);
     expect(await fresh.exists()).toBe(false);
     await mkdir(`${b.dir}/nested`, { recursive: true });

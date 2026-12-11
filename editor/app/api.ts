@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type { FilmSpec } from '@mml/spec';
 import type { RunEvent } from '../src/llm/loop';
-import type { LogEntry } from '../src/store';
+import type { LogEntry } from '../src/film-store';
 import { IDLE_RUN, reduceRun, type RunView } from './run-view';
 
 export interface ToolInfo {
@@ -13,7 +13,10 @@ export interface ToolInfo {
 
 export interface Hello {
   file: string;
-  llm: { configured: true; model: string } | { configured: false; help: string };
+  /** Who answers the prompt box: `api` (a key), `cli` (Claude Code on the person's sign-in) or `off` (with the commands to turn it on). */
+  llm: { configured: true; mode: 'api' | 'cli'; label: string } | { configured: false; mode: 'off'; label: string; help: string };
+  /** One-click prompts written for the film being served. */
+  suggestions: string[];
   tools: ToolInfo[];
 }
 

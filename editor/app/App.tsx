@@ -1,12 +1,26 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { callStudioTool, resetDemo, useEditorState, useToasts } from './api';
+import { audioAt } from '../src/footage';
+import { callStudioTool, resetDemo, useEditorState, useToasts, type Hello } from './api';
 import { ChangeLog } from './ChangeLog';
+import { FootageAudio } from './footage-audio';
 import { Inspector } from './Inspector';
-import { totalDurationMs, startOf } from './model';
+import { clock, totalDurationMs, startOf } from './model';
 import { PromptBox } from './PromptBox';
 import { SceneList } from './SceneList';
 import { Stage } from './Stage';
 import { Timeline } from './Timeline';
+
+const MUTE_KEY = 'mml-editor-muted';
+
+/** Who answers the prompt box, as the header names it. */
+function promptMode(hello: Hello | null): { text: string; title: string; on: boolean } {
+  if (!hello) return { text: 'Prompt: …', title: '', on: false };
+  const llm = hello.llm;
+  if (!llm.configured) return { text: 'Prompt: off', title: llm.help, on: false };
+  return llm.mode === 'api'
+    ? { text: `Prompt: ${llm.label}`, title: 'The prompt box runs on ANTHROPIC_API_KEY.', on: true }
+    : { text: 'Prompt: Claude Code', title: 'No API key: the prompt box runs through your Claude Code sign-in, with the MCP server of this editor.', on: true };
+}
 
 export function App(): React.ReactElement {
   const { connected, spec, log, hello, run } = useEditorState();
@@ -14,6 +28,55 @@ export function App(): React.ReactElement {
   const [selected, setSelected] = useState<string | null>(null);
   const [tMs, setTMs] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+  const [muted, setMuted] = useState(() => globalThis.localStorage?.getItem(MUTE_KEY) === '1');
+  const audio = useMemo(() => new FootageAudio(new Audio(), setBlocked), []);
+  const touched = useRef(false);
+  const autoplayed = useRef(false);
+
+  // the sound follows the clock: nothing here starts it on its own except the clock moving
+  useEffect(() => {
+    audio.setMuted(muted);
+    globalThis.localStorage?.setItem(MUTE_KEY, muted ? '1' : '0');
+  }, [audio, muted]);
+  useEffect(() => {
+    if (spec) audio.follow(audioAt(spec, tMs), playing);
+  }, [audio, spec, tMs, playing, muted]);
+  useEffect(() => () => audio.stop(), [audio]);
+
+  // the first click or key press is what lets the browser play sound; it also means the person has taken over from autoplay
+  useEffect(() => {
+    const first = (): void => {
+      touched.current = true;
+      audio.unlock();
+    };
+    const hide = (): void => {
+      if (document.hidden) setPlaying(false);
+    };
+    const key = (e: KeyboardEvent): void => {
+      first();
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (e.code === 'Space' && tag !== 'TEXTAREA' && tag !== 'INPUT' && tag !== 'BUTTON') {
+        e.preventDefault();
+        setPlaying((p) => !p);
+      }
+    };
+    window.addEventListener('pointerdown', first);
+    window.addEventListener('keydown', key);
+    document.addEventListener('visibilitychange', hide);
+    return () => {
+      window.removeEventListener('pointerdown', first);
+      window.removeEventListener('keydown', key);
+      document.removeEventListener('visibilitychange', hide);
+    };
+  }, [audio]);
+
+  /** The first picture is on the canvas: start the film, unless the person already took hold of the controls. */
+  const onStageReady = useCallback(() => {
+    if (autoplayed.current || touched.current) return;
+    autoplayed.current = true;
+    setPlaying(true);
+  }, []);
 
   // keep a valid selection as the film changes under us
   useEffect(() => {
@@ -55,6 +118,7 @@ export function App(): React.ReactElement {
   );
 
   const scene = useMemo(() => spec?.scenes.find((s) => s.id === selected), [spec, selected]);
+  const mode = promptMode(hello);
 
   if (!spec) {
     return <div className="boot">{connected ? 'Loading the film…' : 'Waiting for the editor server…'}</div>;
@@ -67,6 +131,8 @@ export function App(): React.ReactElement {
         <span className="badge" title="This is an experimental UI: it edits a JSON film spec, it is not a production editor.">experimental</span>
         <span className="muted film">{spec.title}</span>
         <span className="spacer" />
+        <span className={`mode-chip ${mode.on ? 'on' : 'off'}`} title={mode.title} data-testid="prompt-mode">{mode.text}</span>
+        <button type="button" className="mini" aria-pressed={muted} onClick={() => setMuted((m) => !m)} title="Mute or unmute the film's own sound">{muted ? 'Sound off' : 'Sound on'}</button>
         <span className="muted">{hello?.file} · draft v{spec.draft.version}</span>
         <span className={`dot ${connected ? 'on' : 'off'}`} title={connected ? 'live: watching the film file' : 'disconnected'} />
         <button type="button" className="mini" onClick={() => void resetDemo().then(() => push('Demo film restored, change log emptied.', false))}>reset demo</button>
@@ -88,10 +154,12 @@ export function App(): React.ReactElement {
       </aside>
 
       <main>
-        <Stage spec={spec} tMs={tMs} />
+        <Stage spec={spec} tMs={tMs} onReady={onStageReady} />
         <div className="transport">
           <button type="button" onClick={() => setPlaying((p) => !p)}>{playing ? 'Pause' : 'Play'}</button>
           <button type="button" onClick={() => { setPlaying(false); setTMs(0); }}>Start</button>
+          <span className="clock muted">{clock(tMs)} / {clock(total)}</span>
+          {blocked && playing && !muted ? <span className="pill" data-testid="sound-pill">The browser keeps the sound off until you click: click anywhere</span> : null}
         </div>
         <Timeline spec={spec} tMs={tMs} selected={selected} onSeek={(at, id) => { setTMs(at); setSelected(id); }} />
         <PromptBox hello={hello} run={run} />

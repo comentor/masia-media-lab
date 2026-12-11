@@ -12,14 +12,17 @@ export interface RunView {
   steps: Step[];
   error: string | null;
   stopReason: string | null;
+  /** Set when the run is over: how many model turns it took and, when the runner knows it, what it cost. */
+  turns: number | null;
+  costUsd: number | null;
 }
 
-export const IDLE_RUN: RunView = { active: false, runId: null, prompt: '', steps: [], error: null, stopReason: null };
+export const IDLE_RUN: RunView = { active: false, runId: null, prompt: '', steps: [], error: null, stopReason: null, turns: null, costUsd: null };
 
 export function reduceRun(view: RunView, event: RunEvent): RunView {
   switch (event.type) {
     case 'start':
-      return { active: true, runId: event.runId, prompt: event.prompt, steps: [], error: null, stopReason: null };
+      return { active: true, runId: event.runId, prompt: event.prompt, steps: [], error: null, stopReason: null, turns: null, costUsd: null };
     case 'text': {
       const last = view.steps[view.steps.length - 1];
       if (last?.kind === 'text') return { ...view, steps: [...view.steps.slice(0, -1), { kind: 'text', text: last.text + event.delta }] };
@@ -37,6 +40,6 @@ export function reduceRun(view: RunView, event: RunEvent): RunView {
     case 'error':
       return { ...view, error: event.message };
     case 'done':
-      return { ...view, active: false, stopReason: event.stopReason };
+      return { ...view, active: false, stopReason: event.stopReason, turns: event.turns, costUsd: event.costUsd ?? null };
   }
 }

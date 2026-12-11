@@ -233,7 +233,7 @@ async function main(): Promise<void> {
     await page.evaluate(`window.__cc.ready(${REGISTRY.tools.length})`);
     /** Click the timeline at a film time: the same click a person makes to put the playhead there. */
     const seek = async (sceneId: string, afterMs: number): Promise<void> => {
-      const film = await store.read();
+      const film = (await store.read()).spec;
       const span = sceneSpans(film).find((x) => x.sceneId === sceneId);
       if (!span) throw new Error(`No scene ${sceneId} to put the playhead in`);
       const box = await page.locator('[data-testid="timeline"] .track').boundingBox();

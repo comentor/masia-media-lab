@@ -13,16 +13,17 @@
  * since it writes files and spends API credits.
  */
 import { randomBytes } from 'node:crypto';
-import { watch, type FSWatcher } from 'node:fs';
 import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { basename, dirname, extname, join, normalize, sep } from 'node:path';
+import { extname, join, normalize, sep } from 'node:path';
 import { DEMO_FILM } from './config';
-import { runPrompt, type AgentClient, type RunEvent } from './llm/loop';
+import type { AgentClient, RunEvent } from './llm/loop';
+import { OFF_HELP } from './llm/modes';
+import { apiRunner, type PromptRunner } from './llm/runner';
 import type { FilmSpec } from '@mml/spec';
-import type { LogEntry, SpecStore } from './store';
+import type { FilmStore, LogEntry } from './film-store';
 import { REGISTRY } from './tools';
 import { callTool, type Registry } from './tools/define';
 
@@ -31,20 +32,27 @@ export interface AgentConfig {
   model: string;
 }
 
-export const NO_KEY_HELP =
-  'The prompt box is off: no ANTHROPIC_API_KEY is set. Put ANTHROPIC_API_KEY=<your key> in editor/.env (git-ignored) or export it, then restart the server. ' +
-  'Everything else works without a key: the tools, the page, and the MCP server (Claude Code can edit this film; see the README).';
+/** What the prompt box says when nothing can answer it (kept under its old name for callers that import it). */
+export const NO_KEY_HELP = OFF_HELP;
 
 export interface EditorServerOptions {
-  store: SpecStore;
+  store: FilmStore;
   registry?: Registry;
-  /** null = no API key: the prompt box answers with {@link NO_KEY_HELP} and nothing fails. */
+  /** The API loop's client and model; with `runner` unset, null means the prompt box is off. */
   agent: AgentConfig | null;
+  /** Who answers the prompt box when it is not the API loop (Claude Code over MCP). Wins over `agent`. */
+  runner?: PromptRunner | null;
+  /** What the box says when it is off (default: {@link OFF_HELP}). */
+  offHelp?: string;
+  /** Prompts to offer as one-click chips on the first screen, written for the film being served. */
+  suggestions?: readonly string[];
   /** Built page to serve (production). */
   staticDir?: string;
   /** Dev middleware (Vite) that gets every request this server does not answer itself. */
   fallback?: (req: IncomingMessage, res: ServerResponse, next: () => void) => void;
   port?: number;
+  /** How many ports to try, counting from `port`, when one is taken (default 1: a taken port is an error). */
+  portTries?: number;
   /** The film the demo reset puts back (default: the spec package's short example). */
   reseed?: () => Promise<FilmSpec>;
 }
@@ -87,6 +95,8 @@ const defaultReseed = async (): Promise<FilmSpec> => JSON.parse(await readFile(D
 export async function createEditorServer(opts: EditorServerOptions): Promise<EditorServer> {
   const { store, agent } = opts;
   const registry = opts.registry ?? REGISTRY;
+  const runner: PromptRunner | null = opts.runner !== undefined ? opts.runner : agent ? apiRunner({ client: agent.client, model: agent.model, registry, store }) : null;
+  const offHelp = opts.offHelp ?? OFF_HELP;
   const clients = new Set<ServerResponse>();
   let lastSpecJson = '';
   let lastLogJson = '';
@@ -100,21 +110,24 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
   };
 
   const hello = (): Record<string, unknown> => ({
-    file: basename(store.path),
-    llm: agent ? { configured: true, model: agent.model } : { configured: false, help: NO_KEY_HELP },
+    file: store.label,
+    llm: runner
+      ? { configured: true, mode: runner.mode, label: runner.label }
+      : { configured: false, mode: 'off', label: 'off', help: offHelp },
+    suggestions: opts.suggestions ?? [],
     tools: registry.tools.map((t) => ({ name: t.name, description: t.description, write: t.write })),
     running: running !== null,
   });
 
   async function snapshot(): Promise<{ spec: FilmSpec; log: LogEntry[] } & Record<string, unknown>> {
-    return { ...hello(), spec: await store.read(), log: await store.readLog(LOG_TAIL) };
+    return { ...hello(), spec: (await store.read()).spec, log: await store.readLog(LOG_TAIL) };
   }
 
   // ── file watching: the file is the source of truth, whoever wrote it ───────────────────────────────────────────
   let timer: NodeJS.Timeout | undefined;
   async function publishChanges(): Promise<void> {
     try {
-      const specJson = JSON.stringify(await store.read());
+      const specJson = JSON.stringify((await store.read()).spec);
       if (specJson !== lastSpecJson) {
         lastSpecJson = specJson;
         broadcast('spec', JSON.parse(specJson));
@@ -129,8 +142,7 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
       broadcast('log', log);
     }
   }
-  const watcher: FSWatcher = watch(dirname(store.path), (_event, name) => {
-    if (!name || !String(name).startsWith(basename(store.path))) return;
+  const stopWatching = store.watch(() => {
     clearTimeout(timer);
     timer = setTimeout(() => void publishChanges(), 40);
   });
@@ -155,7 +167,7 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
   }
 
   async function startRun(prompt: string): Promise<Record<string, unknown>> {
-    if (!agent) return { ok: false, configured: false, help: NO_KEY_HELP };
+    if (!runner) return { ok: false, configured: false, help: offHelp };
     if (running) return { ok: false, busy: true, help: 'A run is already in progress. Stop it or wait for it to finish.' };
     const runId = `run-${randomBytes(3).toString('hex')}`;
     const abort = new AbortController();
@@ -179,7 +191,8 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
       if (event.type === 'text') answer += event.delta;
       broadcast('run', event);
     };
-    void runPrompt({ client: agent.client, model: agent.model, prompt, registry, store, runId, onEvent, signal: abort.signal })
+    void runner
+      .run({ prompt, runId, onEvent, signal: abort.signal })
       .then(async () => {
         if (answer.trim() !== '') {
           await store.appendLog({
@@ -270,7 +283,11 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
 
   /** The film's media: files next to the spec file, read-only, with byte ranges so a clip can be seeked. */
   async function serveMedia(req: IncomingMessage, res: ServerResponse, rel: string): Promise<void> {
-    const root = dirname(store.path);
+    const root = store.mediaDir;
+    if (root === null) {
+      res.writeHead(404).end('Not found');
+      return;
+    }
     const file = normalize(join(root, decodeURIComponent(rel)));
     const info = file.startsWith(root + sep) ? await stat(file).catch(() => null) : null;
     if (!info?.isFile()) {
@@ -331,10 +348,27 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
   }, 20_000);
   keepAlive.unref();
 
-  await new Promise<void>((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(opts.port ?? 0, '127.0.0.1', resolve);
-  });
+  const first = opts.port ?? 0;
+  const tries = first === 0 ? 1 : (opts.portTries ?? 1);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await new Promise<void>((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(first + attempt, '127.0.0.1', () => {
+          server.off('error', reject);
+          resolve();
+        });
+      });
+      break;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'EADDRINUSE' || attempt + 1 >= tries) {
+        clearInterval(keepAlive);
+        clearTimeout(timer);
+        stopWatching();
+        throw err;
+      }
+    }
+  }
   const port = (server.address() as AddressInfo).port;
 
   return {
@@ -344,8 +378,9 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
     async close() {
       clearInterval(keepAlive);
       clearTimeout(timer);
-      watcher.close();
+      stopWatching();
       running?.abort.abort();
+      await runner?.close?.().catch(() => undefined);
       for (const res of clients) res.end();
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));

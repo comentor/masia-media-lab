@@ -4,28 +4,52 @@ import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SpecStore } from './store';
+import { footageFilm, type Cue, type FootageRung } from './footage';
+import { JsonFileStore } from './json-file-store';
 
 export const PACKAGE_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const requireFromHere = createRequire(import.meta.url);
 
 /** The films the editor can start from: the spec package's own examples (the same cuts the player and the exporter use). */
 export const DEMOS = {
-  /** Four scenes, 29 s, no stills: the quick one. */
+  /** Four scenes, 29 s, no stills, no footage: the quick one. */
   'lore-short': '@mml/spec/examples/lore-short.json',
-  /** Twelve scenes, 4:28, one still each: the full lore film, the one the demo video edits. */
+  /** Twelve scenes, 4:28: the full lore film. With the published cut reachable each scene plays its real picture and voice, otherwise one still each. */
   'lore-12': '@mml/spec/examples/lore-12.json',
+  /** Three scenes, 20.5 s, drawn entirely by the engine: no media at all, so it starts instantly and works offline. */
+  'hello-film': '../../examples/hello-film/hello-film.json',
 } as const;
 export type DemoName = keyof typeof DEMOS;
-export const DEFAULT_DEMO: DemoName = 'lore-short';
-export const DEMO_FILM = requireFromHere.resolve(DEMOS[DEFAULT_DEMO]);
-export const DEFAULT_SPEC = resolve(PACKAGE_DIR, '.work/film.json');
+
+/** The published cut to put under a demo: its sidecar and the picture rung the film points at. */
+export interface FootageChoice {
+  cue: Cue;
+  rung?: FootageRung;
+}
+/** The film `pnpm dev` opens on: the full one, with its footage. */
+export const DEFAULT_DEMO: DemoName = 'lore-12';
+/** The film the server resets to when it is not told which (it needs no media folder; the entry points always pass their own). */
+export const DEMO_FILM = requireFromHere.resolve(DEMOS['lore-short']);
+
+/**
+ * One-click prompts per film, each one tried against the real film with Claude Code before it was listed. They are the
+ * first thing the prompt box offers, so they are the three edits that show the most in the shortest time.
+ */
+export const DEMO_PROMPTS: Readonly<Record<DemoName, readonly string[]>> = {
+  'lore-short': ['Park the last scene.', 'Move the second scene to the end.', 'Split the Left turns scene before its second sentence.'],
+  'lore-12': [
+    'Split the button scene before the sentence "I just needed to hit it".',
+    'Move the Masia City scene to right after the button scene.',
+    'Park the Human chaos scene and tell me how long the film is now.',
+  ],
+  'hello-film': ['Swap the Sunrise and Morning scenes.', 'Park the Before sunrise scene.', 'Give the Morning scene two more seconds.'],
+};
 
 export function isDemoName(name: string): name is DemoName {
   return Object.hasOwn(DEMOS, name);
 }
 
-/** `--demo <name>` wins, then MML_EDITOR_DEMO, then the short film. An unknown name is an error, not a silent default. */
+/** `--demo <name>` wins, then MML_EDITOR_DEMO, then the full film. An unknown name is an error, not a silent default. */
 export function resolveDemo(argv: readonly string[], env: NodeJS.ProcessEnv): DemoName {
   const at = argv.indexOf('--demo');
   const name = (at >= 0 ? argv[at + 1] : undefined) ?? env['MML_EDITOR_DEMO'] ?? DEFAULT_DEMO;
@@ -34,23 +58,24 @@ export function resolveDemo(argv: readonly string[], env: NodeJS.ProcessEnv): De
 }
 
 /**
- * `--spec <file>` wins, then MML_FILM_SPEC, then the default working copy of the chosen demo
- * (`.work/film.json` for the short film, `.work/<name>/film.json` for the others, so two demos never share a file).
+ * `--spec <file>` wins, then MML_FILM_SPEC, then the working copy of the chosen demo, `.work/<name>/film.json`
+ * (so two demos never share a file).
  */
 export function resolveSpecPath(argv: readonly string[], env: NodeJS.ProcessEnv): string {
   const at = argv.indexOf('--spec');
   const fromArg = at >= 0 ? argv[at + 1] : undefined;
   if (fromArg ?? env['MML_FILM_SPEC']) return resolve((fromArg ?? env['MML_FILM_SPEC']) as string);
-  const demo = resolveDemo(argv, env);
-  return demo === DEFAULT_DEMO ? DEFAULT_SPEC : resolve(PACKAGE_DIR, '.work', demo, 'film.json');
+  return resolve(PACKAGE_DIR, '.work', resolveDemo(argv, env), 'film.json');
 }
 
 /**
  * The film a demo starts as, ready to be written at `target`. The page serves media only from the film file's own folder,
  * so the stills an example points at (relative paths that climb out of the examples folder) are copied to
  * `<target folder>/media/` and the returned film refers to them there. A film without relative media comes back untouched.
+ * With `footage` each scene plays its segment of the published cut instead of the still (see footage.ts); a film that does
+ * not line up with the cut stays as stills.
  */
-export async function demoSpec(demo: DemoName, target: string): Promise<FilmSpec> {
+export async function demoSpec(demo: DemoName, target: string, footage: FootageChoice | null = null): Promise<FilmSpec> {
   const source = requireFromHere.resolve(DEMOS[demo]);
   const film = JSON.parse(await readFile(source, 'utf8')) as FilmSpec;
   const wanted = new Set<string>();
@@ -65,12 +90,16 @@ export async function demoSpec(demo: DemoName, target: string): Promise<FilmSpec
     moved.set(original, `media/${name}`);
   }
   localizeSources(film, moved);
+  if (footage) {
+    const made = footageFilm(film, footage.cue, footage.rung);
+    if (made.ok) return made.spec;
+  }
   return film;
 }
 
 /** Write the working copy of a demo film at `target` (see {@link demoSpec}). */
-export async function seedDemo(demo: DemoName, target: string): Promise<void> {
-  const film = await demoSpec(demo, target);
+export async function seedDemo(demo: DemoName, target: string, footage: FootageChoice | null = null): Promise<void> {
+  const film = await demoSpec(demo, target, footage);
   await mkdir(dirname(target), { recursive: true });
   await writeFile(target, `${JSON.stringify(film, null, 2)}\n`);
 }
@@ -104,8 +133,8 @@ function localizeSources(node: unknown, map: ReadonlyMap<string, string>): void 
 }
 
 /** Open the store; a missing film is seeded from the chosen demo (an existing one is never touched). */
-export async function openStore(path: string, demo: DemoName = DEFAULT_DEMO): Promise<SpecStore> {
-  const store = new SpecStore(path);
-  if (!(await store.exists())) await seedDemo(demo, path);
+export async function openStore(path: string, demo: DemoName = DEFAULT_DEMO, footage: FootageChoice | null = null): Promise<JsonFileStore> {
+  const store = new JsonFileStore(path);
+  if (!(await store.exists())) await seedDemo(demo, path, footage);
   return store;
 }

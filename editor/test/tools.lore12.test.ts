@@ -58,3 +58,41 @@ describe('the tools on the 12-scene film', () => {
     expect(await errors()).toEqual([]);
   });
 });
+
+describe('studio_scene_set keeps a picture or a clip under the scene it fills', () => {
+  const layerEnd = async (scene: string): Promise<number> => (await b.spec()).scenes.find((s) => s.id === scene)!.layers[0]!.endMs;
+
+  it('lengthens the layer that ran to the end of the scene with it, in one step of the draft version', async () => {
+    const start = await b.version();
+    const r = await b.call('studio_scene_set', { scene: 's03', durMs: 25_840 + 1000, expectedDraftVersion: start });
+    expect(r).toMatchObject({ success: true, filmMs: 268_484 + 1000 });
+    expect(r.message).toContain('layer still endMs');
+    expect(await layerEnd('s03')).toBe(25_840 + 1000);
+    expect(await b.version()).toBe(start + 1);
+    expect(await errors()).toEqual([]);
+  });
+
+  it('shortens it too, as far as what is recorded in the scene allows', async () => {
+    // s03's last sentence ends 430 ms before the scene does
+    expect(await b.call('studio_scene_set', { scene: 's03', durMs: 25_840 - 400 })).toMatchObject({ success: true });
+    expect(await layerEnd('s03')).toBe(25_840 - 400);
+    const before = await b.version();
+    const refused = await b.call('studio_scene_set', { scene: 's03', durMs: 25_840 - 1500 });
+    expect(refused.success).toBe(false);
+    expect(JSON.stringify(refused)).toContain('SCENE_DUR_BELOW_MATERIAL');
+    expect(await b.version()).toBe(before);
+    expect(await layerEnd('s03')).toBe(25_840 - 400);
+  });
+
+  it('leaves a layer that stopped short of the end where it was', async () => {
+    const spec = await b.spec();
+    const scene = spec.scenes.find((s) => s.id === 's03')!;
+    // a layer that stops two seconds early keeps stopping there when the scene grows
+    const edited = structuredClone(spec);
+    edited.scenes.find((s) => s.id === 's03')!.layers[0]!.endMs -= 2000;
+    edited.draft.version += 1;
+    await b.store.write(edited, spec.draft.version);
+    await b.call('studio_scene_set', { scene: 's03', durMs: scene.durMs + 500 });
+    expect(await layerEnd('s03')).toBe(scene.durMs - 2000);
+  });
+});

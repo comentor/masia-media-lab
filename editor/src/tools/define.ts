@@ -9,7 +9,7 @@ import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import type { FilmSpec } from '@mml/spec';
 import { diffJson } from '../diff';
-import { SpecStore, StaleDraftError, StoreBusyError, type LogEntry, type LogMode } from '../store';
+import { StaleDraftError, StoreBusyError, type FilmStore, type LogEntry, type LogMode } from '../film-store';
 
 export const MAX_DESCRIPTION_CHARS = 600;
 
@@ -31,7 +31,7 @@ export class Refusal extends Error {
 
 /** What a handler gets besides its arguments: the draft in, the draft out. */
 export interface ToolRun {
-  readonly store: SpecStore;
+  readonly store: FilmStore;
   readonly actor: string;
   /** Read the draft. When the caller named the version it worked from, refuse if the draft has moved on. */
   open(expectedDraftVersion?: number): Promise<FilmSpec>;
@@ -62,7 +62,7 @@ export const expectedDraftVersionArg = z
   .describe('Draft version you last read; the edit is refused if the film moved on');
 
 export interface CallContext {
-  store: SpecStore;
+  store: FilmStore;
   actor: string;
   /** Free-form label of the caller (the MCP client's own name). */
   client?: string;
@@ -113,7 +113,7 @@ export async function callTool(registry: Registry, name: string, rawArgs: unknow
         store: ctx.store,
         actor: ctx.actor,
         async open(expected) {
-          const spec = await ctx.store.read();
+          const { spec } = await ctx.store.read();
           startedVersion = spec.draft.version;
           if (expected !== undefined && expected !== spec.draft.version) throw new StaleDraftError(expected, spec.draft.version);
           return spec;

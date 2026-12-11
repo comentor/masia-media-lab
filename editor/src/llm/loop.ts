@@ -8,7 +8,7 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 import { callTool, resultText, type Registry } from '../tools/define';
-import type { SpecStore } from '../store';
+import type { FilmStore } from '../film-store';
 import { SYSTEM_PROMPT } from './system-prompt';
 
 type Client = Anthropic;
@@ -33,7 +33,7 @@ export type RunEvent =
   | { type: 'text'; runId: string; delta: string }
   | { type: 'tool_call'; runId: string; id: string; name: string; input: unknown }
   | { type: 'tool_result'; runId: string; id: string; name: string; ok: boolean; message: string; entryId: string }
-  | { type: 'done'; runId: string; stopReason: string; turns: number; usage: { input: number; output: number } }
+  | { type: 'done'; runId: string; stopReason: string; turns: number; usage: { input: number; output: number }; costUsd?: number }
   | { type: 'error'; runId: string; message: string };
 
 export interface RunOptions {
@@ -41,7 +41,7 @@ export interface RunOptions {
   model: string;
   prompt: string;
   registry: Registry;
-  store: SpecStore;
+  store: FilmStore;
   runId: string;
   onEvent: (event: RunEvent) => void;
   signal?: AbortSignal;

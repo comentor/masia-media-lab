@@ -2,9 +2,11 @@ import { mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { FilmSpec } from '@mml/spec';
-import { DEFAULT_SPEC, PACKAGE_DIR, demoSpec, openStore, resolveDemo, resolveSpecPath, seedDemo } from '../src/config';
+import { validate, type FilmSpec } from '@mml/spec';
+import { DEMOS, DEMO_PROMPTS, PACKAGE_DIR, demoSpec, openStore, resolveDemo, resolveSpecPath, seedDemo } from '../src/config';
+import { cutUrl } from '../src/footage';
 import { createEditorServer, type EditorServer } from '../src/server';
+import { syntheticCue } from './helpers';
 
 let dir: string;
 let srv: EditorServer | undefined;
@@ -18,21 +20,21 @@ afterEach(async () => {
 });
 
 describe('which film a process opens', () => {
-  it('defaults to the short film at the default working copy', () => {
-    expect(resolveDemo([], {})).toBe('lore-short');
-    expect(resolveSpecPath([], {})).toBe(DEFAULT_SPEC);
+  it('defaults to the full film at its own working copy', () => {
+    expect(resolveDemo([], {})).toBe('lore-12');
+    expect(resolveSpecPath([], {})).toBe(join(PACKAGE_DIR, '.work', 'lore-12', 'film.json'));
   });
 
   it('keeps each demo in its own folder, and lets --spec and MML_FILM_SPEC win', () => {
-    expect(resolveDemo(['--demo', 'lore-12'], {})).toBe('lore-12');
-    expect(resolveDemo([], { MML_EDITOR_DEMO: 'lore-12' })).toBe('lore-12');
-    expect(resolveSpecPath(['--demo', 'lore-12'], {})).toBe(join(PACKAGE_DIR, '.work', 'lore-12', 'film.json'));
+    expect(resolveDemo(['--demo', 'lore-short'], {})).toBe('lore-short');
+    expect(resolveDemo([], { MML_EDITOR_DEMO: 'lore-short' })).toBe('lore-short');
+    expect(resolveSpecPath(['--demo', 'lore-short'], {})).toBe(join(PACKAGE_DIR, '.work', 'lore-short', 'film.json'));
     expect(resolveSpecPath(['--demo', 'lore-12', '--spec', join(dir, 'a.json')], {})).toBe(join(dir, 'a.json'));
     expect(resolveSpecPath(['--demo', 'lore-12'], { MML_FILM_SPEC: join(dir, 'b.json') })).toBe(join(dir, 'b.json'));
   });
 
   it('refuses an unknown demo name and says which exist', () => {
-    expect(() => resolveDemo(['--demo', 'nope'], {})).toThrow(/lore-short, lore-12/);
+    expect(() => resolveDemo(['--demo', 'nope'], {})).toThrow(/lore-short, lore-12, hello-film/);
   });
 });
 
@@ -74,12 +76,56 @@ describe('seeding a working copy', () => {
   it('puts the 12-scene film back when the page resets the demo, not the short one', async () => {
     const store = await openStore(join(dir, 'film.json'), 'lore-12');
     srv = await createEditorServer({ store, agent: null, reseed: () => demoSpec('lore-12', store.path) });
-    await store.write({ ...(await store.read()), title: 'edited', draft: { version: 1 } }, 0);
+    await store.write({ ...((await store.read()).spec), title: 'edited', draft: { version: 1 } }, 0);
     const res = await fetch(`http://127.0.0.1:${srv.port}/api/reset`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
     expect(res.status).toBe(200);
-    const after = await store.read();
+    const after = (await store.read()).spec;
     expect(after.scenes).toHaveLength(12);
     expect(after.title).not.toBe('edited');
     expect(after.scenes[3]!.layers[0]).toMatchObject({ src: 'media/scene-04.jpg' });
+  });
+});
+
+describe('the three films', () => {
+  it('has the full film with its footage as the default, the short film, and the procedural one that needs no media', () => {
+    expect(Object.keys(DEMOS)).toEqual(['lore-short', 'lore-12', 'hello-film']);
+    expect(resolveDemo([], {})).toBe('lore-12');
+    expect(resolveDemo(['--demo', 'hello-film'], {})).toBe('hello-film');
+  });
+
+  it('offers three prompts for each, and every one is a sentence', () => {
+    for (const name of Object.keys(DEMOS) as Array<keyof typeof DEMOS>) {
+      expect(DEMO_PROMPTS[name]).toHaveLength(3);
+      for (const prompt of DEMO_PROMPTS[name]) expect(prompt).toMatch(/^[A-Z].*[.]$/);
+    }
+  });
+
+  it('seeds hello-film as it is: a valid film that points at no files, so no media folder appears', async () => {
+    const target = join(dir, 'film.json');
+    await seedDemo('hello-film', target);
+    expect(await readdir(dir)).toEqual(['film.json']);
+    const spec = JSON.parse(await readFile(target, 'utf8')) as FilmSpec;
+    expect(spec.scenes).toHaveLength(3);
+    expect(validate(spec).filter((p) => p.severity === 'error')).toEqual([]);
+  });
+
+  it('puts the published footage under the 12-scene film when the cut is given, and keeps the stills on the shelf', async () => {
+    const stills = await demoSpec('lore-12', join(dir, 'film.json'));
+    const target = join(dir, 'footage', 'film.json');
+    const footage = await demoSpec('lore-12', target, { cue: syntheticCue(stills) });
+    expect(footage.scenes).toHaveLength(12);
+    for (const scene of footage.scenes) {
+      expect(scene.layers[0]).toMatchObject({ id: 'cut', kind: 'video', src: cutUrl('540p') });
+      expect(scene.shelf[0]).toMatchObject({ id: 'still', kind: 'image', src: expect.stringMatching(/^media\/scene-\d\d\.jpg$/) });
+    }
+    // the stills are still copied: they are what the page shows offline
+    expect((await stat(join(dir, 'footage', 'media', 'scene-04.jpg'))).size).toBeGreaterThan(10_000);
+  });
+
+  it('keeps the stills when the cut does not line up with the film', async () => {
+    const stills = await demoSpec('lore-12', join(dir, 'film.json'));
+    const cue = syntheticCue(stills);
+    const spec = await demoSpec('lore-12', join(dir, 'other', 'film.json'), { cue: { ...cue, pages: cue.pages.slice(1) } });
+    expect(spec.scenes[0]!.layers[0]).toMatchObject({ kind: 'image' });
   });
 });

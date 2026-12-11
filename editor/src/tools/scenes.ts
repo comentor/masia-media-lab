@@ -1,6 +1,6 @@
 /** Scene-level tools: read the film, add, set, park, reorder. Each is a thin wrapper over one spec op. */
 import { z } from 'zod';
-import { TransitionSchema, type FilmSpec, sceneAdd, sceneSet, scenePark, scenesGet, scenesOrder, totalDurationMs, validate } from '@mml/spec';
+import { TransitionSchema, type FilmSpec, type OpResult, layerSet, sceneAdd, sceneSet, scenePark, scenesGet, scenesOrder, totalDurationMs, validate } from '@mml/spec';
 import { runWrite, refuseWith, seconds } from './common';
 import { defineTool, expectedDraftVersionArg } from './define';
 
@@ -70,10 +70,51 @@ export const studioSceneAdd = defineTool({
     ),
 });
 
+/**
+ * `sceneSet`, plus: a layer that ran to the scene's end still runs to it. Lengthening a scene would otherwise leave its
+ * picture ending early over a black tail; shortening it would be refused because the picture still ran past the new end.
+ * For footage the layer is the clip, so a longer scene plays on into the cut's next moments and a shorter one stops sooner.
+ * A layer that cannot end at the new length (it starts after it) is left alone and the op refuses as before.
+ */
+export function sceneSetFollowing(spec: FilmSpec, args: { id: string; title?: string | undefined; durMs?: number | undefined; pauseMs?: number | undefined; transitionIn?: z.input<typeof TransitionSchema> | undefined }): OpResult {
+  const scene = spec.scenes.find((s) => s.id === args.id);
+  const want = args.durMs;
+  if (!scene || want === undefined || want === scene.durMs) return sceneSet(spec, args, { expectedDraftVersion: spec.draft.version });
+  const follow = scene.layers.filter((l) => l.endMs === scene.durMs && l.startMs < want).map((l) => l.id);
+  let base = spec;
+  const followed: Extract<OpResult, { ok: true }>['changes'] = [];
+  // a layer's window must fit the scene as it is when the layer is set: shorten the layers before a shorter scene,
+  // lengthen them after a longer one
+  const moveLayers = (): OpResult | null => {
+    for (const layerId of follow) {
+      const moved = layerSet(base, { sceneId: scene.id, layerId, patch: { endMs: want } }, { expectedDraftVersion: base.draft.version });
+      if (!moved.ok) return moved;
+      base = moved.spec;
+      followed.push(...moved.changes);
+    }
+    return null;
+  };
+  const shrinking = want < scene.durMs;
+  if (shrinking) {
+    const refused = moveLayers();
+    if (refused) return refused;
+  }
+  const out = sceneSet(base, args, { expectedDraftVersion: base.draft.version });
+  if (!out.ok) return out;
+  base = out.spec;
+  if (!shrinking) {
+    const refused = moveLayers();
+    if (refused) return refused;
+  }
+  if (followed.length === 0) return out;
+  // one write is one step of the draft version, however many ops it took to build
+  return { ok: true, spec: { ...base, draft: { version: spec.draft.version + 1 } }, changes: shrinking ? [...followed, ...out.changes] : [...out.changes, ...followed] };
+}
+
 export const studioSceneSet = defineTool({
   name: 'studio_scene_set',
   description:
-    'Change one scene: title, durMs (not below what is recorded in it), pauseMs (silence after it, the last frame is held), transitionIn {kind: cut|crossfade|dip, ms}. Only the fields you pass change. Later scenes shift by the difference.',
+    'Change one scene: title, durMs (not below what is recorded in it), pauseMs (silence after it, the last frame is held), transitionIn {kind: cut|crossfade|dip, ms}. Only the fields you pass change. Later scenes shift by the difference. A picture or clip that ran to the end of the scene runs to its new end: a longer scene plays on into more of the footage, a shorter one stops sooner.',
   write: true,
   schema: z.object({
     scene: z.string().describe('Scene id'),
@@ -87,9 +128,11 @@ export const studioSceneSet = defineTool({
     runWrite(
       run,
       args.expectedDraftVersion,
-      (spec) =>
-        sceneSet(spec, { id: args.scene, title: args.title, durMs: args.durMs, pauseMs: args.pauseMs, transitionIn: args.transitionIn }, { expectedDraftVersion: spec.draft.version }),
-      (changes) => `Scene ${args.scene} updated: ${changes.map((c) => `${c.field} ${JSON.stringify(c.from)} -> ${JSON.stringify(c.to)}`).join(', ')}.`,
+      (spec) => sceneSetFollowing(spec, { id: args.scene, title: args.title, durMs: args.durMs, pauseMs: args.pauseMs, transitionIn: args.transitionIn }),
+      (changes) =>
+        `Scene ${args.scene} updated: ${changes
+          .map((c) => `${c.kind === 'layer.set' ? `layer ${c.layerId} ` : ''}${c.field} ${JSON.stringify(c.from)} -> ${JSON.stringify(c.to)}`)
+          .join(', ')}.`,
       `Scene ${args.scene} already has those values.`,
     ),
 });

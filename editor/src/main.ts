@@ -1,13 +1,20 @@
 /**
- * `pnpm --filter @mml/editor dev` (Vite middleware, hot reload) and `... start` (the built page).
- * Loads editor/.env when it exists, opens the working film, starts the server on the loopback interface.
+ * `pnpm dev` (Vite middleware, hot reload) and `pnpm start` (the built page).
+ * Loads editor/.env when it exists, opens the working film, picks who answers the prompt box, starts the server on the
+ * loopback interface and opens the page.
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { PACKAGE_DIR, demoSpec, openStore, resolveDemo, resolveSpecPath } from './config';
+import { DEMO_PROMPTS, PACKAGE_DIR, demoSpec, openStore, resolveDemo, resolveSpecPath } from './config';
+import { resolveFootage } from './footage-source';
+import { ClaudeSession, cliRunner } from './llm/claude-cli';
 import { DEFAULT_MODEL } from './llm/loop';
-import { createEditorServer, type AgentConfig } from './server';
+import { selectMode } from './llm/modes';
+import { apiRunner, type PromptRunner } from './llm/runner';
+import { openBrowser, shouldOpen } from './open-browser';
+import { createEditorServer } from './server';
+import { REGISTRY } from './tools';
 
 async function main(): Promise<void> {
   const envFile = join(PACKAGE_DIR, '.env');
@@ -16,21 +23,53 @@ async function main(): Promise<void> {
   const dev = process.argv.includes('--dev');
   const args = process.argv.slice(2);
   const demo = resolveDemo(args, process.env);
-  const store = await openStore(resolveSpecPath(args, process.env), demo);
-  const key = process.env['ANTHROPIC_API_KEY'];
-  const agent: AgentConfig | null = key ? { client: new Anthropic({ apiKey: key }), model: process.env['MML_EDITOR_MODEL'] ?? DEFAULT_MODEL } : null;
-  const port = Number(process.env['PORT'] ?? 4310);
+  const footage = await resolveFootage(demo, process.env, { cacheDir: join(PACKAGE_DIR, '.work', 'footage'), log: console.log });
+  const store = await openStore(resolveSpecPath(args, process.env), demo, footage);
 
+  const choice = selectMode(process.env);
+  const model = process.env['MML_EDITOR_MODEL'];
+  let runner: PromptRunner | null = null;
+  if (choice.mode === 'api') {
+    runner = apiRunner({ client: new Anthropic({ apiKey: process.env['ANTHROPIC_API_KEY'] as string }), model: model ?? DEFAULT_MODEL, registry: REGISTRY, store });
+  } else if (choice.mode === 'cli' && choice.bin) {
+    const session = new ClaudeSession({
+      bin: choice.bin,
+      mcp: { command: process.execPath, args: [join(PACKAGE_DIR, 'bin', 'mcp.mjs'), '--spec', store.path, '--demo', demo] },
+      workDir: join(PACKAGE_DIR, '.work', 'claude-cli'),
+      model,
+    });
+    runner = cliRunner(session);
+  }
+
+  const explicitPort = process.env['PORT'] !== undefined;
+  const port = Number(process.env['PORT'] ?? 4310);
   let fallback;
   if (dev) {
     const { createServer: createVite } = await import('vite');
     const vite = await createVite({ root: join(PACKAGE_DIR, 'app'), configFile: join(PACKAGE_DIR, 'vite.config.ts'), server: { middlewareMode: true }, appType: 'spa' });
     fallback = vite.middlewares;
   }
-  const server = await createEditorServer({ store, agent, port, reseed: () => demoSpec(demo, store.path), ...(dev ? { fallback } : { staticDir: join(PACKAGE_DIR, 'dist') }) });
+  const server = await createEditorServer({
+    store,
+    agent: null,
+    runner,
+    ...(choice.help ? { offHelp: choice.help } : {}),
+    suggestions: DEMO_PROMPTS[demo],
+    port,
+    portTries: explicitPort ? 1 : 10,
+    reseed: () => demoSpec(demo, store.path, footage),
+    ...(dev ? { fallback } : { staticDir: join(PACKAGE_DIR, 'dist') }),
+  });
   console.log(`Media editor (experimental) at ${server.url}`);
   console.log(`Film file: ${store.path}`);
-  console.log(agent ? `Prompt box: on (${agent.model})` : 'Prompt box: off (no ANTHROPIC_API_KEY). The MCP server and the tools work without it.');
+  console.log(
+    choice.mode === 'api'
+      ? `Prompt box: on, ${runner?.label ?? ''} through ANTHROPIC_API_KEY.`
+      : choice.mode === 'cli'
+        ? 'Prompt box: on, through your Claude Code sign-in (`claude` on PATH, no API key).'
+        : `Prompt box: off. ${choice.help ?? ''}`,
+  );
+  if (shouldOpen(process.env, Boolean(process.stdout.isTTY))) openBrowser(server.url);
 }
 
 main().catch((err) => {
