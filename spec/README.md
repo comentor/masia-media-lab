@@ -42,7 +42,7 @@ node spec/scripts/build-lore-12.mjs      # regenerate the 12-scene structure
   across the seam through it, so a player must honour it.
 - **Paths.** `src` is resolved relative to the spec file. `lore-12.json` points at `../../film/media/scene-NN.jpg`, which is `<repo>/film/media/`
   from `spec/examples/` (the brief wrote `../film/media/`, relative to `spec/`).
-- **Unknown keys** are dropped on read, so a newer writer does not break an older reader. `validate` returns named problems (24 kinds, error or warning) instead of one schema error.
+- **Unknown keys** are dropped on read, so a newer writer does not break an older reader. `validate` returns named problems (25 kinds, error or warning) instead of one schema error.
 
 ## Ops
 
