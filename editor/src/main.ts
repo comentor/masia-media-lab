@@ -14,7 +14,7 @@ import { selectMode } from './llm/modes';
 import { apiRunner, type PromptRunner } from './llm/runner';
 import { openBrowser, shouldOpen } from './open-browser';
 import { createEditorServer } from './server';
-import { REGISTRY } from './tools';
+import { REGISTRY } from '@masia-media-lab/studio-tools';
 
 async function main(): Promise<void> {
   const envFile = join(PACKAGE_DIR, '.env');

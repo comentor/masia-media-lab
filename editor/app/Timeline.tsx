@@ -1,4 +1,4 @@
-import { sceneSpans, totalDurationMs, type FilmSpec } from '@mml/spec';
+import { sceneSpans, totalDurationMs, type FilmSpec } from '@masia-media-lab/spec';
 import { clock } from './model';
 
 interface Props {

@@ -1,8 +1,8 @@
 /** The page's line to the local server: one event stream in, tool calls and prompts out. */
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import type { FilmSpec } from '@mml/spec';
+import type { FilmSpec } from '@masia-media-lab/spec';
 import type { RunEvent } from '../src/llm/loop';
-import type { LogEntry } from '../src/film-store';
+import type { LogEntry } from '@masia-media-lab/studio-tools';
 import { IDLE_RUN, reduceRun, type RunView } from './run-view';
 
 export interface ToolInfo {

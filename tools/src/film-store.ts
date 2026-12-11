@@ -12,8 +12,8 @@
  *  - `watch` calls back after a change made by any writer, in this process or another one.
  *  - The change log is appended and read in order; `reset` empties it together with the film.
  */
-import type { FilmSpec } from '@mml/spec';
-import type { Change } from './diff';
+import type { FilmSpec } from '@masia-media-lab/spec';
+import type { Change } from './diff.ts';
 
 /** A film and the version it was read at (always `spec.draft.version`; named so a caller cannot forget to quote it). */
 export interface Versioned {

@@ -1,4 +1,4 @@
-import type { Bed } from '@mml/spec';
+import type { Bed } from '@masia-media-lab/spec';
 
 export type FrameFormat = 'raw' | 'png';
 

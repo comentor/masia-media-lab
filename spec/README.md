@@ -1,6 +1,22 @@
-# @mml/spec - FilmSpec v1
+# @masia-media-lab/spec - FilmSpec v1
 
-## Changelog
+```bash
+npm install @masia-media-lab/spec zod
+```
+
+`zod` 4 is a peer dependency. Node 22 or newer, or any bundler. The package is plain ESM with `.d.ts` files and no side effects, so
+unused parts are dropped by a bundler. Releases and their changelog: [`CHANGELOG.md`](CHANGELOG.md) once the first one is out.
+
+```ts
+import { emptyFilm, sceneAdd, validate } from '@masia-media-lab/spec';
+
+const film = emptyFilm({ title: 'My film' });
+const out = sceneAdd(film, { durMs: 4000, title: 'Opening' }, { expectedDraftVersion: film.draft.version });
+// pure: { ok: true, spec, changes } or { ok: false, code, message }; `film` itself is never changed
+if (out.ok) console.log(validate(out.spec), out.changes);
+```
+
+## Lab history (before the first npm release)
 
 The contract is additive from the first push: new ops, new optional fields, new refusal codes. Nothing below was removed or renamed.
 
@@ -22,8 +38,8 @@ Nothing is hidden in a timeline UI's state.
 
 ```
 pnpm install
-pnpm --filter @mml/spec test        # or: cd spec && npx vitest run
-pnpm --filter @mml/spec typecheck
+pnpm --filter @masia-media-lab/spec test        # or: cd spec && npx vitest run
+pnpm --filter @masia-media-lab/spec typecheck
 node spec/scripts/build-lore-short.mjs   # regenerate the procedural example (29.4 s, no media); Node 22.18+ strips the types
 node spec/scripts/build-lore-12.mjs      # regenerate the 12-scene structure
 ```

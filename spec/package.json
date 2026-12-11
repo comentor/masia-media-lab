@@ -1,9 +1,30 @@
 {
-  "name": "@mml/spec",
-  "version": "0.1.0",
-  "private": true,
+  "name": "@masia-media-lab/spec",
+  "version": "0.0.0",
   "description": "FilmSpec v1: a film as validated JSON, plus the pure edit operations that change it.",
+  "license": "MIT",
+  "keywords": [
+    "film",
+    "video",
+    "json",
+    "schema",
+    "zod",
+    "timeline",
+    "editing",
+    "llm",
+    "tools"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/comentor/masia-media-lab.git",
+    "directory": "spec"
+  },
+  "homepage": "https://github.com/comentor/masia-media-lab/tree/main/spec#readme",
+  "bugs": {
+    "url": "https://github.com/comentor/masia-media-lab/issues"
+  },
   "type": "module",
+  "sideEffects": false,
   "engines": {
     "node": ">=22"
   },
@@ -13,18 +34,38 @@
     "./examples/lore-short.json": "./examples/lore-short.json",
     "./examples/lore-12.json": "./examples/lore-12.json"
   },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./schema": {
+        "types": "./dist/schema.d.ts",
+        "default": "./dist/schema.js"
+      }
+    }
+  },
   "scripts": {
+    "build": "node ../scripts/build-lib.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "gen:lore-12": "node scripts/build-lore-12.mjs",
     "gen:lore-short": "node scripts/build-lore-short.mjs"
   },
-  "dependencies": {
+  "peerDependencies": {
     "zod": "^4.0.0"
   },
   "devDependencies": {
     "@types/node": "^22",
     "typescript": "^5.8.0",
-    "vitest": "^3.0.0"
+    "vitest": "^3.0.0",
+    "zod": "^4.0.0"
   }
 }

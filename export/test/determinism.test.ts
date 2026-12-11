@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { afterAll, describe, expect, it } from 'vitest';
-import { sceneSpans, totalDurationMs } from '@mml/spec';
+import { sceneSpans, totalDurationMs } from '@masia-media-lab/spec';
 import { CHROMIUM_ARGS, openCapture } from '../src/browser.ts';
 import { ffmpegAvailable, run } from '../src/ffmpeg.ts';
 import { captureFrames, frameRange, loadSpecFile, renderFilm } from '../src/render.ts';

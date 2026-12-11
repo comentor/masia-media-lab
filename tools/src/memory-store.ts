@@ -4,8 +4,8 @@
  * (test/film-store.test.ts), and the whole tool registry runs on it, which is the proof that the tools depend on the
  * interface and not on a file. It has no `mediaDir`: a film in memory points at media by absolute URL.
  */
-import type { FilmSpec } from '@mml/spec';
-import { StaleDraftError, type FilmStore, type LogEntry, type Versioned } from './film-store';
+import type { FilmSpec } from '@masia-media-lab/spec';
+import { StaleDraftError, type FilmStore, type LogEntry, type Versioned } from './film-store.ts';
 
 export class MemoryStore implements FilmStore {
   readonly label: string;

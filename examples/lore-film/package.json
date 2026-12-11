@@ -1,5 +1,5 @@
 {
-  "name": "@mml/example-lore-film",
+  "name": "@masia-media-lab/example-lore-film",
   "version": "0.1.0",
   "private": true,
   "description": "The lore film: media, a 12-scene harness map and the data checks that keep them honest.",

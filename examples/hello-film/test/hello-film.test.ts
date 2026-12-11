@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { FilmSpecSchema, GENERATOR_DEFS, hasErrors, sampleCamera, sceneSpans, totalDurationMs, validate, type FilmSpec } from '@mml/spec';
+import { FilmSpecSchema, GENERATOR_DEFS, hasErrors, sampleCamera, sceneSpans, totalDurationMs, validate, type FilmSpec } from '@masia-media-lab/spec';
 
 const here = (rel: string) => new URL(`../${rel}`, import.meta.url);
 const specText = readFileSync(here('hello-film.json'), 'utf8');

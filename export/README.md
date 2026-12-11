@@ -1,7 +1,7 @@
-# @mml/export
+# @masia-media-lab/export
 
 Turns a FilmSpec into an mp4 master, a cut ladder of smaller mp4s and a JSON cue sidecar. The frames come from the
-player the dev page runs (`@mml/player`), driven one instant at a time by Playwright, so export and preview agree.
+player the dev page runs (`@masia-media-lab/player`), driven one instant at a time by Playwright, so export and preview agree.
 
 ```
 spec.json -> frame grid -> Chromium + player (virtual clock) -> PNG/raw frames -> ffmpeg -> master.mp4 -> ladder
@@ -14,7 +14,7 @@ spec.json -> frame grid -> Chromium + player (virtual clock) -> PNG/raw frames -
 
 ```
 pnpm install
-pnpm --filter @mml/export exec playwright install chromium     # once
+pnpm --filter @masia-media-lab/export exec playwright install chromium     # once
 ```
 
 ## Commands
@@ -22,12 +22,12 @@ pnpm --filter @mml/export exec playwright install chromium     # once
 Run from the repository root. Relative paths resolve against the directory you ran the command in.
 
 ```
-pnpm --filter @mml/export film render spec/examples/lore-short.json --out export/out/x.mp4 [--fps 30] [--from 2 --to 5]
-pnpm --filter @mml/export film cut export/out/x.mp4 [--out DIR] [--rungs 540p30,720p60,1080p60]
-pnpm --filter @mml/export film still spec/examples/lore-short.json --at 26.6 --out out/frame.png
-pnpm --filter @mml/export film hash spec/examples/lore-short.json --at 1.5 --at 1.5
-pnpm --filter @mml/export film cadence --clip-fps 24 --film-fps 30
-pnpm --filter @mml/export test                                  # 36 tests, about 25 s, needs the browser and ffmpeg
+pnpm --filter @masia-media-lab/export film render spec/examples/lore-short.json --out export/out/x.mp4 [--fps 30] [--from 2 --to 5]
+pnpm --filter @masia-media-lab/export film cut export/out/x.mp4 [--out DIR] [--rungs 540p30,720p60,1080p60]
+pnpm --filter @masia-media-lab/export film still spec/examples/lore-short.json --at 26.6 --out out/frame.png
+pnpm --filter @masia-media-lab/export film hash spec/examples/lore-short.json --at 1.5 --at 1.5
+pnpm --filter @masia-media-lab/export film cadence --clip-fps 24 --film-fps 30
+pnpm --filter @masia-media-lab/export test                                  # 36 tests, about 25 s, needs the browser and ffmpeg
 ```
 
 `render` also takes `--scale K` (canvas size as a multiple of the spec's, so `--scale 1.5` turns 720p into 1080p),

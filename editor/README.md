@@ -80,7 +80,7 @@ The editor's code names the footage in one place (`cutUrl` in `src/footage.ts`);
 flowchart LR
   P["prompt box or MCP client"] --> M["model"]
   M -- "tool call" --> T["studio tool: validate args, check draft.version, plan"]
-  T -- "pure op" --> S["@mml/spec"]
+  T -- "pure op" --> S["@masia-media-lab/spec"]
   S -- "atomic write, version + 1" --> F[("FilmStore: film + change log")]
   F -- "watch, SSE" --> V["page: player, timeline, inspector, log"]
   T -- "answer or refusal" --> M
@@ -91,11 +91,11 @@ the edit was made on, so a stale edit is refused instead of overwriting.
 
 ## The storage seam
 
-The tools, the MCP server, the web server and the prompt box talk to a `FilmStore` (`src/film-store.ts`), never to a file:
+The tools, the MCP server, the web server and the prompt box talk to a `FilmStore` (`tools/src/film-store.ts`, published as `@masia-media-lab/studio-tools`), never to a file:
 `read()` returns the spec and its version, `write(next, expectedVersion)` stores it only if the film is still at that version
 (decided under a lock, `StaleDraftError` otherwise), `watch(cb)` reports a change by any writer, and the change log is appended and
 read through the same object. This repository ships `JsonFileStore` (a JSON file, a lock file, a temp file and a rename, a
-`.jsonl` change log beside it) and `MemoryStore` (the smallest implementation to read). `test/film-store.test.ts` runs one contract
+`.jsonl` change log beside it) and `MemoryStore` (the smallest implementation to read). `tools/test/film-store.test.ts` runs one contract
 against both. A database adapter plugs in at this seam. Masia's own studio keeps its films in Postgres tables and is planned to run
 this core through such an adapter; it does not today.
 
@@ -154,7 +154,7 @@ Claude Code's own.
 
 ## Tests
 
-`pnpm --filter @mml/editor test` runs 217 tests in 20 files with no key, no network and no GPU: every tool (happy path, dry run
+`pnpm --filter @masia-media-lab/editor test` runs 217 tests in 20 files with no key, no network and no GPU: every tool (happy path, dry run
 then apply, stale `expectedDraftVersion`, stale `planHash`), the same tools on the 12-scene film (268.484 s), the `FilmStore`
 contract against both stores plus the file store's lock and two-writer race, the footage mapping (scene to segment, split on a
 word boundary, audio source at a time, against a synthetic sidecar and against the real one when it is cached), the audio
@@ -194,5 +194,5 @@ cut at 11 290 ms inside a 400 ms silence, the Masia City scene moved with its fo
 The video is edited, not live: the 55.7 s recording is shown as 60.8 s. Waiting for the model is sped up 3x (the "waiting, sped up
 3x" badge), each tool call is held 2.4 to 5 s so it can be read, typing, the first four seconds and the final playback run at real
 speed. The full file is `docs/demo.mp4` (4.9 MB, 1440x900, no audio); the loop above is a 10 s cut of it (0.5 MB). After
-`pnpm --filter @mml/editor build`, `pnpm --filter @mml/editor demo` records and encodes it again (needs the `claude` CLI, Edge or
+`pnpm --filter @masia-media-lab/editor build`, `pnpm --filter @masia-media-lab/editor demo` records and encodes it again (needs the `claude` CLI, Edge or
 another Chromium browser via `MML_BROWSER`, ffmpeg and the network for the footage; spends about fifteen cents).

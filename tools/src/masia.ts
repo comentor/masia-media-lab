@@ -1,8 +1,8 @@
 /** The character overlay: attach it to a scene, set when it is on screen, turn its porthole frame on or off. */
 import { z } from 'zod';
-import { masiaAttach, masiaSeat, masiaSpan } from '@mml/spec';
-import { runWrite } from './common';
-import { defineTool, expectedDraftVersionArg } from './define';
+import { masiaAttach, masiaSeat, masiaSpan } from '@masia-media-lab/spec';
+import { runWrite } from './common.ts';
+import { defineTool, expectedDraftVersionArg } from './define.ts';
 
 const sceneArg = z.string().describe('Scene id');
 

@@ -1,8 +1,8 @@
-import type { ParamValue } from '@mml/spec';
+import type { ParamValue } from '@masia-media-lab/spec';
 
 export type Ctx2D = CanvasRenderingContext2D;
 
-/** A generator's params with every default filled in (`resolveGeneratorParams` from `@mml/spec`). */
+/** A generator's params with every default filled in (`resolveGeneratorParams` from `@masia-media-lab/spec`). */
 export type Resolved = Record<string, ParamValue>;
 
 /** Where a procedural layer draws: the design-pixel frame, plus the overscan the camera may reveal. */

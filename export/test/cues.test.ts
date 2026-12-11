@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parseFilmSpec, sceneSpans, totalDurationMs, type FilmSpec } from '@mml/spec';
+import { parseFilmSpec, sceneSpans, totalDurationMs, type FilmSpec } from '@masia-media-lab/spec';
 import { buildCues } from '../src/cues.ts';
 
 const lorePath = resolve(import.meta.dirname, '../../spec/examples/lore-short.json');

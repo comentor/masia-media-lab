@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { layerVisible, resolveTime, sceneSpans, totalDurationMs } from '../src/engine.ts';
 import { loadLore, loadMini } from './helpers/fixture.ts';
 
-/** Film time is defined by `@mml/spec`; these tests pin what the player reads from it. */
+/** Film time is defined by `@masia-media-lab/spec`; these tests pin what the player reads from it. */
 describe('film time', () => {
   const spec = loadMini();
 

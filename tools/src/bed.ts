@@ -1,8 +1,8 @@
 /** The music bed: one film-wide track that plays from film time 0. */
 import { z } from 'zod';
-import { bedSet } from '@mml/spec';
-import { runPreviewed } from './common';
-import { defineTool, expectedDraftVersionArg } from './define';
+import { bedSet } from '@masia-media-lab/spec';
+import { runPreviewed } from './common.ts';
+import { defineTool, expectedDraftVersionArg } from './define.ts';
 
 export const studioBedSet = defineTool({
   name: 'studio_bed_set',

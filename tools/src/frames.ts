@@ -3,9 +3,9 @@
  * read and replace a scene's camera moves. Retime and camera set preview first; the rest write at once.
  */
 import { z } from 'zod';
-import { BlendSchema, CameraKeySchema, FitSchema, VideoSegmentSchema, cameraRead, cameraSet, framePlace, frameRestore, frameRetime, frameShelve, totalDurationMs } from '@mml/spec';
-import { refuseWith, runPreviewed, runWrite, seconds } from './common';
-import { defineTool, expectedDraftVersionArg } from './define';
+import { BlendSchema, CameraKeySchema, FitSchema, VideoSegmentSchema, cameraRead, cameraSet, framePlace, frameRestore, frameRetime, frameShelve, totalDurationMs } from '@masia-media-lab/spec';
+import { refuseWith, runPreviewed, runWrite, seconds } from './common.ts';
+import { defineTool, expectedDraftVersionArg } from './define.ts';
 
 const sceneArg = z.string().describe('Scene id');
 const planHashArg = z.string().optional().describe('The planHash the preview returned; needed with apply: true');

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { areaOf } from '../src/gen/index.ts';
-import { GENERATORS, resolveGeneratorParams } from '@mml/spec';
+import { GENERATORS, resolveGeneratorParams } from '@masia-media-lab/spec';
 import { DRAWERS, GENERATOR_IDS, dotX, drawGenerator, gosperBoundary, gosperCells, gosperOutline, hash2, hashSeed, makeStars, makeTraffic, mulberry32, starAt } from '../src/engine.ts';
 import { recordingSurface } from './helpers/recording.ts';
 

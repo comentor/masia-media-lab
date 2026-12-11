@@ -1,5 +1,5 @@
 {
-  "name": "@mml/player",
+  "name": "@masia-media-lab/player",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -17,7 +17,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@mml/spec": "workspace:*",
+    "@masia-media-lab/spec": "workspace:*",
     "mediabunny": "^1.0.0"
   },
   "devDependencies": {

@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { frameAtMs, framesBefore, readSpec } from '@mml/player/engine';
-import { totalDurationMs, type FilmSpec } from '@mml/spec';
+import { frameAtMs, framesBefore, readSpec } from '@masia-media-lab/player/engine';
+import { totalDurationMs, type FilmSpec } from '@masia-media-lab/spec';
 import { openCapture, type CaptureOptions, type CaptureSession } from './browser.ts';
 import { buildCues, type CueSidecar } from './cues.ts';
 import { bedFilter, masterArgs, type FrameFormat } from './encode.ts';

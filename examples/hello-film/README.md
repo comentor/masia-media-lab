@@ -20,4 +20,4 @@ pnpm film still examples/hello-film/hello-film.json --at 12 --out examples/hello
 ```
 
 [`hello-film.json`](hello-film.json) is the whole film. Open it in the editor with the steps in [`../README.md`](../README.md).
-`pnpm --filter @mml/example-hello-film test` checks that it validates, needs no media and keeps its three captions.
+`pnpm --filter @masia-media-lab/example-hello-film test` checks that it validates, needs no media and keeps its three captions.

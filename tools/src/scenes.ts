@@ -1,8 +1,8 @@
 /** Scene-level tools: read the film, add, set, park, reorder. Each is a thin wrapper over one spec op. */
 import { z } from 'zod';
-import { TransitionSchema, type FilmSpec, type OpResult, layerSet, sceneAdd, sceneSet, scenePark, scenesGet, scenesOrder, totalDurationMs, validate } from '@mml/spec';
-import { runWrite, refuseWith, seconds } from './common';
-import { defineTool, expectedDraftVersionArg } from './define';
+import { TransitionSchema, type FilmSpec, type OpResult, layerSet, sceneAdd, sceneSet, scenePark, scenesGet, scenesOrder, totalDurationMs, validate } from '@masia-media-lab/spec';
+import { runWrite, refuseWith, seconds } from './common.ts';
+import { defineTool, expectedDraftVersionArg } from './define.ts';
 
 /** What a scene row leaves out: the ids a model needs to address a sentence, a layer or a shelved picture. */
 function detailOf(spec: FilmSpec, id: string): Record<string, unknown> {

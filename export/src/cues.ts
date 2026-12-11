@@ -1,5 +1,5 @@
-import { sceneSpans, totalDurationMs, type FilmSpec } from '@mml/spec';
-import { wordTimings, type TimedWord } from '@mml/player/engine';
+import { sceneSpans, totalDurationMs, type FilmSpec } from '@masia-media-lab/spec';
+import { wordTimings, type TimedWord } from '@masia-media-lab/player/engine';
 
 export const CUES_FORMAT = 'mml-cues/1';
 

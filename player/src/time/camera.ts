@@ -1,5 +1,5 @@
 /**
- * The 2.5D camera. The model itself (keys, easing, parallax by z) lives in `@mml/spec`, so a push-in looks the same
+ * The 2.5D camera. The model itself (keys, easing, parallax by z) lives in `@masia-media-lab/spec`, so a push-in looks the same
  * in the browser, in the exporter and in the editor; this file re-exports it and adds the one thing only a renderer
  * needs: turning a layer's view into a Canvas 2D transform.
  *
@@ -9,7 +9,7 @@
  *   - a layer at depth z moves by p = 1 / (1 + z) of the camera: z = 0 is the focal plane (p = 1), z = 1 half as much,
  *     z = 8 a ninth, z = -0.2 a quarter more (p = 1.25). Text layers ignore the camera.
  */
-import { IDENTITY_CAMERA, layerView, parallaxFactor, sampleCamera, type CameraState, type LayerView } from '@mml/spec';
+import { IDENTITY_CAMERA, layerView, parallaxFactor, sampleCamera, type CameraState, type LayerView } from '@masia-media-lab/spec';
 
 export { IDENTITY_CAMERA, layerView, parallaxFactor, sampleCamera };
 export type { CameraState, LayerView };

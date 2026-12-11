@@ -9,8 +9,8 @@ import { randomBytes } from 'node:crypto';
 import { constants, watch } from 'node:fs';
 import { appendFile, mkdir, open, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
-import type { FilmSpec } from '@mml/spec';
-import { StaleDraftError, StoreBusyError, type FilmStore, type LogEntry, type Versioned } from './film-store';
+import type { FilmSpec } from '@masia-media-lab/spec';
+import { StaleDraftError, StoreBusyError, type FilmStore, type LogEntry, type Versioned } from './film-store.ts';
 
 const LOCK_TIMEOUT_MS = 4000;
 const LOCK_STALE_MS = 10_000;

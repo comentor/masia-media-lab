@@ -12,8 +12,8 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
-import { JsonFileStore } from '../src/json-file-store';
-import { REGISTRY, callTool } from '../src/tools';
+import { REGISTRY, callTool } from '@masia-media-lab/studio-tools';
+import { JsonFileStore } from '@masia-media-lab/studio-tools/json-file-store';
 
 const url = process.argv[2] ?? 'http://localhost:4310';
 const out = process.argv[3] ?? '.work/shots';

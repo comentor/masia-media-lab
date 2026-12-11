@@ -1,5 +1,5 @@
 /**
- * Film time. Scene order -> absolute time is derived in `@mml/spec` (`sceneSpans`, `resolveTime`, `totalDurationMs`):
+ * Film time. Scene order -> absolute time is derived in `@masia-media-lab/spec` (`sceneSpans`, `resolveTime`, `totalDurationMs`):
  *
  *   start(i + 1) = start(i) + durMs(i) + pauseMs(i)        parked scenes are skipped
  *
@@ -7,9 +7,9 @@
  * through its pause), and, while a scene's `transitionIn` runs, the outgoing scene and its held last frame. The player
  * and the exporter both read it, so what the editor shows is what the file contains.
  */
-import type { Layer, Scene } from '@mml/spec';
+import type { Layer, Scene } from '@masia-media-lab/spec';
 
-export { resolveTime, sceneSpans, totalDurationMs, type ResolvedTime, type SceneSpan } from '@mml/spec';
+export { resolveTime, sceneSpans, totalDurationMs, type ResolvedTime, type SceneSpan } from '@masia-media-lab/spec';
 
 /**
  * Is a layer on screen at scene-local time `localMs`? The window is [startMs, endMs). During the scene's pause the

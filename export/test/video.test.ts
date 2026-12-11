@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { afterAll, describe, expect, it } from 'vitest';
-import { frameAtMs } from '@mml/player/engine';
+import { frameAtMs } from '@masia-media-lab/player/engine';
 import { CHROMIUM_ARGS, openCapture } from '../src/browser.ts';
 import { ffmpegAvailable, run } from '../src/ffmpeg.ts';
 

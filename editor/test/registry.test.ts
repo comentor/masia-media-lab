@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { toolParams } from '../src/llm/loop';
-import { REGISTRY } from '../src/tools';
-import { MAX_DESCRIPTION_CHARS, defineTool, makeRegistry } from '../src/tools/define';
+import { MAX_DESCRIPTION_CHARS, REGISTRY, defineTool, makeRegistry } from '@masia-media-lab/studio-tools';
 
 /** The tool names and input names the production studio tools have; this set keeps them. */
 const EXPECTED = [

@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { staticHandler } from '@mml/player/node';
+import { staticHandler } from '@masia-media-lab/player/node';
 import { servedPath } from './paths.ts';
 
 export interface CaptureServer {

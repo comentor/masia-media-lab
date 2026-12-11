@@ -1,4 +1,4 @@
-import { GENERATORS, isGeneratorId, resolveGeneratorParams, type GeneratorId, type ParamValue } from '@mml/spec';
+import { GENERATORS, isGeneratorId, resolveGeneratorParams, type GeneratorId, type ParamValue } from '@masia-media-lab/spec';
 import { drawGosper } from './gosper.ts';
 import { drawGradient, drawSolid } from './gradient.ts';
 import { drawStarfield } from './starfield.ts';

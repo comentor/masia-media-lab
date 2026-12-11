@@ -2,8 +2,8 @@
  * What every write tool shares: read the draft, run one spec op on it, turn a refusal into an answer,
  * write the result, and say what changed in plain words.
  */
-import { planHashOf, totalDurationMs, type Change as OpChange, type FilmSpec, type OpOk, type OpResult, type PlanResult } from '@mml/spec';
-import { Refusal, type ToolResult, type ToolRun } from './define';
+import { planHashOf, totalDurationMs, type Change as OpChange, type FilmSpec, type OpOk, type OpResult, type PlanResult } from '@masia-media-lab/spec';
+import { Refusal, type ToolResult, type ToolRun } from './define.ts';
 
 const text = (v: unknown): string => {
   if (v === undefined) return '(none)';

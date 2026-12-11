@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { validate, type FilmSpec } from '@mml/spec';
-import lore12 from '@mml/spec/examples/lore-12.json';
+import { validate, type FilmSpec } from '@masia-media-lab/spec';
+import lore12 from '@masia-media-lab/spec/examples/lore-12.json';
 import { bench, type Bench } from './helpers';
 
 /** The tools on the real 12-scene film (268.484 s), not only on the short example. */

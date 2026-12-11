@@ -1,5 +1,5 @@
 {
-  "name": "@mml/city",
+  "name": "@masia-media-lab/city",
   "version": "0.1.0",
   "private": true,
   "description": "A seeded sphere city flown by a camera path, with beats and a deterministic headless render. The film used it for scene 12.",

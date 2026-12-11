@@ -10,9 +10,7 @@ import { pathToFileURL } from 'node:url';
 import { PACKAGE_DIR, openStore, resolveDemo, resolveSpecPath } from './config';
 import { resolveFootage } from './footage-source';
 import { join } from 'node:path';
-import type { FilmStore } from './film-store';
-import { callTool, resultText, type Registry } from './tools/define';
-import { REGISTRY } from './tools';
+import { REGISTRY, callTool, resultText, type FilmStore, type Registry } from '@masia-media-lab/studio-tools';
 
 export function buildMcpServer(store: FilmStore, registry: Registry = REGISTRY): McpServer {
   const server = new McpServer({ name: 'mml-editor', version: '0.1.0' });

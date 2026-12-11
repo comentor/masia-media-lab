@@ -1,5 +1,5 @@
 {
-  "name": "@mml/export",
+  "name": "@masia-media-lab/export",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -13,8 +13,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@mml/player": "workspace:*",
-    "@mml/spec": "workspace:*",
+    "@masia-media-lab/player": "workspace:*",
+    "@masia-media-lab/spec": "workspace:*",
     "playwright": "1.60.0",
     "tsx": "^4.19.0",
     "vite": "^6.4.0"

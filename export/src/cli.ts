@@ -1,5 +1,5 @@
 import { parseArgs } from 'node:util';
-import { cadenceOfRate, CADENCE_RULE, frameAtMs, totalDurationMs } from '@mml/player/engine';
+import { cadenceOfRate, CADENCE_RULE, frameAtMs, totalDurationMs } from '@masia-media-lab/player/engine';
 import { openCapture } from './browser.ts';
 import { cutLadder } from './cut.ts';
 import { RUNGS } from './ladder.ts';

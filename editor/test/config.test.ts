@@ -2,7 +2,7 @@ import { mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { validate, type FilmSpec } from '@mml/spec';
+import { validate, type FilmSpec } from '@masia-media-lab/spec';
 import { DEMOS, DEMO_PROMPTS, PACKAGE_DIR, demoSpec, openStore, resolveDemo, resolveSpecPath, seedDemo } from '../src/config';
 import { cutUrl } from '../src/footage';
 import { createEditorServer, type EditorServer } from '../src/server';

@@ -10,8 +10,8 @@ The 3.3 GB package itself lives in the Masia monorepo (`tools/island`) and is no
 
 ```
 pnpm install
-pnpm --filter @mml/island test        # 15 tests (typecheck: same filter, script `typecheck`)
-pnpm --filter @mml/island demo        # prints the table below, writes PNG previews to island/out/
+pnpm --filter @masia-media-lab/island test        # 15 tests (typecheck: same filter, script `typecheck`)
+pnpm --filter @masia-media-lab/island demo        # prints the table below, writes PNG previews to island/out/
 ```
 
 | path | what |
@@ -127,7 +127,7 @@ page 7).
 
 ## The miniature
 
-`pnpm --filter @mml/island demo` builds a 512 x 384 world at 60 m, a level-4 Gosper coast (486 vertices),
+`pnpm --filter @masia-media-lab/island demo` builds a 512 x 384 world at 60 m, a level-4 Gosper coast (486 vertices),
 two synthetic alpine sources at different base levels, and joins them three ways: a hard paste, a plain
 crossfade, and the weld (wide feather, base/detail split at 640 m, local roughness pulled to the log
 interpolation of the parents, gain clip 0.7 to 1.5, protected rim near water). Seam zone = the feather

@@ -2,8 +2,7 @@
  * What the prompt box needs from whoever answers it: take a prompt, stream run events, honour a stop. Two implementations:
  * the API loop (`apiRunner`, here) and Claude Code over MCP (`cliRunner`, in claude-cli.ts). The server holds one of them.
  */
-import type { FilmStore } from '../film-store';
-import type { Registry } from '../tools/define';
+import type { FilmStore, Registry } from '@masia-media-lab/studio-tools';
 import { runPrompt, type AgentClient, type RunEvent } from './loop';
 
 export interface PromptRunInput {

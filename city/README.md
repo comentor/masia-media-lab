@@ -98,11 +98,11 @@ panels are about 80 m, not 3.2 m. The clearance planner turns the first three ru
 ```
 pnpm install
 pnpm exec playwright install chromium     # once; ffmpeg must be on PATH (or set FFMPEG)
-pnpm --filter @mml/city test              # 56 tests, 4 files, about 1.5 s
-pnpm --filter @mml/city typecheck
-pnpm --filter @mml/city render            # 6 s, 1280x720 -> city/out/ (not committed): city-mini.mp4, contact.png,
+pnpm --filter @masia-media-lab/city test              # 56 tests, 4 files, about 1.5 s
+pnpm --filter @masia-media-lab/city typecheck
+pnpm --filter @masia-media-lab/city render            # 6 s, 1280x720 -> city/out/ (not committed): city-mini.mp4, contact.png,
                                           # beats.json, diag.json, frames/; about 80 s on software GL
-pnpm --filter @mml/city render:check      # the four beat frames in two fresh browsers, second time in reverse order
+pnpm --filter @masia-media-lab/city render:check      # the four beat frames in two fresh browsers, second time in reverse order
 ```
 
 Options: `--gpu` (faster, pixels may differ), `--size 640x360`, `--only 0,60,120` (frames only), `--seed 7`.

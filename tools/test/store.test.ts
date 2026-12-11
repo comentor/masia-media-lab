@@ -1,7 +1,7 @@
 import { mkdir, readFile, readdir, utimes, writeFile } from 'node:fs/promises';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { StaleDraftError } from '../src/film-store';
-import { JsonFileStore } from '../src/json-file-store';
+import { StaleDraftError } from '../src/film-store.ts';
+import { JsonFileStore } from '../src/json-file-store.ts';
 import { bench, film, type Bench } from './helpers';
 
 let b: Bench;

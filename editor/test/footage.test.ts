@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { validate, type FilmSpec } from '@mml/spec';
-import lore12 from '@mml/spec/examples/lore-12.json';
+import { validate, type FilmSpec } from '@masia-media-lab/spec';
+import lore12 from '@masia-media-lab/spec/examples/lore-12.json';
 import {
   CUT_LAYER_ID,
   STILL_LAYER_ID,

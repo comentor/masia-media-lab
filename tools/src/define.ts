@@ -7,9 +7,9 @@
  */
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
-import type { FilmSpec } from '@mml/spec';
-import { diffJson } from '../diff';
-import { StaleDraftError, StoreBusyError, type FilmStore, type LogEntry, type LogMode } from '../film-store';
+import type { FilmSpec } from '@masia-media-lab/spec';
+import { diffJson } from './diff.ts';
+import { StaleDraftError, StoreBusyError, type FilmStore, type LogEntry, type LogMode } from './film-store.ts';
 
 export const MAX_DESCRIPTION_CHARS = 600;
 

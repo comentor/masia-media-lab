@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { formatChange } from '../src/diff';
-import type { LogEntry } from '../src/film-store';
+import { formatChange } from '@masia-media-lab/studio-tools/diff';
+import type { LogEntry } from '@masia-media-lab/studio-tools';
 import type { RunView } from './run-view';
 
 const time = (iso: string): string => new Date(iso).toLocaleTimeString([], { hour12: false });

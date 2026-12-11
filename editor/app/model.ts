@@ -1,5 +1,5 @@
 /** Pure helpers the components share; no React in here, so they are unit-tested in node. */
-import { resolveTime, sceneSpans, totalDurationMs, type FilmSpec, type Layer, type Scene, type Sentence } from '@mml/spec';
+import { resolveTime, sceneSpans, totalDurationMs, type FilmSpec, type Layer, type Scene, type Sentence } from '@masia-media-lab/spec';
 
 export { sceneSpans, totalDurationMs };
 

@@ -1,5 +1,5 @@
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
-import type { CaptureApi } from '@mml/player/capture';
+import type { CaptureApi } from '@masia-media-lab/player/capture';
 import type { FrameFormat } from './encode.ts';
 import { ensurePlayerBuild } from './build.ts';
 import { serveRootFor } from './paths.ts';

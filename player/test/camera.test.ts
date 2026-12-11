@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyLayerView, IDENTITY_CAMERA, layerView, parallaxFactor, projectPoint, sampleCamera, type CameraKey } from '../src/engine.ts';
 
 /**
- * The camera model is defined by `@mml/spec`; these tests pin the behavior the player depends on (so a change in the
+ * The camera model is defined by `@masia-media-lab/spec`; these tests pin the behavior the player depends on (so a change in the
  * spec shows up here) and test the one piece the player adds: the Canvas transform.
  */
 const cam = (keys: CameraKey[]) => ({ keys });

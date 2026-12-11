@@ -6,8 +6,8 @@
  * shelves instead, and the stage says so.
  * Drawing is asynchronous only when a clip frame has to be decoded; a procedural film draws in the same tick.
  */
-import { FilmPlayer } from '@mml/player';
-import type { FilmSpec } from '@mml/spec';
+import { FilmPlayer } from '@masia-media-lab/player';
+import type { FilmSpec } from '@masia-media-lab/spec';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { withStills } from '../src/footage';
 import { momentAt } from './model';

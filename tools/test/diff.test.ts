@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { brief, diffJson, formatChange } from '../src/diff';
+import { brief, diffJson, formatChange } from '../src/diff.ts';
 
 describe('diffJson', () => {
   it('reports nothing for equal documents', () => {

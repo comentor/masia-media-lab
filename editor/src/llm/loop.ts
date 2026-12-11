@@ -7,8 +7,7 @@
  */
 import type Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
-import { callTool, resultText, type Registry } from '../tools/define';
-import type { FilmStore } from '../film-store';
+import { callTool, resultText, type FilmStore, type Registry } from '@masia-media-lab/studio-tools';
 import { SYSTEM_PROMPT } from './system-prompt';
 
 type Client = Anthropic;

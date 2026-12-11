@@ -2,7 +2,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildMcpServer } from '../src/mcp';
-import { REGISTRY } from '../src/tools';
+import { REGISTRY } from '@masia-media-lab/studio-tools';
 import { bench, type Bench } from './helpers';
 
 let b: Bench;

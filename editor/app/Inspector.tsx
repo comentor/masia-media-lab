@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { FilmSpec, Scene } from '@mml/spec';
+import type { FilmSpec, Scene } from '@masia-media-lab/spec';
 import { basenameOf, pickLang } from './model';
 
 export type RunTool = (name: string, args: Record<string, unknown>) => void;

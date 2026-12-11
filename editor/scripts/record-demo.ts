@@ -23,9 +23,9 @@ import { existsSync } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
-import { sceneSpans, totalDurationMs, type FilmSpec } from '@mml/spec';
+import { sceneSpans, totalDurationMs, type FilmSpec } from '@masia-media-lab/spec';
 import { PACKAGE_DIR } from '../src/config';
-import type { LogEntry } from '../src/film-store';
+import type { LogEntry } from '@masia-media-lab/studio-tools';
 import { FRAMES_DIR, RUN_DIR, SIZE, TIMELINE_FILE, type DemoTimeline, type Mark, type PromptRun } from './demo-shared';
 
 /** The model the session runs on, so the README can name it. */
@@ -53,7 +53,7 @@ function killTree(child: ChildProcess): void {
 }
 
 async function main(): Promise<void> {
-  if (!existsSync(join(PACKAGE_DIR, 'dist', 'index.html'))) throw new Error('The built page is missing: run `pnpm --filter @mml/editor build` first.');
+  if (!existsSync(join(PACKAGE_DIR, 'dist', 'index.html'))) throw new Error('The built page is missing: run `pnpm --filter @masia-media-lab/editor build` first.');
   await rm(RUN_DIR, { recursive: true, force: true });
   await mkdir(FRAMES_DIR, { recursive: true });
 

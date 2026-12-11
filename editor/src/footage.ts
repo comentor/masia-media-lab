@@ -13,7 +13,7 @@
  *    so a split before any sentence lands in the silence between two words.
  */
 import { z } from 'zod';
-import { resolveTime, videoSourceMs, type FilmSpec, type Scene } from '@mml/spec';
+import { resolveTime, videoSourceMs, type FilmSpec, type Scene } from '@masia-media-lab/spec';
 
 export const FOOTAGE_BASE = 'https://media.masia.to/landing-video/story/';
 export const CUT_NAME = 'cut-en.2026-11-21c';

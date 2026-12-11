@@ -1,4 +1,4 @@
-import { videoSourceMs } from '@mml/spec';
+import { videoSourceMs } from '@masia-media-lab/spec';
 import type { VideoRetime } from '../types.ts';
 
 /**

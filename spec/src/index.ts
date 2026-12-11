@@ -1,4 +1,4 @@
-/** @mml/spec - FilmSpec v1: schema, validation, derived time, camera model and the pure edit ops. */
+/** @masia-media-lab/spec - FilmSpec v1: schema, validation, derived time, camera model and the pure edit ops. */
 export * from './schema.ts';
 export * from './validate.ts';
 export * from './timeline.ts';

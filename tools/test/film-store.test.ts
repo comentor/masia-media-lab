@@ -2,12 +2,12 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { FilmSpec } from '@mml/spec';
-import { StaleDraftError, type FilmStore, type LogEntry } from '../src/film-store';
-import { JsonFileStore } from '../src/json-file-store';
-import { MemoryStore } from '../src/memory-store';
-import { REGISTRY, callTool } from '../src/tools';
-import { totalDurationMs } from '@mml/spec';
+import type { FilmSpec } from '@masia-media-lab/spec';
+import { StaleDraftError, type FilmStore, type LogEntry } from '../src/film-store.ts';
+import { JsonFileStore } from '../src/json-file-store.ts';
+import { MemoryStore } from '../src/memory-store.ts';
+import { REGISTRY, callTool } from '../src/index.ts';
+import { totalDurationMs } from '@masia-media-lab/spec';
 import { film } from './helpers';
 
 const cleanups: Array<() => Promise<void>> = [];

@@ -2,7 +2,7 @@ import { request } from 'node:http';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_MODEL } from '../src/llm/loop';
 import { NO_KEY_HELP, createEditorServer, type EditorServer } from '../src/server';
-import { JsonFileStore } from '../src/json-file-store';
+import { JsonFileStore } from '@masia-media-lab/studio-tools/json-file-store';
 import type { PromptRunner } from '../src/llm/runner';
 import { scripted } from './fake-client';
 import { bench, film, type Bench } from './helpers';

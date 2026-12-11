@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { frameAtMs } from '@mml/player/engine';
+import { frameAtMs } from '@masia-media-lab/player/engine';
 import { frameRange } from '../src/render.ts';
 
 describe('frame range of a render', () => {

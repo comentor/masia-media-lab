@@ -23,7 +23,7 @@ What runs from this clone is the media tooling and the data checks (next section
 
 ```bash
 # 1. The data checks: scene table against the published sidecar, trailer and still times, media budgets, banned words.
-pnpm install && pnpm --filter @mml/example-lore-film test
+pnpm install && pnpm --filter @masia-media-lab/example-lore-film test
 
 # 2. Rebuild the media from the published cut (needs ffmpeg + ffprobe on PATH, Node >= 22, no npm dependencies).
 node examples/lore-film/scripts/make-media.mjs fetch                 # 235 MB cut + its sidecar into examples/lore-film/.cache (git-ignored)

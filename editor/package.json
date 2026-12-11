@@ -1,5 +1,5 @@
 {
-  "name": "@mml/editor",
+  "name": "@masia-media-lab/editor",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -20,8 +20,9 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
-    "@mml/player": "workspace:*",
-    "@mml/spec": "workspace:*",
+    "@masia-media-lab/player": "workspace:*",
+    "@masia-media-lab/spec": "workspace:*",
+    "@masia-media-lab/studio-tools": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

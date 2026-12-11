@@ -1,4 +1,4 @@
-import { hasErrors, parseFilmSpec, type Problem } from '@mml/spec';
+import { hasErrors, parseFilmSpec, type Problem } from '@masia-media-lab/spec';
 import type { FilmSpec } from './types.ts';
 
 export interface LoadedSpec {

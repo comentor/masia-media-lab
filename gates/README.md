@@ -12,7 +12,7 @@ The film has twelve scenes from different engines: a 2D comic harness, a page of
 
 ```sh
 pnpm install
-pnpm --filter @mml/gates test                  # 96 tests, about 6 s
+pnpm --filter @masia-media-lab/gates test                  # 96 tests, about 6 s
 cd gates
 base=https://media.masia.to/landing-video/story
 for f in 1080p.mp4 720p.mp4 540p.mp4 json; do curl -sSfO "$base/cut-en.2026-11-21c.$f"; done   # 410 MB

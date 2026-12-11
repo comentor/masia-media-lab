@@ -2,12 +2,23 @@
   "name": "masia-media-lab",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@10.0.0",
-  "engines": { "node": ">=22" },
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": ">=22",
+    "pnpm": ">=10"
+  },
   "scripts": {
-    "dev": "pnpm --filter @mml/editor dev",
-    "film": "pnpm --filter @mml/export film",
+    "dev": "pnpm --filter @masia-media-lab/editor dev",
+    "film": "pnpm --filter @masia-media-lab/export film",
+    "build": "pnpm --filter ./spec --filter ./tools run build",
     "test": "pnpm -r --if-present test",
-    "typecheck": "pnpm -r --if-present typecheck"
+    "typecheck": "pnpm -r --if-present typecheck",
+    "check:packages": "node scripts/check-packages.mjs",
+    "changeset": "changeset",
+    "version-packages": "changeset version",
+    "release": "pnpm build && changeset publish"
+  },
+  "devDependencies": {
+    "@changesets/cli": "^3.1.0"
   }
 }

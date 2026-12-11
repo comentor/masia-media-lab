@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { FilmSpec } from '@mml/spec';
+import type { FilmSpec } from '@masia-media-lab/spec';
 import { moveId, seconds } from './model';
 
 interface Props {

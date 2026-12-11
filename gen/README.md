@@ -6,7 +6,7 @@ with a content-addressed cache and keyed, resumable stages. 99 tests cover it an
 The offline demo is the whole idea in one run (abridged output; it also writes a PNG evidence sheet per take):
 
 ```
-$ pnpm --filter @mml/gen demo
+$ pnpm --filter @masia-media-lab/gen demo
 1. hard cap $2.00: kling-std ran ($0.84), kling-pro ran ($1.12), then
    seedance: $0.13 would cross the cap of $2 (already $1.96) - job not started
 2. cap raised to $3.00: both finished stages resumed from state, seedance runs ($0.13), then the shape score
@@ -19,10 +19,10 @@ $ pnpm --filter @mml/gen demo
 Run it yourself (Node 22 or newer, from the repo root):
 
 ```
-pnpm --filter @mml/gen test        # 99 tests, fake provider, no network
-pnpm --filter @mml/gen typecheck
-pnpm --filter @mml/gen demo        # writes gen-demo/: generation-log.json, state.json, evidence sheets
-pnpm --filter @mml/gen cli plan --source-fps 24 --frames 25 --target-fps 24 --duration 10 --rate 0.1
+pnpm --filter @masia-media-lab/gen test        # 99 tests, fake provider, no network
+pnpm --filter @masia-media-lab/gen typecheck
+pnpm --filter @masia-media-lab/gen demo        # writes gen-demo/: generation-log.json, state.json, evidence sheets
+pnpm --filter @masia-media-lab/gen cli plan --source-fps 24 --frames 25 --target-fps 24 --duration 10 --rate 0.1
 ```
 
 The demo prices jobs with the real price table and fakes only the output (frames are synthetic landscapes). The

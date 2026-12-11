@@ -1,11 +1,11 @@
 /** Where the working copy of the film lives, and how a process finds it. One answer for the MCP server, the web server and the scripts. */
-import type { FilmSpec } from '@mml/spec';
+import type { FilmSpec } from '@masia-media-lab/spec';
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { footageFilm, type Cue, type FootageRung } from './footage';
-import { JsonFileStore } from './json-file-store';
+import { JsonFileStore } from '@masia-media-lab/studio-tools/json-file-store';
 
 export const PACKAGE_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const requireFromHere = createRequire(import.meta.url);
@@ -13,9 +13,9 @@ const requireFromHere = createRequire(import.meta.url);
 /** The films the editor can start from: the spec package's own examples (the same cuts the player and the exporter use). */
 export const DEMOS = {
   /** Four scenes, 29 s, no stills, no footage: the quick one. */
-  'lore-short': '@mml/spec/examples/lore-short.json',
+  'lore-short': '@masia-media-lab/spec/examples/lore-short.json',
   /** Twelve scenes, 4:28: the full lore film. With the published cut reachable each scene plays its real picture and voice, otherwise one still each. */
-  'lore-12': '@mml/spec/examples/lore-12.json',
+  'lore-12': '@masia-media-lab/spec/examples/lore-12.json',
   /** Three scenes, 20.5 s, drawn entirely by the engine: no media at all, so it starts instantly and works offline. */
   'hello-film': '../../examples/hello-film/hello-film.json',
 } as const;

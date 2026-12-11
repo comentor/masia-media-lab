@@ -22,10 +22,8 @@ import { DEMO_FILM } from './config';
 import type { AgentClient, RunEvent } from './llm/loop';
 import { OFF_HELP } from './llm/modes';
 import { apiRunner, type PromptRunner } from './llm/runner';
-import type { FilmSpec } from '@mml/spec';
-import type { FilmStore, LogEntry } from './film-store';
-import { REGISTRY } from './tools';
-import { callTool, type Registry } from './tools/define';
+import type { FilmSpec } from '@masia-media-lab/spec';
+import { REGISTRY, callTool, type FilmStore, type LogEntry, type Registry } from '@masia-media-lab/studio-tools';
 
 export interface AgentConfig {
   client: AgentClient;

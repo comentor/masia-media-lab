@@ -1,4 +1,4 @@
-# @mml/player
+# @masia-media-lab/player
 
 The film runtime: a FilmSpec goes in, the picture at any instant comes out. Canvas 2D, a 2.5D camera, crossfade and
 dip transitions, seeded procedural generators, text and caption layers, a placeholder glyph for the character, and
@@ -7,15 +7,15 @@ reads a clock.
 
 ![A frame of lore-short at 26.6 s: the island, the boats, a caption layer, the character glyph](media/lore-short-26s.png)
 
-Rendered by `pnpm --filter @mml/export film still spec/examples/lore-short.json --at 26.6 --out player/media/lore-short-26s.png`.
+Rendered by `pnpm --filter @masia-media-lab/export film still spec/examples/lore-short.json --at 26.6 --out player/media/lore-short-26s.png`.
 
 ## Run
 
 ```
 pnpm install
-pnpm --filter @mml/player dev        # dev page with a scrubber: plays spec/examples/lore-short.json
-pnpm --filter @mml/player test       # 109 tests, no browser, no network
-pnpm --filter @mml/player typecheck
+pnpm --filter @masia-media-lab/player dev        # dev page with a scrubber: plays spec/examples/lore-short.json
+pnpm --filter @masia-media-lab/player test       # 109 tests, no browser, no network
+pnpm --filter @masia-media-lab/player typecheck
 ```
 
 The dev page takes `?spec=<url>` for another film; the repo is served read-only under `/repo/`, so a spec's relative
@@ -24,7 +24,7 @@ The dev page takes `?spec=<url>` for another film; the repo is served read-only 
 ## Time model
 
 - Film time is an integer millisecond. Scene i+1 starts at `start + durMs + pauseMs` of scene i (`sceneSpans`, from
-  `@mml/spec`; the player, the export and the ops all read the one function). Inside a pause the scene's local time
+  `@masia-media-lab/spec`; the player, the export and the ops all read the one function). Inside a pause the scene's local time
   stays on its last millisecond, so the last frame holds.
 - Frame k of an f-fps film is sampled at `ceil(k * 1000 / f - 1e-6)` ms (`frameAtMs`). `ceil`, not `round`: at 60 fps
   the exact frame starts fall on thirds of a millisecond, and rounding would hold a 30 fps clip 3-1-2 frames instead of
@@ -82,7 +82,7 @@ cells, 486 edges), traced by `drawOnMs`. A reserved param `timeOffsetMs` shifts 
 - No `Date.now`, `performance.now` or `Math.random` inside `renderAt`. A tripwire (`countWallReads`) counts those calls
   while a frame renders; the tests assert zero, and a source scan fails if such a call appears in the render path.
 - Two renders of one instant make identical canvas call sequences (a recording context, in Node, no browser).
-- In a real browser (`pnpm --filter @mml/export test`): the same instant gives the same SHA-256 across fresh browsers,
+- In a real browser (`pnpm --filter @masia-media-lab/export test`): the same instant gives the same SHA-256 across fresh browsers,
   and a 2 s excerpt of lore-short rendered twice (60 frames, 221,184,000 bytes of RGBA) is identical byte for byte.
 - Not promised: text is rasterized by the browser, so it follows the installed fonts and the Chromium build. The
   export pins Playwright 1.60.0 and a software canvas; identical on one machine, not guaranteed across machines.
@@ -100,7 +100,7 @@ back from the pixels; both pass in the bundled Chromium.
 
 `predictFilmCadence(spec, ...)` walks the film's frame grid and counts how many clip frames pass per film frame. A
 layer is irregular when the picture jolts at least once a second and a jolt changes its speed by 33 % or more.
-`pnpm --filter @mml/export film cadence --clip-fps 24 --film-fps 30` runs the same check on three numbers:
+`pnpm --filter @masia-media-lab/export film cadence --clip-fps 24 --film-fps 30` runs the same check on three numbers:
 
 | clip | film | rate | verdict |
 |---|---|---|---|
@@ -112,5 +112,5 @@ layer is irregular when the picture jolts at least once a second and a jolt chan
 ## Layout
 
 `src/time` (clocks, camera, transitions, retime, cadence) and `src/gen` are DOM-free and run in Node
-(`@mml/player/engine`); `src/render` draws; `src/player.ts` owns the canvas and assets; `src/capture.ts` is the page
+(`@masia-media-lab/player/engine`); `src/render` draws; `src/player.ts` owns the canvas and assets; `src/capture.ts` is the page
 API the export drives; `src/dev` is the dev page.

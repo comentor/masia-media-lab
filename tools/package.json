@@ -1,0 +1,74 @@
+{
+  "name": "@masia-media-lab/studio-tools",
+  "version": "0.0.0",
+  "description": "The studio tool catalogue (18 typed tools that edit a FilmSpec) and the FilmStore port they run on, with a JSON-file store and an in-memory store.",
+  "license": "MIT",
+  "keywords": [
+    "film",
+    "video",
+    "editing",
+    "mcp",
+    "tools",
+    "llm",
+    "zod",
+    "storage-adapter"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/comentor/masia-media-lab.git",
+    "directory": "tools"
+  },
+  "homepage": "https://github.com/comentor/masia-media-lab/tree/main/tools#readme",
+  "bugs": {
+    "url": "https://github.com/comentor/masia-media-lab/issues"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./json-file-store": "./src/json-file-store.ts",
+    "./diff": "./src/diff.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./json-file-store": {
+        "types": "./dist/json-file-store.d.ts",
+        "default": "./dist/json-file-store.js"
+      },
+      "./diff": {
+        "types": "./dist/diff.d.ts",
+        "default": "./dist/diff.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "node ../scripts/build-lib.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@masia-media-lab/spec": "workspace:^"
+  },
+  "peerDependencies": {
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.0",
+    "vitest": "^5.1.2",
+    "zod": "^4.0.0"
+  }
+}

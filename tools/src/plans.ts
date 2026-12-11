@@ -4,9 +4,9 @@
  * the film as it is now and refuses when the plan no longer matches.
  */
 import { z } from 'zod';
-import { planSceneSplit, planScenesRelay, planScenesRenumber, sceneSplit, scenesRelay, scenesRenumber, totalDurationMs } from '@mml/spec';
-import { runPlanned, seconds } from './common';
-import { defineTool, expectedDraftVersionArg } from './define';
+import { planSceneSplit, planScenesRelay, planScenesRenumber, sceneSplit, scenesRelay, scenesRenumber, totalDurationMs } from '@masia-media-lab/spec';
+import { runPlanned, seconds } from './common.ts';
+import { defineTool, expectedDraftVersionArg } from './define.ts';
 
 const planHashArg = z.string().optional().describe('The planHash a dry run returned; with it the call applies, without it the call is a dry run');
 

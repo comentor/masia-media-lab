@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_MODEL, runPrompt, type RunEvent } from '../src/llm/loop';
-import { REGISTRY } from '../src/tools';
+import { REGISTRY } from '@masia-media-lab/studio-tools';
 import { scripted, type ScriptedTurn } from './fake-client';
 import { bench, type Bench } from './helpers';
 
