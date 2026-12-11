@@ -12,9 +12,9 @@ Two films, both FilmSpec v1 files: the player draws them, the export encodes the
 From the repository root, after `pnpm install`. The page is at http://localhost:4310.
 
 ```bash
-pnpm dev --demo lore-12                  # lore-film: the 12-scene spec, spec/examples/lore-12.json
-mkdir -p editor/.work && cp examples/hello-film/hello-film.json editor/.work/hello-film.json
-pnpm dev --spec .work/hello-film.json    # hello-film, as a copy so the committed file stays as it is
+pnpm dev                        # lore-film, the default: the 12-scene spec, playing the published cut
+pnpm dev --demo hello-film      # hello-film, with three suggested prompts of its own
 ```
 
-The editor writes each change to the file it opened, with a change log beside it.
+The editor works on a copy in `editor/.work/<demo>/film.json`, with a change log beside it, so the committed files stay as
+they are.

@@ -16,7 +16,8 @@ beforeEach(async () => {
 afterEach(async () => {
   await session?.close();
   session = undefined;
-  await rm(dir, { recursive: true, force: true });
+  // On Windows a killed child can hold its working directory for a moment (EBUSY), so the removal retries.
+  await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 const start = (timeoutMs = 20_000): ClaudeSession =>
