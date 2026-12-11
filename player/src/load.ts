@@ -10,7 +10,8 @@ export interface LoadedSpec {
 /** Why a spec was refused: the validator's error list, one line each. */
 export class SpecError extends Error {
   constructor(readonly problems: readonly Problem[]) {
-    super(`invalid film spec:\n${problems.filter((p) => p.severity === 'error').map((p) => `  ${p.path}: ${p.message}`).join('\n')}`);
+    const lines = problems.filter((p) => p.severity === 'error').map((p) => `  ${p.path}: ${p.message}`);
+    super(['invalid film spec', ...lines].join(String.fromCharCode(10)));
   }
 }
 
