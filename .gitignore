@@ -1,0 +1,12 @@
+node_modules/
+dist/
+out/
+.cache/
+*.log
+.env
+.env.*
+coverage/
+playwright-report/
+test-results/
+__pycache__/
+*.pyc

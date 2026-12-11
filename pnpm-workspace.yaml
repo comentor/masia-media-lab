@@ -1,0 +1,8 @@
+packages:
+  - "spec"
+  - "player"
+  - "export"
+  - "editor"
+  - "gen"
+  - "gates"
+  - "island"
