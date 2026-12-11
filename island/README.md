@@ -74,7 +74,7 @@ far_land 1. Every mode border is a level set of S, so borders cannot form island
 season-in-time, one finger of island per mode. `src/field.ts` keeps the form (constants as the film's
 first values) and `test/field.test.ts` pins monotonicity in y and h.
 
-## The data package (ADR-191)
+## The data package
 
 `manifest.json` lists 38 entries, 3,288,129,659 bytes, 1,136 files, 17 constants and the route. Storage is
 content-addressed (sha256) with a local cache. The CLI is stdlib Python: `island.py validate | verify |

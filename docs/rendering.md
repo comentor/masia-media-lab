@@ -135,7 +135,7 @@ on leave-one-out PSNR, light leaking on the luma-keyed clips, pumping and crop s
 
 The lore film does not use Remotion. It is used for short promo films of the app itself: the real frames of a guest walk, plus an
 opening and closing card, titles with their own motion and joints between walks, in 16:9 and 9:16 from one JSON sheet.
-`tools/promo-film` (ADR-256) is a standalone package outside the pnpm workspace, so CI and the production install never pull
+`tools/promo-film` is a standalone package outside the pnpm workspace, so CI and the production install never pull
 Remotion's tree. The path is: sheet, walks (which pass a privacy gate), plan, ffmpeg intermediates (one H.264 file per walk, CRF 12,
 15-frame GOP, so a 270-frame walk is 7.1 MB instead of 345 MB of PNGs), Remotion render, then a poster and a contact sheet, and
 `promo:accept` as the gate. Remotion is free up to three people; the decision names HyperFrames as the exit if that changes, and keeps

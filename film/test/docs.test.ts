@@ -7,7 +7,7 @@ const page = readFileSync(join(DOCS_DIR, 'rendering.md'), 'utf8');
 
 describe('docs/rendering.md', () => {
   it('names every engine of the brief', () => {
-    for (const word of ['FFmpeg', 'Three.js', 'Blender', 'Remotion', 'RIFE', 'virtual clock', 'ADR-256', 'promo-film']) {
+    for (const word of ['FFmpeg', 'Three.js', 'Blender', 'Remotion', 'RIFE', 'virtual clock', 'promo-film']) {
       expect(page, word).toContain(word);
     }
   });
