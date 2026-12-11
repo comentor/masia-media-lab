@@ -91,9 +91,10 @@ async function runSpec(io: Io, specPath: string, flags: Flags): Promise<number> 
   const dialect = flags['local-dialect'] === 'comfy' ? 'comfy' : 'jobs';
   const anchors: AnchorSpec[] = [];
   for (const a of spec.anchors) anchors.push({ name: a.name, at: a.at, png: new Uint8Array(await readFile(resolve(dirname(specPath), a.file))) });
-  const dir = resolve(typeof flags['dir'] === 'string' ? flags['dir'] : 'gen-run');
+  const shown = typeof flags['dir'] === 'string' ? flags['dir'] : 'gen-run';
+  const dir = resolve(shown);
   const runner = await Runner.open({ dir, providers: buildProviders(live, dialect), capUsd: num(flags, 'max-usd', 8), ...(spec.about ? { about: spec.about } : {}) });
-  io.out(`${live ? 'LIVE' : 'dry run (no --live): real prices, fake output'} - cap ${usd(runner.cap.capUsd)} - ${dir}`);
+  io.out(`${live ? 'LIVE' : 'dry run (no --live): real prices, fake output'} - cap ${usd(runner.cap.capUsd)} - ${shown}`);
   try {
     printRun(io, await runner.run(anchoredClipStages({ anchors, takes: spec.takes, ...(spec.minScore !== undefined ? { minScore: spec.minScore } : {}) })));
     printScores(io, await readReport(runner));
@@ -111,7 +112,8 @@ function demoAnchors(): AnchorSpec[] {
 }
 
 async function demo(io: Io, flags: Flags): Promise<number> {
-  const dir = resolve(typeof flags['dir'] === 'string' ? flags['dir'] : 'gen-demo');
+  const shown = typeof flags['dir'] === 'string' ? flags['dir'] : 'gen-demo';
+  const dir = resolve(shown);
   const capStrict = num(flags, 'max-usd', 2);
   const takes: TakeSpec[] = [
     { id: 'kling-std', provider: 'replicate', model: 'kwaivgi/kling-v3-video', prompt: 'slow approach over the ridge', params: { mode: 'standard', slide: 6, drift: 0 }, seed: 11, seconds: 5 },
@@ -138,12 +140,12 @@ async function demo(io: Io, flags: Flags): Promise<number> {
   io.out('3. run again: nothing is paid for');
   runner = await open(capStrict + 1);
   printRun(io, await runner.run(stages));
-  io.out(`log: ${join(dir, 'generation-log.json')}   state: ${join(dir, 'state.json')}`);
+  io.out(`log: ${join(shown, 'generation-log.json')}   state: ${join(shown, 'state.json')}`);
   await mkdir(join(dir, 'sheets'), { recursive: true });
   for (const [name, art] of Object.entries(runner.outputsOf('score'))) {
     if (name.startsWith('sheet-')) await writeFile(join(dir, 'sheets', `${name}.png`), await runner.cache.get(art.sha256));
   }
-  io.out(`sheets written to ${join(dir, 'sheets')}`);
+  io.out(`evidence sheets: ${join(shown, 'sheets')}`);
   return 0;
 }
 
