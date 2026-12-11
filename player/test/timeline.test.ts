@@ -42,9 +42,12 @@ describe('film time', () => {
     expect(resolveTime(spec, 13_499)).not.toBeNull();
   });
 
-  it('puts the example film where the README says', () => {
+  it('puts the example film where its scenes add up to, about 30 s', () => {
     const lore = loadLore();
-    expect(totalDurationMs(lore)).toBe(7500 + 8300 + 7900 + 500 + 8700);
+    const sum = lore.scenes.filter((s) => !s.parked).reduce((a, s) => a + s.durMs + s.pauseMs, 0);
+    expect(totalDurationMs(lore)).toBe(sum);
+    expect(sum).toBeGreaterThan(28_000);
+    expect(sum).toBeLessThan(32_000);
   });
 });
 

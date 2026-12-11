@@ -10,7 +10,7 @@ export function frameAtMs(k: number, fps: number): number {
 
 /** How many frames stand before `ms`: frames 0 .. n-1 start earlier. Exact on whole multiples of the frame. */
 export function framesBefore(ms: number, fps: number): number {
-  return Math.ceil((ms * fps) / 1000 - 1e-6);
+  return Math.ceil((ms * fps) / 1000 - 1e-6) + 0; // + 0: no frames before 0 is 0, never -0
 }
 
 /** The frame whose interval contains `ms`. */
