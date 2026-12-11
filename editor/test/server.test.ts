@@ -240,6 +240,10 @@ describe('editor server with another prompt runner (Claude Code over MCP)', () =
     srv = await createEditorServer({ store, agent: null, runner: runner() });
     expect((await post('/api/prompt', { prompt: 'park the last scene' })).status).toBe(500);
     expect((await post('/api/prompt', { prompt: 'park the last scene' })).body['ok']).toBe(true);
+    // The run goes on after the answer; let it log its prompt and answer before the folder is removed.
+    await vi.waitFor(async () => {
+      expect((await b.store.readLog()).map((e) => e.tool)).toEqual(['(prompt)', '(answer)']);
+    });
   });
 
   it('starts the conversation over when the demo film is put back, so the model cannot answer from the old film', async () => {
