@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { countWallReads, FilmRenderer, totalReads } from '../src/index.ts';
-import { loadMini } from './helpers/fixture.ts';
+import { loadLore, loadMini } from './helpers/fixture.ts';
 import { noAssets, recordingSurface } from './helpers/recording.ts';
 
 function make(opts: { captions?: 'off' | 'sentence' | 'karaoke'; masia?: boolean; lang?: string } = {}) {
@@ -65,13 +65,13 @@ describe('what a frame contains', () => {
     expect(info.sceneId).toBe('s02');
     expect(info.sceneIndex).toBe(1);
     expect(info.localMs).toBe(1100);
-    expect(info.layers).toEqual(['sea', 'island', 'caption'].filter((id) => id !== 'caption'));
+    expect(info.layers).toEqual(['sea', 'island']); // the caption layer starts at 3400
     expect(info.camera.zoom).toBeGreaterThan(1);
   });
 
   it('plays the opening dip, the crossfade into scene 2 and the cut into scene 3', () => {
     const { renderer } = make();
-    expect(renderer.renderAt(300).transition).toEqual({ kind: 'dip', progress: 0.5 });
+    expect(renderer.renderAt(300).transition).toEqual({ kind: 'dip', progress: 0.5 }); // the opening scene dips in from black
     expect(renderer.renderAt(900).transition).toBeNull();
     expect(renderer.renderAt(4500 + 450).transition).toEqual({ kind: 'crossfade', progress: 0.5 });
     expect(renderer.renderAt(4500 + 900).transition).toBeNull();
@@ -85,9 +85,32 @@ describe('what a frame contains', () => {
     expect(alphas.some((a) => Math.abs(a - 0.5) < 1e-9)).toBe(true); // halfway through the 900 ms crossfade
   });
 
-  it('holds layers that run to the scene end through the pause', () => {
+  it('holds the last frame through the pause, with the layers that run to the scene end', () => {
     const { renderer } = make();
-    expect(renderer.renderAt(4300).layers).toContain('stars'); // s01 pause: 4000..4500
+    const info = renderer.renderAt(4300); // s01 pause: 4000..4500
+    expect(info).toMatchObject({ sceneId: 's01', inPause: true, localMs: 3999 });
+    expect(info.layers).toContain('stars');
+    expect(info.layers).not.toContain('title'); // ended at 3400
+  });
+
+  it('holds the first or last frame for a time outside the film', () => {
+    const { renderer } = make();
+    expect(renderer.renderAt(-50)).toMatchObject({ sceneId: 's01', localMs: 0 });
+    expect(renderer.renderAt(99_999)).toMatchObject({ sceneId: 's03', inPause: true });
+  });
+
+  it('fades a text layer in and out over 300 ms and leaves pictures hard-edged', () => {
+    const alphas = (t: number) => logOf(t).filter((l) => l.startsWith('globalAlpha=')).map((l) => Number(l.slice(12)));
+    expect(alphas(350).some((a) => Math.abs(a - 0.5) < 1e-9)).toBe(true); // title starts at 200: halfway through its fade-in
+    expect(alphas(3250).some((a) => Math.abs(a - 0.5) < 1e-9)).toBe(true); // ends at 3400: halfway through its fade-out
+    expect(logOf(210).some((l) => l.startsWith('fillText'))).toBe(true);
+    expect(logOf(190).some((l) => l.startsWith('fillText'))).toBe(false);
+  });
+
+  it('draws the opening scene up from black', () => {
+    const log = logOf(150); // a quarter of the way through the 600 ms dip
+    const alphas = log.filter((l) => l.startsWith('globalAlpha=')).map((l) => Number(l.slice(12)));
+    expect(alphas.some((a) => Math.abs(a - 0.75) < 1e-9)).toBe(true); // the black overlay is 1 - progress
   });
 
   it('draws captions only when asked, never burned in by default', () => {
@@ -124,5 +147,43 @@ describe('what a frame contains', () => {
     const half = recordingSurface(640, 360);
     new FilmRenderer(spec, { surface: half, makeSurface: () => recordingSurface(640, 360), assets: noAssets }).renderAt(1500);
     expect(half.log).toContain('setTransform(0.5,0,0,0.5,0,0)');
+  });
+});
+
+describe('the example film', () => {
+  const lore = loadLore();
+  const renderer = () => new FilmRenderer(lore, { surface: recordingSurface(), makeSurface: () => recordingSurface(), assets: noAssets });
+
+  it('renders every frame boundary of the film with nothing missing and no wall-clock read', () => {
+    const r = renderer();
+    const step = 1000 / lore.fps;
+    let frames = 0;
+    for (let k = 0; Math.ceil(k * step) < r.totalMs; k += 7) {
+      const { value: info, reads } = countWallReads(() => r.renderAt(Math.ceil(k * step)));
+      expect(info.missing).toEqual([]);
+      expect(totalReads(reads)).toBe(0);
+      frames += 1;
+    }
+    expect(frames).toBeGreaterThan(100);
+  });
+
+  it('draws the same calls twice at an instant inside each scene and each transition', () => {
+    const at = [100, 3000, 7500 + 400, 7500 + 3000, 15_800 + 350, 15_800 + 2000, 24_200 + 300, 24_200 + 4000];
+    for (const t of at) {
+      const a = recordingSurface();
+      const b = recordingSurface();
+      new FilmRenderer(lore, { surface: a, makeSurface: () => recordingSurface(), assets: noAssets }).renderAt(t);
+      new FilmRenderer(lore, { surface: b, makeSurface: () => recordingSurface(), assets: noAssets }).renderAt(t);
+      expect(a.log.length).toBeGreaterThan(10);
+      expect(a.log).toEqual(b.log);
+    }
+  });
+
+  it('plays the dip, the crossfades and the cut where the spec puts them', () => {
+    const r = renderer();
+    expect(r.renderAt(7500 + 400).transition).toEqual({ kind: 'crossfade', progress: 0.5 });
+    expect(r.renderAt(15_800 + 350).transition).toEqual({ kind: 'dip', progress: 0.5 });
+    expect(r.renderAt(7500 - 1).transition).toBeNull();
+    expect(r.renderAt(7500 - 1).sceneId).toBe('s01');
   });
 });

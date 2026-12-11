@@ -1,109 +1,93 @@
 import { bandSpeed } from '../time/slowmo.ts';
 import { memo } from './memo.ts';
 import { mulberry32 } from './prng.ts';
-import { num, rgba, seedOf, str } from './params.ts';
+import { num, rgba, str } from './params.ts';
 import type { GenArea, Generator } from './types.ts';
 
 /**
- * Night traffic: glowing dots running along a street grid. A route is a seeded walk on a grid with 90-degree turns; each
- * dot sits at (phase + speed * t) along its route's length and wraps, so position is a pure function of time. Speeds go
- * through the log-band law (slow side streets and fast avenues stay within one pace).
+ * Traffic: dots moving along parallel lanes, each lane at its own speed and direction. A dot's x is
+ * (phase + dir * speed * t) wrapped over the drawn width, so position is a pure function of time.
+ * Lane speeds go through the log-band law (slow side lanes and a fast one stay within one pace) and are scaled so the
+ * mean over the dots equals `speed`.
  *
- * params: seed | routes (16) | dots (5 per route) | grid (px between streets, 90) | speed (px/s of the fastest dot, 110) |
- * color ('#ffd27a') | color2 ('#7ad2ff', every third route) | road (road line alpha, 0.12) | tail (4)
+ * params (spec): count (dots) | lanes | seed | speed (frame widths per second, mean) | radius (fraction of frame height)
+ * | color | top | bottom (the band the lanes fill, fractions of frame height)
  */
-export interface Route {
-  points: { x: number; y: number }[];
-  /** Cumulative length at each point. */
-  cum: number[];
-  length: number;
+export interface Lane {
+  /** Lane centre line, design px. */
+  y: number;
+  /** +1 right, -1 left. */
+  dir: number;
+  /** Speed, px/s (always positive). */
+  speed: number;
 }
 
-export function makeRoutes(seed: number, count: number, area: GenArea, grid: number): Route[] {
+export interface Dot {
+  lane: number;
+  /** Start position along the drawn width, 0..1. */
+  phase: number;
+}
+
+export interface Traffic {
+  lanes: Lane[];
+  dots: Dot[];
+}
+
+export function makeTraffic(seed: number, count: number, laneCount: number, area: GenArea, top: number, bottom: number, meanPxPerS: number): Traffic {
   const rng = mulberry32(seed);
-  const cols = Math.max(2, Math.floor((area.x1 - area.x0) / grid));
-  const rows = Math.max(2, Math.floor((area.y1 - area.y0) / grid));
-  const routes: Route[] = [];
-  for (let r = 0; r < count; r += 1) {
-    let gx = Math.floor(rng() * cols);
-    let gy = Math.floor(rng() * rows);
-    let horizontal = rng() < 0.5;
-    const pts = [{ x: area.x0 + gx * grid, y: area.y0 + gy * grid }];
-    const legs = 4 + Math.floor(rng() * 4);
-    for (let i = 0; i < legs; i += 1) {
-      const steps = 2 + Math.floor(rng() * 6);
-      const dir = rng() < 0.5 ? -1 : 1;
-      if (horizontal) gx = Math.min(cols, Math.max(0, gx + dir * steps));
-      else gy = Math.min(rows, Math.max(0, gy + dir * steps));
-      const p = { x: area.x0 + gx * grid, y: area.y0 + gy * grid };
-      const last = pts[pts.length - 1]!;
-      if (p.x !== last.x || p.y !== last.y) pts.push(p);
-      horizontal = !horizontal;
-    }
-    if (pts.length < 2) continue;
-    const cum = [0];
-    for (let i = 1; i < pts.length; i += 1) cum.push(cum[i - 1]! + Math.hypot(pts[i]!.x - pts[i - 1]!.x, pts[i]!.y - pts[i - 1]!.y));
-    routes.push({ points: pts, cum, length: cum[cum.length - 1]! });
+  const y0 = Math.min(top, bottom) * area.h;
+  const y1 = Math.max(top, bottom) * area.h;
+  const lanes: Lane[] = [];
+  for (let i = 0; i < laneCount; i += 1) {
+    const y = laneCount === 1 ? (y0 + y1) / 2 : y0 + ((y1 - y0) * i) / (laneCount - 1);
+    // alternate directions with a seeded flip, so a lane pair is not always head-on
+    const dir = (i + (rng() < 0.3 ? 1 : 0)) % 2 === 0 ? 1 : -1;
+    lanes.push({ y, dir, speed: bandSpeed(5 + rng() * 115, { nominal: [5, 120], band: [1, 6.54] }) });
   }
-  return routes;
+  const dots: Dot[] = [];
+  for (let i = 0; i < count; i += 1) dots.push({ lane: Math.floor(rng() * laneCount), phase: rng() });
+  const mean = dots.length ? dots.reduce((sum, d) => sum + lanes[d.lane]!.speed, 0) / dots.length : 0;
+  const k = mean > 0 ? meanPxPerS / mean : 0;
+  for (const l of lanes) l.speed *= k;
+  return { lanes, dots };
 }
 
-/** The point at `dist` along a route (wrapping; the route is run there and back so it never jumps). */
-export function pointOnRoute(route: Route, dist: number): { x: number; y: number } {
-  const L = route.length;
-  const m = ((dist % (2 * L)) + 2 * L) % (2 * L);
-  const d = m <= L ? m : 2 * L - m;
-  let i = 1;
-  while (i < route.cum.length - 1 && route.cum[i]! < d) i += 1;
-  const a = route.points[i - 1]!;
-  const b = route.points[i]!;
-  const span = route.cum[i]! - route.cum[i - 1]! || 1;
-  const u = (d - route.cum[i - 1]!) / span;
-  return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u };
+/** The x of a dot at `tMs`, wrapped over [x0, x1). */
+export function dotX(dot: Dot, lane: Lane, area: GenArea, tMs: number): number {
+  const w = area.x1 - area.x0;
+  return area.x0 + ((((dot.phase * w + lane.dir * lane.speed * (tMs / 1000)) % w) + w) % w);
 }
 
-export const drawTraffic: Generator = ({ ctx, area, params, layerId, tMs }) => {
-  const seed = seedOf(params, layerId);
-  const count = Math.round(num(params, 'routes', 16));
-  const grid = num(params, 'grid', 90);
-  const dotsPer = Math.round(num(params, 'dots', 5));
-  const top = num(params, 'speed', 110);
-  const tail = Math.round(num(params, 'tail', 4));
-  const colorA = str(params, 'color', '#ffd27a');
-  const colorB = str(params, 'color2', '#7ad2ff');
-  const roadAlpha = num(params, 'road', 0.12);
-  const routes = memo(`routes:${seed}:${count}:${grid}:${area.w}x${area.h}`, () => makeRoutes(seed, count, area, grid));
-  const t = tMs / 1000;
-
-  if (roadAlpha > 0) {
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = rgba(colorA, roadAlpha);
-    for (const r of routes) {
+export const drawTraffic: Generator = ({ ctx, area, p, tMs }) => {
+  const count = Math.round(num(p, 'count'));
+  const laneCount = Math.max(1, Math.round(num(p, 'lanes')));
+  const seed = num(p, 'seed');
+  const top = num(p, 'top');
+  const bottom = num(p, 'bottom');
+  const speedPx = num(p, 'speed') * area.w;
+  const radius = Math.max(0.5, num(p, 'radius') * area.h);
+  const color = str(p, 'color');
+  const tr = memo(`traffic:${seed}:${count}:${laneCount}:${top}:${bottom}:${speedPx}:${area.w}x${area.h}`, () =>
+    makeTraffic(seed, count, laneCount, area, top, bottom, speedPx),
+  );
+  const tail = 4;
+  for (const dot of tr.dots) {
+    const lane = tr.lanes[dot.lane]!;
+    const x = dotX(dot, lane, area, tMs);
+    // a glow, a short tail behind the dot, then the dot
+    ctx.fillStyle = rgba(color, 0.16);
+    ctx.beginPath();
+    ctx.arc(x, lane.y, radius * 3, 0, Math.PI * 2);
+    ctx.fill();
+    for (let k = tail; k >= 1; k -= 1) {
+      ctx.fillStyle = rgba(color, (1 - k / (tail + 1)) * 0.5);
       ctx.beginPath();
-      r.points.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-      ctx.stroke();
+      ctx.arc(x - lane.dir * k * radius * 1.8, lane.y, radius * (1 - k * 0.12), 0, Math.PI * 2);
+      ctx.fill();
     }
+    ctx.fillStyle = rgba(color, 0.95);
+    ctx.beginPath();
+    ctx.arc(x, lane.y, radius, 0, Math.PI * 2);
+    ctx.fill();
   }
-  const rng = mulberry32(seed ^ 0x9e3779b9);
-  routes.forEach((route, ri) => {
-    const color = ri % 3 === 2 ? colorB : colorA;
-    for (let d = 0; d < dotsPer; d += 1) {
-      const phase = rng() * route.length * 2;
-      const speed = bandSpeed(5 + rng() * 115, { nominal: [5, 120], band: [top / 6.5, top] });
-      for (let k = 0; k <= tail; k += 1) {
-        const p = pointOnRoute(route, phase + speed * t - k * 5);
-        const a = (1 - k / (tail + 1)) * 0.9;
-        if (k === 0) {
-          ctx.fillStyle = rgba(color, 0.18);
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.fillStyle = rgba(color, a);
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, k === 0 ? 2.2 : 1.6, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-  });
 };

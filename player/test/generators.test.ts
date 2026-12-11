@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { areaOf } from '../src/gen/index.ts';
-import { gosperBoundary, gosperCells, gosperOutline, hash2, hashSeed, makeRoutes, makeStars, mulberry32, pointOnRoute, starAt } from '../src/engine.ts';
+import { GENERATORS, resolveGeneratorParams } from '@mml/spec';
+import { DRAWERS, GENERATOR_IDS, dotX, drawGenerator, gosperBoundary, gosperCells, gosperOutline, hash2, hashSeed, makeStars, makeTraffic, mulberry32, starAt } from '../src/engine.ts';
+import { recordingSurface } from './helpers/recording.ts';
 
 describe('seeded randomness', () => {
   it('mulberry32 is a pure function of its seed', () => {
@@ -87,13 +89,19 @@ describe('starfield', () => {
     expect(makeStars(5, 200, area, 14)).not.toEqual(makeStars(6, 200, area, 14));
   });
 
-  it('keeps every drift speed inside the 6.5x band', () => {
+  it('drifts at the requested MEAN speed, inside the 6.5x band', () => {
     const speeds = makeStars(9, 500, area, 14).map((s) => s.speed);
-    expect(Math.max(...speeds)).toBeLessThanOrEqual(14 + 1e-9);
-    expect(Math.min(...speeds)).toBeGreaterThanOrEqual(14 / 6.5 - 1e-9);
+    expect(speeds.reduce((a, b) => a + b, 0) / speeds.length).toBeCloseTo(14, 9);
+    expect(Math.max(...speeds) / Math.min(...speeds)).toBeLessThanOrEqual(6.54 + 1e-9);
+    expect(Math.min(...speeds)).toBeGreaterThan(0);
   });
 
-  it('drifts right, wraps at the area edge and never leaves it', () => {
+  it('drifts left for a negative drift and not at all for zero', () => {
+    expect(makeStars(9, 50, area, -10).every((s) => s.speed < 0)).toBe(true);
+    expect(makeStars(9, 50, area, 0).every((s) => s.speed === 0)).toBe(true);
+  });
+
+  it('wraps at the area edge and never leaves it', () => {
     const stars = makeStars(3, 100, area, 14);
     for (const s of stars) {
       for (const t of [0, 1000, 60_000, 3_600_000]) {
@@ -111,28 +119,118 @@ describe('starfield', () => {
 
 describe('traffic', () => {
   const area = areaOf(1280, 720);
+  const build = (seed = 5) => makeTraffic(seed, 70, 6, area, 0.4, 0.72, 0.12 * area.w);
 
-  it('builds the same routes from the same seed, with positive length', () => {
-    const a = makeRoutes(11, 12, area, 90);
-    expect(a).toEqual(makeRoutes(11, 12, area, 90));
-    expect(a.length).toBeGreaterThan(8);
-    for (const r of a) {
-      expect(r.length).toBeGreaterThan(0);
-      for (let i = 1; i < r.points.length; i += 1) {
-        const p = r.points[i - 1]!;
-        const q = r.points[i]!;
-        expect(p.x === q.x || p.y === q.y).toBe(true); // streets are axis-aligned
-      }
+  it('builds the same lanes and dots from the same seed', () => {
+    expect(build()).toEqual(build());
+    expect(build()).not.toEqual(build(6));
+  });
+
+  it('spreads the lanes evenly over the band, each with a direction, and puts every dot on a lane', () => {
+    const t = build();
+    expect(t.lanes).toHaveLength(6);
+    expect(t.lanes[0]!.y).toBeCloseTo(0.4 * 720, 9);
+    expect(t.lanes[5]!.y).toBeCloseTo(0.72 * 720, 9);
+    expect(t.lanes.every((l) => l.dir === 1 || l.dir === -1)).toBe(true);
+    expect(t.dots).toHaveLength(70);
+    expect(t.dots.every((d) => d.lane >= 0 && d.lane < 6 && d.phase >= 0 && d.phase < 1)).toBe(true);
+  });
+
+  it('moves at the requested mean speed, lanes within the 6.5x band', () => {
+    const t = build();
+    const mean = t.dots.reduce((sum, d) => sum + t.lanes[d.lane]!.speed, 0) / t.dots.length;
+    expect(mean).toBeCloseTo(0.12 * 1280, 6);
+    const speeds = t.lanes.map((l) => l.speed);
+    expect(Math.max(...speeds) / Math.min(...speeds)).toBeLessThanOrEqual(6.54 + 1e-9);
+  });
+
+  it('keeps a dot inside the drawn area, wraps, and moves continuously', () => {
+    const t = build();
+    const d = t.dots[0]!;
+    const lane = t.lanes[d.lane]!;
+    let last = dotX(d, lane, area, 0);
+    for (let ms = 33; ms <= 60_000; ms += 33) {
+      const x = dotX(d, lane, area, ms);
+      expect(x).toBeGreaterThanOrEqual(area.x0);
+      expect(x).toBeLessThan(area.x1);
+      const step = Math.abs(x - last);
+      expect(Math.min(step, area.x1 - area.x0 - step)).toBeLessThan(lane.speed * 0.034 + 1e-9); // a wrap is not a jump
+      last = x;
+    }
+  });
+});
+
+describe('the generator table of the spec', () => {
+  it('has a drawing function for every id the spec lists', () => {
+    expect([...GENERATOR_IDS].sort()).toEqual([...GENERATORS].sort());
+    for (const id of GENERATORS) expect(typeof DRAWERS[id]).toBe('function');
+  });
+
+  it('draws every generator with only its defaults, without throwing', () => {
+    for (const id of GENERATORS) {
+      const s = recordingSurface();
+      expect(drawGenerator(id, s.ctx, areaOf(1280, 720), undefined, 1234)).toBe(true);
+      expect(s.log.length).toBeGreaterThan(0);
     }
   });
 
-  it('moves a dot continuously, there and back, with no jump at the ends', () => {
-    const route = makeRoutes(11, 6, area, 90)[0]!;
-    let last = pointOnRoute(route, 0);
-    for (let d = 1; d <= route.length * 4; d += 1) {
-      const p = pointOnRoute(route, d);
-      expect(Math.hypot(p.x - last.x, p.y - last.y)).toBeLessThanOrEqual(1.0001);
-      last = p;
+  it('refuses an unknown id so the caller can draw a placeholder', () => {
+    const s = recordingSurface();
+    expect(drawGenerator('plasma', s.ctx, areaOf(1280, 720), undefined, 0)).toBe(false);
+    expect(s.log).toEqual([]);
+  });
+
+  it('is a pure function of (id, params, time): two draws log the same calls', () => {
+    for (const id of GENERATORS) {
+      const draw = () => {
+        const s = recordingSurface();
+        drawGenerator(id, s.ctx, areaOf(1280, 720), { seed: 4 }, 4321);
+        return s.log;
+      };
+      expect(draw()).toEqual(draw());
     }
+  });
+
+  it('adds the reserved timeOffsetMs to the time, so a split scene stays continuous', () => {
+    const draw = (params: Record<string, number>, t: number) => {
+      const s = recordingSurface();
+      drawGenerator('starfield', s.ctx, areaOf(1280, 720), params, t);
+      return s.log;
+    };
+    expect(draw({ timeOffsetMs: 1500 }, 500)).toEqual(draw({}, 2000));
+    expect(draw({ timeOffsetMs: 1500 }, 500)).not.toEqual(draw({}, 500));
+  });
+
+  it('fills the spec defaults in before drawing', () => {
+    expect(resolveGeneratorParams('traffic', { lanes: 3 })).toMatchObject({ lanes: 3, count: 60, seed: 1, timeOffsetMs: 0 });
+  });
+});
+
+describe('gradient', () => {
+  const area = areaOf(1280, 720);
+  const line = (angleDeg: number) => {
+    const s = recordingSurface();
+    drawGenerator('gradient', s.ctx, area, { angleDeg }, 0);
+    const call = s.log.find((l) => l.startsWith('createLinearGradient('))!;
+    const args = call.slice(call.indexOf('(') + 1, call.indexOf(')'));
+    return args.split(',').map(Number) as [number, number, number, number];
+  };
+
+  it('runs top to bottom at 180 degrees, as CSS does, through the frame centre', () => {
+    const [x0, y0, x1, y1] = line(180);
+    expect([x0, x1]).toEqual([640, 640]);
+    expect(y0).toBeCloseTo(0, 9);
+    expect(y1).toBeCloseTo(720, 9);
+  });
+
+  it('runs left to right at 90 degrees and bottom to top at 0', () => {
+    const [ax0, ay0, ax1, ay1] = line(90);
+    expect(ay0).toBeCloseTo(360, 9);
+    expect(ay1).toBeCloseTo(360, 9);
+    expect(ax0).toBeCloseTo(0, 9);
+    expect(ax1).toBeCloseTo(1280, 9);
+    const [, by0, , by1] = line(0);
+    expect(by0).toBeCloseTo(720, 9);
+    expect(by1).toBeCloseTo(0, 9);
   });
 });

@@ -2,34 +2,36 @@ import { describe, expect, it } from 'vitest';
 import { cadenceOfRate, cadenceOfSamples, clipRateAt, clipTimeMs, predictFilmCadence, type FilmSpec } from '../src/engine.ts';
 import { loadMini } from './helpers/fixture.ts';
 
-describe('retime', () => {
-  it('a constant rate scales time', () => {
+describe('retime (the video semantics of the spec)', () => {
+  it('a constant rate scales time and starts at the source offset', () => {
     expect(clipTimeMs(undefined, 1000)).toBe(1000);
     expect(clipTimeMs({ rate: 2 }, 1000)).toBe(2000);
     expect(clipTimeMs({ rate: 0.5 }, 1000)).toBe(500);
+    expect(clipTimeMs({ rate: 1, inMs: 3000 }, 250)).toBe(3250);
   });
 
-  it('piecewise segments integrate the rate and stay continuous', () => {
+  it('never runs backwards before the layer starts', () => {
+    expect(clipTimeMs({ rate: 2 }, -500)).toBe(0);
+  });
+
+  it('segments are source ranges played one after another, each at its own rate', () => {
+    // 1000..2000 of the source at x0.5 takes 2000 ms of layer time; then 3000..4000 at x2 takes 500 ms
     const video = { rate: 1, segments: [{ fromMs: 1000, toMs: 2000, rate: 0.5 }, { fromMs: 3000, toMs: 4000, rate: 2 }] };
-    expect(clipTimeMs(video, 1000)).toBe(1000);
-    expect(clipTimeMs(video, 2000)).toBe(1500); // half speed for a second
-    expect(clipTimeMs(video, 3000)).toBe(2500); // then full speed
-    expect(clipTimeMs(video, 4000)).toBe(4500); // then double speed
-    expect(clipTimeMs(video, 5000)).toBe(5500);
-    expect(clipTimeMs(video, 1500)).toBe(1250);
-    expect(Math.abs(clipTimeMs(video, 2000.001) - clipTimeMs(video, 1999.999))).toBeLessThan(0.01);
+    expect(clipTimeMs(video, 0)).toBe(1000);
+    expect(clipTimeMs(video, 1000)).toBe(1500);
+    expect(clipTimeMs(video, 1999)).toBeCloseTo(1999.5, 9);
+    expect(clipTimeMs(video, 2000)).toBe(3000); // the second segment starts where its range starts: a jump cut in the source
+    expect(clipTimeMs(video, 2250)).toBe(3500);
+    expect(clipTimeMs(video, 2500)).toBe(4000);
+    expect(clipTimeMs(video, 9000)).toBe(4000); // past the last segment the last frame holds
   });
 
-  it('the earlier segment wins an overlap', () => {
-    const video = { rate: 1, segments: [{ fromMs: 0, toMs: 1000, rate: 2 }, { fromMs: 500, toMs: 1500, rate: 4 }] };
-    expect(clipTimeMs(video, 1000)).toBe(2000);
-    expect(clipTimeMs(video, 1500)).toBe(2000 + 500 * 4);
-  });
-
-  it('reports the instantaneous rate', () => {
-    const video = { rate: 1, segments: [{ fromMs: 1000, toMs: 2000, rate: 0.5 }] };
-    expect(clipRateAt(video, 500)).toBe(1);
-    expect(clipRateAt(video, 1500)).toBe(0.5);
+  it('reports the instantaneous rate, and the rate of the last segment after the end', () => {
+    const video = { rate: 1, segments: [{ fromMs: 1000, toMs: 2000, rate: 0.5 }, { fromMs: 3000, toMs: 4000, rate: 2 }] };
+    expect(clipRateAt(video, 500)).toBe(0.5);
+    expect(clipRateAt(video, 2100)).toBe(2);
+    expect(clipRateAt({ rate: 1.25 }, 10)).toBe(1.25);
+    expect(clipRateAt(undefined, 10)).toBe(1);
   });
 });
 

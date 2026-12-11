@@ -1,18 +1,36 @@
+import { GENERATORS, isGeneratorId, resolveGeneratorParams, type GeneratorId, type ParamValue } from '@mml/spec';
 import { drawGosper } from './gosper.ts';
-import { drawSky } from './sky.ts';
+import { drawGradient, drawSolid } from './gradient.ts';
 import { drawStarfield } from './starfield.ts';
 import { drawTraffic } from './traffic.ts';
-import type { Generator } from './types.ts';
+import type { Ctx2D, GenArea, Generator } from './types.ts';
 
 export { areaOf, OVERSCAN } from './types.ts';
-export type { Ctx2D, GenArea, GenInput, Generator } from './types.ts';
+export type { Ctx2D, GenArea, GenInput, Generator, Resolved } from './types.ts';
 
-/** The procedural generators the player knows. `spec/` validates `layer.generator` against this list. */
-export const GENERATORS: Readonly<Record<string, Generator>> = Object.freeze({
+/**
+ * The drawing function of every generator the spec lists. Typed as a complete record over the spec's `GeneratorId`:
+ * when the spec appends an id, this file stops compiling until the player can draw it.
+ */
+export const DRAWERS: Readonly<Record<GeneratorId, Generator>> = Object.freeze({
   starfield: drawStarfield,
-  sky: drawSky,
+  gradient: drawGradient,
   gosper: drawGosper,
   traffic: drawTraffic,
+  solid: drawSolid,
 });
 
-export const GENERATOR_IDS: readonly string[] = Object.freeze(Object.keys(GENERATORS));
+export const GENERATOR_IDS: readonly GeneratorId[] = GENERATORS;
+
+/**
+ * Draw one procedural layer at layer-local time `tMs`: defaults filled in from the spec's table, and the reserved
+ * `timeOffsetMs` param added to the time (it keeps traffic and twinkle continuous across a split scene).
+ * Returns false for an id the player does not know (a spec from a newer writer): the caller draws a placeholder.
+ */
+export function drawGenerator(id: string, ctx: Ctx2D, area: GenArea, params: Record<string, ParamValue> | undefined, tMs: number): boolean {
+  if (!isGeneratorId(id)) return false;
+  const p = resolveGeneratorParams(id, params);
+  const offset = typeof p.timeOffsetMs === 'number' ? p.timeOffsetMs : 0;
+  DRAWERS[id]({ ctx, area, p, tMs: tMs + offset });
+  return true;
+}

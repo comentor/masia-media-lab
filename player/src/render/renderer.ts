@@ -1,10 +1,9 @@
-import { GENERATORS, areaOf } from '../gen/index.ts';
-import { num } from '../gen/params.ts';
+import { areaOf, drawGenerator } from '../gen/index.ts';
 import { applyLayerView, layerView, sampleCamera, type CameraState } from '../time/camera.ts';
 import { clamp01 } from '../time/easing.ts';
 import { clipTimeMs } from '../time/retime.ts';
-import { buildTimeline, layerVisible, locate, type TimedScene, type Timeline } from '../time/timeline.ts';
-import { openingFrame, transitionFrame } from '../time/transitions.ts';
+import { layerVisible, resolveTime, totalDurationMs, type ResolvedTime } from '../time/timeline.ts';
+import { openingFrame, transitionFrame, type TransitionFrame } from '../time/transitions.ts';
 import type { FilmSpec, Lang, Layer, Scene } from '../types.ts';
 import type { AssetView } from './assets.ts';
 import { activeSentence, sentenceText, wordTimings } from './captions.ts';
@@ -12,6 +11,9 @@ import { fitRect } from './fit.ts';
 import { drawMasia } from './masia.ts';
 import type { Surface, SurfaceFactory } from './surface.ts';
 import { drawCaption, drawTextLayer } from './text.ts';
+
+/** Fade at each end of a text layer, ms. */
+export const TEXT_FADE_MS = 300;
 
 export interface RendererOptions {
   /** Where frames are drawn. Its pixel size sets the scale: pixels / spec.size. */
@@ -31,8 +33,11 @@ export interface RendererOptions {
 export interface FrameInfo {
   tMs: number;
   sceneId: string | null;
+  /** Position among the scenes that play (0-based), -1 for an empty film. */
   sceneIndex: number;
   localMs: number;
+  /** True while the scene's pause holds its last frame. */
+  inPause: boolean;
   camera: CameraState;
   transition: { kind: string; progress: number } | null;
   layers: string[];
@@ -51,53 +56,59 @@ export interface VideoNeed {
  * `videoNeeds(t)` + the asset loader.
  */
 export class FilmRenderer {
-  readonly timeline: Timeline;
+  readonly totalMs: number;
   readonly lang: Lang;
   readonly #frame: { w: number; h: number };
+  readonly #sceneById = new Map<string, Scene>();
   #bufferCur: Surface | null = null;
 
   constructor(
     readonly spec: FilmSpec,
     readonly opts: RendererOptions,
   ) {
-    this.timeline = buildTimeline(spec);
+    this.totalMs = totalDurationMs(spec);
     this.lang = opts.lang ?? spec.languages[0] ?? 'en';
     this.#frame = { w: spec.size.w, h: spec.size.h };
+    for (const scene of spec.scenes) this.#sceneById.set(scene.id, scene);
   }
 
-  get totalMs(): number {
-    return this.timeline.totalMs;
+  /** Where film time `tMs` falls; times outside the film hold its first or last frame. Null for a film that plays nothing. */
+  #resolve(tMs: number): ResolvedTime | null {
+    if (this.totalMs <= 0) return null;
+    return resolveTime(this.spec, Math.min(Math.max(tMs, 0), this.totalMs - 1));
+  }
+
+  /** The frame of the transition at this instant, or null when the incoming scene plays alone. */
+  #transitionOf(at: ResolvedTime): TransitionFrame | null {
+    const tr = at.transition;
+    if (!tr) return null;
+    const f = tr.fromSceneId ? transitionFrame(tr.kind, tr.progress) : openingFrame(tr.kind, tr.progress);
+    return f.active ? f : null;
   }
 
   /** The clip frames `renderAt(tMs)` will want, one per visible video layer (current scene and the outgoing one). */
   videoNeeds(tMs: number): VideoNeed[] {
-    const at = locate(this.timeline, tMs);
+    const at = this.#resolve(tMs);
     if (!at) return [];
     const needs: VideoNeed[] = [];
-    const collect = (ts: TimedScene, localMs: number) => {
-      for (const layer of ts.scene.layers) {
-        if (layer.kind !== 'video' || !layer.src || !layerVisible(layer, ts.scene, localMs)) continue;
+    const collect = (scene: Scene, localMs: number) => {
+      for (const layer of scene.layers) {
+        if (layer.kind !== 'video' || !layer.src || !layerVisible(layer, scene, localMs)) continue;
         needs.push({ src: layer.src, clipS: clipTimeMs(layer.video, localMs - layer.startMs) / 1000 });
       }
     };
-    collect(at.cur, at.localMs);
-    const tr = this.#transitionOf(at.cur, at.localMs, at.prev !== null);
-    if (at.prev && tr?.active) collect(at.prev, at.prevLocalMs!);
+    collect(this.#sceneById.get(at.sceneId)!, at.localMs);
+    const prev = at.transition?.fromSceneId ? this.#sceneById.get(at.transition.fromSceneId) : undefined;
+    if (prev && this.#transitionOf(at)) collect(prev, at.transition!.fromLocalMs);
     return needs;
-  }
-
-  #transitionOf(cur: TimedScene, localMs: number, hasPrev: boolean) {
-    const { kind, ms } = cur.scene.transitionIn;
-    const f = hasPrev ? transitionFrame(kind, ms, localMs) : openingFrame(kind, ms, localMs);
-    return f.active ? f : null;
   }
 
   renderAt(tMs: number): FrameInfo {
     const { surface } = this.opts;
     const { ctx } = surface;
-    const at = locate(this.timeline, tMs);
+    const at = this.#resolve(tMs);
     const info: FrameInfo = {
-      tMs, sceneId: null, sceneIndex: -1, localMs: 0, camera: { x: 0, y: 0, zoom: 1, rotDeg: 0 }, transition: null, layers: [], missing: [],
+      tMs, sceneId: null, sceneIndex: -1, localMs: 0, inPause: false, camera: { x: 0, y: 0, zoom: 1, rotDeg: 0 }, transition: null, layers: [], missing: [],
     };
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -108,19 +119,21 @@ export class FilmRenderer {
     ctx.restore();
     if (!at) return info;
 
-    const cur = at.cur;
-    info.sceneId = cur.scene.id;
-    info.sceneIndex = cur.index;
+    const cur = this.#sceneById.get(at.sceneId)!;
+    info.sceneId = cur.id;
+    info.sceneIndex = at.place - 1;
     info.localMs = at.localMs;
-    const tr = this.#transitionOf(cur, at.localMs, at.prev !== null);
-    info.transition = tr ? { kind: cur.scene.transitionIn.kind, progress: tr.progress } : null;
+    info.inPause = at.inPause;
+    const tr = this.#transitionOf(at);
+    info.transition = tr && at.transition ? { kind: at.transition.kind, progress: tr.progress } : null;
 
-    if (!tr) {
+    if (!tr || !at.transition) {
       this.#withDesignSpace(ctx, () => this.#scene(ctx, cur, at.localMs, info, true));
     } else {
-      // the outgoing scene underneath (none for the film's first scene)
-      if (at.prev && tr.outgoing > 0) {
-        this.#withDesignSpace(ctx, () => this.#scene(ctx, at.prev!, at.prevLocalMs!, info, false));
+      // the outgoing scene underneath, held on its last frame (none for the film's first scene)
+      const prev = at.transition.fromSceneId ? this.#sceneById.get(at.transition.fromSceneId) : undefined;
+      if (prev && tr.outgoing > 0) {
+        this.#withDesignSpace(ctx, () => this.#scene(ctx, prev, at.transition!.fromLocalMs, info, false));
       }
       if (tr.incoming >= 1) {
         this.#withDesignSpace(ctx, () => this.#scene(ctx, cur, at.localMs, info, true));
@@ -149,7 +162,7 @@ export class FilmRenderer {
     }
 
     if (this.opts.captions && this.opts.captions !== 'off') {
-      const sentence = activeSentence(cur.scene, at.localMs);
+      const sentence = activeSentence(cur, at.localMs);
       if (sentence) {
         const text = sentenceText(sentence, this.lang);
         this.#withDesignSpace(ctx, () => {
@@ -176,12 +189,11 @@ export class FilmRenderer {
   }
 
   /** One scene at its local time: a black base, every visible layer bottom to top, then Masia. */
-  #scene(ctx: CanvasRenderingContext2D, ts: TimedScene, localMs: number, info: FrameInfo, record: boolean): void {
-    const scene: Scene = ts.scene;
+  #scene(ctx: CanvasRenderingContext2D, scene: Scene, localMs: number, info: FrameInfo, record: boolean): void {
     const frame = this.#frame;
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, frame.w, frame.h);
-    const cam = sampleCamera(scene.camera.keys, localMs);
+    const cam = sampleCamera(scene.camera, localMs);
     if (record) info.camera = cam;
     for (const layer of scene.layers) {
       if (!layerVisible(layer, scene, localMs)) continue;
@@ -190,7 +202,7 @@ export class FilmRenderer {
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.globalCompositeOperation = layer.blend === 'screen' ? 'screen' : layer.blend === 'multiply' ? 'multiply' : 'source-over';
-      applyLayerView(ctx, layerView(cam, layer.z, frame), frame);
+      applyLayerView(ctx, layerView(cam, layer), frame);
       const ok = this.#drawLayer(ctx, layer, localMs);
       ctx.restore();
       if (record) (ok ? info.layers : info.missing).push(layer.id);
@@ -201,14 +213,17 @@ export class FilmRenderer {
     }
   }
 
-  /** Layer opacity with its optional fades (`params.fadeInMs`, `params.fadeOutMs`, measured at the layer's own ends). */
+  /**
+   * Layer opacity. Pictures and generators appear and disappear exactly where the spec says. Text layers get a short
+   * fade at both ends (a title that pops on and off reads as a glitch); a text layer that runs to the end of its
+   * scene does not fade out, so it can carry through the pause and the transition.
+   */
   #layerAlpha(layer: Layer, scene: Scene, localMs: number): number {
-    const fadeIn = num(layer.params, 'fadeInMs', 0);
-    const fadeOut = num(layer.params, 'fadeOutMs', 0);
     let a = layer.opacity;
-    if (fadeIn > 0) a *= clamp01((localMs - layer.startMs) / fadeIn);
-    // a layer that runs to the end of the scene fades out at the scene's end, not at its own endMs
-    if (fadeOut > 0 && layer.endMs < scene.durMs) a *= clamp01((layer.endMs - localMs) / fadeOut);
+    if (layer.kind === 'text') {
+      a *= clamp01((localMs - layer.startMs) / TEXT_FADE_MS);
+      if (layer.endMs < scene.durMs) a *= clamp01((layer.endMs - localMs) / TEXT_FADE_MS);
+    }
     return a;
   }
 
@@ -218,9 +233,9 @@ export class FilmRenderer {
     const layerMs = localMs - layer.startMs;
     switch (layer.kind) {
       case 'procedural': {
-        const gen = layer.generator ? GENERATORS[layer.generator] : undefined;
-        if (!gen) return this.#placeholder(ctx, layer, `unknown generator: ${layer.generator ?? '(none)'}`);
-        gen({ ctx, area: areaOf(w, h), params: layer.params, layerId: layer.id, tMs: layerMs });
+        if (!layer.generator || !drawGenerator(layer.generator, ctx, areaOf(w, h), layer.params, layerMs)) {
+          return this.#placeholder(ctx, layer, `unknown generator: ${layer.generator ?? '(none)'}`);
+        }
         return true;
       }
       case 'image': {

@@ -1,48 +1,70 @@
 import { describe, expect, it } from 'vitest';
-import { buildTimeline, layerVisible, locate } from '../src/engine.ts';
-import { loadMini } from './helpers/fixture.ts';
+import { layerVisible, resolveTime, sceneSpans, totalDurationMs } from '../src/engine.ts';
+import { loadLore, loadMini } from './helpers/fixture.ts';
 
-describe('timeline', () => {
+/** Film time is defined by `@mml/spec`; these tests pin what the player reads from it. */
+describe('film time', () => {
   const spec = loadMini();
-  const tl = buildTimeline(spec);
 
   it('lays scenes end to end, each taking durMs + pauseMs', () => {
-    expect(tl.scenes.map((s) => [s.startMs, s.endMs, s.tailMs])).toEqual([
+    expect(sceneSpans(spec).map((s) => [s.startMs, s.endMs, s.pauseEndMs])).toEqual([
       [0, 4000, 4500],
       [4500, 9500, 10_100],
       [10_100, 13_100, 13_500],
     ]);
-    expect(tl.totalMs).toBe(13_500);
+    expect(totalDurationMs(spec)).toBe(13_500);
   });
 
   it('skips parked scenes and closes the gap', () => {
     const parked = { ...spec, scenes: spec.scenes.map((s, i) => (i === 1 ? { ...s, parked: true } : s)) };
-    const t = buildTimeline(parked);
-    expect(t.scenes.map((s) => s.scene.id)).toEqual(['s01', 's03']);
-    expect(t.scenes[1]!.startMs).toBe(4500);
-    expect(t.totalMs).toBe(4500 + 3400);
+    expect(sceneSpans(parked).map((s) => s.sceneId)).toEqual(['s01', 's03']);
+    expect(sceneSpans(parked)[1]!.startMs).toBe(4500);
+    expect(totalDurationMs(parked)).toBe(4500 + 3400);
   });
 
-  it('locates an instant in its scene, with the previous scene running on underneath', () => {
-    const at = locate(tl, 5000)!;
-    expect(at.cur.scene.id).toBe('s02');
-    expect(at.localMs).toBe(500);
-    expect(at.prev?.scene.id).toBe('s01');
-    expect(at.prevLocalMs).toBe(5000); // s01 keeps counting past its 4500 ms tail
-    expect(locate(tl, 4499)!.cur.scene.id).toBe('s01');
-    expect(locate(tl, 4500)!.cur.scene.id).toBe('s02');
+  it('holds the last millisecond through a pause', () => {
+    expect(resolveTime(spec, 4200)).toMatchObject({ sceneId: 's01', localMs: 3999, inPause: true });
+    expect(resolveTime(spec, 4499)).toMatchObject({ sceneId: 's01', localMs: 3999 });
+    expect(resolveTime(spec, 4500)).toMatchObject({ sceneId: 's02', localMs: 0, inPause: false });
   });
 
-  it('clamps to the film and returns null for an empty one', () => {
-    expect(locate(tl, -50)!.localMs).toBe(0);
-    expect(locate(tl, 99_999)!.cur.scene.id).toBe('s03');
-    expect(locate(buildTimeline({ scenes: [] }), 0)).toBeNull();
+  it('runs a transition over the first ms of the incoming scene, from the outgoing scene held on its last frame', () => {
+    const at = resolveTime(spec, 4500 + 450)!;
+    expect(at.transition).toEqual({ kind: 'crossfade', progress: 0.5, fromSceneId: 's01', fromLocalMs: 3999 });
+    expect(resolveTime(spec, 4500 + 900)!.transition).toBeNull();
+    expect(resolveTime(spec, 10_100 + 5)!.transition).toBeNull(); // a cut has none
+    expect(resolveTime(spec, 300)!.transition).toMatchObject({ kind: 'dip', fromSceneId: null }); // the opening scene fades in
   });
 
-  it('keeps a layer that runs to the scene end through the pause', () => {
-    const scene = { durMs: 4000 };
-    expect(layerVisible({ startMs: 0, endMs: 4000 }, scene, 4200)).toBe(true);
-    expect(layerVisible({ startMs: 0, endMs: 2000 }, scene, 2500)).toBe(false);
+  it('has no instant before 0 or at the end', () => {
+    expect(resolveTime(spec, -1)).toBeNull();
+    expect(resolveTime(spec, 13_500)).toBeNull();
+    expect(resolveTime(spec, 13_499)).not.toBeNull();
+  });
+
+  it('puts the example film where the README says', () => {
+    const lore = loadLore();
+    expect(totalDurationMs(lore)).toBe(7500 + 8300 + 7900 + 500 + 8700);
+  });
+});
+
+describe('layer visibility', () => {
+  const scene = { durMs: 4000 };
+
+  it('is the window [startMs, endMs)', () => {
     expect(layerVisible({ startMs: 500, endMs: 2000 }, scene, 499)).toBe(false);
+    expect(layerVisible({ startMs: 500, endMs: 2000 }, scene, 500)).toBe(true);
+    expect(layerVisible({ startMs: 500, endMs: 2000 }, scene, 1999)).toBe(true);
+    expect(layerVisible({ startMs: 500, endMs: 2000 }, scene, 2000)).toBe(false);
+  });
+
+  it('keeps a layer that runs to the scene end through the pause, because the pause holds localMs at durMs - 1', () => {
+    const spec = loadMini();
+    const at = resolveTime(spec, 4300)!; // inside s01's pause
+    const s01 = spec.scenes[0]!;
+    const sky = s01.layers.find((l) => l.id === 'sky')!;
+    const title = s01.layers.find((l) => l.id === 'title')!; // ends at 3400
+    expect(layerVisible(sky, s01, at.localMs)).toBe(true);
+    expect(layerVisible(title, s01, at.localMs)).toBe(false);
   });
 });

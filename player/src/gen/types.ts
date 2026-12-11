@@ -1,6 +1,9 @@
-import type { Params } from '../types.ts';
+import type { ParamValue } from '@mml/spec';
 
 export type Ctx2D = CanvasRenderingContext2D;
+
+/** A generator's params with every default filled in (`resolveGeneratorParams` from `@mml/spec`). */
+export type Resolved = Record<string, ParamValue>;
 
 /** Where a procedural layer draws: the design-pixel frame, plus the overscan the camera may reveal. */
 export interface GenArea {
@@ -17,9 +20,9 @@ export interface GenArea {
 export interface GenInput {
   ctx: Ctx2D;
   area: GenArea;
-  params: Params | undefined;
-  layerId: string;
-  /** Layer-local time, ms (0 at the layer's start). */
+  /** Resolved params: every key of the generator's table is present. */
+  p: Resolved;
+  /** Layer-local time, ms (0 at the layer's start), plus the layer's `timeOffsetMs`. */
   tMs: number;
 }
 

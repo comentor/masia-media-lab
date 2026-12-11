@@ -1,7 +1,7 @@
 import type { FilmSpec, Layer } from '../types.ts';
 import { clipTimeMs } from './retime.ts';
 import { frameAtMs } from './frame-grid.ts';
-import { buildTimeline, layerVisible } from './timeline.ts';
+import { layerVisible, sceneSpans } from './timeline.ts';
 
 /**
  * Cadence prediction: how evenly a clip moves on the film's frame grid, computed BEFORE a frame is rendered.
@@ -134,11 +134,11 @@ export interface FilmCadence {
 /** Predict the cadence of every video layer of the film, walking the film grid exactly as the player will. */
 export function predictFilmCadence(spec: Pick<FilmSpec, 'scenes' | 'fps'>, opts: CadenceOptions): FilmCadence {
   const fps = opts.fps ?? spec.fps;
-  const tl = buildTimeline(spec);
   const layers: LayerCadence[] = [];
   const unknown = new Set<string>();
-  for (const ts of tl.scenes) {
-    const videos = ts.scene.layers.filter((l): l is Layer & { src: string } => l.kind === 'video' && typeof l.src === 'string');
+  for (const span of sceneSpans(spec)) {
+    const scene = spec.scenes[span.index]!;
+    const videos = scene.layers.filter((l): l is Layer & { src: string } => l.kind === 'video' && typeof l.src === 'string');
     for (const layer of videos) {
       const clip = opts.clipOf(layer.src);
       if (!clip || !(clip.fps > 0) || !(clip.durationS > 0)) {
@@ -146,17 +146,17 @@ export function predictFilmCadence(spec: Pick<FilmSpec, 'scenes' | 'fps'>, opts:
         continue;
       }
       const samples: [number, number][] = [];
-      const firstK = Math.max(0, Math.floor((ts.startMs * fps) / 1000) - 1);
-      for (let k = firstK; frameAtMs(k, fps) < ts.tailMs; k += 1) {
+      const firstK = Math.max(0, Math.floor((span.startMs * fps) / 1000) - 1);
+      for (let k = firstK; frameAtMs(k, fps) < span.endMs; k += 1) {
         const t = frameAtMs(k, fps);
-        if (t < ts.startMs) continue;
-        const local = t - ts.startMs;
-        if (!layerVisible(layer, ts.scene, local)) continue;
+        if (t < span.startMs) continue;
+        const local = t - span.startMs; // the pause after the scene holds a frame: not sampled, not a hitch
+        if (!layerVisible(layer, scene, local)) continue;
         const s = clipTimeMs(layer.video, local - layer.startMs) / 1000;
         if (s >= clip.durationS) continue; // held on the last frame: by design, not a hitch
         samples.push([k, Math.floor(s * clip.fps + FRAME_EPS)]);
       }
-      layers.push({ sceneId: ts.scene.id, layerId: layer.id, src: layer.src, ...cadenceOfSamples(samples, fps) });
+      layers.push({ sceneId: scene.id, layerId: layer.id, src: layer.src, ...cadenceOfSamples(samples, fps) });
     }
   }
   return { fps, rule: CADENCE_RULE, layers, irregular: layers.filter((l) => l.irregular), unknown: [...unknown] };

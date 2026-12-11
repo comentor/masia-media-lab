@@ -1,19 +1,20 @@
 import type { TransitionKind } from '../types.ts';
-import { clamp01, inOutSine } from './easing.ts';
+import { clamp01 } from './easing.ts';
 
 /**
- * What a scene transition looks like `sinceMs` after the incoming scene starts. The incoming scene's clock starts at
- * its own start (its narration is aligned to it); the outgoing scene keeps running underneath for `ms`.
+ * What a scene transition looks like at `progress` (0..1 through the incoming scene's `transitionIn.ms`; the spec's
+ * `resolveTime` supplies it). The outgoing scene is its held last frame; the incoming scene runs from its own start.
  *
- *   crossfade   outgoing at full opacity, incoming faded in over it with an inOutSine curve ("over", not a 50/50 mix:
- *               a mix of two opaque frames dips to half brightness in the middle)
+ *   crossfade   the incoming scene over the outgoing one at alpha = progress. That is a straight mix
+ *               (1 - p) * out + p * in, and it keeps full brightness all the way: both frames are opaque
  *   dip         the outgoing scene fades to black over the first half, the incoming fades up from black over the second
  *   cut         nothing; the incoming scene is simply there
  *
- * All values are alphas 0..1. `black` is a black overlay drawn above both scenes.
+ * All values are alphas 0..1, linear in progress (the spec: "mix = progress"). `black` is a black overlay drawn above
+ * both scenes; `outgoing` says whether the outgoing scene is drawn at all.
  */
 export interface TransitionFrame {
-  /** False once the transition is over (or for a cut): draw the incoming scene alone. */
+  /** False for a cut or a finished transition: draw the incoming scene alone. */
   active: boolean;
   progress: number;
   outgoing: number;
@@ -23,20 +24,21 @@ export interface TransitionFrame {
 
 const DONE: TransitionFrame = Object.freeze({ active: false, progress: 1, outgoing: 0, incoming: 1, black: 0 });
 
-export function transitionFrame(kind: TransitionKind, ms: number, sinceMs: number): TransitionFrame {
-  if (kind === 'cut' || !(ms > 0) || sinceMs >= ms) return DONE;
-  const p = clamp01(sinceMs / ms);
-  if (kind === 'crossfade') return { active: true, progress: p, outgoing: 1, incoming: inOutSine(p), black: 0 };
-  // dip
-  if (p < 0.5) return { active: true, progress: p, outgoing: 1, incoming: 0, black: inOutSine(p * 2) };
-  return { active: true, progress: p, outgoing: 0, incoming: 1, black: 1 - inOutSine(p * 2 - 1) };
+export function transitionFrame(kind: TransitionKind, progress: number): TransitionFrame {
+  if (kind === 'cut') return DONE;
+  const p = clamp01(progress);
+  if (kind === 'crossfade') return { active: true, progress: p, outgoing: 1, incoming: p, black: 0 };
+  // dip: black rises to 1 at the midpoint, then falls; the picture underneath switches at the midpoint
+  if (p < 0.5) return { active: true, progress: p, outgoing: 1, incoming: 0, black: p * 2 };
+  return { active: true, progress: p, outgoing: 0, incoming: 1, black: 2 - p * 2 };
 }
 
 /**
- * The very first scene has nothing to transition from: a crossfade or dip fades it in from black over `ms`.
+ * The film's first scene has nothing to transition from: a crossfade or a dip fades it in from black over its
+ * whole `transitionIn.ms` (the spec: "fades in from black").
  */
-export function openingFrame(kind: TransitionKind, ms: number, sinceMs: number): TransitionFrame {
-  if (kind === 'cut' || !(ms > 0) || sinceMs >= ms) return DONE;
-  const p = clamp01(sinceMs / ms);
-  return { active: true, progress: p, outgoing: 0, incoming: 1, black: 1 - inOutSine(p) };
+export function openingFrame(kind: TransitionKind, progress: number): TransitionFrame {
+  if (kind === 'cut') return DONE;
+  const p = clamp01(progress);
+  return { active: true, progress: p, outgoing: 0, incoming: 1, black: 1 - p };
 }

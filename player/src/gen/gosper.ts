@@ -1,7 +1,6 @@
 import { clamp01, inOutSine, smootherstep } from '../time/easing.ts';
 import { memo } from './memo.ts';
-import { mulberry32 } from './prng.ts';
-import { bool, num, rgba, seedOf, str } from './params.ts';
+import { num, rgba, str } from './params.ts';
 import type { Generator } from './types.ts';
 
 /**
@@ -16,10 +15,10 @@ import type { Generator } from './types.ts';
  * Cells are Eisenstein integers (a, b) = a + b*w. All arithmetic is integer until the final scaling, so the outline
  * is bit-identical on every machine.
  *
- * params: depth (4, max 6) | seed | rough (0: seeded coast jitter, fraction of frame) | size (0.62: fraction of the frame's
- * short side) | cx, cy (0.5) | spinDegPerS (0) | drawStartMs (0) | drawMs (0 = already drawn; else the outline traces itself
- * over this many ms) | fill ('#2f6f5e') | stroke ('#f2f0d8') | lineWidth (2.5) | fillAlpha (0.9) | fillIn (true: the land
- * fills in as the outline closes)
+ * params (spec): order (1..5: the island has 7^order hexagons and a boundary of 6 * 3^order edges) | cx, cy (centre, fractions
+ * of the frame) | size (diameter, fraction of the frame height) | rotDeg | stroke | width (px at 720p) | fill ('' = none) |
+ * drawOnMs (0 = the whole outline at once; else it traces itself over this many ms of layer time, the fill fading in
+ * as it closes)
  */
 type Cell = readonly [number, number];
 
@@ -121,48 +120,42 @@ export function traceProgress(tMs: number, startMs: number, drawMs: number): num
   return inOutSine(clamp01((tMs - startMs) / drawMs));
 }
 
-export const drawGosper: Generator = ({ ctx, area, params, layerId, tMs }) => {
-  const depth = Math.min(6, Math.max(1, Math.round(num(params, 'depth', 4))));
-  const outline = gosperOutline(depth);
-  const size = num(params, 'size', 0.62) * Math.min(area.w, area.h);
-  const cx = num(params, 'cx', 0.5) * area.w;
-  const cy = num(params, 'cy', 0.5) * area.h;
-  const spin = (num(params, 'spinDegPerS', 0) * (tMs / 1000) * Math.PI) / 180;
-  const rough = num(params, 'rough', 0);
-  const rng = rough > 0 ? mulberry32(seedOf(params, layerId)) : null;
-  const progress = traceProgress(tMs, num(params, 'drawStartMs', 0), num(params, 'drawMs', 0));
+export const drawGosper: Generator = ({ ctx, area, p, tMs }) => {
+  const order = Math.min(5, Math.max(1, Math.round(num(p, 'order'))));
+  const outline = gosperOutline(order);
+  const size = num(p, 'size') * area.h;
+  const cx = num(p, 'cx') * area.w;
+  const cy = num(p, 'cy') * area.h;
+  const rot = (num(p, 'rotDeg') * Math.PI) / 180;
+  const progress = traceProgress(tMs, 0, num(p, 'drawOnMs'));
   const n = outline.points.length;
   const upTo = Math.max(2, Math.ceil(n * progress));
-
-  const cos = Math.cos(spin);
-  const sin = Math.sin(spin);
-  const pts = outline.points.map((p) => {
-    const jx = rng ? (rng() - 0.5) * rough : 0;
-    const jy = rng ? (rng() - 0.5) * rough : 0;
-    const x = (p.x + jx) * size;
-    const y = (p.y + jy) * size;
+  const cos = Math.cos(rot);
+  const sin = Math.sin(rot);
+  const pts = outline.points.map((q) => {
+    const x = q.x * size;
+    const y = q.y * size;
     return { x: cx + x * cos - y * sin, y: cy + x * sin + y * cos };
   });
 
-  const fillColor = str(params, 'fill', '#2f6f5e');
-  const strokeColor = str(params, 'stroke', '#f2f0d8');
-  const fillAlpha = bool(params, 'fillIn', true) ? num(params, 'fillAlpha', 0.9) * smootherstep((progress - 0.85) / 0.15) : num(params, 'fillAlpha', 0.9);
-  if (fillAlpha > 0) {
+  const fill = str(p, 'fill');
+  const fillAlpha = smootherstep((progress - 0.85) / 0.15);
+  if (fill !== '' && fillAlpha > 0) {
     ctx.beginPath();
-    pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    pts.forEach((q, i) => (i === 0 ? ctx.moveTo(q.x, q.y) : ctx.lineTo(q.x, q.y)));
     ctx.closePath();
-    ctx.fillStyle = rgba(fillColor, fillAlpha);
+    ctx.fillStyle = rgba(fill, fillAlpha);
     ctx.fill();
   }
   ctx.beginPath();
   for (let i = 0; i < upTo; i += 1) {
-    const p = pts[i]!;
-    if (i === 0) ctx.moveTo(p.x, p.y);
-    else ctx.lineTo(p.x, p.y);
+    const q = pts[i]!;
+    if (i === 0) ctx.moveTo(q.x, q.y);
+    else ctx.lineTo(q.x, q.y);
   }
   if (progress >= 1) ctx.closePath();
-  ctx.lineWidth = num(params, 'lineWidth', 2.5);
+  ctx.lineWidth = num(p, 'width') * (area.h / 720);
   ctx.lineJoin = 'round';
-  ctx.strokeStyle = strokeColor;
+  ctx.strokeStyle = str(p, 'stroke');
   ctx.stroke();
 };

@@ -17,10 +17,10 @@
         { "id": "s01-2", "text": { "en": "Everything here is drawn by code.", "de": "Alles hier wird vom Code gezeichnet." }, "startMs": 2800, "endMs": 4000 }
       ],
       "layers": [
-        { "id": "sky", "kind": "procedural", "generator": "sky", "params": { "top": "#050914", "bottom": "#2a2150", "bottomTo": "#5a2f58", "shiftMs": 4000, "glow": "#ff9a5a", "glowAlpha": 0.35 }, "startMs": 0, "endMs": 4000, "z": 0.15, "opacity": 1 },
-        { "id": "stars", "kind": "procedural", "generator": "starfield", "params": { "count": 360, "drift": 18 }, "startMs": 0, "endMs": 4000, "z": 0.35, "opacity": 1, "blend": "screen" },
-        { "id": "city", "kind": "procedural", "generator": "traffic", "params": { "routes": 14, "color": "#ffd27a" }, "startMs": 0, "endMs": 4000, "z": 1, "opacity": 0.85, "blend": "screen" },
-        { "id": "title", "kind": "text", "text": { "value": { "en": "Masia", "de": "Masia" }, "style": "title" }, "params": { "y": 0.36, "fadeInMs": 600 }, "startMs": 200, "endMs": 3400, "z": 0, "opacity": 1 }
+        { "id": "sky", "kind": "procedural", "generator": "gradient", "params": { "from": "#050914", "to": "#2a2150", "angleDeg": 180 }, "startMs": 0, "endMs": 4000, "z": 8, "opacity": 1 },
+        { "id": "stars", "kind": "procedural", "generator": "starfield", "params": { "count": 360, "seed": 3, "drift": 0.02 }, "startMs": 0, "endMs": 4000, "z": 4, "opacity": 1, "blend": "screen" },
+        { "id": "city", "kind": "procedural", "generator": "traffic", "params": { "count": 60, "lanes": 5, "seed": 9, "color": "#ffd27a" }, "startMs": 0, "endMs": 4000, "z": 1, "opacity": 0.85, "blend": "screen" },
+        { "id": "title", "kind": "text", "text": { "value": { "en": "Masia", "de": "Masia" }, "style": "title" }, "startMs": 200, "endMs": 3400, "z": 0, "opacity": 1 }
       ],
       "camera": { "keys": [
         { "tMs": 0, "x": 0, "y": 0, "zoom": 1, "ease": "inOutSine" },
@@ -40,9 +40,9 @@
         { "id": "s02-1", "text": { "en": "An island appears, one outline at a time.", "de": "Eine Insel entsteht, Linie fuer Linie." }, "startMs": 500, "endMs": 3200 }
       ],
       "layers": [
-        { "id": "sea", "kind": "procedural", "generator": "sky", "params": { "top": "#0b2b4a", "bottom": "#143f66" }, "startMs": 0, "endMs": 5000, "z": 0.2, "opacity": 1 },
-        { "id": "island", "kind": "procedural", "generator": "gosper", "params": { "depth": 4, "drawMs": 3200, "drawStartMs": 300, "spinDegPerS": 2, "size": 0.7 }, "startMs": 0, "endMs": 5000, "z": 0.8, "opacity": 1 },
-        { "id": "caption", "kind": "text", "text": { "value": { "en": "Gosper island, depth 4", "de": "Gosper-Insel, Tiefe 4" }, "style": "caption" }, "params": { "y": 0.08 }, "startMs": 3400, "endMs": 5000, "z": 0, "opacity": 1 }
+        { "id": "sea", "kind": "procedural", "generator": "gradient", "params": { "from": "#0b2b4a", "to": "#143f66" }, "startMs": 0, "endMs": 5000, "z": 8, "opacity": 1 },
+        { "id": "island", "kind": "procedural", "generator": "gosper", "params": { "order": 4, "drawOnMs": 3200, "size": 0.7, "rotDeg": 12, "fill": "#1f5a4a" }, "startMs": 0, "endMs": 5000, "z": 0, "opacity": 1 },
+        { "id": "caption", "kind": "text", "text": { "value": { "en": "Gosper island, order 4", "de": "Gosper-Insel, Ordnung 4" }, "style": "caption" }, "startMs": 3400, "endMs": 5000, "z": 0, "opacity": 1 }
       ],
       "camera": { "keys": [
         { "tMs": 0, "x": -0.04, "y": 0, "zoom": 1.1, "rotDeg": 0, "ease": "outCubic" },
@@ -54,14 +54,14 @@
     },
     {
       "id": "s03",
-      "title": "Slow motion",
+      "title": "Cut",
       "durMs": 3000,
       "pauseMs": 400,
       "parked": false,
       "sentences": [],
       "layers": [
-        { "id": "sky", "kind": "procedural", "generator": "sky", "params": { "top": "#14061e", "bottom": "#5a1f3d" }, "startMs": 0, "endMs": 3000, "z": 0.1, "opacity": 1 },
-        { "id": "stars", "kind": "procedural", "generator": "starfield", "params": { "count": 200, "seed": 7 }, "startMs": 0, "endMs": 3000, "z": 0.5, "opacity": 1, "blend": "screen" }
+        { "id": "sky", "kind": "procedural", "generator": "gradient", "params": { "from": "#14061e", "to": "#5a1f3d", "angleDeg": 90 }, "startMs": 0, "endMs": 3000, "z": 8, "opacity": 1 },
+        { "id": "stars", "kind": "procedural", "generator": "starfield", "params": { "count": 200, "seed": 7 }, "startMs": 0, "endMs": 3000, "z": 4, "opacity": 1, "blend": "screen" }
       ],
       "camera": { "keys": [{ "tMs": 0, "x": 0, "y": 0, "zoom": 1 }] },
       "transitionIn": { "kind": "cut", "ms": 0 },

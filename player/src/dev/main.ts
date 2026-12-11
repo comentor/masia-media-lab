@@ -1,5 +1,7 @@
 import { frameAtMs, frameIndexAt } from '../time/frame-grid.ts';
 import { PlaybackClock } from '../time/virtual-clock.ts';
+import { sceneSpans } from '../time/timeline.ts';
+import { loadSpec } from '../load.ts';
 import { FilmPlayer } from '../player.ts';
 import type { FilmSpec } from '../types.ts';
 
@@ -12,18 +14,22 @@ const params = new URLSearchParams(location.search);
 const DEFAULT_SPEC = '/repo/spec/examples/lore-short.json';
 const FALLBACK_SPEC = '/repo/player/test/fixtures/mini.json';
 
-async function loadSpec(): Promise<{ spec: FilmSpec; url: string }> {
+async function pickSpec(): Promise<{ spec: FilmSpec; url: string }> {
   const wanted = params.get('spec') ?? DEFAULT_SPEC;
   for (const url of [wanted, FALLBACK_SPEC]) {
-    const res = await fetch(url);
-    if (res.ok) return { spec: (await res.json()) as FilmSpec, url: new URL(url, location.href).href };
+    try {
+      const { spec } = await loadSpec(url);
+      return { spec, url: new URL(url, location.href).href };
+    } catch (err) {
+      if (url === FALLBACK_SPEC || params.has('spec')) throw err;
+    }
   }
   throw new Error(`no spec at ${wanted}`);
 }
 
 async function main(): Promise<void> {
   const status = $('status');
-  const { spec, url } = await loadSpec();
+  const { spec, url } = await pickSpec();
   const canvas = $<HTMLCanvasElement>('film');
   const player = await FilmPlayer.create({ spec, specUrl: url, canvas, scale: Number(params.get('scale') ?? 1), captions: 'karaoke' });
   const clock = new PlaybackClock(player.totalMs);
@@ -38,15 +44,15 @@ async function main(): Promise<void> {
   const langSel = $<HTMLSelectElement>('lang');
   for (const l of spec.languages) langSel.append(new Option(l, l));
   const scenesEl = $('scenes');
-  player.renderer.timeline.scenes.forEach((ts) => {
+  for (const span of sceneSpans(spec)) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.textContent = ts.scene.id;
-    b.title = `${ts.scene.title} (${ts.startMs} ms)`;
-    b.style.flexGrow = String(Math.max(1, ts.tailMs - ts.startMs));
-    b.onclick = () => seek(ts.startMs);
+    b.textContent = span.sceneId;
+    b.title = `${spec.scenes[span.index]!.title} (${span.startMs} ms)`;
+    b.style.flexGrow = String(Math.max(1, span.pauseEndMs - span.startMs));
+    b.onclick = () => seek(span.startMs);
     scenesEl.append(b);
-  });
+  }
 
   let lastDrawn = -1;
   let drawing = false;
