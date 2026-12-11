@@ -44,7 +44,8 @@ const shift = (w: TimedWord, by: number): CueWord => ({ text: w.text, startMs: w
 /**
  * The cue sidecar of a film: what the player draws as captions, as data. Captions are never burned into the mp4; a
  * consumer reads this file (subtitles, karaoke, search) and the picture stays clean. For an excerpt, times are counted
- * from the excerpt's first frame and cues that fall outside it are dropped.
+ * from the excerpt's first frame and cues that fall outside it are dropped. A cue that straddles an edge keeps its
+ * true times, so the first one may start below 0 and the last may end past the file's length.
  */
 export function buildCues(spec: FilmSpec, range?: CueRange): CueSidecar {
   const total = totalDurationMs(spec);

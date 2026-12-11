@@ -8,5 +8,8 @@ const read = (...parts: string[]): unknown => JSON.parse(readFileSync(resolve(im
 /** Three scenes (dip 4000+500, crossfade 5000+600, cut 3000+400): starts 0, 4500, 10100; 13500 ms in all. Validated. */
 export const loadMini = (): FilmSpec => structuredClone(readSpec(read('../fixtures/mini.json')).spec);
 
-/** The shared example film from `spec/`: four scenes, 32,900 ms at 30 fps. Validated. */
+/** The shared example film from `spec/`: four scenes, about 30 s at 30 fps. Validated. */
 export const loadLore = (): FilmSpec => structuredClone(readSpec(read('../../../spec/examples/lore-short.json')).spec);
+
+/** The twelve-scene film, 1920x1080: its pictures are a separate branch's media, absent here, so they draw as placeholders. */
+export const loadLore12 = (): FilmSpec => structuredClone(readSpec(read('../../../spec/examples/lore-12.json')).spec);

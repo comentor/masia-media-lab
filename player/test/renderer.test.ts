@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { countWallReads, FilmRenderer, totalReads } from '../src/index.ts';
-import { loadLore, loadMini } from './helpers/fixture.ts';
+import { countWallReads, FilmRenderer, sceneSpans, totalReads } from '../src/index.ts';
+import { loadLore, loadLore12, loadMini } from './helpers/fixture.ts';
 import { noAssets, recordingSurface } from './helpers/recording.ts';
 
 function make(opts: { captions?: 'off' | 'sentence' | 'karaoke'; masia?: boolean; lang?: string } = {}) {
@@ -168,7 +168,7 @@ describe('the example film', () => {
   });
 
   it('draws the same calls twice at an instant inside each scene and each transition', () => {
-    const at = [100, 3000, 7500 + 400, 7500 + 3000, 15_800 + 350, 15_800 + 2000, 24_200 + 300, 24_200 + 4000];
+    const at = sceneSpans(lore).flatMap((s) => [s.startMs + 100, s.startMs + lore.scenes[s.index]!.transitionIn.ms / 2, s.startMs + 3000]);
     for (const t of at) {
       const a = recordingSurface();
       const b = recordingSurface();
@@ -179,11 +179,41 @@ describe('the example film', () => {
     }
   });
 
-  it('plays the dip, the crossfades and the cut where the spec puts them', () => {
+  it('plays each crossfade and dip where the spec puts it, and the cut with no transition', () => {
     const r = renderer();
-    expect(r.renderAt(7500 + 400).transition).toEqual({ kind: 'crossfade', progress: 0.5 });
-    expect(r.renderAt(15_800 + 350).transition).toEqual({ kind: 'dip', progress: 0.5 });
-    expect(r.renderAt(7500 - 1).transition).toBeNull();
-    expect(r.renderAt(7500 - 1).sceneId).toBe('s01');
+    const spans = sceneSpans(lore);
+    let seen = 0;
+    for (const span of spans.slice(1)) {
+      const tr = lore.scenes[span.index]!.transitionIn;
+      const before = r.renderAt(span.startMs - 1);
+      expect(before.transition).toBeNull();
+      expect(before.sceneId).toBe(spans[span.place - 2]!.sceneId);
+      if (tr.kind === 'cut' || tr.ms === 0) {
+        expect(r.renderAt(span.startMs).transition).toBeNull();
+      } else {
+        expect(r.renderAt(span.startMs + tr.ms / 2).transition).toEqual({ kind: tr.kind, progress: 0.5 });
+        seen += 1;
+      }
+    }
+    expect(seen).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('the twelve-scene example', () => {
+  const film = loadLore12();
+
+  it('renders at every scene start and mid-scene, drawing a placeholder for each picture that is not on disk', () => {
+    const r = new FilmRenderer(film, { surface: recordingSurface(1920, 1080), makeSurface: () => recordingSurface(1920, 1080), assets: noAssets });
+    const spans = sceneSpans(film);
+    expect(spans).toHaveLength(12);
+    for (const s of spans) {
+      for (const t of [s.startMs, (s.startMs + s.endMs) >> 1, s.endMs - 1]) {
+        const { value: info, reads } = countWallReads(() => r.renderAt(t));
+        expect(info.sceneId).toBe(s.sceneId);
+        // the first instant of a crossfade draws no incoming picture yet (alpha 0), so only later instants list it
+        if (t !== s.startMs) expect(info.missing).toEqual(['still']);
+        expect(totalReads(reads)).toBe(0);
+      }
+    }
   });
 });

@@ -5,7 +5,7 @@ export interface Probe {
   width: number;
   height: number;
   fps: number;
-  /** Video frames in the file (counted by ffprobe, not read from a header). */
+  /** Video frames in the file: the packets ffprobe counts (one per frame in these files), not a header field. */
   frames: number;
   durationS: number;
   pixFmt: string;
@@ -24,10 +24,10 @@ const ratio = (r: string): number => {
 /** Facts of an mp4 by reading it back with ffprobe: what the render and the ladder are checked against. */
 export async function probe(file: string): Promise<Probe> {
   const out = await runOrThrow('ffprobe', [
-    '-v', 'error', '-count_frames', '-show_streams', '-show_format', '-of', 'json', file,
+    '-v', 'error', '-count_packets', '-show_streams', '-show_format', '-of', 'json', file,
   ]);
   const j = JSON.parse(out) as {
-    streams: { codec_type: string; codec_name: string; width?: number; height?: number; r_frame_rate?: string; nb_read_frames?: string; pix_fmt?: string; color_space?: string }[];
+    streams: { codec_type: string; codec_name: string; width?: number; height?: number; r_frame_rate?: string; nb_read_packets?: string; pix_fmt?: string; color_space?: string }[];
     format: { duration?: string; size?: string };
   };
   const v = j.streams.find((s) => s.codec_type === 'video');
@@ -39,7 +39,7 @@ export async function probe(file: string): Promise<Probe> {
     width: v.width ?? 0,
     height: v.height ?? 0,
     fps: ratio(v.r_frame_rate ?? '0/1'),
-    frames: Number(v.nb_read_frames ?? 0),
+    frames: Number(v.nb_read_packets ?? 0),
     durationS,
     pixFmt: v.pix_fmt ?? '',
     colorSpace: v.color_space ?? null,

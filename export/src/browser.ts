@@ -61,7 +61,9 @@ export async function openCapture(opts: CaptureOptions): Promise<CaptureSession>
     const problems: string[] = [];
     page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
     page.on('console', (m) => {
-      if (m.type() === 'error') problems.push(`console: ${m.text()}`);
+      // A file that fails to load is not a render error: the player reports it through info.missing and draws a
+      // placeholder, so the browser's own "Failed to load resource" line is left out here.
+      if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) problems.push(`console: ${m.text()}`);
     });
     await page.goto(`${server.origin}/capture.html`, { waitUntil: 'load' });
     const info = await page.evaluate(

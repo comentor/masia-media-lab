@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { frameAtMs, framesBefore, readSpec } from '@mml/player/engine';
 import { totalDurationMs, type FilmSpec } from '@mml/spec';
 import { openCapture, type CaptureOptions, type CaptureSession } from './browser.ts';
 import { buildCues, type CueSidecar } from './cues.ts';
 import { bedFilter, masterArgs, type FrameFormat } from './encode.ts';
-import { startFrameSink } from './ffmpeg.ts';
+import { run, startFrameSink } from './ffmpeg.ts';
 import { probe, type Probe } from './probe.ts';
 
 export interface RenderOptions extends Omit<CaptureOptions, 'specFile'> {
@@ -157,8 +157,15 @@ export async function renderStill(opts: StillOptions): Promise<{ out: string; tM
   const session = await openCapture(opts);
   try {
     const png = await session.frame(tMs, 'png');
-    writeFileSync(out, png);
-    return { out, tMs, width: session.info.width, height: session.info.height, bytes: png.length };
+    // The browser's PNG is lossless but lightly compressed; ffmpeg's deflate at level 100 with adaptive
+    // filters gives the same pixels in a smaller file (about 240 KB to 131 KB for the lore-short still).
+    // If ffmpeg is missing or fails, the browser's file is kept.
+    const raw = out + '.raw.png';
+    writeFileSync(raw, png);
+    const packed = await run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', raw, '-compression_level', '100', '-pred', 'mixed', out]).catch(() => null);
+    if (packed && packed.code === 0 && existsSync(out)) rmSync(raw, { force: true });
+    else renameSync(raw, out);
+    return { out, tMs, width: session.info.width, height: session.info.height, bytes: statSync(out).size };
   } finally {
     await session.close();
   }

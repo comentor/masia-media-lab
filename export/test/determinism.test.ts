@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { afterAll, describe, expect, it } from 'vitest';
-import { sceneSpans } from '@mml/spec';
+import { sceneSpans, totalDurationMs } from '@mml/spec';
 import { CHROMIUM_ARGS, openCapture } from '../src/browser.ts';
-import { ffmpegAvailable } from '../src/ffmpeg.ts';
+import { ffmpegAvailable, run } from '../src/ffmpeg.ts';
 import { captureFrames, frameRange, loadSpecFile, renderFilm } from '../src/render.ts';
 
 /**
@@ -61,7 +61,7 @@ describe.skipIf(!ready)('determinism, end to end', () => {
 
   it('a 2 s excerpt rendered twice gives identical raw frame bytes', async () => {
     const fps = 30;
-    const r = frameRange(32_900, fps, 1, 3);
+    const r = frameRange(totalDurationMs(spec), fps, 1, 3);
     const run = async (): Promise<{ digest: string; frames: number; bytes: number }> => {
       const s = await openCapture({ specFile: lore });
       const digest = createHash('sha256');
@@ -91,5 +91,19 @@ describe.skipIf(!ready)('determinism, end to end', () => {
     const cues = JSON.parse(readFileSync(r.cuesFile, 'utf8')) as { durationMs: number; timing: string };
     expect(cues.timing).toBe('estimated');
     expect(cues.durationMs).toBe(1000);
+  });
+
+  it('mixes the spec bed into the master as an audio stream as long as the video', async () => {
+    const wav = await run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=3', join(work, 'bed.wav')]);
+    expect(wav.code, wav.stderr).toBe(0);
+    const withBed = { ...JSON.parse(readFileSync(lore, 'utf8')), bed: { src: 'bed.wav', gainDb: -6, fadeInMs: 300, fadeOutMs: 300 } };
+    const file = join(work, 'with-bed.json');
+    writeFileSync(file, JSON.stringify(withBed));
+    const r = await renderFilm({ specFile: file, out: join(work, 'with-bed.mp4'), fromS: 1, toS: 2 });
+    expect(r.warnings).toEqual([]);
+    expect(r.probe.hasAudio).toBe(true);
+    expect(r.probe.frames).toBe(30);
+    expect(r.probe.durationS).toBeGreaterThan(0.95);
+    expect(r.probe.durationS).toBeLessThan(1.1);
   });
 });
