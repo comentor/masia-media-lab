@@ -1,0 +1,102 @@
+{
+  "note": "The 12 scenes of the published EN cut (268.484 s). Boundaries are the page starts in the cut's own sidecar (cut-en.2026-11-21c.json). The README table and test/data.test.ts are checked against this file.",
+  "cutDurationSec": 268.484,
+  "scenes": [
+    {
+      "scene": 1,
+      "startSec": 0,
+      "endSec": 11.22,
+      "label": "0:00-0:11",
+      "engine": "FilmScene v2, image veil + baked mp4 layers",
+      "harness": "apps/hub/scripts/book-flip.mjs"
+    },
+    {
+      "scene": 2,
+      "startSec": 11.22,
+      "endSec": 28.02,
+      "label": "0:11-0:28",
+      "engine": "FilmScene v2, image veil + live traffic painter",
+      "harness": "apps/hub/scripts/highway-v2-scene.mjs + packages/ui/src/film-scene/traffic-painter.ts"
+    },
+    {
+      "scene": 3,
+      "startSec": 28.02,
+      "endSec": 53.86,
+      "label": "0:28-0:54",
+      "engine": "FilmScene v2, six layers (code-animated galaxy video, baked 3D sphere video)",
+      "harness": "apps/hub/scripts/page2-approach.mjs + film-occluder-track.mjs"
+    },
+    {
+      "scene": 4,
+      "startSec": 53.86,
+      "endSec": 73.14,
+      "label": "0:54-1:13",
+      "engine": "FilmScene v2, earth + capsule occluder + x10 slow-motion model video",
+      "harness": "apps/hub/scripts/page3-slowmo.mjs + lib/slowmo-clock.mjs + film-occluder-track.mjs"
+    },
+    {
+      "scene": 5,
+      "startSec": 73.14,
+      "endSec": 91.3,
+      "label": "1:13-1:31",
+      "engine": "Baked world C2 (440 frames) through FilmScene v2",
+      "harness": "tools/scene-bake/s56"
+    },
+    {
+      "scene": 6,
+      "startSec": 91.3,
+      "endSec": 116.72,
+      "label": "1:31-1:57",
+      "engine": "Baked world D3 (581 frames) + sphere, six shards, cockpit map",
+      "harness": "tools/scene-bake/s56"
+    },
+    {
+      "scene": 7,
+      "startSec": 116.72,
+      "endSec": 148.24,
+      "label": "1:57-2:28",
+      "engine": "Blender island fly-over, 900 frames at 30 fps, browser-painted cracks",
+      "harness": "tools/island + apps/hub/scripts/render-flight-cracks.mjs"
+    },
+    {
+      "scene": 8,
+      "startSec": 148.24,
+      "endSec": 176.44,
+      "label": "2:28-2:56",
+      "engine": "Deterministic browser render, the car video (first part of one 47.4 s render)",
+      "harness": "apps/hub/scripts/bake/scene8/scene8-render.mjs"
+    },
+    {
+      "scene": 9,
+      "startSec": 176.44,
+      "endSec": 196.7,
+      "label": "2:56-3:17",
+      "engine": "Deterministic browser render, the car video (second part, comic strips enter)",
+      "harness": "apps/hub/scripts/bake/scene8/scene8-render.mjs --strips"
+    },
+    {
+      "scene": 10,
+      "startSec": 196.7,
+      "endSec": 221.56,
+      "label": "3:17-3:42",
+      "engine": "Deterministic browser render, the puzzle-wave video (26.9 s render)",
+      "harness": "apps/hub/scripts/bake/scene8/scene8-render.mjs --page10"
+    },
+    {
+      "scene": 11,
+      "startSec": 221.56,
+      "endSec": 248.62,
+      "label": "3:42-4:09",
+      "engine": "Deterministic browser render + WebGL, papyrus in three languages, 25 fps",
+      "harness": "apps/hub/scripts/bake/scene11/scene11-render.mjs"
+    },
+    {
+      "scene": 12,
+      "startSec": 248.62,
+      "endSec": 268.484,
+      "label": "4:09-4:28",
+      "engine": "three.js sphere-city flight, rendered frame by frame in headless Chromium",
+      "harness": "apps/hub/scripts/bake/flight-city3d.mjs"
+    }
+  ]
+}

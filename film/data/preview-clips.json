@@ -1,0 +1,13 @@
+{
+  "note": "Silent 10 s loop for the README: seven 1.6 s looks at the engines, joined with 0.2 s dissolves. Source times in seconds on the published EN cut.",
+  "crossfadeSec": 0.2,
+  "clips": [
+    { "scene": 2,  "start": 19.5,  "dur": 1.6 },
+    { "scene": 3,  "start": 51.0,  "dur": 1.6 },
+    { "scene": 5,  "start": 76.8,  "dur": 1.6 },
+    { "scene": 6,  "start": 96.8,  "dur": 1.6 },
+    { "scene": 7,  "start": 128.6, "dur": 1.6 },
+    { "scene": 11, "start": 245.0, "dur": 1.6 },
+    { "scene": 12, "start": 262.0, "dur": 1.6 }
+  ]
+}

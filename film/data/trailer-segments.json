@@ -1,0 +1,18 @@
+{
+  "note": "Source times in seconds on the published EN cut (268.48 s). Each segment starts a little before a narrated phrase and ends a little after it; segments are joined with 0.15 s video dissolves and audio cross-fades.",
+  "crossfadeSec": 0.15,
+  "segments": [
+    { "scene": 1,  "start": 0.00,   "end": 4.30,   "says": "Toots! I'm Masia. Cosmic fluffball, traveler, as they say," },
+    { "scene": 2,  "start": 18.60,  "end": 22.35,  "says": "I can get so scared that I'll fly into a neighbouring galaxy just to avoid making one." },
+    { "scene": 3,  "start": 49.95,  "end": 53.65,  "says": "where I needed to - and then bam: something distracted me." },
+    { "scene": 4,  "start": 64.55,  "end": 67.65,  "says": "panel. I just needed to hit it, you know." },
+    { "scene": 5,  "start": 75.90,  "end": 79.75,  "says": "unsuccessful flips, and one very dramatic hook," },
+    { "scene": 6,  "start": 95.30,  "end": 100.25, "says": "the navigator is like: \"signal lost,\" and I'm like: great, very informative, thanks." },
+    { "scene": 7,  "start": 127.80, "end": 131.55, "says": "as if someone accidentally spilled magic across the atmosphere." },
+    { "scene": 8,  "start": 156.20, "end": 159.25, "says": "your seventeen-page forms and little household disasters." },
+    { "scene": 9,  "start": 186.95, "end": 190.95, "says": "saving someone, fixing something, explaining something," },
+    { "scene": 10, "start": 208.25, "end": 211.05, "says": "Come up with plans, texts, stories, and solutions." },
+    { "scene": 11, "start": 244.40, "end": 248.45, "says": "Nobody mentioned a raccoon in the brief. But nobody ruled one out either!" },
+    { "scene": 12, "start": 257.60, "end": 268.48, "says": "And over there? Masia City. ... Come join us. There's room for everyone." }
+  ]
+}
