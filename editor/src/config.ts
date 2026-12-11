@@ -1,12 +1,13 @@
 /** Where the working copy of the film lives, and how a process finds it. One answer for the MCP server, the web server and the scripts. */
 import { copyFile, mkdir } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SpecStore } from './store';
 
 export const PACKAGE_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-/** The film the editor starts from: twelve scenes, 268.5 s, the shape of the published cut. */
-export const DEMO_FILM = resolve(PACKAGE_DIR, 'fixtures/demo-film.json');
+/** The film the editor starts from: the spec package's own example (the same cut the player and the exporter use). */
+export const DEMO_FILM = createRequire(import.meta.url).resolve('@mml/spec/examples/lore-short.json');
 export const DEFAULT_SPEC = resolve(PACKAGE_DIR, '.work/film.json');
 
 /** `--spec <file>` wins, then MML_FILM_SPEC, then the default working copy. */
