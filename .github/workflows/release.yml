@@ -1,0 +1,90 @@
+name: Release
+
+# Changesets, with npm trusted publishing (OIDC). There is no npm token anywhere: the publish job proves who it is
+# with a short-lived GitHub identity token, and npm checks it against the trusted publisher set on each package.
+#
+# Two jobs, split by what they may do:
+#   version  runs on every push to main. If changesets are waiting, it opens or updates the "Version packages" pull
+#            request. It can write to the repository and never publishes.
+#   publish  runs only when that pull request has been merged (or when started by hand on main). It can mint the
+#            publishing identity and cannot write to the repository. Nothing is published unless a package's version
+#            is not on npm yet, and only the Version packages pull request changes versions.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Version packages pull request
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+        with:
+          version: pnpm version-packages
+          title: Version packages
+          commit: Version packages
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  publish:
+    name: Publish to npm
+    # a squash or rebase merge keeps the commit message "Version packages"; a merge commit names the branch
+    if: >-
+      github.ref == 'refs/heads/main' && (
+        github.event_name == 'workflow_dispatch' ||
+        startsWith(github.event.head_commit.message, 'Version packages') ||
+        contains(github.event.head_commit.message, 'changeset-release/main')
+      )
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # the OIDC identity npm trusted publishing checks
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      # Node 24 brings npm 11, which trusted publishing needs (npm 11.5.1 or newer)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          registry-url: https://registry.npmjs.org
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      # changesets tags each release with `git tag -m`, which needs an identity (the tags stay in this job; nothing can push)
+      - name: Git identity for release tags
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+      - name: Check what is about to be published
+        run: |
+          pnpm typecheck
+          pnpm --filter ./spec --filter ./tools test
+          pnpm build
+          pnpm check:packages
+      # publishes every public package whose version is not on npm yet; the provenance statement is attached
+      - run: pnpm changeset publish
+        env:
+          NPM_CONFIG_PROVENANCE: 'true'

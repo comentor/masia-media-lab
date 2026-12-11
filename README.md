@@ -35,12 +35,40 @@ More in [`editor/`](editor/): who answers the prompt box, how the footage stream
 | Component | What it does | Where | Try it |
 |---|---|---|---|
 | Media editor | A page where a prompt edits the film. The model calls the 18 studio tools over the page's prompt box or MCP, and the preview redraws live on real footage. | [`editor/`](editor/) | `pnpm dev` |
-| Film engine | A film is one validated JSON document (FilmSpec v1): scenes, narration, layers, camera keys, transitions. Edits are pure ops with dry runs and optimistic concurrency. | [`spec/`](spec/) | `pnpm --filter @mml/spec test` |
-| Animation engine | Every frame is a pure function of `t`: one clock, camera paths, transitions, seeded generators. Scrubbing to second 93.2 shows the same pixels as playing up to it. | [`player/`](player/) | `pnpm --filter @mml/player dev` |
+| Film engine | A film is one validated JSON document (FilmSpec v1): scenes, narration, layers, camera keys, transitions. Edits are pure ops with dry runs and optimistic concurrency. | [`spec/`](spec/) | `pnpm --filter @masia-media-lab/spec test` |
+| Animation engine | Every frame is a pure function of `t`: one clock, camera paths, transitions, seeded generators. Scrubbing to second 93.2 shows the same pixels as playing up to it. | [`player/`](player/) | `pnpm --filter @masia-media-lab/player dev` |
 | Rendering | Headless Chromium on a virtual 60 fps clock, then FFmpeg: a 540p, 720p and 1080p ladder and a word-level caption sidecar. [`docs/rendering.md`](docs/rendering.md) covers each renderer the film used and the number that bounds it. | [`export/`](export/) | `pnpm film render examples/hello-film/hello-film.json --out examples/hello-film/out/hello-film.mp4` |
 | Evaluation | Eight PASS/FAIL gates over a finished video: cadence, black and frozen frames, loudness, silence, seams, flicker, the caption sidecar. Each threshold comes from a real failure. | [`gates/`](gates/) | `cd gates && pnpm gates check <video.mp4>` |
-| Video generation | Generation as a pipeline: named stages, a dollar cap, a content-addressed cache, a log of every call, anchor frames scored for shape drift, interpolation timed to the output frame grid. | [`gen/`](gen/) | `pnpm --filter @mml/gen demo` |
-| Procedural worlds | An island on real elevation data inside a Gosper outline, rendered in Blender Cycles and checked by a meter that finds seams; a city of 99,360 spheres in three.js, flown by a camera path. | [`island/`](island/) · [`city/`](city/) | `pnpm --filter @mml/island demo` |
+| Video generation | Generation as a pipeline: named stages, a dollar cap, a content-addressed cache, a log of every call, anchor frames scored for shape drift, interpolation timed to the output frame grid. | [`gen/`](gen/) | `pnpm --filter @masia-media-lab/gen demo` |
+| Procedural worlds | An island on real elevation data inside a Gosper outline, rendered in Blender Cycles and checked by a meter that finds seams; a city of 99,360 spheres in three.js, flown by a camera path. | [`island/`](island/) · [`city/`](city/) | `pnpm --filter @masia-media-lab/island demo` |
+
+## Use it as a dependency
+
+Two packages are published to npm under the `@masia-media-lab` scope. Both are plain ESM with `.d.ts` files, have no side
+effects, need Node 22 or newer and take `zod` 4 as a peer dependency.
+
+| Package | What you get |
+|---|---|
+| [`@masia-media-lab/spec`](spec/) | FilmSpec v1: the zod schema, `validate`, derived time, the camera model and every pure edit op |
+| [`@masia-media-lab/studio-tools`](tools/) | the 18 studio tools, `callTool`, and the `FilmStore` port with a JSON-file store and an in-memory store |
+
+```bash
+npm install @masia-media-lab/studio-tools @masia-media-lab/spec zod
+```
+
+```ts
+import { emptyFilm } from '@masia-media-lab/spec';
+import { MemoryStore, REGISTRY, callTool } from '@masia-media-lab/studio-tools';
+
+const store = new MemoryStore(emptyFilm({ title: 'My film' }));
+const { result } = await callTool(REGISTRY, 'studio_scenes_get', {}, { store, actor: 'script' });
+```
+
+To keep films somewhere else, implement `FilmStore` (seven methods, the contract is
+[`tools/test/film-store.test.ts`](tools/test/film-store.test.ts)) and pass your store to `callTool`. Pin exact versions: until
+1.0 any minor release may change an op or a tool. Every release is published from CI with an npm provenance statement and no
+stored token; how to make one is in [`docs/releasing.md`](docs/releasing.md). The other packages (player, export, gates, gen,
+island, city) are not published.
 
 ## Examples
 
@@ -75,19 +103,19 @@ editor here is that loop, rebuilt on the open spec so it runs without the produc
 | City | 99,360 spheres; the miniature renders 180 frames with identical bytes on every run |
 | Delivery | 540p30 at 1700, 720p60 at 3900, 1080p60 at 7000 kb/s, two-pass x264 |
 | Gates | the published cut passes all 8 in about 95 s |
-| Tests | 800 offline tests in ten packages, all passing from a clean install; no network, API key or GPU needed (one more runs once the published sidecar is cached) |
+| Tests | 800 offline tests in eleven packages, all passing from a clean install; no network, API key or GPU needed (one more runs once the published sidecar is cached) |
 
 ## Everything else
 
 ```bash
 pnpm test                          # every package, offline
 pnpm dev --demo lore-short         # a 29-second procedural film in the editor
-pnpm --filter @mml/gen demo        # a capped, resumable generation run against a fake provider
+pnpm --filter @masia-media-lab/gen demo        # a capped, resumable generation run against a fake provider
 ```
 
 The export, the gates and the film's media scripts need `ffmpeg` and `ffprobe` on `PATH` (with libx264; the export tests also
 use libvpx-vp9). The export and the city render drive Playwright's Chromium:
-`pnpm --filter @mml/export exec playwright install chromium`, once.
+`pnpm --filter @masia-media-lab/export exec playwright install chromium`, once.
 
 ## What is here and what is not
 
