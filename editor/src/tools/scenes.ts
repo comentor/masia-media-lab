@@ -1,0 +1,119 @@
+/** Scene-level tools: read the film, add, set, park, reorder. Each is a thin wrapper over one spec op. */
+import { z } from 'zod';
+import { TransitionSchema, sceneAdd, sceneSet, scenePark, scenesGet, scenesOrder, totalDurationMs, validate } from '@mml/spec';
+import { runWrite, refuseWith, seconds } from './common';
+import { defineTool, expectedDraftVersionArg } from './define';
+
+export const studioScenesGet = defineTool({
+  name: 'studio_scenes_get',
+  description:
+    'Read the film: draftVersion, total length and every scene with its place, film start/end (ms), duration, pause, transition, counts of sentences/layers/shelf, whether Masia is on it, and the end of what is recorded in it (a scene cannot be shorter). Read before every edit; scenes are addressed by id.',
+  write: false,
+  schema: z.object({
+    scenes: z.array(z.string()).optional().describe('Only these scene ids; omit for all'),
+    includeParked: z.boolean().optional().describe('Include parked scenes (default true)'),
+  }),
+  async run(args, run) {
+    const spec = await run.open();
+    const out = scenesGet(spec, { ids: args.scenes, includeParked: args.includeParked });
+    if (!out.ok) refuseWith(out);
+    const problems = validate(spec);
+    const played = out.scenes.filter((s) => !s.parked).length;
+    return {
+      success: true,
+      message: `${spec.title}: ${out.scenes.length} scene${out.scenes.length === 1 ? '' : 's'} shown (${played} played), ${seconds(out.totalMs)} long, draft version ${out.draftVersion}.`,
+      draftVersion: out.draftVersion,
+      totalMs: out.totalMs,
+      languages: spec.languages,
+      ...(problems.length > 0 ? { problems: problems.slice(0, 10).map((p) => p.message), problemCount: problems.length } : {}),
+      scenes: out.scenes,
+    };
+  },
+});
+
+export const studioSceneAdd = defineTool({
+  name: 'studio_scene_add',
+  description:
+    'Add an empty scene of durMs milliseconds. after: the scene id to insert behind, null for the very start, omitted for the end. The new id is the next free sNN unless you give one. Fill it afterwards with frames, narration and camera.',
+  write: true,
+  schema: z.object({
+    durMs: z.number().int().describe('Scene length in ms'),
+    after: z.string().nullable().optional().describe('Scene id to insert after; null = first; omit = last'),
+    title: z.string().optional(),
+    id: z.string().optional().describe('Explicit scene id (default: next free sNN)'),
+    expectedDraftVersion: expectedDraftVersionArg,
+  }),
+  run: (args, run) =>
+    runWrite(
+      run,
+      args.expectedDraftVersion,
+      (spec) => sceneAdd(spec, { after: args.after, durMs: args.durMs, title: args.title, id: args.id }, { expectedDraftVersion: spec.draft.version }),
+      (changes, after) => {
+        const added = changes[0]?.sceneId ?? '?';
+        return `Added scene ${added} (${args.durMs} ms) at place ${after.scenes.findIndex((s) => s.id === added) + 1} of ${after.scenes.length}. The film is now ${seconds(totalDurationMs(after))} long.`;
+      },
+    ),
+});
+
+export const studioSceneSet = defineTool({
+  name: 'studio_scene_set',
+  description:
+    'Change one scene: title, durMs (not below what is recorded in it), pauseMs (silence after it, the last frame is held), transitionIn {kind: cut|crossfade|dip, ms}. Only the fields you pass change. Later scenes shift by the difference.',
+  write: true,
+  schema: z.object({
+    scene: z.string().describe('Scene id'),
+    title: z.string().optional(),
+    durMs: z.number().int().optional(),
+    pauseMs: z.number().int().optional(),
+    transitionIn: TransitionSchema.optional(),
+    expectedDraftVersion: expectedDraftVersionArg,
+  }),
+  run: (args, run) =>
+    runWrite(
+      run,
+      args.expectedDraftVersion,
+      (spec) =>
+        sceneSet(spec, { id: args.scene, title: args.title, durMs: args.durMs, pauseMs: args.pauseMs, transitionIn: args.transitionIn }, { expectedDraftVersion: spec.draft.version }),
+      (changes) => `Scene ${args.scene} updated: ${changes.map((c) => `${c.field} ${JSON.stringify(c.from)} -> ${JSON.stringify(c.to)}`).join(', ')}.`,
+      `Scene ${args.scene} already has those values.`,
+    ),
+});
+
+export const studioScenePark = defineTool({
+  name: 'studio_scene_park',
+  description:
+    'Park (parked: true) or unpark a scene. A parked scene keeps its id, layers and shelf but is skipped on playback; film time closes the gap. Reversible, unlike deleting.',
+  write: true,
+  schema: z.object({
+    scene: z.string().describe('Scene id'),
+    parked: z.boolean(),
+    expectedDraftVersion: expectedDraftVersionArg,
+  }),
+  run: (args, run) =>
+    runWrite(
+      run,
+      args.expectedDraftVersion,
+      (spec) => scenePark(spec, { id: args.scene, parked: args.parked }, { expectedDraftVersion: spec.draft.version }),
+      () => `Scene ${args.scene} is ${args.parked ? 'parked: playback skips it' : 'back in the film'}.`,
+      `Scene ${args.scene} is already ${args.parked ? 'parked' : 'played'}.`,
+    ),
+});
+
+export const studioScenesOrder = defineTool({
+  name: 'studio_scenes_order',
+  description:
+    'Put ALL scenes (parked ones too) in a new order: order is the complete list of scene ids, each exactly once. Partial lists are refused. Each scene keeps its own transition and pause; film times follow the new order.',
+  write: true,
+  schema: z.object({
+    order: z.array(z.string()).describe('Every scene id, in the new order'),
+    expectedDraftVersion: expectedDraftVersionArg,
+  }),
+  run: (args, run) =>
+    runWrite(
+      run,
+      args.expectedDraftVersion,
+      (spec) => scenesOrder(spec, { ids: args.order }, { expectedDraftVersion: spec.draft.version }),
+      () => `Scenes reordered: ${args.order.join(', ')}.`,
+      'That is already the order.',
+    ),
+});

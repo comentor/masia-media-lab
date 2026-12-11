@@ -1,0 +1,86 @@
+/** The page's line to the local server: one event stream in, tool calls and prompts out. */
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import type { FilmSpec } from '@mml/spec';
+import type { RunEvent } from '../src/llm/loop';
+import type { LogEntry } from '../src/store';
+import { IDLE_RUN, reduceRun, type RunView } from './run-view';
+
+export interface ToolInfo {
+  name: string;
+  description: string;
+  write: boolean;
+}
+
+export interface Hello {
+  file: string;
+  llm: { configured: true; model: string } | { configured: false; help: string };
+  tools: ToolInfo[];
+}
+
+export interface ToolAnswer {
+  success: boolean;
+  message: string;
+  [key: string]: unknown;
+}
+
+export interface EditorState {
+  connected: boolean;
+  spec: FilmSpec | null;
+  log: LogEntry[];
+  hello: Hello | null;
+  run: RunView;
+}
+
+export function useEditorState(): EditorState {
+  const [connected, setConnected] = useState(false);
+  const [spec, setSpec] = useState<FilmSpec | null>(null);
+  const [log, setLog] = useState<LogEntry[]>([]);
+  const [hello, setHello] = useState<Hello | null>(null);
+  const [run, dispatch] = useReducer(reduceRun, IDLE_RUN);
+
+  useEffect(() => {
+    const source = new EventSource('/api/events');
+    source.onopen = () => setConnected(true);
+    source.onerror = () => setConnected(false);
+    source.addEventListener('hello', (e) => setHello(JSON.parse((e as MessageEvent<string>).data) as Hello));
+    source.addEventListener('spec', (e) => setSpec(JSON.parse((e as MessageEvent<string>).data) as FilmSpec));
+    source.addEventListener('log', (e) => setLog(JSON.parse((e as MessageEvent<string>).data) as LogEntry[]));
+    source.addEventListener('run', (e) => dispatch(JSON.parse((e as MessageEvent<string>).data) as RunEvent));
+    return () => source.close();
+  }, []);
+
+  return { connected, spec, log, hello, run };
+}
+
+async function post<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  return (await res.json()) as T;
+}
+
+/** A studio tool call from the page: the same tools and the same log as the model and the MCP client. */
+export async function callStudioTool(name: string, args: Record<string, unknown>): Promise<ToolAnswer> {
+  return (await post<{ result: ToolAnswer }>('/api/tool', { name, args })).result;
+}
+
+export interface PromptAnswer {
+  ok: boolean;
+  configured?: boolean;
+  busy?: boolean;
+  runId?: string;
+  help?: string;
+}
+export const sendPrompt = (prompt: string): Promise<PromptAnswer> => post('/api/prompt', { prompt });
+export const stopRun = (): Promise<unknown> => post('/api/stop', {});
+export const resetDemo = (): Promise<unknown> => post('/api/reset', {});
+
+/** Short-lived notices ("refused: the film moved on") for edits made from the page. */
+export function useToasts(): { toasts: { id: number; text: string; bad: boolean }[]; push: (text: string, bad: boolean) => void } {
+  const [toasts, setToasts] = useState<{ id: number; text: string; bad: boolean }[]>([]);
+  const next = useRef(1);
+  const push = useCallback((text: string, bad: boolean) => {
+    const id = next.current++;
+    setToasts((t) => [...t.slice(-3), { id, text, bad }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), bad ? 7000 : 3000);
+  }, []);
+  return { toasts, push };
+}

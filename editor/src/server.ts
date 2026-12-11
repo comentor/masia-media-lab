@@ -1,0 +1,315 @@
+/**
+ * The page's backend: a tiny local HTTP server on node:http, no framework.
+ *
+ *   GET  /api/events   server-sent events: the spec on every change, the change log, the prompt box's run steps
+ *   GET  /api/state    the same as one JSON snapshot (first paint, tests)
+ *   POST /api/tool     one studio tool call from the page (a drag, an inspector field); same tools, same log
+ *   POST /api/prompt   start a prompt-box run: an LLM tool-use loop over the same tools
+ *   POST /api/stop     stop the run in flight
+ *   POST /api/reset    put the demo film back and empty the change log
+ *
+ * The file is the only state: an MCP client editing it from another process shows up on the page because this server
+ * watches the file, not because it was told. It binds to the loopback interface and refuses foreign Host/Origin headers,
+ * since it writes files and spends API credits.
+ */
+import { randomBytes } from 'node:crypto';
+import { watch, type FSWatcher } from 'node:fs';
+import { readFile, stat } from 'node:fs/promises';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { basename, dirname, extname, join, normalize, sep } from 'node:path';
+import { DEMO_FILM } from './config';
+import { runPrompt, type AgentClient, type RunEvent } from './llm/loop';
+import type { FilmSpec } from '@mml/spec';
+import type { LogEntry, SpecStore } from './store';
+import { REGISTRY } from './tools';
+import { callTool, type Registry } from './tools/define';
+
+export interface AgentConfig {
+  client: AgentClient;
+  model: string;
+}
+
+export const NO_KEY_HELP =
+  'The prompt box is off: no ANTHROPIC_API_KEY is set. Put ANTHROPIC_API_KEY=<your key> in editor/.env (git-ignored) or export it, then restart the server. ' +
+  'Everything else works without a key: the tools, the page, and the MCP server (Claude Code can edit this film; see the README).';
+
+export interface EditorServerOptions {
+  store: SpecStore;
+  registry?: Registry;
+  /** null = no API key: the prompt box answers with {@link NO_KEY_HELP} and nothing fails. */
+  agent: AgentConfig | null;
+  /** Built page to serve (production). */
+  staticDir?: string;
+  /** Dev middleware (Vite) that gets every request this server does not answer itself. */
+  fallback?: (req: IncomingMessage, res: ServerResponse, next: () => void) => void;
+  port?: number;
+  /** Where the demo film to reset to lives. */
+  demoFilm?: string;
+}
+
+export interface EditorServer {
+  url: string;
+  port: number;
+  server: Server;
+  close(): Promise<void>;
+}
+
+const LOG_TAIL = 300;
+const BODY_LIMIT = 256 * 1024;
+
+const MIME: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.woff2': 'font/woff2',
+};
+
+function isLocalHost(header: string | undefined): boolean {
+  if (!header) return false;
+  const host = header.startsWith('[') ? header.slice(0, header.indexOf(']') + 1) : header.split(':')[0];
+  return host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+}
+
+export async function createEditorServer(opts: EditorServerOptions): Promise<EditorServer> {
+  const { store, agent } = opts;
+  const registry = opts.registry ?? REGISTRY;
+  const clients = new Set<ServerResponse>();
+  let lastSpecJson = '';
+  let lastLogJson = '';
+  let running: { runId: string; abort: AbortController } | null = null;
+
+  const send = (res: ServerResponse, event: string, data: unknown): void => {
+    res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  };
+  const broadcast = (event: string, data: unknown): void => {
+    for (const res of clients) send(res, event, data);
+  };
+
+  const hello = (): Record<string, unknown> => ({
+    file: basename(store.path),
+    llm: agent ? { configured: true, model: agent.model } : { configured: false, help: NO_KEY_HELP },
+    tools: registry.tools.map((t) => ({ name: t.name, description: t.description, write: t.write })),
+    running: running !== null,
+  });
+
+  async function snapshot(): Promise<{ spec: FilmSpec; log: LogEntry[] } & Record<string, unknown>> {
+    return { ...hello(), spec: await store.read(), log: await store.readLog(LOG_TAIL) };
+  }
+
+  // ── file watching: the file is the source of truth, whoever wrote it ───────────────────────────────────────────
+  let timer: NodeJS.Timeout | undefined;
+  async function publishChanges(): Promise<void> {
+    try {
+      const specJson = JSON.stringify(await store.read());
+      if (specJson !== lastSpecJson) {
+        lastSpecJson = specJson;
+        broadcast('spec', JSON.parse(specJson));
+      }
+    } catch {
+      // mid-replace or a bad edit by hand: keep showing the last good spec
+    }
+    const log = await store.readLog(LOG_TAIL);
+    const logJson = JSON.stringify(log.map((e) => e.id));
+    if (logJson !== lastLogJson) {
+      lastLogJson = logJson;
+      broadcast('log', log);
+    }
+  }
+  const watcher: FSWatcher = watch(dirname(store.path), (_event, name) => {
+    if (!name || !String(name).startsWith(basename(store.path))) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => void publishChanges(), 40);
+  });
+  await publishChanges();
+
+  // ── requests ───────────────────────────────────────────────────────────────────────────────────────────────────
+  const json = (res: ServerResponse, status: number, body: unknown): void => {
+    res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+    res.end(JSON.stringify(body));
+  };
+
+  async function readBody(req: IncomingMessage): Promise<unknown> {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of req) {
+      size += (chunk as Buffer).length;
+      if (size > BODY_LIMIT) throw new Error('Request body too large.');
+      chunks.push(chunk as Buffer);
+    }
+    const text = Buffer.concat(chunks).toString('utf8');
+    return text === '' ? {} : JSON.parse(text);
+  }
+
+  async function startRun(prompt: string): Promise<Record<string, unknown>> {
+    if (!agent) return { ok: false, configured: false, help: NO_KEY_HELP };
+    if (running) return { ok: false, busy: true, help: 'A run is already in progress. Stop it or wait for it to finish.' };
+    const runId = `run-${randomBytes(3).toString('hex')}`;
+    const abort = new AbortController();
+    running = { runId, abort };
+    const now = (): string => new Date().toISOString();
+    await store.appendLog({
+      id: `${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`,
+      at: now(),
+      actor: 'llm',
+      runId,
+      tool: '(prompt)',
+      args: { prompt },
+      mode: 'read',
+      message: prompt,
+      version: { from: -1, to: -1 },
+      changes: [],
+      truncated: 0,
+    });
+    let answer = '';
+    const onEvent = (event: RunEvent): void => {
+      if (event.type === 'text') answer += event.delta;
+      broadcast('run', event);
+    };
+    void runPrompt({ client: agent.client, model: agent.model, prompt, registry, store, runId, onEvent, signal: abort.signal })
+      .then(async () => {
+        if (answer.trim() !== '') {
+          await store.appendLog({
+            id: `${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`,
+            at: now(),
+            actor: 'llm',
+            runId,
+            tool: '(answer)',
+            args: {},
+            mode: 'read',
+            message: answer.trim(),
+            version: { from: -1, to: -1 },
+            changes: [],
+            truncated: 0,
+          });
+        }
+      })
+      .finally(() => {
+        running = null;
+        void publishChanges();
+      });
+    return { ok: true, runId };
+  }
+
+  async function handleApi(req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> {
+    if (req.method === 'GET' && path === '/api/events') {
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
+      clients.add(res);
+      req.on('close', () => clients.delete(res));
+      const snap = await snapshot();
+      send(res, 'hello', hello());
+      send(res, 'spec', snap.spec);
+      send(res, 'log', snap.log);
+      return true;
+    }
+    if (req.method === 'GET' && path === '/api/state') {
+      json(res, 200, await snapshot());
+      return true;
+    }
+    if (req.method !== 'POST' || !path.startsWith('/api/')) return false;
+    if (!(req.headers['content-type'] ?? '').startsWith('application/json')) {
+      json(res, 415, { error: 'Send application/json.' });
+      return true;
+    }
+    const body = (await readBody(req)) as Record<string, unknown>;
+    switch (path) {
+      case '/api/tool': {
+        const name = typeof body['name'] === 'string' ? body['name'] : '';
+        const { result, entry } = await callTool(registry, name, body['args'], { store, actor: 'ui' });
+        json(res, 200, { result, entryId: entry.id });
+        return true;
+      }
+      case '/api/prompt': {
+        const prompt = typeof body['prompt'] === 'string' ? body['prompt'].trim() : '';
+        if (prompt === '') json(res, 400, { ok: false, help: 'Write what you want changed.' });
+        else json(res, 200, await startRun(prompt));
+        return true;
+      }
+      case '/api/stop':
+        running?.abort.abort();
+        json(res, 200, { ok: true });
+        return true;
+      case '/api/reset': {
+        if (running) {
+          json(res, 409, { ok: false, help: 'Stop the running prompt first.' });
+          return true;
+        }
+        await store.reset(JSON.parse(await readFile(opts.demoFilm ?? DEMO_FILM, 'utf8')) as FilmSpec);
+        await publishChanges();
+        json(res, 200, { ok: true });
+        return true;
+      }
+      default:
+        return false;
+    }
+  }
+
+  async function serveStatic(res: ServerResponse, path: string): Promise<void> {
+    const root = opts.staticDir as string;
+    const wanted = normalize(join(root, path === '/' ? 'index.html' : path));
+    const inside = wanted === root || wanted.startsWith(root + sep);
+    let file = inside ? wanted : join(root, 'index.html');
+    const info = await stat(file).catch(() => null);
+    if (!info?.isFile()) file = join(root, 'index.html');
+    res.writeHead(200, { 'content-type': MIME[extname(file)] ?? 'application/octet-stream' });
+    res.end(await readFile(file));
+  }
+
+  const server = createServer((req, res) => {
+    void (async () => {
+      try {
+        if (!isLocalHost(req.headers.host)) {
+          res.writeHead(403).end('Forbidden');
+          return;
+        }
+        const origin = req.headers.origin;
+        if (origin !== undefined && !isLocalHost(new URL(origin).host)) {
+          res.writeHead(403).end('Forbidden');
+          return;
+        }
+        const path = new URL(req.url ?? '/', 'http://localhost').pathname;
+        if (path.startsWith('/api/')) {
+          if (await handleApi(req, res, path)) return;
+          json(res, 404, { error: 'No such endpoint.' });
+          return;
+        }
+        if (opts.fallback) opts.fallback(req, res, () => res.writeHead(404).end('Not found'));
+        else if (opts.staticDir) await serveStatic(res, path);
+        else res.writeHead(404).end('Not found');
+      } catch (err) {
+        if (!res.headersSent) json(res, 500, { error: err instanceof Error ? err.message : 'Failed.' });
+        else res.end();
+      }
+    })();
+  });
+
+  const keepAlive = setInterval(() => {
+    for (const res of clients) res.write(': keep-alive\n\n');
+  }, 20_000);
+  keepAlive.unref();
+
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(opts.port ?? 0, '127.0.0.1', resolve);
+  });
+  const port = (server.address() as AddressInfo).port;
+
+  return {
+    url: `http://localhost:${port}`,
+    port,
+    server,
+    async close() {
+      clearInterval(keepAlive);
+      clearTimeout(timer);
+      watcher.close();
+      running?.abort.abort();
+      for (const res of clients) res.end();
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    },
+  };
+}
