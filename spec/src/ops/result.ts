@@ -28,7 +28,10 @@ export type RefusalCode =
   | 'SPLIT_SCENE_PARKED'
   | 'SPLIT_SENTENCE_STRADDLES_CUT'
   | 'RELAY_NOT_ABSORBABLE'
-  | 'RENUMBER_ID_COLLISION';
+  | 'RENUMBER_ID_COLLISION'
+  | 'NOT_PICTURE'
+  | 'CUES_ILLEGAL'
+  | 'LAYER_ILLEGAL';
 
 export interface Refusal {
   ok: false;
@@ -49,6 +52,9 @@ export type ChangeKind =
   | 'layer.shelve'
   | 'layer.restore'
   | 'layer.retime'
+  | 'layer.set'
+  | 'layer.remove'
+  | 'sentences.set'
   | 'camera.set'
   | 'masia.attach'
   | 'masia.detach'

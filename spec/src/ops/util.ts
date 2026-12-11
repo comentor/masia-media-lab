@@ -1,4 +1,5 @@
 import type { FilmSpec, Layer, Scene } from '../schema.ts';
+import { validate, type Problem } from '../validate.ts';
 import { refuse, type Refusal } from './result.ts';
 
 export function findScene(spec: FilmSpec, id: string): Scene | Refusal {
@@ -59,4 +60,25 @@ export function narrationWindow(scene: Scene): { startMs: number; endMs: number 
     startMs: Math.min(...scene.sentences.map((s) => s.startMs)),
     endMs: Math.max(...scene.sentences.map((s) => s.endMs)),
   };
+}
+
+/**
+ * An id is an ADDRESS into scene `from` when it is `<from>.<rest>` or `<from>:<rest>` as a whole string
+ * (sentence "s02.3", layer "s02:sky"). Such ids follow the scene when it is renamed or split off.
+ * An id that merely contains the scene id somewhere ("notes-for-s02", "s020.x") is a mention and stays untouched.
+ */
+export function rewriteAddress(id: string, from: string, to: string): string {
+  const sep = id[from.length];
+  if (id.length > from.length + 1 && id.startsWith(from) && (sep === '.' || sep === ':')) return to + id.slice(from.length);
+  return id;
+}
+
+/**
+ * Error-severity problems in one scene that the edit introduced (problems the scene already had are not
+ * blamed on the edit). Ops use it as a last gate so they never hand back a film that validate() rejects.
+ */
+export function sceneErrorsAdded(before: FilmSpec, after: FilmSpec, sceneId: string): Problem[] {
+  const key = (p: Problem): string => `${p.kind}|${p.path}|${p.message}`;
+  const had = new Set(validate(before).filter((p) => p.severity === 'error' && p.sceneId === sceneId).map(key));
+  return validate(after).filter((p) => p.severity === 'error' && p.sceneId === sceneId && !had.has(key(p)));
 }

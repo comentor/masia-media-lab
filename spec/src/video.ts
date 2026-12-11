@@ -32,7 +32,7 @@ export function videoMaxRate(video: VideoSpec): number {
 /**
  * Split a video at layer time `cutLocalMs` (ms after the layer starts) into the part before and the part after,
  * so that the two halves together play exactly what the whole did. The tail resumes at the source frame the head
- * stopped on (to the millisecond), which is what keeps a split scene seamless.
+ * stopped on (to the millisecond), which is what keeps a split scene continuous.
  */
 export function splitVideoAt(video: VideoSpec, cutLocalMs: number): { head: VideoSpec; tail: VideoSpec } {
   if (!video.segments || video.segments.length === 0) {

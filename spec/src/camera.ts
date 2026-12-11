@@ -80,3 +80,35 @@ export function layerView(cam: CameraState, layer: Pick<Layer, 'kind' | 'z'>): L
   const p = parallaxFactor(layer.z);
   return { dx: -cam.x * p, dy: -cam.y * p, scale: 1 + (cam.zoom - 1) * p, rotDeg: cam.rotDeg };
 }
+
+const keyAt = (tMs: number, s: CameraState, ease?: Ease): CameraKey => ({
+  tMs,
+  x: s.x,
+  y: s.y,
+  zoom: s.zoom,
+  ...(s.rotDeg !== 0 ? { rotDeg: s.rotDeg } : {}),
+  ...(ease ? { ease } : {}),
+});
+
+/**
+ * Cut a camera at scene time `cutMs` into the part before and the part after (the tail re-based to 0).
+ * Both halves hold the exact camera state at the cut, so the picture does not jump across the seam.
+ * Limit: an eased span that the cut falls into is re-eased over each half, so position and zoom are
+ * continuous at the seam but the speed there is not (linear spans are exact).
+ */
+export function splitCamera(camera: Camera, cutMs: number): { head: Camera; tail: Camera; stateAtCut: CameraState | null } {
+  const keys = camera.keys;
+  if (keys.length === 0) return { head: { keys: [] }, tail: { keys: [] }, stateAtCut: null };
+  const last = keys[keys.length - 1]!;
+  const state = sampleCamera(camera, cutMs);
+  const before = keys.filter((k) => k.tMs < cutMs).map((k) => ({ ...k }));
+  const head: CameraKey[] = cutMs > last.tMs ? before : before.length > 0 ? [...before, keyAt(cutMs, state)] : [keyAt(0, state)];
+  let tail: CameraKey[];
+  if (cutMs >= last.tMs) tail = [keyAt(0, state)];
+  else if (cutMs < keys[0]!.tMs) tail = keys.map((k) => ({ ...k, tMs: k.tMs - cutMs }));
+  else {
+    const span = [...keys].reverse().find((k) => k.tMs <= cutMs);
+    tail = [keyAt(0, state, span?.ease), ...keys.filter((k) => k.tMs > cutMs).map((k) => ({ ...k, tMs: k.tMs - cutMs }))];
+  }
+  return { head: { keys: head }, tail: { keys: tail }, stateAtCut: state };
+}

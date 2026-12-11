@@ -7,7 +7,7 @@ const kinds = (spec: FilmSpec): ProblemKind[] => validate(spec).map((p) => p.kin
 
 describe('validate', () => {
   it('finds no errors in the shipped examples', () => {
-    for (const name of ['lore-short'] as const) {
+    for (const name of ['lore-short', 'lore-12'] as const) {
       expect(validate(loadExample(name)).filter((p) => p.severity === 'error'), name).toEqual([]);
     }
   });
