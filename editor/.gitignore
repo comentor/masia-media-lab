@@ -1,0 +1,4 @@
+# the live working copy of the film spec and its change log (created on first run)
+.work/
+dist/
+.env

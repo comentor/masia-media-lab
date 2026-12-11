@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest';
+import { activeLayers, activeSentence, basenameOf, clock, momentAt, moveId, pickLang, seconds, startOf } from '../app/model';
+import { IDLE_RUN, reduceRun, type RunView } from '../app/run-view';
+import type { RunEvent } from '../src/llm/loop';
+import { film, seedSpan } from './helpers';
+
+describe('page model helpers', () => {
+  it('formats time', () => {
+    expect(clock(0)).toBe('0:00');
+    expect(clock(75_900)).toBe('1:15');
+    expect(seconds(1500)).toBe('1.5 s');
+  });
+
+  it('moves one id without touching the input', () => {
+    const ids = ['a', 'b', 'c', 'd'];
+    expect(moveId(ids, 0, 2)).toEqual(['b', 'c', 'a', 'd']);
+    expect(moveId(ids, 3, 0)).toEqual(['d', 'a', 'b', 'c']);
+    expect(moveId(ids, 9, 0)).toEqual(ids);
+    expect(ids).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  it('finds the scene and local time at a film time, and the scene start', () => {
+    const spec = film();
+    expect(momentAt(spec, 0)?.scene.id).toBe('s01');
+    const m = momentAt(spec, seedSpan('s02').startMs + 500);
+    expect(m?.scene.id).toBe('s02');
+    expect(m?.localMs).toBe(500);
+    expect(momentAt(spec, 99_999_999)).toBeNull();
+    expect(startOf(spec, 's03')).toBe(seedSpan('s03').startMs);
+  });
+
+  it('a parked scene has no start and is skipped by film time', () => {
+    const spec = film();
+    spec.scenes[1]!.parked = true;
+    expect(startOf(spec, 's02')).toBeNull();
+    expect(momentAt(spec, seedSpan('s02').startMs + 100)?.scene.id).toBe('s03');
+  });
+
+  it('picks what is on screen at a scene time', () => {
+    const scene = film().scenes[0]!;
+    const title = scene.layers.find((l) => l.id === 'title')!;
+    expect(activeLayers(scene, title.startMs - 100).map((l) => l.id)).not.toContain('title');
+    expect(activeLayers(scene, title.startMs + 100).map((l) => l.id)).toContain('title');
+    const [first, second] = scene.sentences as [(typeof scene.sentences)[number], (typeof scene.sentences)[number]];
+    expect(activeSentence(scene, first.startMs + 100)?.id).toBe(first.id);
+    expect(activeSentence(scene, Math.round((first.endMs + second.startMs) / 2))).toBeUndefined();
+  });
+
+  it('picks a language and a base name', () => {
+    expect(pickLang({ en: 'Hi', de: 'Hallo' }, ['de', 'en'])).toBe('Hallo');
+    expect(pickLang({ de: 'Hallo' }, ['en'])).toBe('Hallo');
+    expect(basenameOf('media/stills\\cat.png')).toBe('cat.png');
+    expect(basenameOf(undefined)).toBe('');
+  });
+});
+
+describe('run view reducer', () => {
+  const fold = (events: RunEvent[]): RunView => events.reduce(reduceRun, IDLE_RUN);
+
+  it('folds a run into steps: text grows, a tool call resolves to ok or refused', () => {
+    const view = fold([
+      { type: 'start', runId: 'r', prompt: 'p', model: 'm' },
+      { type: 'text', runId: 'r', delta: 'Hel' },
+      { type: 'text', runId: 'r', delta: 'lo' },
+      { type: 'tool_call', runId: 'r', id: 't1', name: 'studio_scenes_get', input: {} },
+      { type: 'tool_result', runId: 'r', id: 't1', name: 'studio_scenes_get', ok: true, message: '4 scenes', entryId: 'e1' },
+      { type: 'tool_call', runId: 'r', id: 't2', name: 'studio_scene_set', input: {} },
+      { type: 'tool_result', runId: 'r', id: 't2', name: 'studio_scene_set', ok: false, message: 'refused', entryId: 'e2' },
+    ]);
+    expect(view.active).toBe(true);
+    expect(view.steps).toEqual([
+      { kind: 'text', text: 'Hello' },
+      { kind: 'tool', id: 't1', name: 'studio_scenes_get', input: {}, status: 'ok', message: '4 scenes' },
+      { kind: 'tool', id: 't2', name: 'studio_scene_set', input: {}, status: 'refused', message: 'refused' },
+    ]);
+  });
+
+  it('ends on done and keeps an error', () => {
+    const view = fold([
+      { type: 'start', runId: 'r', prompt: 'p', model: 'm' },
+      { type: 'error', runId: 'r', message: 'boom' },
+      { type: 'done', runId: 'r', stopReason: 'error', turns: 0, usage: { input: 0, output: 0 } },
+    ]);
+    expect(view).toMatchObject({ active: false, error: 'boom', stopReason: 'error' });
+  });
+
+  it('a new start clears the old run', () => {
+    const view = fold([
+      { type: 'start', runId: 'a', prompt: 'one', model: 'm' },
+      { type: 'text', runId: 'a', delta: 'x' },
+      { type: 'start', runId: 'b', prompt: 'two', model: 'm' },
+    ]);
+    expect(view).toMatchObject({ runId: 'b', prompt: 'two', steps: [] });
+  });
+});

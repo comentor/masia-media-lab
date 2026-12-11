@@ -1,0 +1,38 @@
+{
+  "name": "@mml/editor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Experimental media editor: the film spec edited by an LLM through the same tools that edited the film.",
+  "scripts": {
+    "dev": "tsx src/main.ts --dev",
+    "build": "vite build",
+    "start": "tsx src/main.ts",
+    "mcp": "node bin/mcp.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "@mml/player": "workspace:*",
+    "@mml/spec": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "playwright-core": "^1.66.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}
