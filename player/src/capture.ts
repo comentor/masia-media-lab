@@ -1,6 +1,6 @@
 import { totalReads } from './guard.ts';
+import { loadSpec } from './load.ts';
 import { FilmPlayer } from './player.ts';
-import type { FilmSpec } from './types.ts';
 
 /**
  * The page API the export drives (`window.__MML__`). The export never touches the DOM: it asks for frame k's instant
@@ -33,7 +33,7 @@ const toBase64 = (blob: Blob): Promise<string> =>
 
 const api: CaptureApi = {
   async load(opts) {
-    const spec = (await (await fetch(opts.specUrl)).json()) as FilmSpec;
+    const { spec } = await loadSpec(opts.specUrl);
     player?.dispose();
     player = await FilmPlayer.create({ spec, specUrl: new URL(opts.specUrl, location.href).href, scale: opts.scale, lang: opts.lang, captions: opts.captions ?? 'off', masia: opts.masia });
     return {

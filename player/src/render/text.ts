@@ -1,5 +1,5 @@
-import type { Lang, Layer, Params } from '../types.ts';
-import { num, rgba, str } from '../gen/params.ts';
+import type { Lang, Layer } from '../types.ts';
+import { rgba } from '../gen/params.ts';
 import { litWord, type TimedWord } from './captions.ts';
 
 type Measure = (text: string) => number;
@@ -33,19 +33,18 @@ export const STYLES: Record<'title' | 'caption', (h: number) => TextStyle> = {
   caption: (h) => ({ sizePx: h * 0.04, weight: 500, y: 0.88, box: true }),
 };
 
-/** A text layer: `layer.text.value[lang]` in the layer's style; `params` x, y, size, color, maxWidth override. */
+/** A text layer: `layer.text.value[lang]` in the layer's style (title: large, centred; caption: lower third, on a plate). */
 export function drawTextLayer(ctx: CanvasRenderingContext2D, layer: Layer, lang: Lang, frame: { w: number; h: number }): void {
   if (!layer.text) return;
   const value = layer.text.value[lang] ?? Object.values(layer.text.value)[0] ?? '';
   const base = STYLES[layer.text.style](frame.h);
-  const p: Params | undefined = layer.params;
   drawBlock(ctx, value, frame, {
-    sizePx: num(p, 'size', base.sizePx / frame.h) * frame.h,
+    sizePx: base.sizePx,
     weight: base.weight,
-    cy: num(p, 'y', base.y) * frame.h,
-    cx: num(p, 'x', 0.5) * frame.w,
-    maxWidth: num(p, 'maxWidth', 0.8) * frame.w,
-    color: str(p, 'color', '#ffffff'),
+    cy: base.y * frame.h,
+    cx: frame.w / 2,
+    maxWidth: frame.w * 0.8,
+    color: '#ffffff',
     box: base.box,
   });
 }

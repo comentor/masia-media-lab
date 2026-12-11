@@ -16,6 +16,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@mml/spec": "workspace:*",
     "mediabunny": "^1.0.0"
   },
   "devDependencies": {
