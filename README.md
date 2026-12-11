@@ -27,7 +27,7 @@ the `claude` CLI; the key path is covered by tests against a scripted client and
 ## Status
 
 - **Runs from a clone:** the editor page, the 18 tools over the prompt box and MCP, the spec and its edit ops, the export to
-  mp4 and the gates. 806 tests pass offline from a clean install.
+  mp4 and the gates. 807 tests pass offline from a clean install.
 - **Not on npm yet:** `spec` and `studio-tools` are packed and checked the way a release will be; the first release waits on
   the one-time npm setup in [`docs/releasing.md`](docs/releasing.md).
 - **Not on this core yet:** Masia's own studio, where the tools edited the real film, still runs its earlier copy of them.
@@ -40,7 +40,8 @@ the `claude` CLI; the key path is covered by tests against a scripted client and
 A model that edits video needs two things it can trust: edits that cannot half-apply, and a check that says whether the
 result is still a watchable film. Here the first is the spec: every edit is a typed op with a dry run, a plan hash and a
 version check, so it is applied whole or refused with a reason the model can read. The second is the gates: eight PASS/FAIL
-measurements of a finished mp4, each threshold taken from a failure this film actually had. [`gates/README.md`](gates/README.md)
+measurements of a finished mp4. Three of them (cadence, loudness, silence) are set by failures this film actually had; the
+other five guard against failures that have not happened yet. [`gates/README.md`](gates/README.md) says which is which,
 shows what they caught, and what they deliberately leave to a person (pace: a clip once passed 18 of 18 checks and was
 still turned down).
 
@@ -61,7 +62,7 @@ streams, and the recorded session in numbers.
 | [`editor/`](editor/) | A page where a prompt edits the film. The model calls the 18 studio tools over the prompt box or MCP, and the preview redraws live on real footage. | `pnpm dev` |
 | [`spec/`](spec/) | FilmSpec v1: a film is one validated JSON document (scenes, narration, layers, camera keys, transitions). Edits are pure ops with dry runs and optimistic concurrency. | `pnpm --filter @masia-media-lab/spec test` |
 | [`tools/`](tools/) | The 18 studio tools, `callTool`, and the `FilmStore` port with a JSON-file store and an in-memory store. | `pnpm --filter @masia-media-lab/studio-tools test` |
-| [`gates/`](gates/) | Eight PASS/FAIL gates over a finished video: media, cadence, black and frozen frames, loudness, silence, seams, flicker, the caption sidecar. Each threshold comes from a real failure. | `pnpm film render examples/hello-film/hello-film.json --out examples/hello-film/out/hello-film.mp4`, then `cd gates && pnpm gates check ../examples/hello-film/out/hello-film.mp4 --no-sound` (that example is silent) |
+| [`gates/`](gates/) | Eight PASS/FAIL gates over a finished video: media, cadence, black and frozen frames, loudness, silence, seams, flicker, the caption sidecar. Three thresholds come from failures the film had; the README says where each comes from. | `pnpm film render examples/hello-film/hello-film.json --out examples/hello-film/out/hello-film.mp4`, then `cd gates && pnpm gates check ../examples/hello-film/out/hello-film.mp4 --no-sound` (that example is silent) |
 
 Also in here, each with its own README and tests:
 
@@ -135,7 +136,7 @@ editor here is that loop, rebuilt on the open spec so it runs without the produc
 | City | 99,360 spheres; the miniature renders 180 frames with identical bytes on every run |
 | Delivery | 540p30 at 1700, 720p60 at 3900, 1080p60 at 7000 kb/s, two-pass x264 |
 | Gates | the published cut passes all 8 in about 95 s |
-| Tests | 806 offline tests in eleven packages, all passing from a clean install; no network, API key or GPU needed (the export's tests drive Chromium and ffmpeg; one more runs once the published sidecar is cached) |
+| Tests | 807 offline tests in eleven packages, all passing from a clean install; no network, API key or GPU needed (the export's tests drive Chromium and ffmpeg; one more runs once the published sidecar is cached) |
 
 ## Everything else
 

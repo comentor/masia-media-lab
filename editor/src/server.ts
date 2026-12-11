@@ -17,12 +17,12 @@ import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { extname, join, normalize, sep } from 'node:path';
+import { extname, join, normalize, relative, sep } from 'node:path';
 import { DEMO_FILM } from './config';
 import type { AgentClient, RunEvent } from './llm/loop';
 import { OFF_HELP } from './llm/modes';
 import { apiRunner, type PromptRunner } from './llm/runner';
-import { isLocalHost } from '@masia-media-lab/player/node';
+import { isLocalHost, isPrivatePath } from '@masia-media-lab/player/node';
 import type { FilmSpec } from '@masia-media-lab/spec';
 import { REGISTRY, callTool, type FilmStore, type LogEntry, type Registry } from '@masia-media-lab/studio-tools';
 
@@ -319,6 +319,10 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
       throw new HttpError(400, 'Bad media path.');
     }
     const file = normalize(join(root, name));
+    if (file.startsWith(root + sep) && isPrivatePath(relative(root, file))) {
+      res.writeHead(403).end('Not served');
+      return;
+    }
     const info = file.startsWith(root + sep) ? await stat(file).catch(() => null) : null;
     if (!info?.isFile()) {
       res.writeHead(404).end('Not found');

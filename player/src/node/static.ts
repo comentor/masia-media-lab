@@ -29,8 +29,11 @@ export function isLocalHost(header: string | undefined): boolean {
   return host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
 }
 
-/** Never served, wherever they sit under the root: the git history and env files (the editor keeps its API key in `.env`). */
-function isPrivate(rel: string): boolean {
+/**
+ * Never served by any server here, wherever it sits under the served folder: the git history and env files (the editor
+ * keeps its API key in `.env`). `rel` is a path relative to that folder.
+ */
+export function isPrivatePath(rel: string): boolean {
   return rel.split(sep).some((segment) => segment === '.git' || segment.startsWith('.env'));
 }
 
@@ -63,7 +66,7 @@ export function staticHandler(root: string, prefix = '/repo/') {
       res.end('outside the served root');
       return;
     }
-    if (isPrivate(relative(base, file))) {
+    if (isPrivatePath(relative(base, file))) {
       res.statusCode = 403;
       res.end('not served');
       return;

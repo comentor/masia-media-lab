@@ -8,7 +8,7 @@ import { JsonFileStore } from '@masia-media-lab/studio-tools/json-file-store';
 import type { PromptRunner } from '../src/llm/runner';
 import { scripted } from './fake-client';
 import { bench, film, type Bench } from './helpers';
-import { writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 let b: Bench;
@@ -200,6 +200,17 @@ describe('editor server media route', () => {
       expect(res.status, path).toBe(404);
     }
     expect((await fetch(`http://127.0.0.1:${srv!.port}/media/%E0%A4%A.png`)).status).toBe(400);
+  });
+
+  it('never serves an env file or the git history from the film folder', async () => {
+    await writeFile(join(b.dir, '.env'), 'ANTHROPIC_API_KEY=sk-test');
+    await mkdir(join(b.dir, '.git'), { recursive: true });
+    await writeFile(join(b.dir, '.git', 'config'), '[remote "origin"]');
+    for (const path of ['/media/.env', '/media/%2Eenv', '/media/.git/config']) {
+      const res = await fetch(`http://127.0.0.1:${srv!.port}${path}`);
+      expect(res.status, path).toBe(403);
+      expect(await res.text(), path).not.toMatch(/ANTHROPIC_API_KEY|remote/);
+    }
   });
 });
 

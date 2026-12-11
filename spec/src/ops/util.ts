@@ -75,7 +75,8 @@ export function rewriteAddress(id: string, from: string, to: string): string {
 
 /**
  * Error-severity problems in one scene that the edit introduced (problems the scene already had are not
- * blamed on the edit). Ops use it as a last gate so they never hand back a film that validate() rejects.
+ * blamed on the edit). The layer ops use it as a last gate so they never hand back a film that validate() rejects; the
+ * other ops check their own preconditions instead (a transition longer than its scene, a scene shorter than its narration).
  */
 export function sceneErrorsAdded(before: FilmSpec, after: FilmSpec, sceneId: string): Problem[] {
   const key = (p: Problem): string => `${p.kind}|${p.path}|${p.message}`;
