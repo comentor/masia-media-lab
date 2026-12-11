@@ -20,12 +20,13 @@ the tool calls it made, and Play runs the new cut. Splits fall in the silence be
 
 The prompt box uses `ANTHROPIC_API_KEY` when it is set (in the environment or in `editor/.env`, which git ignores), and a
 signed-in `claude` CLI when one is on `PATH`. The page header says which. With neither, the box says what to run, and the
-rest of the page still works. Node 22 or newer and pnpm 10 are all the editor needs.
+rest of the page still works. Node 22 or newer and pnpm 10 are all the editor needs. Everything measured here ran through
+the `claude` CLI; the key path is covered by tests against a scripted client and has not yet been run against the live API.
 
 ## Status
 
 - **Runs from a clone:** the editor page, the 18 tools over the prompt box and MCP, the spec and its edit ops, the export to
-  mp4 and the gates. 795 tests pass offline from a clean install.
+  mp4 and the gates. 799 tests pass offline from a clean install.
 - **Not on npm yet:** `spec` and `studio-tools` are packed and checked the way a release will be; the first release waits on
   the one-time npm setup in [`docs/releasing.md`](docs/releasing.md).
 - **Not on this core yet:** Masia's own studio, where the tools edited the real film, still runs its earlier copy of them.
@@ -133,7 +134,7 @@ editor here is that loop, rebuilt on the open spec so it runs without the produc
 | City | 99,360 spheres; the miniature renders 180 frames with identical bytes on every run |
 | Delivery | 540p30 at 1700, 720p60 at 3900, 1080p60 at 7000 kb/s, two-pass x264 |
 | Gates | the published cut passes all 8 in about 95 s |
-| Tests | 795 offline tests in eleven packages, all passing from a clean install; no network, API key or GPU needed (the export's tests drive Chromium and ffmpeg; one more runs once the published sidecar is cached) |
+| Tests | 799 offline tests in eleven packages, all passing from a clean install; no network, API key or GPU needed (the export's tests drive Chromium and ffmpeg; one more runs once the published sidecar is cached) |
 
 ## Everything else
 

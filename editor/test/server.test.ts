@@ -133,6 +133,16 @@ describe('editor server, no API key', () => {
     expect(forged).toBe(403);
     const cross = await post('/api/tool', { name: 'studio_scenes_get', args: {} }, { origin: 'http://evil.example' });
     expect(cross.status).toBe(403);
+    // A sandboxed frame or a file page sends `Origin: null`: foreign, not a crash.
+    expect((await post('/api/tool', { name: 'studio_scenes_get', args: {} }, { origin: 'null' })).status).toBe(403);
+  });
+
+  it('answers a request it cannot read with 400 or 413, not 500', async () => {
+    const raw = (body: string) => fetch(`http://127.0.0.1:${srv!.port}/api/tool`, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+    const broken = await raw('{"name": ');
+    expect(broken.status).toBe(400);
+    expect(((await broken.json()) as Record<string, unknown>)['error']).toMatch(/not valid JSON/);
+    expect((await raw(JSON.stringify({ name: 'studio_scenes_get', pad: 'x'.repeat(300_000) }))).status).toBe(413);
   });
 
   it('refuses a non-JSON POST and an empty prompt, and 404s an unknown endpoint', async () => {
@@ -189,6 +199,7 @@ describe('editor server media route', () => {
       const res = await fetch(`http://127.0.0.1:${srv!.port}${path}`);
       expect(res.status, path).toBe(404);
     }
+    expect((await fetch(`http://127.0.0.1:${srv!.port}/media/%E0%A4%A.png`)).status).toBe(400);
   });
 });
 

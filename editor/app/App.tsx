@@ -112,7 +112,10 @@ export function App(): React.ReactElement {
   /** An edit made on the page: the same tool the model and the MCP client use, quoting the version this page last saw. */
   const onTool = useCallback(
     (name: string, args: Record<string, unknown>) => {
-      void callStudioTool(name, { ...args, expectedDraftVersion: version.current }).then((r) => push(r.message, !r.success));
+      void callStudioTool(name, { ...args, expectedDraftVersion: version.current }).then(
+        (r) => push(r.message, !r.success),
+        (e: unknown) => push(e instanceof Error ? e.message : String(e), true),
+      );
     },
     [push],
   );
@@ -135,7 +138,18 @@ export function App(): React.ReactElement {
         <button type="button" className="mini" aria-pressed={muted} onClick={() => setMuted((m) => !m)} title="Mute or unmute the film's own sound">{muted ? 'Sound off' : 'Sound on'}</button>
         <span className="muted">{hello?.file} · draft v{spec.draft.version}</span>
         <span className={`dot ${connected ? 'on' : 'off'}`} title={connected ? 'live: watching the film file' : 'disconnected'} />
-        <button type="button" className="mini" onClick={() => void resetDemo().then(() => push('Demo film restored, change log emptied.', false))}>reset demo</button>
+        <button
+          type="button"
+          className="mini"
+          onClick={() =>
+            void resetDemo().then(
+              (a) => push(a.ok ? 'Demo film restored, change log emptied.' : (a.help ?? 'The demo film was not restored.'), !a.ok),
+              (e: unknown) => push(e instanceof Error ? e.message : String(e), true),
+            )
+          }
+        >
+          reset demo
+        </button>
       </header>
 
       <aside className="left">

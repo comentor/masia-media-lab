@@ -55,9 +55,17 @@ export function useEditorState(): EditorState {
   return { connected, spec, log, hello, run };
 }
 
-async function post<T>(path: string, body: unknown): Promise<T> {
+/**
+ * A POST to the local server. An answer the server gives on purpose (`{ ok: false, help }`, such as "stop the running
+ * prompt first") comes back as data; a failed request (`{ error }`, a status without a body) is thrown with its message.
+ */
+export async function post<T>(path: string, body: unknown): Promise<T> {
   const res = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  return (await res.json()) as T;
+  const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!res.ok && typeof data?.['ok'] !== 'boolean') {
+    throw new Error(typeof data?.['error'] === 'string' ? data['error'] : `The editor server answered ${res.status}.`);
+  }
+  return data as T;
 }
 
 /** A studio tool call from the page: the same tools and the same log as the model and the MCP client. */
@@ -74,7 +82,7 @@ export interface PromptAnswer {
 }
 export const sendPrompt = (prompt: string): Promise<PromptAnswer> => post('/api/prompt', { prompt });
 export const stopRun = (): Promise<unknown> => post('/api/stop', {});
-export const resetDemo = (): Promise<unknown> => post('/api/reset', {});
+export const resetDemo = (): Promise<{ ok: boolean; help?: string }> => post('/api/reset', {});
 
 /** Short-lived notices ("refused: the film moved on") for edits made from the page. */
 export function useToasts(): { toasts: { id: number; text: string; bad: boolean }[]; push: (text: string, bad: boolean) => void } {

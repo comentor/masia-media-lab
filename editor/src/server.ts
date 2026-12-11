@@ -85,6 +85,25 @@ function isLocalHost(header: string | undefined): boolean {
   return host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
 }
 
+/** An `Origin` header from this machine's page. `null` (a sandboxed frame, a file page) or anything unparsable is foreign. */
+function isLocalOrigin(origin: string): boolean {
+  try {
+    return isLocalHost(new URL(origin).host);
+  } catch {
+    return false;
+  }
+}
+
+/** A request the client got wrong: answered with its own status and message instead of a 500. */
+class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 const defaultReseed = async (): Promise<FilmSpec> => JSON.parse(await readFile(DEMO_FILM, 'utf8')) as FilmSpec;
 
 export async function createEditorServer(opts: EditorServerOptions): Promise<EditorServer> {
@@ -154,11 +173,16 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
     let size = 0;
     for await (const chunk of req) {
       size += (chunk as Buffer).length;
-      if (size > BODY_LIMIT) throw new Error('Request body too large.');
+      if (size > BODY_LIMIT) throw new HttpError(413, 'Request body too large.');
       chunks.push(chunk as Buffer);
     }
     const text = Buffer.concat(chunks).toString('utf8');
-    return text === '' ? {} : JSON.parse(text);
+    if (text === '') return {};
+    try {
+      return JSON.parse(text);
+    } catch {
+      throw new HttpError(400, 'The request body is not valid JSON.');
+    }
   }
 
   async function startRun(prompt: string): Promise<Record<string, unknown>> {
@@ -293,7 +317,13 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
       res.writeHead(404).end('Not found');
       return;
     }
-    const file = normalize(join(root, decodeURIComponent(rel)));
+    let name: string;
+    try {
+      name = decodeURIComponent(rel);
+    } catch {
+      throw new HttpError(400, 'Bad media path.');
+    }
+    const file = normalize(join(root, name));
     const info = file.startsWith(root + sep) ? await stat(file).catch(() => null) : null;
     if (!info?.isFile()) {
       res.writeHead(404).end('Not found');
@@ -324,7 +354,7 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
           return;
         }
         const origin = req.headers.origin;
-        if (origin !== undefined && !isLocalHost(new URL(origin).host)) {
+        if (origin !== undefined && !isLocalOrigin(origin)) {
           res.writeHead(403).end('Forbidden');
           return;
         }
@@ -342,7 +372,7 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
         else if (opts.staticDir) await serveStatic(res, path);
         else res.writeHead(404).end('Not found');
       } catch (err) {
-        if (!res.headersSent) json(res, 500, { error: err instanceof Error ? err.message : 'Failed.' });
+        if (!res.headersSent) json(res, err instanceof HttpError ? err.status : 500, { error: err instanceof Error ? err.message : 'Failed.' });
         else res.end();
       }
     })();

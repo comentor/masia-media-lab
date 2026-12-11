@@ -20,9 +20,13 @@ export function PromptBox({ hello, run }: { hello: Hello | null; run: RunView })
     const wanted = prompt.trim();
     if (wanted === '' || run.active) return;
     setNotice(null);
-    const answer = await sendPrompt(wanted);
-    if (answer.ok) setText('');
-    else setNotice(answer.help ?? 'The prompt was not accepted.');
+    try {
+      const answer = await sendPrompt(wanted);
+      if (answer.ok) setText('');
+      else setNotice(answer.help ?? 'The prompt was not accepted.');
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : String(e));
+    }
   }
 
   return (

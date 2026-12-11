@@ -93,6 +93,7 @@ the film. The cover of the book is lettered in Ukrainian in every language versi
 `book-flip.mjs` makes the clips in stages:
 
 ```bash
+# In the private Masia repository: shown for reference, not runnable from this clone.
 node apps/hub/scripts/book-flip.mjs --stage=matte          # matte spreads 2 and 3 (a segmentation model, about $0.01 each)
 node apps/hub/scripts/book-flip.mjs --stage=align          # homography maps spreads 1 and 3 onto spread 2, one 16:9 frame
 node apps/hub/scripts/book-flip.mjs --stage=sheet          # three spreads side by side + overlay + outlines, to check alignment
@@ -118,6 +119,7 @@ picture. It draws on a 2D canvas on both the `full` and the `lite` device tier.
 `highway-v2-scene.mjs` builds the scene: it takes the even-travel chain of the first pages and changes only the `traffic` layer.
 
 ```bash
+# In the private Masia repository: shown for reference, not runnable from this clone.
 node apps/hub/scripts/highway-v2-scene.mjs [--chaos=0.6] [--width=1.35] [--out=<file>]
 ```
 
@@ -144,6 +146,7 @@ video of the sphere (alphaFromLuma). The sign is lettered in Ukrainian.
   viewer sees a black halo. `film-occluder-track.mjs` re-fits it (see scene 4, same tool).
 
 ```bash
+# In the private Masia repository: shown for reference, not runnable from this clone.
 node apps/hub/scripts/page2-approach.mjs --stage=refs|frames|board|gen|post|objects|signs|scene [--variant=a|b] [--max-usd=8]
 node apps/hub/scripts/page2-approach.mjs --stage=sphere3 && --stage=sphere3post && --stage=galaxy3 && --stage=scene3
 ```
@@ -160,6 +163,7 @@ capsule-sphere leaves in slow motion. A cartoon raccoon (no spacesuit) looks out
 in the prompt" and "normal speed, then frame interpolation".
 
 ```bash
+# In the private Masia repository: shown for reference, not runnable from this clone.
 node apps/hub/scripts/page3-slowmo.mjs --stage=models                         # which engines are live and their input schema
 node apps/hub/scripts/page3-slowmo.mjs --stage=keys                           # key frames: the sphere in the composition of the frame
 node apps/hub/scripts/page3-slowmo.mjs --stage=gen --engine=kling --mode=slowmo|normal [--take=a] [--dry]
@@ -201,6 +205,7 @@ the model really adds something. Everything else is byte-still. Result: `s5_c2_f
 x264 crf 14, one keyframe, 9.4 MB (the model's source clips are 15.6 MB and 17.1 MB).
 
 ```bash
+# In the private Masia repository: shown for reference, not runnable from this clone.
 py -X utf8 tools/scene-bake/s56/d5_raws.py                  # half-half-res raws of the event clip
 py -X utf8 tools/scene-bake/s56/matte5b.py 30 60 14         # |E_t - E_0| ramp 30/60, closed with r=14, holes filled, soft
 py -X utf8 tools/scene-bake/s56/matte5c.py                  # a last hole fill after the blur (2 of 440 frames had a pocket)
@@ -222,6 +227,7 @@ only where the monster appears, rings that fade by themselves, and a solid monst
 The solid body came from a review comment that the first version left a see-through hole under the eyes.
 
 ```bash
+# In the private Masia repository: shown for reference, not runnable from this clone.
 py -X utf8 tools/scene-bake/s56/d_matte.py        # the D matte: what the model adds over land and sky, only in the splash zone
 py -X utf8 tools/scene-bake/s56/d2_matte3.py      # the D3 matte: + water part + a solid body, written as 581x540x960 u8
 py -X utf8 tools/scene-bake/s56/d3_build.py       # composite: plate everywhere, the clip through the matte (bicubic upscale)
@@ -249,6 +255,7 @@ frame by PSNR, both after the browser round trip and after the encode. A colour 
 which pieces were marked and what share of each stays inside a phone crop.
 
 ```bash
+# In the private Masia repository: shown for reference, not runnable from this clone.
 OUT_DIR=<dir> HUB_URL=<your own dev server> node apps/hub/scripts/render-flight-cracks.mjs --flight=<30 s mp4> [--keep-frames]
 py tools/island/island.py render --store local-dir:<dir> --out <dir> --quality final --frames 0-899   # the flight itself
 ```
@@ -268,6 +275,7 @@ layers, the passenger sprites, the thought-bubble pictures) are the only thing a
 harness page opens in headless Chromium from an ephemeral local HTTP server.
 
 ```bash
+# In the private Masia repository: shown for reference, not runnable from this clone.
 node apps/hub/scripts/bake/scene8/scene8-render.mjs --check --out <dir>        # every gate, no frames; exit 1 with a list
 node apps/hub/scripts/bake/scene8/scene8-render.mjs --beats-only --out <dir>   # one frame per beat + seating and wheels sheets (~20 s)
 node apps/hub/scripts/bake/scene8/scene8-render.mjs --chaos --out <dir>        # one frame per household gag (~45 s)
@@ -320,6 +328,7 @@ by one onto their letters. The final letter triggers a warm flash and a synthesi
 1800 ms. 25 fps, silent (the voice and the sting are laid in by the player), 693 frames per language in the harness's own length.
 
 ```bash
+# In the private Masia repository: shown for reference, not runnable from this clone.
 node apps/hub/scripts/bake/scene11/scene11-render.mjs --check --out <dir> --p10 <scene 10 video or png> --timings-dir <dir> --live-dir <dir>
 node apps/hub/scripts/bake/scene11/scene11-render.mjs --stills --lang en --out <dir> --p10 <...>   # 9 frames + labelled contact sheet
 node apps/hub/scripts/bake/scene11/scene11-render.mjs --at 0,500,1000 --lang en --out <dir> --p10 <...>
@@ -344,6 +353,7 @@ only films: `t = i / fps`, a fixed step, so there is nothing to wait for and no 
 uses is `film11Short` (the header says 22.5 s of camera path that ends on the whole city).
 
 ```bash
+# In the private Masia repository: shown for reference, not runnable from this clone.
 node apps/hub/scripts/bake/flight-city3d.mjs --probe                            # steps, distances, three frames; no recording
 node apps/hub/scripts/bake/flight-city3d.mjs --variant=film11Short --out=<dir>  # frames -> PNG -> mp4 (1920x1080, 30 fps, crf 16)
 node apps/hub/scripts/bake/flight-city3d.mjs --variant=film11Short --w=780 --h=1688 --out=<dir>   # the phone framing
