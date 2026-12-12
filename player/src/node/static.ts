@@ -1,6 +1,7 @@
 import { createReadStream, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, relative, resolve, sep } from 'node:path';
+import { pipeline } from 'node:stream';
 
 const MIME: Record<string, string> = {
   '.json': 'application/json',
@@ -35,6 +36,18 @@ export function isLocalHost(header: string | undefined): boolean {
  */
 export function isPrivatePath(rel: string): boolean {
   return rel.split(sep).some((segment) => segment === '.git' || segment.startsWith('.env'));
+}
+
+/**
+ * Streams a file (or the bytes `start` to `end` of it) into a response whose headers are already written. A client that
+ * goes away closes the file; a read that fails ends the response. Nothing is left open and nothing is thrown.
+ */
+export function pipeFile(file: string, res: ServerResponse, range?: { start: number; end: number }): void {
+  if (range && range.end < range.start) {
+    res.end(); // an empty file has no byte range to read
+    return;
+  }
+  pipeline(createReadStream(file, range), res, () => undefined);
 }
 
 /**
@@ -109,6 +122,6 @@ export function staticHandler(root: string, prefix = '/repo/') {
       res.end();
       return;
     }
-    createReadStream(file, { start, end }).pipe(res);
+    pipeFile(file, res, { start, end });
   };
 }
