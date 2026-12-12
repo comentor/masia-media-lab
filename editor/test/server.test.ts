@@ -1,4 +1,5 @@
 import { request } from 'node:http';
+import { Server as NetServer } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_MODEL } from '../src/llm/loop';
 import { createEditorServer, type EditorServer } from '../src/server';
@@ -427,5 +428,61 @@ describe('editor server with another prompt runner (Claude Code over MCP)', () =
     expect(next.port).toBeLessThan(taken + 5);
     await next.close();
     await other.cleanup();
+  });
+
+  describe('a port that answers EACCES (Windows keeps excluded ranges, Hyper-V and WinNAT, and answers so there)', () => {
+    /** Make `listen` refuse the ports in `refused` the way the system does; every other port is really bound. */
+    const refusing = (refused: (port: number) => boolean, code = 'EACCES') => {
+      const real = NetServer.prototype.listen;
+      const asked: number[] = [];
+      vi.spyOn(NetServer.prototype, 'listen').mockImplementation(function (this: NetServer, ...args: unknown[]) {
+        const port = args[0] as number;
+        asked.push(port);
+        if (!refused(port)) return (real as (...a: unknown[]) => NetServer).apply(this, args);
+        process.nextTick(() => this.emit('error', Object.assign(new Error(`listen ${code} 127.0.0.1:${port}`), { code, syscall: 'listen' })));
+        return this;
+      } as typeof NetServer.prototype.listen);
+      return asked;
+    };
+
+    /** A port number that is free right now. */
+    const freePort = async (): Promise<number> => {
+      const probe = await createEditorServer({ store: b.store, agent: null });
+      const { port } = probe;
+      await probe.close();
+      return port;
+    };
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('is skipped like a port in use, when more tries were asked for', async () => {
+      const first = await freePort();
+      const asked = refusing((port) => port === first);
+      srv = await createEditorServer({ store: b.store, agent: null, port: first, portTries: 4 });
+      expect(asked[0]).toBe(first);
+      expect(srv.port).toBeGreaterThan(first);
+      expect(srv.port).toBeLessThan(first + 4);
+    });
+
+    it('still fails with the real error for one explicit port', async () => {
+      const first = await freePort();
+      const asked = refusing(() => true);
+      await expect(createEditorServer({ store: b.store, agent: null, port: first })).rejects.toMatchObject({ code: 'EACCES' });
+      expect(asked).toEqual([first]);
+    });
+
+    it('fails with the real error when every port that was allowed is refused', async () => {
+      const first = await freePort();
+      const asked = refusing(() => true);
+      await expect(createEditorServer({ store: b.store, agent: null, port: first, portTries: 3 })).rejects.toMatchObject({ code: 'EACCES' });
+      expect(asked).toEqual([first, first + 1, first + 2]);
+    });
+
+    it('does not go on past an error that is no sign of a port in use', async () => {
+      const first = await freePort();
+      const asked = refusing(() => true, 'EADDRNOTAVAIL');
+      await expect(createEditorServer({ store: b.store, agent: null, port: first, portTries: 3 })).rejects.toMatchObject({ code: 'EADDRNOTAVAIL' });
+      expect(asked).toEqual([first]);
+    });
   });
 });

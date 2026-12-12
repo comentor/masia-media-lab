@@ -46,7 +46,7 @@ export interface EditorServerOptions {
   /** Dev middleware (Vite) that gets every request this server does not answer itself. */
   fallback?: (req: IncomingMessage, res: ServerResponse, next: () => void) => void;
   port?: number;
-  /** How many ports to try, counting from `port`, when one is taken (default 1: a taken port is an error). */
+  /** How many ports to try, counting from `port`, when one is taken or refused with EACCES, as a Windows port in an excluded range is (default 1: that is an error). */
   portTries?: number;
   /** The film the demo reset puts back (default: the spec package's short example). */
   reseed?: () => Promise<FilmSpec>;
@@ -406,7 +406,9 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
       });
       break;
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== 'EADDRINUSE' || attempt + 1 >= tries) {
+      // Windows keeps excluded port ranges (Hyper-V, WinNAT) and answers EACCES, not EADDRINUSE, for a port inside one: also a port to skip
+      const code = (err as NodeJS.ErrnoException).code;
+      if ((code !== 'EADDRINUSE' && code !== 'EACCES') || attempt + 1 >= tries) {
         clearInterval(keepAlive);
         clearTimeout(timer);
         stopWatching();
