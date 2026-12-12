@@ -14,13 +14,14 @@ Rendered by `pnpm --filter @masia-media-lab/export film still spec/examples/lore
 ```
 pnpm install
 pnpm --filter @masia-media-lab/player dev        # dev page with a scrubber: plays spec/examples/lore-short.json
-pnpm --filter @masia-media-lab/player test       # 124 tests, no browser, no network
+pnpm --filter @masia-media-lab/player test       # 130 tests, no browser, no network
 pnpm --filter @masia-media-lab/player typecheck
 ```
 
 The dev page takes `?spec=<url>` for another film; the repo is served read-only under `/repo/`, so a spec's relative
 `src` paths resolve as they do in the export. That folder answers only a `localhost`, `127.0.0.1` or `[::1]` host, and
-never serves `.git` or an `.env` file.
+never serves `.git` or an `.env` file, however Windows may spell it (`.GIT`, `.git.`, `.env::$DATA`, `GIT~1`), nor a file whose real
+path, after links, is one of those or outside the folder.
 
 ## Time model
 

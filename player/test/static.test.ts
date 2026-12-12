@@ -1,8 +1,9 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer, request, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join, sep } from 'node:path';
+import { basename, join, sep } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { isLocalHost, isPrivatePath, staticHandler } from '../src/node/static.ts';
 
@@ -63,6 +64,24 @@ describe('isPrivatePath', () => {
   });
 });
 
+describe('isPrivatePath, the spellings Windows reads as the same file', () => {
+  it('drops trailing dots and spaces before it compares: .git. and ".env " open .git and .env there', () => {
+    const private_ = ['.git.', '.git..', '.git ', '.git. ', '.GIT.', ['.git.', 'config'].join(sep), ['a', '.Git ', 'config'].join(sep), '.env ', '.env.', '.ENV. ', '.env.local ', ['a', '.env.'].join(sep)];
+    for (const rel of private_) expect(isPrivatePath(rel), JSON.stringify(rel)).toBe(true);
+  });
+
+  it('refuses any name with a colon: an NTFS stream (.env::$DATA) or a drive names the same file in another way', () => {
+    const private_ = ['.env::$DATA', '.git::$INDEX_ALLOCATION', ['.git:$I30:$INDEX_ALLOCATION', 'config'].join(sep), 'still.png:stream', ['a', 'C:'].join(sep), 'a:b'];
+    for (const rel of private_) expect(isPrivatePath(rel), JSON.stringify(rel)).toBe(true);
+  });
+
+  it('still lets ordinary names through', () => {
+    for (const rel of ['still.png', 'a. b', 'a.', ['a', 'b.'].join(sep), 'gitlog.txt', 'my.git.png', ['a', 'env.txt'].join(sep), '..hidden']) {
+      expect(isPrivatePath(rel), JSON.stringify(rel)).toBe(false);
+    }
+  });
+});
+
 describe('staticHandler', () => {
   it('serves a file under the root, and a byte range of it', async () => {
     expect(await get('/repo/still.png')).toEqual({ status: 200, body: 'png-bytes' });
@@ -95,6 +114,57 @@ describe('staticHandler', () => {
       expect(res.body, path).not.toContain('ANTHROPIC_API_KEY');
       expect(res.body, path).not.toContain('remote');
     }
+  });
+
+  it('refuses a trailing dot or space and a stream name too: Windows opens .git. and .env::$DATA as the real files', async () => {
+    const paths = ['/repo/.git./config', '/repo/.git%20/config', '/repo/.env%20', '/repo/.env.', '/repo/.env::%24DATA', '/repo/editor/.env.local%20', '/repo/.git::%24INDEX_ALLOCATION/config'];
+    for (const path of paths) {
+      const res = await get(path);
+      expect(res.status, path).toBe(403);
+      expect(res.body, path).not.toContain('ANTHROPIC_API_KEY');
+      expect(res.body, path).not.toContain('remote');
+    }
+  });
+
+  it('judges a file by where it really is: a link into .git or out of the root is refused, a link inside is served', async (ctx) => {
+    const outside = mkdtempSync(join(tmpdir(), 'mml-static-out-'));
+    writeFileSync(join(outside, 'secret.txt'), 'outside-secret');
+    const links = ['gitlink', 'outlink', 'worklink'].map((name) => join(root, name));
+    try {
+      symlinkSync(join(root, '.git'), links[0]!, 'junction');
+      symlinkSync(outside, links[1]!, 'junction');
+      symlinkSync(join(root, '.work'), links[2]!, 'junction');
+    } catch {
+      rmSync(outside, { recursive: true, force: true });
+      return ctx.skip(); // this account may not make links here
+    }
+    try {
+      for (const path of ['/repo/gitlink/config', '/repo/outlink/secret.txt']) {
+        const res = await get(path);
+        expect(res.status, path).toBe(403);
+        expect(res.body, path).not.toMatch(/remote|outside-secret/);
+      }
+      expect(await get('/repo/worklink/film.json')).toEqual({ status: 200, body: '{"version":1}' });
+    } finally {
+      for (const link of links) rmSync(link, { recursive: true, force: true });
+      rmSync(outside, { recursive: true, force: true });
+    }
+  });
+
+  it.runIf(process.platform === 'win32')('refuses the 8.3 short name of .git, which is no name this check could read', async (ctx) => {
+    let short = '';
+    try {
+      short = execFileSync('powershell.exe', ['-NoProfile', '-Command', '(New-Object -ComObject Scripting.FileSystemObject).GetFolder($env:MML_DIR).ShortName'], {
+        env: { ...process.env, MML_DIR: join(root, '.git') },
+        encoding: 'utf8',
+      }).trim();
+    } catch {
+      return ctx.skip();
+    }
+    if (!/~\d/.test(short) || short.toLowerCase() === basename(join(root, '.git')).toLowerCase()) return ctx.skip(); // 8.3 names are switched off on this volume
+    const res = await get(`/repo/${short}/config`);
+    expect(res.status, short).toBe(403);
+    expect(res.body).not.toContain('remote');
   });
 
   it('refuses a path that climbs out of the root', async () => {

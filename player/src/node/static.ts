@@ -1,6 +1,6 @@
-import { createReadStream, statSync } from 'node:fs';
+import { createReadStream, realpathSync, statSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { extname, relative, resolve, sep } from 'node:path';
+import { extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream';
 
 const MIME: Record<string, string> = {
@@ -33,13 +33,30 @@ export function isLocalHost(header: string | undefined): boolean {
 /**
  * Never served by any server here, wherever it sits under the served folder: the git history and env files (the editor
  * keeps its API key in `.env`). `rel` is a path relative to that folder. Names are compared in lower case: on a
- * case-insensitive file system (Windows, macOS) `.GIT` and `.ENV` are the same files.
+ * case-insensitive file system (Windows, macOS) `.GIT` and `.ENV` are the same files. Windows also drops trailing dots
+ * and spaces from a name (`.git.` and `.env ` open `.git` and `.env`), so those are dropped here before comparing, and a
+ * name with a colon is refused outright: `.env::$DATA` is an NTFS stream of the same file. An 8.3 short name or a link is
+ * no name to read at all: {@link escapesOrIsPrivate} judges the real path.
  */
 export function isPrivatePath(rel: string): boolean {
   return rel.split(sep).some((segment) => {
-    const name = segment.toLowerCase();
+    if (segment.includes(':')) return true;
+    const name = segment.toLowerCase().replace(/[. ]+$/, '');
     return name === '.git' || name.startsWith('.env');
   });
+}
+
+/**
+ * Whether `file`, which is under `root` by its name, is private or outside `root` once links and 8.3 short names (`GIT~1`
+ * for `.git`) are resolved. A file that cannot be resolved counts as refused: it was there a moment ago, so it is changing.
+ */
+export function escapesOrIsPrivate(root: string, file: string): boolean {
+  try {
+    const rel = relative(realpathSync.native(root), realpathSync.native(file));
+    return rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel) || isPrivatePath(rel);
+  } catch {
+    return true;
+  }
 }
 
 /**
@@ -96,6 +113,11 @@ export function staticHandler(root: string, prefix = '/repo/') {
     } catch {
       res.statusCode = 404;
       res.end('not found');
+      return;
+    }
+    if (escapesOrIsPrivate(base, file)) {
+      res.statusCode = 403;
+      res.end('not served');
       return;
     }
     const headers: Record<string, string | number> = {
