@@ -1,6 +1,6 @@
 {
   "name": "@masia-media-lab/studio-tools",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "The studio tool catalogue (18 typed tools that edit a FilmSpec) and the FilmStore port they run on, with a JSON-file store and an in-memory store.",
   "license": "MIT",
   "keywords": [
