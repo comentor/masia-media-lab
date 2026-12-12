@@ -4,6 +4,7 @@ import { ContentCache } from './cache.ts';
 import { CostCap } from './budget.ts';
 import { keyOf, roundUsd, type Json } from './hash.ts';
 import { GenerationLog, type LogEntry } from './log.ts';
+import { lockRunDir } from './lock.ts';
 import {
   CostCapExceeded,
   ProviderError,
@@ -122,6 +123,17 @@ class JobLost extends ProviderError {
   }
 }
 
+const LOCK_FILE = 'runner.lock';
+
+/** `state.json` of a run directory; none yet is an empty state. */
+async function readState(dir: string): Promise<StateFile> {
+  try {
+    return JSON.parse(await readFile(join(dir, 'state.json'), 'utf8')) as StateFile;
+  } catch {
+    return { stages: {} }; /* first run */
+  }
+}
+
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export class Runner {
@@ -147,13 +159,7 @@ export class Runner {
   static async open(opts: RunnerOptions): Promise<Runner> {
     await mkdir(opts.dir, { recursive: true });
     const log = await GenerationLog.open(join(opts.dir, 'generation-log.json'), opts.about ?? 'generation run', opts.capUsd);
-    let state: StateFile = { stages: {} };
-    try {
-      state = JSON.parse(await readFile(join(opts.dir, 'state.json'), 'utf8')) as StateFile;
-    } catch {
-      /* first run */
-    }
-    return new Runner(opts, log, state);
+    return new Runner(opts, log, await readState(opts.dir));
   }
 
   /** Writes are queued: jobs run at once, and two writes through the same temp file would corrupt it. */
@@ -184,14 +190,30 @@ export class Runner {
    * Run stages in order. A stage whose key (id, params, hashes of the outputs it needs) matches a finished one is resumed
    * without running. The first failure stops the run, is written to `state.json`, and throws `StageFailed`; run again and
    * everything before it is skipped and every job that finished is a cache hit.
+   *
+   * A run directory has one run at a time: the run takes `runner.lock` there (a second run, in this process or another, throws
+   * `RunnerBusy` while the first lives; a lock whose process is gone is taken over), then reads the log and the state again, so
+   * money another run spent since this runner was opened counts against the cap.
    */
   async run(stages: Stage[], opts: { force?: string[] } = {}): Promise<RunReport> {
-    const report: RunReport = { stages: [], totalUsd: this.log.totalUsd, ok: true };
     const seen = new Set<string>();
     for (const stage of stages) {
       for (const need of stage.needs ?? []) if (!seen.has(need)) throw new Error(`stage "${stage.id}" needs "${need}", which does not come before it`);
       seen.add(stage.id);
     }
+    const release = await lockRunDir(join(this.opts.dir, LOCK_FILE));
+    try {
+      await this.log.reload();
+      this.cap.resync(this.log.totalUsd);
+      this.state = await readState(this.opts.dir);
+      return await this.runStages(stages, opts);
+    } finally {
+      await release();
+    }
+  }
+
+  private async runStages(stages: Stage[], opts: { force?: string[] }): Promise<RunReport> {
+    const report: RunReport = { stages: [], totalUsd: this.log.totalUsd, ok: true };
     const outputsOf = (id: string): Record<string, Artifact> => this.state.stages[id]?.outputs ?? {};
     for (const stage of stages) {
       const needsHashes: Record<string, Json> = {};

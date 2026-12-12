@@ -32,6 +32,16 @@ export class CostCap {
     return roundUsd(this.reserved);
   }
 
+  /**
+   * The log moved under this cap (another run spent money since it was made): what is spent is what the log now says. Only for a
+   * moment when nothing of this cap's own is in flight, so whatever is still reserved is a promise nobody will settle.
+   */
+  resync(spentUsd: number): void {
+    if (!(spentUsd >= 0)) throw new RangeError(`the money already spent must be 0 or more; got ${spentUsd}`);
+    this.spent = spentUsd;
+    this.reserved = 0;
+  }
+
   reserve(jobId: string, usd: number): Reservation {
     if (!Number.isFinite(usd) || usd < 0) throw new RangeError(`${jobId}: cannot reserve ${usd} dollars; an estimate is a finite amount, 0 or more`);
     if (this.spent + this.reserved + usd > this.capUsd + 1e-9) {

@@ -19,6 +19,7 @@ export { ContentCache, CacheCorrupt } from './cache.ts';
 export { CostCap, type Reservation } from './budget.ts';
 export { PRICES, UnknownPrice, billedSeconds, estimateFromTable, type PriceRule } from './prices.ts';
 export { GenerationLog, type LogEntry, type LogFile, type LogStatus } from './log.ts';
+export { RunnerBusy, type LockOwner } from './lock.ts';
 export {
   Runner,
   StageFailed,

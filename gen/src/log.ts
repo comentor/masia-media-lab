@@ -42,6 +42,8 @@ export class GenerationLog {
   private readonly file: string;
   private data: LogFile;
   private queue: Promise<void> = Promise.resolve();
+  /** What this object appended: after a `reload`, the ones the file does not hold yet (a write that failed) are kept. */
+  private readonly mine: LogEntry[] = [];
 
   private constructor(file: string, data: LogFile) {
     this.file = file;
@@ -53,11 +55,16 @@ export class GenerationLog {
    * the money already spent, and an empty one in its place would reset the cap and then overwrite the evidence.
    */
   static async open(file: string, about: string, capUsd: number): Promise<GenerationLog> {
+    return new GenerationLog(file, (await GenerationLog.load(file, capUsd)) ?? { about, capUsd, totalUsd: 0, entries: [] });
+  }
+
+  /** The file as a log, or `undefined` when there is no file. */
+  private static async load(file: string, capUsd: number): Promise<LogFile | undefined> {
     let text: string;
     try {
       text = await readFile(file, 'utf8');
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return new GenerationLog(file, { about, capUsd, totalUsd: 0, entries: [] });
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
       throw new Error(`${file}: the generation log cannot be read (${(err as Error).message}); it holds the money already spent, so nothing starts until it is fixed or moved`);
     }
     const unusable = (why: string): Error => new Error(`${file}: the generation log is not usable (${why}); it holds the money already spent, so nothing starts until it is fixed or moved`);
@@ -73,7 +80,19 @@ export class GenerationLog {
     if (!Number.isFinite(total) || total < 0) throw unusable('an entry has no cost');
     data.capUsd = capUsd;
     data.totalUsd = total;
-    return new GenerationLog(file, data);
+    return data;
+  }
+
+  /**
+   * Read the file again. Another run may have appended since this object was opened (the runner calls this under the directory
+   * lock, before it starts): the entries on disk, then the ones this object appended that the disk does not hold, are the log.
+   */
+  async reload(): Promise<void> {
+    await this.queue; // a write of ours that is still going is not "another run"
+    const disk = await GenerationLog.load(this.file, this.data.capUsd);
+    const onDisk = new Set((disk?.entries ?? []).map(entryKey));
+    const entries = [...(disk?.entries ?? []), ...this.mine.filter((e) => !onDisk.has(entryKey(e)))];
+    this.data = { ...(disk ?? this.data), entries, totalUsd: roundUsd(entries.reduce((s, e) => s + e.costUsd, 0)) };
   }
 
   get totalUsd(): number {
@@ -85,6 +104,7 @@ export class GenerationLog {
   }
 
   append(entry: LogEntry): Promise<void> {
+    this.mine.push(entry);
     this.data.entries.push(entry);
     this.data.totalUsd = roundUsd(this.data.entries.reduce((s, e) => s + e.costUsd, 0));
     const snapshot = `${JSON.stringify(this.data, null, 2)}\n`;
@@ -99,4 +119,9 @@ export class GenerationLog {
     this.queue = written.catch(() => undefined);
     return written;
   }
+}
+
+/** An entry's identity across files: the same attempt of the same job at the same instant. */
+function entryKey(e: LogEntry): string {
+  return `${e.at}|${e.id}|${e.attempt}|${e.status}|${e.jobKey}`;
 }
