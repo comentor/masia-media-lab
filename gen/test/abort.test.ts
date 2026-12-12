@@ -133,7 +133,7 @@ describe('a request to a provider that never answers', () => {
   it('ends a hung download at the request timeout and downloads again, paying once', async () => {
     const provider = new Hangs();
     provider.hang.fetch = 1;
-    const runner = await open(await tmp(), provider, { requestTimeoutMs: 60 });
+    const runner = await open(await tmp(), provider, { requestTimeoutMs: 60, maxAttempts: 2 });
     await runner.run([clipStage('a')]);
     expect(provider.calls.fetch).toBe(2);
     expect(provider.calls.submit).toBe(1);

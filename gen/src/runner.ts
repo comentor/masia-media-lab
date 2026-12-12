@@ -491,13 +491,18 @@ export class Runner {
     }
   }
 
+  /**
+   * One download, with the rules of the other calls: only a failure the provider calls retryable is tried again (a plain error or
+   * a refusal is not), at most `maxAttempts` tries in all, with the backoff doubling. The job is paid for already: it is never
+   * submitted again for this.
+   */
   private async fetchWithRetry(provider: Provider, handle: JobHandle, status: JobStatus) {
-    for (let i = 1; ; i++) {
+    for (let attempt = 1; ; attempt++) {
       try {
         return await this.bounded(`download of job ${handle.id}`, this.opts.requestTimeoutMs, true, (o) => provider.fetch(handle, status, o));
       } catch (err) {
-        if (i >= 3) throw err;
-        await this.sleep(this.opts.backoffMs * i);
+        if (!(err instanceof ProviderError && err.retryable) || attempt >= this.opts.maxAttempts) throw err;
+        await this.sleep(this.opts.backoffMs * 2 ** (attempt - 1));
       }
     }
   }

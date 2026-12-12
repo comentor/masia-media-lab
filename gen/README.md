@@ -2,7 +2,7 @@
 
 The film's generation scripts shared one design: named stages, a dollar cap (`--max-usd`), a JSON log of every call and
 evidence sheets. This package rebuilds that design as a small tested library (new code, not the original scripts),
-with a content-addressed cache and keyed, resumable stages. 164 tests cover it and need no network, API key or GPU.
+with a content-addressed cache and keyed, resumable stages. 168 tests cover it and need no network, API key or GPU.
 The offline demo is the whole idea in one run (abridged output; it also writes a PNG evidence sheet per take):
 
 ```
@@ -19,7 +19,7 @@ $ pnpm --filter @masia-media-lab/gen demo
 Run it yourself (Node 22 or newer, from the repo root):
 
 ```
-pnpm --filter @masia-media-lab/gen test        # 164 tests, fake provider, no network
+pnpm --filter @masia-media-lab/gen test        # 168 tests, fake provider, no network
 pnpm --filter @masia-media-lab/gen typecheck
 pnpm --filter @masia-media-lab/gen demo        # writes gen-demo/: generation-log.json, state.json, evidence sheets
 pnpm --filter @masia-media-lab/gen cli plan --source-fps 24 --frames 25 --target-fps 24 --duration 10 --rate 0.1
@@ -35,8 +35,9 @@ below comes from the film's own run logs, not from this package.
   generations for $20.52 and a ceiling raised from $20 to $32. A capsule-opening attempt spent $6.84 of a $10
   allowance with no usable clip, then the provider answered 402 (no credit). A cap that is checked before submit
   turns that failure into a refusal.
-- **Retries.** 429, 5xx and network errors retry with doubling backoff. 402 and moderation refusals never do. A failed
-  download after a paid job is retried without submitting again, and the money is booked either way. A poll that
+- **Retries.** 429, 5xx and network errors retry with doubling backoff, `maxAttempts` tries in all (default 2). 402 and
+  moderation refusals never do. A failed download after a paid job follows the same rule (only a failure the provider calls
+  retryable is tried again, within `maxAttempts`) and is never answered by submitting again; the money is booked either way. A poll that
   fails is asked again about the same job (up to `maxPollErrors` in a row), never answered by submitting a second
   one. Every request to a provider carries an `AbortSignal` and ends at `requestTimeoutMs` (default 2 minutes), and a poll
   also at the job's deadline (`jobTimeoutMs`), whether or not the adapter listens to the signal: a hung request cannot

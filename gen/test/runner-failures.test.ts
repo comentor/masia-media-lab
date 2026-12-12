@@ -220,7 +220,7 @@ describe('a job that was submitted', () => {
   it('is fetched by a rerun, not paid for again, when its download failed after it was paid', async () => {
     const dir = await tmp();
     const provider = new Scripted();
-    provider.fetchScript = [new Error('download 1'), new Error('download 2'), new Error('download 3')];
+    provider.fetchScript = [new Error('download 1')]; // a plain error is not retried: the first run ends with it, the rerun downloads
     const first = await open(dir, provider);
     await failure(first.run([clipStage('a')]));
     expect(first.log.totalUsd).toBe(1);
@@ -239,7 +239,7 @@ describe('a job that was submitted', () => {
   it('is looked at once more by a rerun, and if that fails too it is let go, so the job can be submitted afresh', async () => {
     const dir = await tmp();
     const provider = new Scripted();
-    provider.fetchScript = Array.from({ length: 6 }, (_, i) => new Error(`download ${i}`));
+    provider.fetchScript = [new Error('download 1'), new Error('download 2')]; // one for each of the two runs that look at the job
     await failure((await open(dir, provider)).run([clipStage('a')]));
     await failure((await open(dir, provider)).run([clipStage('a')]));
     expect(provider.submits).toBe(1);
@@ -378,5 +378,52 @@ describe('a state.json that cannot be used', () => {
     const resumed = await (await open(other, crashed)).run([clipStage('a')]);
     expect(resumed.ok).toBe(true);
     expect(crashed.submits).toBe(1); // asked about job-1, not submitted again
+  });
+});
+
+describe('a download that fails', () => {
+  const stalled = () => new ProviderError('download 503: try later', { retryable: true, status: 503 });
+
+  it('is not tried again when it is not retryable: a refusal, or a plain error', async () => {
+    for (const err of [new ProviderError('download 404: the file is gone', { retryable: false, status: 404 }), new Error('the disk is full')]) {
+      const provider = new Scripted();
+      provider.fetchScript = [err, stalled(), stalled()];
+      const runner = await open(await tmp(), provider, { maxAttempts: 5 });
+      await failure(runner.run([clipStage('a')]));
+      expect(provider.fetches, err.message).toBe(1);
+      expect(provider.submits).toBe(1);
+      expect(runner.log.totalUsd).toBe(1); // the job ran: it is booked, and a rerun fetches it
+    }
+  });
+
+  it('is tried at most maxAttempts times', async () => {
+    for (const [maxAttempts, tries] of [[1, 1], [2, 2], [3, 3], [4, 4]] as const) {
+      const provider = new Scripted();
+      provider.fetchScript = Array.from({ length: 10 }, stalled);
+      const runner = await open(await tmp(), provider, { maxAttempts });
+      await failure(runner.run([clipStage('a')]));
+      expect(provider.fetches, `maxAttempts ${maxAttempts}`).toBe(tries);
+      expect(provider.submits).toBe(1);
+    }
+  });
+
+  it('succeeds on a later try within maxAttempts, and the job is paid for once', async () => {
+    const provider = new Scripted();
+    provider.fetchScript = [stalled(), stalled(), stalled()];
+    const runner = await open(await tmp(), provider, { maxAttempts: 4 });
+    const report = await runner.run([clipStage('a')]);
+    expect(report.ok).toBe(true);
+    expect(provider.fetches).toBe(4);
+    expect(provider.submits).toBe(1);
+    expect(runner.log.totalUsd).toBe(1);
+  });
+
+  it('waits twice as long before each new try, like a job that is submitted again', async () => {
+    const provider = new Scripted();
+    provider.fetchScript = [stalled(), stalled(), stalled()];
+    const waits: number[] = [];
+    const runner = await open(await tmp(), provider, { maxAttempts: 4, backoffMs: 100, sleep: async (ms) => void waits.push(ms) });
+    await runner.run([clipStage('a')]);
+    expect(waits.filter((ms) => ms > 0)).toEqual([100, 200, 400]);
   });
 });

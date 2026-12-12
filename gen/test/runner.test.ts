@@ -293,7 +293,7 @@ describe('retries and failures', () => {
     const runner = await openRunner(await tmp(), provider, 10);
     await failure(runner.run([clipStage('a')]));
     expect(provider.submitted).toHaveLength(1);
-    expect(provider.fetches).toBe(3);
+    expect(provider.fetches).toBe(2); // maxAttempts is 2 by default, for a download as for a job
     expect(runner.log.totalUsd).toBe(1);
     expect(runner.cap.spentUsd).toBe(1);
     expect(runner.log.entries[0]).toMatchObject({ status: 'failed', costUsd: 1 });
