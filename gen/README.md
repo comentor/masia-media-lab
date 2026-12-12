@@ -2,7 +2,7 @@
 
 The film's generation scripts shared one design: named stages, a dollar cap (`--max-usd`), a JSON log of every call and
 evidence sheets. This package rebuilds that design as a small tested library (new code, not the original scripts),
-with a content-addressed cache and keyed, resumable stages. 118 tests cover it and need no network, API key or GPU.
+with a content-addressed cache and keyed, resumable stages. 124 tests cover it and need no network, API key or GPU.
 The offline demo is the whole idea in one run (abridged output; it also writes a PNG evidence sheet per take):
 
 ```
@@ -19,7 +19,7 @@ $ pnpm --filter @masia-media-lab/gen demo
 Run it yourself (Node 22 or newer, from the repo root):
 
 ```
-pnpm --filter @masia-media-lab/gen test        # 118 tests, fake provider, no network
+pnpm --filter @masia-media-lab/gen test        # 124 tests, fake provider, no network
 pnpm --filter @masia-media-lab/gen typecheck
 pnpm --filter @masia-media-lab/gen demo        # writes gen-demo/: generation-log.json, state.json, evidence sheets
 pnpm --filter @masia-media-lab/gen cli plan --source-fps 24 --frames 25 --target-fps 24 --duration 10 --rate 0.1
@@ -63,7 +63,8 @@ await runner.run(stages);                                // throws StageFailed; 
   is skipped. Change a param or an upstream output and everything after it runs again; a rerun that produces
   identical bytes leaves the stages downstream skipped.
 - `CostCap.reserve` is synchronous and counts spent money plus jobs in flight, so two parallel jobs cannot both slip
-  under a cap that only one of them fits. Money already in the log counts, so a restart cannot reset the cap.
+  under a cap that only one of them fits. Money already in the log counts, so a restart cannot reset the cap. A log that is
+  there but cannot be read (damaged, or not a log) stops the run instead of being replaced by an empty one.
 - Outputs live in `cache/objects/<aa>/<hash>`; reads verify the hash and throw `CacheCorrupt` on a mismatch.
 
 ## Providers, by scene

@@ -1,4 +1,4 @@
-import { readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CostCap } from '../src/budget.ts';
@@ -10,6 +10,7 @@ import { decodePng, encodePng, splitPngStream } from '../src/png.ts';
 import { UnknownPrice, billedSeconds, estimateFromTable } from '../src/prices.ts';
 import { ridgeFrame } from '../src/synthetic.ts';
 import { CostCapExceeded } from '../src/types.ts';
+import { Runner } from '../src/runner.ts';
 import { cleanupTmp, tmp } from './helpers.ts';
 
 cleanupTmp();
@@ -131,6 +132,50 @@ describe('generation log file', () => {
     expect(again.entries).toHaveLength(2);
     expect(again.totalUsd).toBe(0.3);
     expect(JSON.parse(await readFile(file, 'utf8')).about).toBe('about');
+  });
+});
+
+describe('a generation log that cannot be read', () => {
+  /** The log holds the money already spent. Starting from an empty one would reset the cap, and overwrite the file. */
+  const refuses = async (file: string, text: string | null) => {
+    if (text !== null) await writeFile(file, text);
+    await expect(GenerationLog.open(file, 'about', 5)).rejects.toThrow(/generation log/);
+  };
+
+  it('starts fresh only when there is no file', async () => {
+    const log = await GenerationLog.open(join(await tmp(), 'generation-log.json'), 'about', 5);
+    expect(log.totalUsd).toBe(0);
+    expect(log.entries).toHaveLength(0);
+  });
+
+  it('is not replaced by an empty one when it is half written or not JSON, and the file is left as it is', async () => {
+    const file = join(await tmp(), 'generation-log.json');
+    await refuses(file, '{"about": "x", "entries": [{"id": "a"');
+    expect(await readFile(file, 'utf8')).toBe('{"about": "x", "entries": [{"id": "a"');
+  });
+
+  it('is not replaced when it is JSON of another shape', async () => {
+    const dir = await tmp();
+    for (const [i, text] of ['null', '[]', '{}', '{"entries": 3}', '{"entries": [{"id": "a"}]}'].entries()) await refuses(join(dir, `log-${i}.json`), text);
+  });
+
+  it('is not replaced when it cannot be read for another reason than being absent', async () => {
+    const file = join(await tmp(), 'generation-log.json');
+    await mkdir(file); // reading a directory fails with EISDIR on every platform
+    await refuses(file, null);
+  });
+
+  it('stops a runner from opening, so the cap cannot be reset by a damaged log', async () => {
+    const dir = await tmp();
+    await writeFile(join(dir, 'generation-log.json'), '{"entries": [');
+    await expect(Runner.open({ dir, providers: {}, capUsd: 5 })).rejects.toThrow(/generation log/);
+  });
+
+  it('counts the money of its entries, not the total it says it holds', async () => {
+    const file = join(await tmp(), 'generation-log.json');
+    const entry = (id: string, costUsd: number) => ({ id, stage: 's', provider: 'p', model: 'm', kind: 'video', status: 'succeeded', attempt: 1, seed: null, params: {}, inputs: {}, outputs: [], estimatedUsd: costUsd, costUsd, durationMs: 1, jobKey: 'k', at: 'now' });
+    await writeFile(file, JSON.stringify({ about: 'a', capUsd: 5, totalUsd: 0, entries: [entry('a', 1.5), entry('b', 2)] }));
+    expect((await GenerationLog.open(file, 'a', 5)).totalUsd).toBe(3.5);
   });
 });
 

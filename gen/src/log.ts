@@ -48,14 +48,32 @@ export class GenerationLog {
     this.data = data;
   }
 
+  /**
+   * A missing file is a new log. A file that is there and cannot be read, or is not a log, stops the run: the log holds
+   * the money already spent, and an empty one in its place would reset the cap and then overwrite the evidence.
+   */
   static async open(file: string, about: string, capUsd: number): Promise<GenerationLog> {
+    let text: string;
     try {
-      const data = JSON.parse(await readFile(file, 'utf8')) as LogFile;
-      data.capUsd = capUsd;
-      return new GenerationLog(file, data);
-    } catch {
-      return new GenerationLog(file, { about, capUsd, totalUsd: 0, entries: [] });
+      text = await readFile(file, 'utf8');
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return new GenerationLog(file, { about, capUsd, totalUsd: 0, entries: [] });
+      throw new Error(`${file}: the generation log cannot be read (${(err as Error).message}); it holds the money already spent, so nothing starts until it is fixed or moved`);
     }
+    const unusable = (why: string): Error => new Error(`${file}: the generation log is not usable (${why}); it holds the money already spent, so nothing starts until it is fixed or moved`);
+    let data: LogFile;
+    try {
+      data = JSON.parse(text) as LogFile;
+    } catch (err) {
+      throw unusable((err as Error).message);
+    }
+    if (!data || typeof data !== 'object' || !Array.isArray(data.entries)) throw unusable('no list of entries');
+    // the total is what the entries add up to, whatever the file says it is
+    const total = roundUsd(data.entries.reduce((s, e) => s + (e as LogEntry).costUsd, 0));
+    if (!Number.isFinite(total) || total < 0) throw unusable('an entry has no cost');
+    data.capUsd = capUsd;
+    data.totalUsd = total;
+    return new GenerationLog(file, data);
   }
 
   get totalUsd(): number {
