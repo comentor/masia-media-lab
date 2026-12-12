@@ -132,6 +132,7 @@ export class JsonFileStore implements FilmStore {
   private async withLock<T>(work: () => Promise<T>): Promise<T> {
     await mkdir(dirname(this.lockPath), { recursive: true });
     const started = Date.now();
+    let stuck = 0;
     for (;;) {
       try {
         const handle = await open(this.lockPath, constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY);
@@ -144,11 +145,21 @@ export class JsonFileStore implements FilmStore {
         if (code === 'EEXIST') {
           // A crashed writer leaves its lock behind: take it over once it is old.
           const age = await stat(this.lockPath).then((s) => Date.now() - s.mtimeMs, () => 0);
-          if (age > LOCK_STALE_MS) await unlink(this.lockPath).catch(() => undefined);
-          else if (timedOut) throw new StoreBusyError();
+          if (age > LOCK_STALE_MS) {
+            const taken = await unlink(this.lockPath).then(
+              () => true,
+              (e: NodeJS.ErrnoException) => e.code === 'ENOENT', // somebody else took it over first
+            );
+            // An old lock that cannot be deleted is waited on with growing pauses, not asked again as fast as the disk answers.
+            if (!taken) {
+              if (timedOut) throw new StoreBusyError();
+              await sleep(Math.min(12 * 2 ** stuck++, 250));
+            }
+          } else if (timedOut) throw new StoreBusyError();
           else await sleep(12);
-        } else if (BUSY_CODES.has(code) && !timedOut) {
+        } else if (BUSY_CODES.has(code)) {
           // Windows answers EPERM / EBUSY / EACCES while another process is creating, deleting or scanning the lock file.
+          if (timedOut) throw new StoreBusyError(err);
           await sleep(12);
         } else {
           throw err;

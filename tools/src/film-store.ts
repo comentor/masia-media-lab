@@ -54,8 +54,9 @@ export class StaleDraftError extends Error {
 
 export class StoreBusyError extends Error {
   readonly code = 'STORE_BUSY';
-  constructor() {
-    super('The film is locked by another editor right now.');
+  /** `cause`: the last error the lock gave while it was waited for, when it was not a plain "the lock file exists". */
+  constructor(cause?: unknown) {
+    super('The film is locked by another editor right now.', cause === undefined ? undefined : { cause });
   }
 }
 

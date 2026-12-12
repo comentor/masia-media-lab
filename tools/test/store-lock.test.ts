@@ -1,4 +1,4 @@
-import { readdir, rm } from 'node:fs/promises';
+import { readdir, rm, utimes, writeFile } from 'node:fs/promises';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StoreBusyError } from '../src/film-store.ts';
 import { JsonFileStore } from '../src/json-file-store.ts';
@@ -53,6 +53,24 @@ const entry = (id: string) => ({
   id, at: '2026-01-01T00:00:00Z', actor: 'test', tool: 't', args: {}, mode: 'read' as const, message: id,
   version: { from: 0, to: 0 }, changes: [], truncated: 0,
 });
+/** Wait for \`work\` with the clock moving by itself: the pauses of the lock are fake time, its file system is not. Resolves with the value or the error. */
+async function inFakeTime(work: Promise<unknown>): Promise<unknown> {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] });
+  let outcome: unknown;
+  let settled = false;
+  void work.then(
+    (value) => ((outcome = value), (settled = true)),
+    (err) => ((outcome = err), (settled = true)),
+  );
+  const started = performance.now();
+  while (!settled && performance.now() - started < 15_000) {
+    // the clock moves only to the next pause the code asked for, so every pause is kept however slow the disk is
+    if (vi.getTimerCount() > 0) await vi.advanceTimersToNextTimerAsync();
+    else await new Promise((resolve) => setImmediate(resolve));
+  }
+  vi.useRealTimers();
+  return settled ? outcome : new Error('the call did not finish in 15 s of real time');
+}
 const lockFiles = async (): Promise<string[]> => (await readdir(b.dir)).filter((n) => n.endsWith('.lock'));
 
 describe('the lock file on a system that answers "busy" with EPERM, EBUSY or EACCES', () => {
@@ -75,26 +93,28 @@ describe('the lock file on a system that answers "busy" with EPERM, EBUSY or EAC
     expect(ids).toEqual(Array.from({ length: 12 }, (_, i) => `line-${i}`).sort());
   });
 
-  it('a lock that stays refused is reported as the error it is, once the waiting time is up', async () => {
+  it('a lock that stays refused ends as StoreBusyError once the waiting time is up, and says why', async () => {
     fault.open.code = 'EACCES';
     fault.open.pattern = () => true;
-    vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] });
     const before = (await b.store.read()).spec;
-    let outcome: unknown;
-    void b.store.write(bump(before, 'never'), 0).then(
-      () => (outcome = 'written'),
-      (err) => (outcome = err),
-    );
-    // the waiting is fake time, the file system is not: keep moving the clock until the write has given its answer
-    const started = performance.now();
-    while (outcome === undefined && performance.now() - started < 15_000) {
-      await vi.advanceTimersByTimeAsync(50);
-      await new Promise((resolve) => setImmediate(resolve));
-    }
-    expect(outcome).toMatchObject({ code: 'EACCES' });
-    expect(outcome).not.toBeInstanceOf(StoreBusyError);
-    vi.useRealTimers();
+    const outcome = await inFakeTime(b.store.write(bump(before, 'never'), 0));
+    expect(outcome).toBeInstanceOf(StoreBusyError);
+    expect((outcome as StoreBusyError).cause).toMatchObject({ code: 'EACCES' });
     expect((await b.store.read()).spec.title).not.toBe('never');
+  });
+
+  it('a stale lock that cannot be deleted is waited on with growing pauses, then StoreBusyError, not a busy loop', async () => {
+    const lock = `${b.store.path}.lock`;
+    await writeFile(lock, '99999');
+    const old = new Date(Date.now() - 60_000);
+    await utimes(lock, old, old);
+    fault.unlink.pattern = () => true;
+    const before = (await b.store.read()).spec;
+    const outcome = await inFakeTime(b.store.write(bump(before, 'never'), 0));
+    expect(outcome).toBeInstanceOf(StoreBusyError);
+    // one try per pause: a few dozen in the four seconds, not as many as the disk can answer
+    expect(fault.unlinkCalls).toBeLessThan(60);
+    expect(fault.unlinkCalls).toBeGreaterThan(1);
   });
 
   it('removes its lock even when the first tries to delete it are refused', async () => {
