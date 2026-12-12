@@ -145,6 +145,57 @@ describe('editor server, no API key', () => {
     expect((await raw(JSON.stringify({ name: 'studio_scenes_get', pad: 'x'.repeat(300_000) }))).status).toBe(413);
   });
 
+  it('answers 413 to a body that is still being sent far over the limit, and lets the client finish sending it', async () => {
+    // a client that streams its body (an upload, a script) is still writing when the limit is hit: if the server cuts the
+    // connection, the answer may never arrive (ECONNRESET / EPIPE on the client) however good the 413 was
+    const seen = await new Promise<{ status: number; body: string; errors: string[]; finished: boolean }>((resolve) => {
+      const out = { status: 0, body: '', errors: [] as string[], finished: false };
+      const req = request(
+        { host: '127.0.0.1', port: srv!.port, path: '/api/tool', method: 'POST', headers: { 'content-type': 'application/json' } },
+        (res) => {
+          out.status = res.statusCode ?? 0;
+          res.on('data', (c: Buffer) => (out.body += c.toString()));
+          // the answer is complete: give a late reset a moment to show itself
+          res.on('end', () => setTimeout(() => resolve(out), 300));
+        },
+      );
+      req.on('error', (err: NodeJS.ErrnoException) => {
+        out.errors.push(err.code ?? err.message);
+        setTimeout(() => resolve(out), 50);
+      });
+      req.on('finish', () => (out.finished = true));
+      const chunk = Buffer.alloc(64 * 1024, 120);
+      let sent = 0;
+      const pump = (): void => {
+        while (sent < 16 * 1024 * 1024) {
+          sent += chunk.length;
+          if (!req.write(chunk)) return void req.once('drain', pump);
+        }
+        req.end();
+      };
+      req.write('{"name":"studio_scenes_get","pad":"');
+      pump();
+    });
+    expect(seen).toMatchObject({ status: 413, errors: [], finished: true });
+    expect(seen.body).toMatch(/too large/);
+    // the server is still there for the next request
+    expect((await post('/api/tool', { name: 'studio_scenes_get', args: {} })).status).toBe(200);
+  });
+
+  it('answers 400, not 500, to a body that is valid JSON but not an object', async () => {
+    const raw = (body: string) => fetch(`http://127.0.0.1:${srv!.port}/api/tool`, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+    for (const body of ['null', '[]', '5', '\"text\"', 'true']) {
+      const res = await raw(body);
+      expect(res.status, body).toBe(400);
+      expect(((await res.json()) as Record<string, unknown>)['error']).toMatch(/JSON object/);
+    }
+    // the other endpoints read the same body
+    for (const path of ['/api/prompt', '/api/stop', '/api/reset']) {
+      const res = await fetch(`http://127.0.0.1:${srv!.port}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: 'null' });
+      expect(res.status, path).toBe(400);
+    }
+  });
+
   it('refuses a non-JSON POST and an empty prompt, and 404s an unknown endpoint', async () => {
     const res = await fetch(`http://127.0.0.1:${srv!.port}/api/tool`, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: 'x' });
     expect(res.status).toBe(415);

@@ -162,21 +162,28 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
     res.end(JSON.stringify(body));
   };
 
-  async function readBody(req: IncomingMessage): Promise<unknown> {
+  async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> {
     const chunks: Buffer[] = [];
     let size = 0;
     for await (const chunk of req) {
       size += (chunk as Buffer).length;
-      if (size > BODY_LIMIT) throw new HttpError(413, 'Request body too large.');
-      chunks.push(chunk as Buffer);
+      // Past the limit nothing more is kept, but the upload is still read to its end: a connection cut while the client is
+      // writing shows the client a reset instead of the 413 (the request stream destroys its socket when the loop is left).
+      if (size <= BODY_LIMIT) chunks.push(chunk as Buffer);
     }
+    if (size > BODY_LIMIT) throw new HttpError(413, 'Request body too large.');
     const text = Buffer.concat(chunks).toString('utf8');
     if (text === '') return {};
+    let parsed: unknown;
     try {
-      return JSON.parse(text);
+      parsed = JSON.parse(text);
     } catch {
       throw new HttpError(400, 'The request body is not valid JSON.');
     }
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new HttpError(400, 'The request body must be a JSON object.');
+    }
+    return parsed as Record<string, unknown>;
   }
 
   async function startRun(prompt: string): Promise<Record<string, unknown>> {
@@ -258,7 +265,7 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
       json(res, 415, { error: 'Send application/json.' });
       return true;
     }
-    const body = (await readBody(req)) as Record<string, unknown>;
+    const body = await readBody(req);
     switch (path) {
       case '/api/tool': {
         const name = typeof body['name'] === 'string' ? body['name'] : '';
