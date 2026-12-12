@@ -27,7 +27,7 @@ pnpm --filter @masia-media-lab/export film cut export/out/x.mp4 [--out DIR] [--r
 pnpm --filter @masia-media-lab/export film still spec/examples/lore-short.json --at 26.6 --out out/frame.png
 pnpm --filter @masia-media-lab/export film hash spec/examples/lore-short.json --at 1.5 --at 1.5
 pnpm --filter @masia-media-lab/export film cadence --clip-fps 24 --film-fps 30
-pnpm --filter @masia-media-lab/export test                                  # 36 tests, about 25 s, needs the browser and ffmpeg
+pnpm --filter @masia-media-lab/export test                                  # 48 tests, about 25 s, needs the browser and ffmpeg
 ```
 
 `render` also takes `--scale K` (canvas size as a multiple of the spec's, so `--scale 1.5` turns 720p into 1080p),
@@ -48,6 +48,8 @@ pnpm --filter @masia-media-lab/export test                                  # 36
    stdin, which applies backpressure. If a frame read a wall clock or `Math.random`, the capture throws.
 6. Master: libx264 CRF 16, preset medium, yuv420p, BT.709 tagged, a keyframe every 2 s, `+faststart`,
    `-fflags +bitexact -map_metadata -1` (no encode date in the file). A spec `bed` is mixed in with its gain and fades.
+   ffmpeg writes `<out>.part`, and the master takes its name only when ffmpeg has finished, so a render that fails
+   leaves the previous master as it was.
 7. The master is read back with ffprobe (size, rate, frame count, audio); a mismatch is printed as a warning.
 
 PNG is the default capture format: lossless, so the mp4 equals the raw one, and 5x faster at 1080p. Measured on 3 s of

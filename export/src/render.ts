@@ -6,7 +6,7 @@ import { totalDurationMs, type FilmSpec } from '@masia-media-lab/spec';
 import { openCapture, type CaptureOptions, type CaptureSession } from './browser.ts';
 import { buildCues, type CueSidecar } from './cues.ts';
 import { bedFilter, masterArgs, type FrameFormat } from './encode.ts';
-import { run, startFrameSink } from './ffmpeg.ts';
+import { run, startFrameSink, type FrameSink } from './ffmpeg.ts';
 import { probe, type Probe } from './probe.ts';
 
 export interface RenderOptions extends Omit<CaptureOptions, 'specFile'> {
@@ -106,25 +106,36 @@ export async function renderFilm(opts: RenderOptions): Promise<RenderResult> {
 
   const started = Date.now();
   const session = await openCapture({ ...opts, specFile: opts.specFile });
-  const { width, height } = session.info;
-  if (session.info.missing.length) warnings.push(`missing media drawn as placeholders: ${session.info.missing.join(', ')}`);
-  const sink = startFrameSink(
-    masterArgs({ width, height, fps, format, output: out, crf: opts.crf ?? 16, durationS: range.count / fps, audio }),
-  );
   try {
-    let done = 0;
-    for await (const f of captureFrames(session, fps, range.first, range.count, format)) {
-      await sink.write(f.data);
-      done += 1;
-      if (opts.onProgress && (done % Math.max(1, Math.round(fps)) === 0 || done === range.count)) {
-        const rate = done / Math.max(0.001, (Date.now() - started) / 1000);
-        opts.onProgress({ done, total: range.count, rate, etaS: (range.count - done) / rate });
+    const { width, height } = session.info;
+    if (session.info.missing.length) warnings.push(`missing media drawn as placeholders: ${session.info.missing.join(', ')}`);
+    // ffmpeg writes `<out>.part`; `out` is replaced only by a finished file, so a render that fails (or is killed) leaves
+    // the master of the last good render as it was
+    const part = `${out}.part`;
+    rmSync(part, { force: true });
+    let sink: FrameSink | undefined;
+    try {
+      sink = startFrameSink(masterArgs({ width, height, fps, format, output: part, crf: opts.crf ?? 16, durationS: range.count / fps, audio }));
+      let done = 0;
+      for await (const f of captureFrames(session, fps, range.first, range.count, format)) {
+        await sink.write(f.data);
+        done += 1;
+        if (opts.onProgress && (done % Math.max(1, Math.round(fps)) === 0 || done === range.count)) {
+          const rate = done / Math.max(0.001, (Date.now() - started) / 1000);
+          opts.onProgress({ done, total: range.count, rate, etaS: (range.count - done) / rate });
+        }
       }
+      await sink.end();
+      renameSync(part, out);
+    } catch (e) {
+      sink?.kill();
+      try {
+        rmSync(part, { force: true, maxRetries: 5, retryDelay: 100 }); // a dying ffmpeg can hold the file for a moment on Windows
+      } catch {
+        /* the next render removes it */
+      }
+      throw e;
     }
-    await sink.end();
-  } catch (e) {
-    sink.kill();
-    throw e;
   } finally {
     await session.close();
   }
@@ -136,7 +147,7 @@ export async function renderFilm(opts: RenderOptions): Promise<RenderResult> {
   writeFileSync(cuesFile, JSON.stringify(sidecar, null, 2) + String.fromCharCode(10));
   const p = await probe(out);
   if (p.frames !== range.count) warnings.push(`the file holds ${p.frames} frames, ${range.count} were sent`);
-  return { out, cuesFile, frames: range.count, width, height, fps, durationS: range.count / fps, elapsedS: (Date.now() - started) / 1000, probe: p, warnings };
+  return { out, cuesFile, frames: range.count, width: session.info.width, height: session.info.height, fps, durationS: range.count / fps, elapsedS: (Date.now() - started) / 1000, probe: p, warnings };
 }
 
 export interface StillOptions extends CaptureOptions {

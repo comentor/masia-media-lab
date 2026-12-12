@@ -42,6 +42,8 @@ export function masterArgs(o: MasterOptions): string[] {
     '-t', o.durationS.toFixed(3),
     '-fflags', '+bitexact', '-flags:v', '+bitexact', '-map_metadata', '-1',
     '-movflags', '+faststart',
+    // named, not guessed from the extension: a render writes `<out>.part` and renames it when ffmpeg is done
+    '-f', 'mp4',
     o.output,
   ];
 }

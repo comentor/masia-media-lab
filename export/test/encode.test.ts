@@ -31,6 +31,11 @@ describe('master arguments', () => {
     expect(a[a.indexOf('-g') + 1]).toBe('60');
   });
 
+  it('names the container, so the output file may carry any extension (a render writes to `<out>.part` first)', () => {
+    const a = masterArgs({ ...base, format: 'raw', output: 'master.mp4.part' });
+    expect(a.slice(-3)).toEqual(['-f', 'mp4', 'master.mp4.part']);
+  });
+
   it('puts the video filter inside the graph when audio is mixed in', () => {
     const a = masterArgs({ ...base, format: 'raw', audio: { file: 'bed.wav', filter: 'volume=-6dB' } });
     expect(a).not.toContain('-vf');
