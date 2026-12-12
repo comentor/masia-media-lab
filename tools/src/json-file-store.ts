@@ -7,7 +7,12 @@
  *
  * The lock file names its owner (`{ pid, host, token, at }`). A lock is taken over only when the owner is gone, or, when the
  * owner cannot be judged (another machine, or a lock this code did not write), when it is old; a live owner on this machine keeps
- * it however long it takes. A release deletes the lock only while it still carries the releaser's own token.
+ * it until it is older than any write takes (five minutes). A release deletes the lock only while it still carries the releaser's
+ * own token.
+ *
+ * The generator locks its run directory the same way (`gen/src/lock.ts`) under another policy: a run holds its lock for as long
+ * as it runs and is refused at once while another run is alive, where a write here waits a few seconds for the one before it.
+ * The two stay separate on purpose: sharing them would make the generator depend on this published package for a lock alone.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 import { constants, watch } from 'node:fs';

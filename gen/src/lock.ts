@@ -1,3 +1,12 @@
+/**
+ * One run at a time in a run directory: a lock file that names its owner (`{ pid, host, token, at }`), is taken over only when
+ * that owner is gone, and is released only by the run whose token it still carries.
+ *
+ * The film store locks a film file the same way (`tools/src/json-file-store.ts`) under another policy: a write there holds its
+ * lock for a moment and waits a few seconds for the one before it, where a run here holds its lock for as long as it runs and
+ * is refused at once while another run is alive. The two stay separate on purpose: sharing them would make this package depend
+ * on the published studio tools for a lock alone.
+ */
 import { randomUUID } from 'node:crypto';
 import { hostname } from 'node:os';
 import { link, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
