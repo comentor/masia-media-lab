@@ -2,7 +2,7 @@
 
 The film's generation scripts shared one design: named stages, a dollar cap (`--max-usd`), a JSON log of every call and
 evidence sheets. This package rebuilds that design as a small tested library (new code, not the original scripts),
-with a content-addressed cache and keyed, resumable stages. 162 tests cover it and need no network, API key or GPU.
+with a content-addressed cache and keyed, resumable stages. 164 tests cover it and need no network, API key or GPU.
 The offline demo is the whole idea in one run (abridged output; it also writes a PNG evidence sheet per take):
 
 ```
@@ -19,7 +19,7 @@ $ pnpm --filter @masia-media-lab/gen demo
 Run it yourself (Node 22 or newer, from the repo root):
 
 ```
-pnpm --filter @masia-media-lab/gen test        # 162 tests, fake provider, no network
+pnpm --filter @masia-media-lab/gen test        # 164 tests, fake provider, no network
 pnpm --filter @masia-media-lab/gen typecheck
 pnpm --filter @masia-media-lab/gen demo        # writes gen-demo/: generation-log.json, state.json, evidence sheets
 pnpm --filter @masia-media-lab/gen cli plan --source-fps 24 --frames 25 --target-fps 24 --duration 10 --rate 0.1
@@ -41,9 +41,10 @@ below comes from the film's own run logs, not from this package.
   one. Every request to a provider carries an `AbortSignal` and ends at `requestTimeoutMs` (default 2 minutes), and a poll
   also at the job's deadline (`jobTimeoutMs`), whether or not the adapter listens to the signal: a hung request cannot
   outlive the timeout. A poll answer that is not JSON, or has no state the runner knows, is asked about again, never read
-  as "finished". A job the runner stops watching (timeout, or a provider that stops answering) is cancelled and counts at its
-  estimate, because nobody saw how it ended; a job that reports its own failure counts at the cost it reports, and at
-  nothing when it reports none.
+  as "finished". A prediction Replicate reports as `aborted` (ended before it started running) is a job that ended
+  cancelled: the run stops at that poll, books nothing for it and cancels nothing. A job the runner stops watching
+  (timeout, or a provider that stops answering) is cancelled and counts at its estimate, because nobody saw how it ended;
+  a job that reports its own failure counts at the cost it reports, and at nothing when it reports none.
 - **Crashes.** A submitted job's handle is written to `state.json` (`inflight`) before the first poll. If the process
   dies, or the download fails after the job was paid, the next run asks that job once more instead of paying for a new
   one; if that fails too, the handle is dropped and the job can be submitted afresh. A job that could not be cancelled

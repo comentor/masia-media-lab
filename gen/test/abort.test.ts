@@ -264,6 +264,27 @@ describe('the replicate adapter polling', () => {
     }
   });
 
+  it('reads a prediction that was aborted as one that ended, not as an answer to ask again about', async () => {
+    const net = http(when('GET', POLL, () => json({ id: 'p1', status: 'aborted' })));
+    const provider = createReplicateProvider({ live: true, token: 't', baseUrl: API, fetch: net.fn });
+    const status = await provider.poll({ id: 'p1' });
+    expect(status).toMatchObject({ state: 'canceled', error: expect.stringContaining('aborted') });
+    expect(status.costUsd).toBeUndefined();
+  });
+
+  it('stops the run at once for a prediction that was aborted: one poll, nothing cancelled, nothing billed, nothing left in flight', async () => {
+    const net = http(created, when('GET', POLL, () => json({ id: 'p1', status: 'aborted' })), ...delivered);
+    const dir = await tmp();
+    const runner = await Runner.open({ dir, providers: { replicate: createReplicateProvider({ live: true, token: 't', baseUrl: API, fetch: net.fn }) }, capUsd: 10, sleep: noSleep, pollIntervalMs: 0, backoffMs: 0, maxAttempts: 1 });
+    const err = await failure(runner.run([replicateStage]));
+    expect(err.message).toContain('aborted');
+    expect(err.message).not.toContain('lost track');
+    expect(net.calls.filter((c) => c.url === POLL)).toHaveLength(1); // not asked about again until the poll limit
+    expect(net.calls.some((c) => c.url.endsWith('/cancel'))).toBe(false); // it had ended; nothing to cancel
+    expect(runner.log.totalUsd).toBe(0); // it never started, so the estimate is not booked for it
+    expect((await readState(dir)).inflight).toBeUndefined();
+  }, QUICK);
+
   it('says the prediction cannot be read when every answer is malformed, and cancels it', async () => {
     const net = http(created, when('GET', POLL, () => json({ id: 'p1' })), ...delivered);
     const runner = await openReplicate(net.fn, { maxPollErrors: 2 });

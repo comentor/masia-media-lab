@@ -21,7 +21,8 @@ export interface ReplicateOptions {
   fetch?: typeof fetch;
 }
 
-type PredictionStatus = 'starting' | 'processing' | 'succeeded' | 'failed' | 'canceled';
+/** `aborted` is the API's word for a prediction that was terminated before it started running. */
+type PredictionStatus = 'starting' | 'processing' | 'succeeded' | 'failed' | 'canceled' | 'aborted';
 
 interface Prediction {
   id: string;
@@ -31,7 +32,7 @@ interface Prediction {
   metrics?: { predict_time?: number };
 }
 
-const KNOWN_STATUS: ReadonlySet<string> = new Set<PredictionStatus>(['starting', 'processing', 'succeeded', 'failed', 'canceled']);
+const KNOWN_STATUS: ReadonlySet<string> = new Set<PredictionStatus>(['starting', 'processing', 'succeeded', 'failed', 'canceled', 'aborted']);
 const MODERATION = /nsfw|sensitive|flagged|safety|moderation/i;
 
 /** Output field of a prediction: a URL, a list of URLs (take the last), or an object holding one. */
@@ -138,6 +139,7 @@ export function createReplicateProvider(opts: ReplicateOptions): Provider {
       if (p.status === 'starting') return { state: 'queued' };
       if (p.status === 'processing') return { state: 'running' };
       if (p.status === 'canceled') return { state: 'canceled' };
+      if (p.status === 'aborted') return { state: 'canceled', error: 'the prediction was aborted before it started running' };
       if (p.status === 'failed') {
         const error = String(p.error ?? 'prediction failed').slice(0, 300);
         return { state: 'failed', error, retryable: !MODERATION.test(error) };
