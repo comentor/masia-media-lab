@@ -153,7 +153,8 @@ testing, investigation and iteration. Most commits carry a `Co-Authored-By` trai
 ## License
 
 Everything here, the code and the film's media, is under the [MIT license](LICENSE), with one exception, written in
-[`NOTICE`](NOTICE): the narrator's voice in the film's sound is the cloned voice of a real person. Play it with the film, but do not use it
-to make new speech or to clone the voice. The island pictures are derived from Copernicus and USGS elevation data, and some of
-the film's pictures were made by models; the same file gives the attributions. To report a security problem, see
+[`NOTICE`](NOTICE): the narrator's voice in the film's sound is the cloned voice of a real person, a member of the author's family
+who agreed to its use in this film. Play it with the film, but do not use it to make new speech or to clone the voice. The island
+pictures are derived from Copernicus and USGS elevation data, and some of the film's pictures were made by models; the same
+file gives the attributions. To report a security problem, see
 [`SECURITY.md`](SECURITY.md).
