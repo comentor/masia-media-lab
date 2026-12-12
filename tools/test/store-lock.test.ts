@@ -30,6 +30,11 @@ vi.mock('node:fs/promises', async (importOriginal) => {
       if (String(path).endsWith('.lock') && fault.unlink.pattern(fault.unlinkCalls++)) fail(fault.unlink.code);
       return real.unlink(path);
     },
+    // taking over a dead writer's lock moves it aside before it is deleted: a lock that cannot be removed cannot be moved either
+    rename: async (from: Parameters<typeof real.rename>[0], to: Parameters<typeof real.rename>[1]) => {
+      if (String(from).endsWith('.lock') && fault.unlink.pattern(fault.unlinkCalls++)) fail(fault.unlink.code);
+      return real.rename(from, to);
+    },
   };
 });
 
