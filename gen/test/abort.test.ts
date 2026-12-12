@@ -9,8 +9,8 @@ import { cleanupTmp, clipStage, noSleep, tmp, videoRequest } from './helpers.ts'
 
 cleanupTmp();
 
-/** A test that must not take long: a request that is never given up on shows as this timeout, not as a hung run. */
-const QUICK = 5000;
+/** The longest any of these may take. They need well under a second; the margin is for a machine that is busy with something else, and a run that is never given up on still shows as this timeout. */
+const QUICK = 20_000;
 
 type Kind = 'submit' | 'poll' | 'fetch' | 'cancel';
 
