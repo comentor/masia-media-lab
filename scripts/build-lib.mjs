@@ -7,11 +7,13 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 
 const cwd = process.cwd();
 const dist = join(cwd, 'dist');
-const tsc = createRequire(join(cwd, 'package.json')).resolve('typescript/bin/tsc');
+// The compiler is found through its own package.json ("bin"), not by the path typescript/bin/tsc: TypeScript 7 does not export that path.
+const typescriptJson = createRequire(join(cwd, 'package.json')).resolve('typescript/package.json');
+const tsc = join(dirname(typescriptJson), JSON.parse(readFileSync(typescriptJson, 'utf8')).bin.tsc);
 
 rmSync(dist, { recursive: true, force: true });
 const run = spawnSync(process.execPath, [tsc, '-p', 'tsconfig.build.json'], { cwd, stdio: 'inherit' });

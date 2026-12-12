@@ -17,8 +17,8 @@
     "media:stills": "node scripts/make-media.mjs stills"
   },
   "devDependencies": {
-    "@types/node": "^22",
-    "typescript": "^5.8.0",
-    "vitest": "^3.0.0"
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }

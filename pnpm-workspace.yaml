@@ -11,3 +11,10 @@ packages:
   - "examples/*"
 onlyBuiltDependencies:
   - esbuild
+
+# One version of the tools every package is built and tested with. @types/node follows the oldest Node the packages support
+# (engines.node), so nothing newer than that can be used by mistake.
+catalog:
+  "@types/node": ^22
+  typescript: ^7.0.2
+  vitest: ^5.1.2
