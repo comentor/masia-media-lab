@@ -157,8 +157,8 @@ Claude Code's own.
 
 ## Tests
 
-`pnpm --filter @masia-media-lab/studio-tools --filter @masia-media-lab/editor test` runs 249 tests in 24 files (121 in the tools
-package, 128 in the editor) with no key, no network and no GPU: every tool (happy path, dry run
+`pnpm --filter @masia-media-lab/studio-tools --filter @masia-media-lab/editor test` runs 266 tests in 26 files (132 in the tools
+package, 134 in the editor) with no key, no network and no GPU: every tool (happy path, dry run
 then apply, stale `expectedDraftVersion`, stale `planHash`), the same tools on the 12-scene film (268.484 s), the `FilmStore`
 contract against both stores plus the file store's lock and two-writer race, the footage mapping (scene to segment, split on a
 word boundary, audio source at a time, against a synthetic sidecar and against the real one when it is cached), the audio
@@ -167,7 +167,7 @@ an in-memory transport, the model loop against a scripted client, the HTTP serve
 the `--demo` seeding, and the retiming plan of the demo video. `scripts/smoke-page.ts` drives the built page in a real browser
 (manual check); `scripts/record-demo.ts` and `scripts/encode-demo.ts` make the video (see Demo).
 
-## Honest limits
+## Limits
 
 - The UI is experimental. The page edits titles, durations, pauses, order, parking, the character's span and shelving; layers,
   camera keys and the bed are edited by tools only. There is no undo button: the change log records, it does not revert.
