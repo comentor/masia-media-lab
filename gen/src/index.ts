@@ -4,6 +4,7 @@ export {
   LiveDisabledError,
   ProviderError,
   type Artifact,
+  type CallOptions,
   type CostEstimate,
   type FetchedOutput,
   type GenRequest,

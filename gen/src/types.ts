@@ -81,14 +81,23 @@ export interface FetchedOutput {
   mime?: string;
 }
 
+/**
+ * What the runner hands every provider call besides its arguments. The runner aborts `signal` when it stops waiting for the call
+ * (the request timeout, or the job's deadline for a poll): an adapter passes it on to its HTTP request so the socket is released.
+ * A provider that ignores it is still not waited for any longer.
+ */
+export interface CallOptions {
+  signal?: AbortSignal;
+}
+
 /** The one seam every generator goes through: estimate, submit, poll, fetch. */
 export interface Provider {
   readonly id: string;
   estimate(job: ProviderJob): CostEstimate;
-  submit(job: ProviderJob): Promise<JobHandle>;
-  poll(handle: JobHandle): Promise<JobStatus>;
-  fetch(handle: JobHandle, status: JobStatus): Promise<FetchedOutput[]>;
-  cancel?(handle: JobHandle): Promise<void>;
+  submit(job: ProviderJob, opts?: CallOptions): Promise<JobHandle>;
+  poll(handle: JobHandle, opts?: CallOptions): Promise<JobStatus>;
+  fetch(handle: JobHandle, status: JobStatus, opts?: CallOptions): Promise<FetchedOutput[]>;
+  cancel?(handle: JobHandle, opts?: CallOptions): Promise<void>;
 }
 
 export class ProviderError extends Error {

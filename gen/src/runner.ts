@@ -9,6 +9,7 @@ import {
   CostCapExceeded,
   ProviderError,
   type Artifact,
+  type CallOptions,
   type GenRequest,
   type JobHandle,
   type JobStatus,
@@ -49,7 +50,13 @@ export interface RunnerOptions {
   /** Where blobs live. Default `<dir>/cache`; point several runs at one folder to share outputs. */
   cacheDir?: string;
   pollIntervalMs?: number;
+  /** How long a job may take from the first poll; a job still running then is cancelled, and a poll still waiting then is aborted. */
   jobTimeoutMs?: number;
+  /**
+   * The longest one request to a provider (submit, poll, download, cancel) may take. At that time its `AbortSignal` fires and the
+   * runner stops waiting, whether or not the provider listens. Raise it for very large downloads.
+   */
+  requestTimeoutMs?: number;
   /** Tries per job for retryable failures. */
   maxAttempts?: number;
   /** Polls in a row that may fail before the runner gives up on a job (it never submits the job again because of them). */
@@ -114,6 +121,13 @@ interface StateFile {
   inflight?: Record<string, InFlight>;
 }
 
+/** One request to a provider did not answer in time. */
+class RequestTimeout extends ProviderError {
+  constructor(what: string, ms: number, retryable: boolean) {
+    super(`${what} did not answer within ${ms} ms${retryable ? '' : '; it may have started a job this run cannot see'}`, { retryable, code: 'REQUEST_TIMEOUT' });
+  }
+}
+
 /** The runner stopped watching a job that may still be running: it timed out, or the provider stopped answering polls. */
 class JobLost extends ProviderError {
   cancelled: boolean;
@@ -140,14 +154,14 @@ export class Runner {
   readonly cache: ContentCache;
   readonly log: GenerationLog;
   readonly cap: CostCap;
-  private readonly opts: Required<Pick<RunnerOptions, 'pollIntervalMs' | 'jobTimeoutMs' | 'maxAttempts' | 'maxPollErrors' | 'backoffMs'>> & RunnerOptions;
+  private readonly opts: Required<Pick<RunnerOptions, 'pollIntervalMs' | 'jobTimeoutMs' | 'requestTimeoutMs' | 'maxAttempts' | 'maxPollErrors' | 'backoffMs'>> & RunnerOptions;
   private readonly sleep: (ms: number) => Promise<void>;
   private readonly now: () => number;
   private state: StateFile;
   private saving: Promise<void> = Promise.resolve();
 
   private constructor(opts: RunnerOptions, log: GenerationLog, state: StateFile) {
-    this.opts = { pollIntervalMs: 3000, jobTimeoutMs: 20 * 60_000, maxAttempts: 2, maxPollErrors: 5, backoffMs: 2000, ...opts };
+    this.opts = { pollIntervalMs: 3000, jobTimeoutMs: 20 * 60_000, requestTimeoutMs: 2 * 60_000, maxAttempts: 2, maxPollErrors: 5, backoffMs: 2000, ...opts };
     this.sleep = opts.sleep ?? defaultSleep;
     this.now = opts.now ?? Date.now;
     this.cache = new ContentCache(opts.cacheDir ?? join(opts.dir, 'cache'));
@@ -320,7 +334,7 @@ export class Runner {
       let billed = 0; // what this attempt costs if it ends in the catch below
       try {
         if (!handle) {
-          handle = await provider.submit(job);
+          handle = await this.bounded(`submit of ${req.id}`, this.opts.requestTimeoutMs, false, (o) => provider.submit(job, o));
           billed = estimate.usd; // from here the job may be running and billing, until its outcome is seen
           parked = { id: req.id, stage, attempt, handle, estimatedUsd: estimate.usd, at: new Date().toISOString() };
           await this.park(jobKey, parked);
@@ -387,10 +401,13 @@ export class Runner {
     let failures = 0;
     for (;;) {
       let status: JobStatus;
+      // a poll that hangs is given up on at the request timeout, and at the job's deadline when that comes first
+      const left = deadline - this.now();
       try {
-        status = await provider.poll(handle);
+        status = await this.bounded(`poll of job ${handle.id}`, Math.min(this.opts.requestTimeoutMs, left), true, (o) => provider.poll(handle, o));
         failures = 0;
       } catch (err) {
+        if (err instanceof RequestTimeout && left <= this.opts.requestTimeoutMs) throw await this.lose(provider, handle, `timed out after ${this.opts.jobTimeoutMs} ms`, 'TIMEOUT');
         failures++;
         const message = err instanceof Error ? err.message : String(err);
         if (err instanceof ProviderError && err.retryable && failures < this.opts.maxPollErrors && this.now() <= deadline) {
@@ -409,7 +426,7 @@ export class Runner {
     let cancelled = false;
     if (provider.cancel) {
       try {
-        await provider.cancel(handle);
+        await this.bounded(`cancel of job ${handle.id}`, this.opts.requestTimeoutMs, true, (o) => (provider.cancel as NonNullable<Provider['cancel']>)(handle, o));
         cancelled = true;
       } catch {
         /* reported below */
@@ -418,10 +435,33 @@ export class Runner {
     return new JobLost(`${message}; ${cancelled ? 'the job was cancelled' : 'it could not be cancelled and may still be running and billing, so its handle stays in state.json for the next run'}`, code, cancelled);
   }
 
+  /**
+   * One provider call that cannot take for ever. After `ms` its signal is aborted and the wait ends with a `RequestTimeout`, even
+   * when the provider never looks at the signal: the call that answers late is dropped, not waited for.
+   */
+  private async bounded<T>(what: string, ms: number, retryable: boolean, call: (opts: CallOptions) => Promise<T>): Promise<T> {
+    const limit = Math.max(1, ms);
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const expired = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        reject(new RequestTimeout(what, limit, retryable));
+        controller.abort();
+      }, limit);
+    });
+    const running = (async () => call({ signal: controller.signal }))();
+    running.catch(() => undefined); // answering late, after the wait was given up, is not an unhandled rejection
+    try {
+      return await Promise.race([running, expired]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   private async fetchWithRetry(provider: Provider, handle: JobHandle, status: JobStatus) {
     for (let i = 1; ; i++) {
       try {
-        return await provider.fetch(handle, status);
+        return await this.bounded(`download of job ${handle.id}`, this.opts.requestTimeoutMs, true, (o) => provider.fetch(handle, status, o));
       } catch (err) {
         if (i >= 3) throw err;
         await this.sleep(this.opts.backoffMs * i);
