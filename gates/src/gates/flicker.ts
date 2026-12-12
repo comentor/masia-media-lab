@@ -146,7 +146,8 @@ export function gateFlicker(series: VideoSeries, fps: number, th: Thresholds = D
   const windows = flickerWindows(series, fps, th);
   const bad = windows.filter((w) => w.levels > th.flickerMaxLevels && w.ratio >= th.flickerPeakRatio);
   const found = pops(series, th);
-  const strongest = windows.reduce<FlickerWindow | null>((s, w) => (s === null || (w.ratio >= th.flickerPeakRatio && w.levels > s.levels) ? w : s), null);
+  // the strongest TONE: of the windows that have one (a line standing `flickerPeakRatio` over the median), the one with the biggest line
+  const strongest = windows.reduce<FlickerWindow | null>((s, w) => (w.ratio >= th.flickerPeakRatio && (s === null || w.levels > s.levels) ? w : s), null);
 
   const detail = [
     ...bad.slice(0, 6).map((w) => `${clock(w.fromS)}: ${round(w.levels, 2)} levels at ${round(w.hz, 1)} Hz (${round(w.ratio, 1)}x the band median)`),

@@ -108,6 +108,28 @@ describe('flicker', () => {
     expect(pops(ramp)).toHaveLength(0);
   });
 
+  it('reports the strongest tone from the windows that have a tone, not from the first window, which here is only a cut', () => {
+    // a step in the first second is broadband (4.8x the median, under the 6x of a tone) and big; a 12 Hz tone of 1.5 levels starts at 4 s
+    const s = makeSeries({ frames, fps: FPS, yavg: (i) => (i < 60 ? 80 : 140) + (i >= 240 ? 1.5 * Math.sin((2 * Math.PI * 12 * i) / FPS) : 0) + 0.05 * noise(i) });
+    expect(flickerWindows(s, FPS)[0]!.levels).toBeGreaterThan(5); // the first window is the loudest, and not a tone
+    const r = gateFlicker(s, FPS);
+    expect(r.status).toBe('FAIL');
+    expect(r.data.strongestHz as number).toBeGreaterThan(11.5);
+    expect(r.data.strongestHz as number).toBeLessThan(12.5);
+    expect(r.data.strongestLevels as number).toBeGreaterThan(1.4);
+    expect(r.data.strongestLevels as number).toBeLessThan(1.6);
+    expect(r.measured).toContain('strongest tone 1.5 levels at 12 Hz');
+  });
+
+  it('names no strongest tone when no window has one', () => {
+    const s = makeSeries({ frames, fps: FPS, yavg: (i) => 100 + 3 * noise(i) }); // white noise: the best window stands 3.2x over its median
+    expect(Math.max(...flickerWindows(s, FPS).map((w) => w.ratio))).toBeLessThan(DEFAULTS.flickerPeakRatio);
+    const r = gateFlicker(s, FPS);
+    expect(r.status).toBe('PASS');
+    expect(r.measured).toContain('strongest tone none');
+    expect(r.data).toMatchObject({ strongestLevels: 0, strongestHz: 0 });
+  });
+
   it('skips a picture shorter than one window', () => {
     expect(gateFlicker(makeSeries({ frames: 30, fps: FPS }), FPS).status).toBe('SKIP');
   });
