@@ -83,6 +83,29 @@ describe('cost cap', () => {
     expect(cap.reserve('c', 1).usd).toBe(1);
   });
 
+  it('refuses an amount that is not a finite, non-negative number, and stays what it was', () => {
+    const cap = new CostCap(5);
+    for (const bad of [Number.NaN, -1, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) expect(() => cap.reserve('x', bad), String(bad)).toThrow(RangeError);
+    expect(cap.inFlightUsd).toBe(0);
+    expect(cap.reserve('fits', 5).usd).toBe(5); // a refused amount neither poisoned the sum nor raised the limit
+    expect(() => cap.reserve('more', 0.01)).toThrow(CostCapExceeded);
+  });
+
+  it('will not start with a cap or a spent total that is not a number', () => {
+    expect(() => new CostCap(Number.NaN)).toThrow(RangeError);
+    expect(() => new CostCap(-1)).toThrow(RangeError);
+    expect(() => new CostCap(5, Number.NaN)).toThrow(RangeError);
+    expect(new CostCap(0).capUsd).toBe(0);
+  });
+
+  it('books the reserved amount when a job settles at an amount that is not a number', () => {
+    const cap = new CostCap(5);
+    cap.settle(cap.reserve('a', 2), Number.NaN);
+    expect(cap.spentUsd).toBe(2);
+    expect(cap.inFlightUsd).toBe(0);
+    expect(() => cap.reserve('b', 3.01)).toThrow(CostCapExceeded);
+  });
+
   it('says what it refused and why', () => {
     const cap = new CostCap(1);
     try {
@@ -124,6 +147,15 @@ describe('price table', () => {
     expect(billedSeconds('kwaivgi/kling-v3-video', 1)).toBe(3);
     expect(billedSeconds('kwaivgi/kling-v3-video', 40)).toBe(15);
     expect(billedSeconds('kwaivgi/kling-v3-video', 5)).toBe(5);
+  });
+
+  it('reads a duration given as a string of seconds, and refuses one it cannot read', () => {
+    const model = 'kwaivgi/kling-v3-video';
+    for (const duration of ['5', '5s', ' 5 s ']) expect(estimateFromTable({ model, params: { duration } }).usd, duration).toBe(0.84);
+    for (const duration of ['five', '', '5 seconds', '-5', 'NaN']) expect(() => estimateFromTable({ model, params: { duration } }), duration).toThrow(/duration/);
+    expect(() => estimateFromTable({ model, params: { duration: Number.NaN } })).toThrow(/duration/);
+    expect(() => estimateFromTable({ model, params: {}, outputSeconds: Number.NaN })).toThrow(/seconds/);
+    expect(estimateFromTable({ model, params: {} }).usd).toBe(0.504); // no duration at all: the model's minimum, as before
   });
 
   it('prices images and mattes flat, a local model at nothing, and refuses a model it does not know', () => {
