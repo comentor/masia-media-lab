@@ -45,24 +45,56 @@ export interface FrameSink {
   kill(): void;
 }
 
-export function startFrameSink(args: string[]): FrameSink {
-  const child: ChildProcess = spawn('ffmpeg', args, { stdio: ['pipe', 'ignore', 'pipe'], windowsHide: true });
+export function startFrameSink(args: string[], command = 'ffmpeg'): FrameSink {
+  const child: ChildProcess = spawn(command, args, { stdio: ['pipe', 'ignore', 'pipe'], windowsHide: true });
   const stdin = child.stdin as Writable;
   let stderr = '';
   let failed: Error | null = null;
+  let spawnError: Error | null = null;
   child.stderr!.on('data', (d: Buffer) => (stderr += d.toString('utf8')));
   stdin.on('error', (e) => {
     failed = failed ?? e;
   });
   const exited = new Promise<number>((resolve, reject) => {
-    child.on('error', (e) => reject(new Error(`cannot start ffmpeg: ${e.message}`)));
+    child.on('error', (e) => {
+      spawnError = new Error(`cannot start ffmpeg: ${e.message}`);
+      reject(spawnError);
+    });
     child.on('close', (code) => resolve(code ?? -1));
   });
+  // `end()` is the one that reports it; until then a spawn error must not be an unhandled rejection
+  exited.catch(() => undefined);
   const tail = (): string => stderr.trim().split(String.fromCharCode(10)).slice(-6).join(' | ');
+  /** The encoder is gone or going: wait for its last words, then say why. */
+  const stopped = async (): Promise<Error> => {
+    if (spawnError) return spawnError;
+    // its stderr is complete once it has closed; a child that closed its input and lingers is not waited for
+    let timer: NodeJS.Timeout | undefined;
+    const code = await Promise.race([exited.catch(() => null), new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), 2000)))]);
+    clearTimeout(timer);
+    if (spawnError) return spawnError;
+    return new Error(`ffmpeg stopped taking frames${failed ? `: ${(failed as Error).message}` : code !== null ? ` (exited ${code})` : ''}; ${tail()}`);
+  };
   return {
     async write(frame) {
-      if (failed) throw new Error(`ffmpeg stopped taking frames: ${failed.message}; ${tail()}`);
-      if (!stdin.write(frame)) await new Promise<void>((res) => stdin.once('drain', () => res()));
+      if (spawnError) throw spawnError;
+      if (failed || stdin.destroyed) throw await stopped();
+      if (!stdin.write(frame)) {
+        if (stdin.destroyed) throw await stopped();
+        // `drain` never comes when the encoder dies with the pipe full: its end, an error and a close all stop the wait
+        await new Promise<void>((resolve) => {
+          const done = (): void => {
+            stdin.off('drain', done);
+            stdin.off('error', done);
+            stdin.off('close', done);
+            resolve();
+          };
+          stdin.once('drain', done);
+          stdin.once('error', done);
+          stdin.once('close', done);
+        });
+        if (failed || stdin.destroyed) throw await stopped();
+      }
     },
     async end() {
       stdin.end();
