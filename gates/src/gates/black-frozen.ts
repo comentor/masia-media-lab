@@ -53,12 +53,15 @@ export function gateBlackFrozen(series: VideoSeries, fps: number, durationS: num
   const frozen = frozenRuns(series, fps, th);
   const allow = opts.allowFrozen ?? [];
 
+  // frame times are printed to six decimals, so a run of whole frames measures a hair off its length: a limit is judged
+  // to half a frame (a 1e-9 slack let a fade of exactly 30 frames fail, and a freeze of exactly 90 frames pass)
+  const slack = 0.5 / fps;
   const badBlack = blacks.filter((r) => {
     const length = r.toS - r.fromS;
     const atEdge = r.fromS <= 1 / fps + 1e-6 || r.toS >= durationS - 1 / fps - 1e-6;
-    return length >= th.blackMinS - 1e-9 && !(atEdge && length <= th.blackEdgeS + 1e-9);
+    return length >= th.blackMinS - slack && !(atEdge && length <= th.blackEdgeS + slack);
   });
-  const badFrozen = frozen.filter((r) => r.toS - r.fromS >= th.frozenMinS - 1e-9 && !allow.some((a) => r.fromS >= a.fromS - 1e-6 && r.toS <= a.toS + 1e-6));
+  const badFrozen = frozen.filter((r) => r.toS - r.fromS >= th.frozenMinS - slack && !allow.some((a) => r.fromS >= a.fromS - 1e-6 && r.toS <= a.toS + 1e-6));
 
   const longestBlack = blacks.reduce((n, r) => Math.max(n, r.toS - r.fromS), 0);
   const longestFrozen = frozen.reduce((n, r) => Math.max(n, r.toS - r.fromS), 0);
