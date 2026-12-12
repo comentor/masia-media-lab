@@ -122,3 +122,7 @@ silent. As an extrapolation, not a measurement: at the 7.5 frames/s of the excer
   (x1, x0.5, from an offset). On a browser build that cannot open H.264 the layer is reported as missing media and
   drawn as a placeholder, and the H.264 case of that test skips itself.
 - A missing image or clip never fails a render; it is drawn as a placeholder and listed as a warning.
+- The capture build in `export/.cache/player-dist` is not locked across processes. Two renders started together right
+  after a change under `player/` or `spec/` can both rebuild it, and one can empty the folder while the other's page
+  loads from it; that render then fails with "the capture page did not define its API: not loaded: 404 …". Start the
+  second one after the first has opened its page, or run one render first. The tests build it once, before they start.
