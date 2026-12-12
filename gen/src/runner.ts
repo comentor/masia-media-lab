@@ -365,6 +365,22 @@ export class Runner {
       let parked: InFlight | undefined = resume;
       let status: JobStatus;
       let billed = 0; // what this attempt costs if it ends in the catch below
+      /**
+       * Closes this attempt's books the same way however it ended. What is owed (less what an earlier run already booked for the job)
+       * settles the cap, counts for the stage and goes into the log; then the job's handle in state.json is kept, with the money
+       * booked for it, or dropped. Returns what was owed.
+       */
+      const close = async (usd: number, entryStatus: LogEntry['status'], extra: Partial<LogEntry>, keepHandle: boolean): Promise<number> => {
+        const owed = due(usd);
+        this.cap.settle(reservation, owed);
+        counts.usd += owed;
+        await this.log.append(entry({ status: entryStatus, costUsd: owed, ...extra }));
+        if (handle && parked) {
+          if (keepHandle) await this.park(jobKey, { ...parked, billedUsd: prepaid + owed });
+          else await this.unpark(jobKey);
+        }
+        return owed;
+      };
       try {
         if (!handle) {
           handle = await this.bounded(`submit of ${req.id}`, this.opts.requestTimeoutMs, false, (o) => provider.submit(job, o));
@@ -381,15 +397,8 @@ export class Runner {
           throw new ProviderError(status.error ?? `job ${status.state}`, { retryable: status.state === 'failed' && (status.retryable ?? false) });
         }
       } catch (err) {
-        const owed = due(billed);
-        this.cap.settle(reservation, owed);
-        counts.usd += owed;
-        await this.log.append(entry({ status: 'failed', costUsd: owed, error: err instanceof Error ? err.message : String(err) }));
-        if (handle && parked) {
-          // a job nobody could cancel may still be running: its handle stays, with the money booked for it
-          if (err instanceof JobLost && !err.cancelled) await this.park(jobKey, { ...parked, billedUsd: prepaid + owed });
-          else await this.unpark(jobKey);
-        }
+        // a job nobody could cancel may still be running: its handle stays, with the money booked for it
+        await close(billed, 'failed', { error: err instanceof Error ? err.message : String(err) }, err instanceof JobLost && !err.cancelled);
         if (err instanceof ProviderError && err.retryable && attempt < this.opts.maxAttempts) {
           await this.sleep(this.opts.backoffMs * 2 ** (attempt - 1));
           continue;
@@ -401,25 +410,16 @@ export class Runner {
       try {
         fetched = await this.fetchWithRetry(provider, handle, status);
       } catch (err) {
-        // the job ran and was billed: record the money, do not resubmit
-        const owed = due(actual);
-        this.cap.settle(reservation, owed);
-        counts.usd += owed;
-        await this.log.append(entry({ status: 'failed', costUsd: owed, error: `fetch: ${err instanceof Error ? err.message : String(err)}` }));
-        // paid for but not downloaded: a rerun takes the output from this job once more, instead of paying for another
-        if (resume) await this.unpark(jobKey);
-        else await this.park(jobKey, { ...(parked as InFlight), billedUsd: owed });
+        // the job ran and was billed: record the money, do not resubmit. Paid for but not downloaded: a rerun takes the output from
+        // this job once more, instead of paying for another (and a job that is looked at a second time is let go)
+        await close(actual, 'failed', { error: `fetch: ${err instanceof Error ? err.message : String(err)}` }, !resume);
         throw err;
       }
-      const due0 = due(actual);
       const outputs: Artifact[] = [];
       for (const f of fetched) outputs.push(await this.cache.put(f.name, f.data));
       await this.cache.record(jobKey, outputs);
-      this.cap.settle(reservation, due0);
       counts.paid++;
-      counts.usd += due0;
-      await this.log.append(entry({ status: 'succeeded', costUsd: due0, outputs, ...(status.computeSec !== undefined ? { computeSec: status.computeSec } : {}) }));
-      await this.unpark(jobKey);
+      await close(actual, 'succeeded', { outputs, ...(status.computeSec !== undefined ? { computeSec: status.computeSec } : {}) }, false);
       return outputs;
     }
   }
