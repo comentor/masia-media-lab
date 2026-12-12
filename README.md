@@ -1,5 +1,7 @@
 # masia-media-lab
 
+[![CI](https://github.com/comentor/masia-media-lab/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/comentor/masia-media-lab/actions/workflows/ci.yml)
+
 Media engineering experiments by Eugene, made while building [Masia](https://masia.to), an AI family assistant that is in
 closed beta. They grew out of an old interest in film and animation (years ago he took part in several short films). While
 working on Masia, that interest turned into a fictional world with its own lore: animated stories, a procedural island and a
