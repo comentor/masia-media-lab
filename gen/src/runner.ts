@@ -139,13 +139,46 @@ class JobLost extends ProviderError {
 
 const LOCK_FILE = 'runner.lock';
 
-/** `state.json` of a run directory; none yet is an empty state. */
+/**
+ * `state.json` of a run directory. Only a missing file is a first run. The file holds the handles of jobs that may still be
+ * running and billing, so one that cannot be read, or is not a state, stops the run: an empty state in its place would forget
+ * those jobs, submit them again and pay twice, and the next write would overwrite the evidence.
+ */
 async function readState(dir: string): Promise<StateFile> {
+  const file = join(dir, 'state.json');
+  const refuse = (what: string, why: string): Error =>
+    new Error(`${file}: the run state ${what} (${why}); it holds the handles of jobs that may still be running and billing, so nothing starts until it is fixed or moved`);
+  let text: string;
   try {
-    return JSON.parse(await readFile(join(dir, 'state.json'), 'utf8')) as StateFile;
-  } catch {
-    return { stages: {} }; /* first run */
+    text = await readFile(file, 'utf8');
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return { stages: {} }; /* first run */
+    throw refuse('cannot be read', (err as Error).message);
   }
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch (err) {
+    throw refuse('is not usable', (err as Error).message);
+  }
+  const bad = stateProblem(data);
+  if (bad) throw refuse('is not usable', bad);
+  return data as StateFile;
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** What is wrong with a parsed `state.json`, or `undefined`: checks the parts the runner reads without looking. */
+function stateProblem(data: unknown): string | undefined {
+  if (!isObject(data)) return 'not an object';
+  if (!isObject(data.stages)) return 'no stages';
+  for (const [id, stage] of Object.entries(data.stages)) if (!isObject(stage)) return `stage "${id}" is not an object`;
+  if (data.inflight === undefined) return undefined;
+  if (!isObject(data.inflight)) return 'the jobs in flight are not an object';
+  for (const [key, job] of Object.entries(data.inflight)) {
+    if (!isObject(job) || !isObject(job.handle) || typeof job.handle.id !== 'string') return `the job in flight "${key}" has no handle`;
+  }
+  return undefined;
 }
 
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));

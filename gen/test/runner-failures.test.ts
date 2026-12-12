@@ -1,4 +1,4 @@
-import { readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Runner, StageFailed, type RunnerOptions } from '../src/runner.ts';
@@ -292,5 +292,91 @@ describe('what a job that did not succeed costs', () => {
     const runner = await open(await tmp(), provider);
     await failure(runner.run([clipStage('a')]));
     expect(runner.log.totalUsd).toBe(0);
+  });
+});
+
+describe('a state.json that cannot be used', () => {
+  /** What a crash leaves: one job submitted and parked in `state.json`, no log entry for it yet. Returns the state file text. */
+  const crashWithAJobInFlight = async (dir: string, provider: Scripted): Promise<string> => {
+    let atCrash = '';
+    provider.onPoll = async (_h, n) => {
+      if (n !== 1) return;
+      atCrash = await readFile(join(dir, 'state.json'), 'utf8');
+      throw new Error('the process was killed here');
+    };
+    await failure((await open(dir, provider)).run([clipStage('a')]));
+    provider.onPoll = undefined;
+    await writeFile(join(dir, 'state.json'), atCrash);
+    await rm(join(dir, 'generation-log.json'));
+    return atCrash;
+  };
+
+  it('is not read as a first run when it is half written: the job in it is not submitted again, and the file is left as it is', async () => {
+    const dir = await tmp();
+    const provider = new Scripted();
+    const whole = await crashWithAJobInFlight(dir, provider);
+    expect(provider.submits).toBe(1);
+    const damaged = whole.slice(0, Math.floor(whole.length / 2));
+    await writeFile(join(dir, 'state.json'), damaged);
+
+    await expect(open(dir, provider)).rejects.toThrow(/run state is not usable.*handles of jobs that may still be running and billing/);
+    expect(provider.submits).toBe(1);
+    expect(await readFile(join(dir, 'state.json'), 'utf8')).toBe(damaged);
+  });
+
+  it('is not read as a first run when it is JSON of another shape', async () => {
+    const dir = await tmp();
+    const provider = new Scripted();
+    const shapes = [
+      'null',
+      '[]',
+      '{}',
+      '{"stages": []}',
+      '{"stages": {"a": 3}}',
+      '{"stages": {}, "inflight": []}',
+      '{"stages": {}, "inflight": {"k": {"id": "a"}}}',
+      '{"stages": {}, "inflight": {"k": {"id": "a", "handle": {}}}}',
+    ];
+    for (const text of shapes) {
+      await writeFile(join(dir, 'state.json'), text);
+      await expect(open(dir, provider), text).rejects.toThrow(/run state is not usable/);
+      expect(await readFile(join(dir, 'state.json'), 'utf8')).toBe(text);
+    }
+    expect(provider.submits).toBe(0);
+  });
+
+  it('is not read as a first run when it cannot be read for another reason than being absent', async () => {
+    const dir = await tmp();
+    await mkdir(join(dir, 'state.json')); // reading a directory fails with EISDIR on every platform
+    await expect(open(dir, new Scripted())).rejects.toThrow(/run state cannot be read/);
+  });
+
+  it('stops a runner that was opened before it was damaged, before any stage starts, and the next run is not locked out', async () => {
+    const dir = await tmp();
+    const provider = new Scripted();
+    const runner = await open(dir, provider);
+    await writeFile(join(dir, 'state.json'), '{"stages": {"a": {"status"');
+    await expect(runner.run([clipStage('a')])).rejects.toThrow(/run state is not usable/);
+    expect(provider.submits).toBe(0);
+
+    await writeFile(join(dir, 'state.json'), '{"stages": {}}'); // fixed by hand
+    const report = await runner.run([clipStage('a')]);
+    expect(report.ok).toBe(true);
+    expect(provider.submits).toBe(1);
+  });
+
+  it('is still a first run when there is no file, and a state with a job in flight is still picked up', async () => {
+    const dir = await tmp();
+    const provider = new Scripted();
+    const report = await (await open(dir, provider)).run([clipStage('a')]);
+    expect(report.ok).toBe(true);
+    expect(provider.submits).toBe(1);
+
+    const other = await tmp();
+    const crashed = new Scripted();
+    await crashWithAJobInFlight(other, crashed);
+    const resumed = await (await open(other, crashed)).run([clipStage('a')]);
+    expect(resumed.ok).toBe(true);
+    expect(crashed.submits).toBe(1); // asked about job-1, not submitted again
   });
 });
