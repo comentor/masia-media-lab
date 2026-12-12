@@ -100,11 +100,13 @@ On the machine that wrote this (software canvas, one Chromium, one ffmpeg), PNG 
 
 ## How the 268-second film was exported
 
-The finished film is 268,484 ms. At 60 fps that is `framesBefore(268484, 60)` = 16,110 frames. It was produced by this
-pipeline: the player built with Vite, Playwright stepping the virtual clock one frame at a time at 60 fps, every frame
-piped to ffmpeg, then the master cut into the x264 two-pass ladder above, with the cue sidecar beside it. The spec
-and its twelve scene images are in this repository (`examples/lore-film/media`), so
-`film render spec/examples/lore-12.json` renders the real frames. The spec carries no sound, so that render is
+The finished film is 268,484 ms. At 60 fps that is `framesBefore(268484, 60)` = 16,110 frames. It was exported the same
+way by the private production compositor ([`docs/rendering.md`](../docs/rendering.md)): the player built with Vite,
+Playwright stepping the virtual clock one frame at a time at 60 fps, every frame piped to ffmpeg, then the master cut
+into the x264 two-pass ladder above, with the cue sidecar beside it. This package rebuilds that path. The film's
+structure and one still per scene are in this repository (`examples/lore-film/media`), so
+`film render spec/examples/lore-12.json` renders the film's timing and camera moves over those stills, not the
+published frames: the clips and harness layers are not here, and the spec carries no sound, so that render is
 silent. As an extrapolation, not a measurement: at the 7.5 frames/s of the excerpt above, 16,110 frames take about
 36 minutes of capture on this machine.
 

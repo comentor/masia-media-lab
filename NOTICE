@@ -1,0 +1,37 @@
+masia-media-lab - notices and the exception to LICENSE
+
+The code and the film's media in this repository are under the MIT License in LICENSE, with the one exception
+in section 1. Sections 2 and 3 list what in them comes from elsewhere.
+
+1. Exception: the narrator's voice
+
+   The MIT License in LICENSE does not cover the narrator's voice. The narration in the film's sound (in
+   examples/lore-film/media/trailer.mp4, and in the published cuts of the film that the editor streams) is a
+   synthetic voice cloned from a real person. You may play and redistribute it only as part of the film or of
+   the trailer. You may not use it, or any part of it, to synthesize new speech, to train or fine-tune a voice
+   model, or to clone the voice.
+
+2. Elevation data in the island pictures
+
+   The island of scene 7 is real elevation data pasted into a synthetic terrain (island/README.md, "Terrain").
+   The pictures that show it are derived from that data: island/media/terrain-map.jpg, seam-closeups.jpg,
+   flyover-valley.jpg and gosper-cracks.jpg; examples/lore-film/media/scene-07.jpg; the scene 7 shots in
+   examples/lore-film/media/trailer.mp4 and trailer-preview.webp; and the published film.
+
+   Copernicus GLO-30 (an Alps piece and a Tibet cut):
+   Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018
+   provided under COPERNICUS by the European Union and ESA; all rights reserved.
+   The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability
+   for any use of the Copernicus WorldDEM-30.
+
+   USGS 3D Elevation Program (Yosemite): courtesy of the U.S. Geological Survey; public domain.
+
+   The island miniature that this repository builds (pnpm --filter @masia-media-lab/island demo) uses
+   synthetic terrain only, not this data.
+
+3. Pictures and clips made by models
+
+   Some of the film's pictures were made by image and video models: the moving clips of scenes 1, 4, 5 and 6,
+   and the stills that the scene renders move (for example the truck, street and passenger pictures of scene 8).
+   examples/lore-film/README.md says which, scene by scene; gen/README.md names the models and the costs. They
+   are included under LICENSE to the extent that the author holds rights in them.

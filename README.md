@@ -1,161 +1,157 @@
 # masia-media-lab
 
-By Eugene, from [Masia](https://masia.to), a family assistant app. Its 4.5-minute story film was cut with the studio tools
-this editor rebuilds in the open. The idea, the decisions and the review are Eugene's; most of the code was written by
-Claude Code under his direction.
+Media engineering experiments by Eugene, made while building [Masia](https://masia.to), an AI family assistant that is in
+closed beta. They grew out of an old interest in film and animation (years ago he took part in several short films). While
+working on Masia, that interest turned into a fictional world with its own lore: animated stories, a procedural island and a
+space city of spheres. Some of it went into the product. Masia's 4.5-minute story film was made with the private versions of
+these tools. Eugene directed the work and AI coding agents wrote most of the code ([Authorship](#authorship)).
 
-A video editor you drive with prompts. The film is a JSON spec and every edit is a typed tool call, so the same 18 tools
-work from the page's prompt box, from a script, or from any MCP client.
+This repository is a set of experiments, not a finished creative application. The editor in it grew out of them and is one
+practical way into the code, not the point of the repository.
 
-![Three prompts re-cut the film: a split, a move, one more second for a scene](editor/docs/demo.webp)
+<table>
+<tr>
+<td width="33%"><img src="examples/lore-film/media/scene-04.jpg" alt="Scene 4: the capsule sphere in slow motion"></td>
+<td width="33%"><img src="island/media/flyover-valley.jpg" alt="Scene 7: the island fly-over"></td>
+<td width="33%"><img src="island/media/gosper-cracks.jpg" alt="End of scene 7: puzzle seams over the flight"></td>
+</tr>
+<tr>
+<td>Scene 4. The earth, an occluder fitted to every clip frame and a model-generated clip slowed ×10 by a code clock.</td>
+<td>Scene 7. Real elevation data pasted into a synthetic terrain inside a Gosper outline, rendered in Blender Cycles: 900 frames at 256 samples per pixel.</td>
+<td>End of scene 7. Gosper-curve seams painted over the Blender frames in a browser pass.</td>
+</tr>
+<tr>
+<td><img src="examples/lore-film/media/scene-08.jpg" alt="Scene 8: the pickup truck"></td>
+<td><img src="city/media/04-city.jpg" alt="Scene 12: the sphere city"></td>
+<td><img src="editor/docs/demo.webp" alt="The editor: three prompts re-cut the film"></td>
+</tr>
+<tr>
+<td>Scene 8. A deterministic browser render: the motion is code; the stills it moves (the truck, the street layers, the passengers, the thought bubbles) are the only thing an image model made.</td>
+<td>Scene 12's sphere city: a still from the private production engine, not a frame of the cut. The miniature in <a href="city/"><code>city/</code></a> shares its rules and numbers, not its code.</td>
+<td>The editor. Three prompts split a scene, move one and give one a second more; the model calls typed tools. An edited recording: the waits are sped up 3×.</td>
+</tr>
+</table>
+
+Watch the [full English cut](https://media.masia.to/landing-video/story/cut-en.2026-11-21c.1080p.mp4) (4:28, 1080p) or the
+[50-second trailer](examples/lore-film/media/trailer.mp4).
+
+## What is explored here
+
+| Question | What is here | Where |
+|---|---|---|
+| Programmatic and procedural animation | A player in which every frame is a pure function of `t`: one clock, camera paths, transitions, seeded generators | [`player/`](player/), [`examples/hello-film`](examples/hello-film/) |
+| Deterministic rendering and temporal consistency | Export that steps a virtual clock one frame at a time, with a test that the same instant hashes the same in a fresh browser; a city miniature that gave identical bytes in three renders on one machine (software GL, pinned Chromium; not checked across machines) | [`export/`](export/), [`city/`](city/), [`docs/rendering.md`](docs/rendering.md) |
+| Procedural 3D environments | An island: real elevation (Copernicus GLO-30, USGS 3DEP) pasted into a synthetic terrain inside a Gosper outline, with a meter for the seams; a seeded city of 99,360 spheres flown by a camera path. Both ship as miniatures | [`island/`](island/), [`city/`](city/) |
+| Compositing and camera movement | Layered scenes with painted plates, baked clips, live painters and per-frame occluders. The film's 12 scene harnesses are documented scene by scene; their code is private | [`examples/lore-film`](examples/lore-film/) |
+| Structured editing that an agent can drive | A film as one validated JSON spec; 18 typed tools over a prompt box, scripts or MCP; dry runs and version checks | [`spec/`](spec/), [`tools/`](tools/), [`editor/`](editor/) |
+| Generation and automatic evaluation of the output | Capped, resumable, logged generation: a dollar cap, a content-addressed cache and a call log (model outputs themselves do not reproduce); eight PASS/FAIL gates over a finished mp4 | [`gen/`](gen/), [`gates/`](gates/) |
+
+Neural video generation has been explored only a little. Model-generated clips appear in four of the film's twelve scenes
+(1, 4, 5 and 6). For slow motion, asking video models for it in the prompt was compared with interpolating normal-speed
+clips; the final look is set by a code clock. The neural passes tried on the island were all rejected for the final film. [`gen/README.md`](gen/README.md) records the models,
+the costs and what failed; its two provider adapters are tested against a fake `fetch` and have not been run live from this
+repository. This is the area most open for further work.
+
+## What is public and what is not
+
+| Part | Where it lives | State |
+|---|---|---|
+| Masia's production tools | Masia's private repository | Made the published film: the 12 scene harnesses, the studio tools over Postgres, the Blender island pipeline and 3.3 GB of island render data. The docs describe them and cite their private paths (`apps/...`, `tools/...`); none of that code is here. |
+| The public packages | `spec`, `tools`, `player`, `export`, `gates`, `gen`, `island`, `city` | New code written for this repository. It rebuilds the production ideas at a smaller scale, runs from a clone, and its tests run offline. `island` and `city` ship runnable miniatures, not the film-scale renders. |
+| The experimental editor | [`editor/`](editor/) | A local page and an MCP server over the public packages. One film, one machine, no accounts, no undo. |
+| Masia's private studio | Masia's private repository | Still runs its earlier copy of the tools. Moving it onto this core through a `FilmStore` adapter over its Postgres tables is planned; it does not run on it today. |
+
+Every image and video here is a frame or an excerpt of the published film, a still from the production tools, a render made by
+the code in this repository, or a screen recording of the editor.
+
+## Run it
+
+Node 22 or newer and pnpm 10.
 
 ```bash
-pnpm i && pnpm dev
+pnpm i && pnpm dev                      # the editor on the lore film; footage streams from media.masia.to
+pnpm dev --demo hello-film              # a 20.5 s procedural film, no network and no media files
+pnpm dev --demo lore-short              # a 29 s procedural film
+pnpm test                               # every package, offline: no network, API key or GPU (export and gates need ffmpeg, below)
 ```
 
-The page opens on a 4.5-minute animated film and plays its real footage with sound, streamed from `media.masia.to`
-(`pnpm dev --demo hello-film` needs no network). Three prompts that work on this film sit under the preview: split a scene
-at a sentence, move a scene, park one and ask how long the film is now. Click one and the model answers in 3 to 10 seconds;
-through Claude Code each has cost under 10 cents in our runs (a measured table is in [`editor/`](editor/)). The change log lists
-the tool calls it made, and Play runs the new cut. Splits fall in the silence between words, so no word is chopped.
-
-The prompt box uses `ANTHROPIC_API_KEY` when it is set (in the environment or in `editor/.env`, which git ignores), and a
-signed-in `claude` CLI when one is on `PATH`. The page header says which. With neither, the box says what to run, and the
-rest of the page still works. Node 22 or newer and pnpm 10 are all the editor needs. Everything measured here ran through
-the `claude` CLI; the key path is covered by tests against a scripted client and has not yet been run against the live API.
-
-## Status
-
-- **Runs from a clone:** the editor page, the 18 tools over the prompt box and MCP, the spec and its edit ops, the export to
-  mp4 and the gates. 807 tests pass offline from a clean install.
-- **Not on npm yet:** `spec` and `studio-tools` are packed and checked the way a release will be; the first release waits on
-  the one-time npm setup in [`docs/releasing.md`](docs/releasing.md).
-- **Not on this core yet:** Masia's own studio, where the tools edited the real film, still runs its earlier copy of them.
-  Moving it onto this core through a `FilmStore` adapter over its Postgres tables is in progress.
-- **Described, not included:** the lore film's production harnesses (named in the docs by paths such as `apps/...` and
-  `tools/...`) and the island's 3.3 GB of render data stay in Masia's private repository.
-
-## Why this matters for editing models
-
-A model that edits video needs two things it can trust: edits that cannot half-apply, and a check that says whether the
-result is still a watchable film. Here the first is the spec: every edit is a typed op with a dry run, a plan hash and a
-version check, so it is applied whole or refused with a reason the model can read. The second is the gates: eight PASS/FAIL
-measurements of a finished mp4. Three of them (cadence, loudness, silence) are set by failures this film actually had; the
-other five guard against failures that have not happened yet. [`gates/README.md`](gates/README.md) says which is which,
-shows what they caught, and what they deliberately leave to a person (pace: a clip once passed 18 of 18 checks and was
-still turned down).
-
-## How an edit works
-
-A prompt goes to the model together with the editor's 18 tools. Each tool is one pure operation on the spec (split a scene,
-reorder, retime, park, place a frame, attach a character) and reports what moved. Larger edits run as a dry run first and
-apply only with that plan's hash. Every write checks the spec version, so a stale edit cannot overwrite a newer one.
-
-The editor reads and writes films through a `FilmStore` port. This repository ships a JSON-file store and an in-memory one,
-and a database store plugs in at the same seam. More in [`editor/`](editor/): who answers the prompt box, how the footage
-streams, and the recorded session in numbers.
-
-## The packages
-
-| Package | What it does | Try it |
-|---|---|---|
-| [`editor/`](editor/) | A page where a prompt edits the film. The model calls the 18 studio tools over the prompt box or MCP, and the preview redraws live on real footage. | `pnpm dev` |
-| [`spec/`](spec/) | FilmSpec v1: a film is one validated JSON document (scenes, narration, layers, camera keys, transitions). Edits are pure ops with dry runs and optimistic concurrency. | `pnpm --filter @masia-media-lab/spec test` |
-| [`tools/`](tools/) | The 18 studio tools, `callTool`, and the `FilmStore` port with a JSON-file store and an in-memory store. | `pnpm --filter @masia-media-lab/studio-tools test` |
-| [`gates/`](gates/) | Eight PASS/FAIL gates over a finished video: media, cadence, black and frozen frames, loudness, silence, seams, flicker, the caption sidecar. Three thresholds come from failures the film had; the README says where each comes from. | `pnpm film render examples/hello-film/hello-film.json --out examples/hello-film/out/hello-film.mp4`, then `cd gates && pnpm gates check ../examples/hello-film/out/hello-film.mp4 --no-sound` (that example is silent) |
-
-Also in here, each with its own README and tests:
-
-- [`player/`](player/), the animation engine: every frame is a pure function of `t` (one clock, camera paths, transitions,
-  seeded generators), so scrubbing to second 93.2 shows the same pixels as playing up to it.
-- [`export/`](export/), the renderer: headless Chromium on a virtual 60 fps clock, then FFmpeg, a 540p, 720p and 1080p ladder
-  and a word-level caption sidecar. [`docs/rendering.md`](docs/rendering.md) maps each renderer the film used and the number
-  that bounds it.
-- [`gen/`](gen/), video generation as a pipeline: named stages, a dollar cap, a content-addressed cache, a log of every call,
-  anchor frames scored for shape drift.
-- [`island/`](island/) and [`city/`](city/), procedural worlds: an island inside a Gosper outline with a meter that finds its
-  seams, and a city of 99,360 spheres in three.js flown by a camera path.
-
-## Use it as a library
-
-Two packages are built to be published to npm under the `@masia-media-lab` scope. Both are plain ESM with `.d.ts` files,
-have no side effects, need Node 22 or newer and take `zod` 4 as a peer dependency.
-
-| Package | What you get |
-|---|---|
-| [`@masia-media-lab/spec`](spec/) | FilmSpec v1: the zod schema, `validate`, derived time, the camera model and every pure edit op |
-| [`@masia-media-lab/studio-tools`](tools/) | the 18 studio tools, `callTool`, and the `FilmStore` port with a JSON-file store and an in-memory store |
-
-Until the first release, use them from a clone: `pnpm build && pnpm check:packages` packs both the way a release will,
-installs the tarballs into an empty project, imports every entry point and type-checks a consumer against the shipped `.d.ts`
-files.
-
-```ts
-import { emptyFilm } from '@masia-media-lab/spec';
-import { MemoryStore, REGISTRY, callTool } from '@masia-media-lab/studio-tools';
-
-const store = new MemoryStore(emptyFilm({ title: 'My film' }));
-const { result } = await callTool(REGISTRY, 'studio_scenes_get', {}, { store, actor: 'script' });
-```
-
-To keep films somewhere else, implement `FilmStore` (seven methods, the contract is
-[`tools/test/film-store.test.ts`](tools/test/film-store.test.ts)) and pass your store to `callTool`. Pin exact versions: until
-1.0 any minor release may change an op or a tool. Every release is published from CI with an npm provenance statement and no
-stored token; how to make one is in [`docs/releasing.md`](docs/releasing.md). The other packages are not published.
-
-## Examples
-
-| Example | What it is | Open it |
-|---|---|---|
-| [`hello-film/`](examples/hello-film/) | A 20.5-second procedural dawn in three scenes: seeded generators, camera moves, transitions, no media files. Start here to read a spec. | `pnpm dev --demo hello-film` |
-| [`lore-film/`](examples/lore-film/) | The 4.5-minute film these tools were built around, with its 12-scene harness table. It is the story film of Masia. | `pnpm dev` |
-
-Watch the lore film's [full English cut](https://media.masia.to/landing-video/story/cut-en.2026-11-21c.1080p.mp4) (4:28,
-1080p) or its [50-second trailer](examples/lore-film/media/trailer.mp4).
-
-Each of its scenes was made with whatever engine suited it, and each has a harness: a script that renders the scene as a
-function of time and refuses to finish when a check fails.
-
-- **Scenes 1 to 6** are layered scenes in the browser: painted plates, baked model clips, live painters, an occluder fitted
-  per frame. They play on a 60 fps virtual clock, so the export seeks every frame exactly.
-- **Scene 7** is the island, rendered in Blender Cycles, then cracked into puzzle pieces by a browser pass.
-- **Scenes 8 to 11** are deterministic browser renders: a pickup truck through a town, comic strips timed to the voice's
-  words, panes flipping in a wave, a papyrus spelled out in twelve-faced letters.
-- **Scene 12** is a three.js flight over the sphere city, drawn at `t = i / fps`, never at wall-clock time.
-
-Most edits to the film were made by Claude Code calling the studio tools over MCP, with a person watching the preview. The
-editor here is that loop, rebuilt on the open spec so it runs without the product behind it.
-
-## Numbers
-
-| | |
-|---|---|
-| Editor | 18 tools; a recorded session of 3 prompts made 6 tool calls in 23.6 s for $0.124 |
-| Film | 268.484 s, 12 scenes, 81 narration sentences; published in 3 languages (the spec here is the English cut) |
-| Island | 900 frames at 30 fps, 256 spp, 88.41 s of render per frame (92.12 s wall), 23.0 h for the flight |
-| City | 99,360 spheres; the miniature renders 180 frames with identical bytes on every run |
-| Delivery | 540p30 at 1700, 720p60 at 3900, 1080p60 at 7000 kb/s, two-pass x264 |
-| Gates | the published cut passes all 8 in about 95 s |
-| Tests | 807 offline tests in eleven packages, all passing from a clean install; no network, API key or GPU needed (the export's tests drive Chromium and ffmpeg; one more runs once the published sidecar is cached) |
-
-## Everything else
+The export, the gates and the city render need `ffmpeg` and `ffprobe` on `PATH` (with libx264). The export and the city render
+also need Playwright's Chromium: `pnpm --filter @masia-media-lab/export exec playwright install chromium`, once.
 
 ```bash
-pnpm test                          # every package, offline
-pnpm dev --demo lore-short         # a 29-second procedural film in the editor
+pnpm film render examples/hello-film/hello-film.json --out examples/hello-film/out/hello-film.mp4
+cd gates && pnpm gates check ../examples/hello-film/out/hello-film.mp4 --no-sound && cd ..   # the example is silent
+
+pnpm --filter @masia-media-lab/city render     # a 6 s seeded city flight -> city/out/
+pnpm --filter @masia-media-lab/island demo     # the terrain weld and its seam meter -> island/out/
 pnpm --filter @masia-media-lab/gen demo        # a capped, resumable generation run against a fake provider
 ```
 
-The export, the gates and the film's media scripts need `ffmpeg` and `ffprobe` on `PATH` (with libx264; the export tests also
-use libvpx-vp9). The export and the city render drive Playwright's Chromium:
-`pnpm --filter @masia-media-lab/export exec playwright install chromium`, once.
+CI runs the tests on Ubuntu (Node 22 and 24) and on Windows (all but the export and the gates), plus a secret scan.
 
-The packages are new code written for this repository. They rebuild the ideas of the production tools at a small scale and
-carry their own tests. Every image and video in this repository is a frame or an excerpt of the published film, a still of the
-production tools (the city and island chapters), or a render made by the code here.
+## The editor
+
+A prompt goes to a model together with 18 tools. Each tool is one pure operation on the spec (split a scene, reorder, retime,
+park, place a frame, attach a character) and reports what it changed. Larger edits run as a dry run first and apply only with
+that plan's hash. Every write checks the spec version, so a stale edit cannot overwrite a newer one. Films are read and written
+through a `FilmStore` port; this repository ships a JSON-file store and an in-memory one. Most edits to the published film
+were made the same way, by Claude Code calling the production studio tools over MCP while a person watched the preview.
+
+The prompt box uses `ANTHROPIC_API_KEY` if it is set, or a signed-in `claude` CLI on `PATH`; the page header says which. Every
+measured run went through the CLI. One recorded session of 3 prompts made 6 tool calls in 23.6 s and cost $0.124. The key path
+has been tested only against a scripted client, never against the live API. More in [`editor/README.md`](editor/README.md).
+
+`spec` and `studio-tools` are built to be published to npm as `@masia-media-lab/spec` and `@masia-media-lab/studio-tools`. The
+first release waits on a one-time npm setup ([`docs/releasing.md`](docs/releasing.md)); until then, use them from a clone
+(see [`spec/`](spec/) and [`tools/`](tools/)). Pin exact versions: until 1.0 any minor release may change an op or a tool.
+
+## Numbers
+
+Measured by the code in this repository:
+
+| | |
+|---|---|
+| Export | lore-short at 720p30, 882 frames in 15.5 s; a 5 s excerpt of the 12-scene spec at 1080p60 in 39.8 s (one machine, software canvas) |
+| City | three full renders of the miniature, 0 of 180 frames different; the four beat frames matched in two fresh browsers |
+| Gates | the published cut passes all 8 in about 95 s |
+
+Quoted from the production logs and harnesses of the published film (the code that made them is private):
+
+| | |
+|---|---|
+| Film | 268.484 s, 12 scenes, 81 narration sentences; published in 3 languages (the spec here is the English cut) |
+| Island | 900 frames at 30 fps, 256 spp + OIDN, 88.41 s of render per frame, 23.0 h for the flight |
+| Delivery | 540p30 at 1700, 720p60 at 3900, 1080p60 at 7000 kb/s, two-pass x264 |
+| Generation | scene 3: 20 jobs for $9.21; scene 7: 31 generations for $20.52; one capsule-opening attempt spent $6.84 of a $10 allowance with no usable clip |
+
+Of the eight gates, three have thresholds set by failures the film actually had; the incident behind flicker, an island
+shimmer, is one it cannot itself see (it reads whole-frame luma); the other four guard against failures that have not happened yet. A
+pass is a floor: the gates do not judge pace, legibility or whether the karaoke words match the voice. An earlier promo-clip
+pipeline passed one clip on 18 of 18 checks, and it was still turned down for its pace. [`gates/README.md`](gates/README.md) has
+the incidents. [`docs/rendering.md`](docs/rendering.md) maps every renderer the film used and says what is deterministic and
+what is not (the model clips and the voice are not).
+
+## Limits
+
+- The lore film's footage is streamed from an author-hosted URL (`media.masia.to`); the procedural demos need no network.
+- The editor holds one film on one machine, has no undo, and runs tool calls one at a time. Making a scene longer plays on
+  into the next scene's footage, which then plays twice.
+- The island and the city are miniatures that share the production rules and numbers, not the production code or look. The
+  island's seam weld (run R4c) was never made the default world.
+- Pixel identity of the city is claimed for software GL with the Chromium that Playwright 1.60 installs; it is not checked in CI.
+- Some scene-harness figures in [`examples/lore-film`](examples/lore-film/) are for the Ukrainian voice, whose cut is 12 s shorter.
+
+## Authorship
+
+Eugene is a product engineer with 18 years in software and the technical co-founder of Masia.
+This repository is personal exploration outside the product's scope. He set the direction and the architecture, designed the
+experiments, reviewed the results and decided what to accept. AI coding agents (Claude Code) did most of the implementation,
+testing, investigation and iteration. Most commits carry a `Co-Authored-By` trailer that names the model.
 
 ## License
 
-Everything here, the code and the film's media, is under the [MIT license](LICENSE), with one exception: the narrator's voice
-in the film's sound is the cloned voice of a real person. Play it with the film, but do not use it to make new speech or to
-clone the voice. To report a security problem, see [`SECURITY.md`](SECURITY.md).
+Everything here, the code and the film's media, is under the [MIT license](LICENSE), with one exception, written in
+[`NOTICE`](NOTICE): the narrator's voice in the film's sound is the cloned voice of a real person. Play it with the film, but do not use it
+to make new speech or to clone the voice. The island pictures are derived from Copernicus and USGS elevation data, and some of
+the film's pictures were made by models; the same file gives the attributions. To report a security problem, see
+[`SECURITY.md`](SECURITY.md).

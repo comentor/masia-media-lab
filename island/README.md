@@ -25,6 +25,8 @@ The world is synthetic with real elevation pasted in: Copernicus GLO-30 (an Alps
 USGS 3DEP (Yosemite). The R4b world is the Alps paste plus the Tibet cut inside ONE level-4 Gosper outline
 and 68 Voronoi floes, stored as three tile levels: N 30 m, T1 80 m, T2 500 m. A local GPU worker grows fine
 detail on the coarse DEM (`grow.py`); four grown crops are crossfaded back together (`stitch_n.py`).
+The pictures in `media/`, except `miniature-seam.jpg`, are derived from this data; the attribution that Copernicus requires is in
+[`NOTICE`](../NOTICE).
 
 **Gosper outline.** A hexagon whose every edge becomes three edges of length 1/sqrt(7), turned by beta,
 beta-60 deg, beta (beta = atan2(sqrt(3)/2, 2.5)). Vertices: 6, 18, 54, 162, 486 for levels 0 to 4 (6*3^L).
