@@ -135,6 +135,36 @@ describe('generation log file', () => {
   });
 });
 
+describe('a generation log whose write failed', () => {
+  const entry = (id: string, costUsd: number) => ({ id, stage: 's', provider: 'p', model: 'm', kind: 'video', status: 'succeeded' as const, attempt: 1, seed: null, params: {}, inputs: {}, outputs: [], estimatedUsd: costUsd, costUsd, durationMs: 1, jobKey: 'k', at: 'now' });
+
+  it('fails that append only: the next one is written, with the entry the failed one left behind', async () => {
+    const file = join(await tmp(), 'generation-log.json');
+    const log = await GenerationLog.open(file, 'about', 5);
+    await log.append(entry('a', 0.1));
+    await mkdir(`${file}.tmp`); // the temp file's name is taken by a folder, so this write cannot happen
+    await expect(log.append(entry('b', 0.2))).rejects.toThrow();
+    await rm(`${file}.tmp`, { recursive: true });
+    await log.append(entry('c', 0.3));
+    const saved = JSON.parse(await readFile(file, 'utf8')) as { entries: Array<{ id: string }>; totalUsd: number };
+    expect(saved.entries.map((e) => e.id)).toEqual(['a', 'b', 'c']);
+    expect(saved.totalUsd).toBe(0.6);
+  });
+
+  it('keeps appends that were queued behind a failing one going', async () => {
+    const file = join(await tmp(), 'generation-log.json');
+    const log = await GenerationLog.open(file, 'about', 5);
+    await mkdir(`${file}.tmp`);
+    const first = log.append(entry('a', 0.1));
+    const second = log.append(entry('b', 0.2));
+    await expect(first).rejects.toThrow();
+    await expect(second).rejects.toThrow();
+    await rm(`${file}.tmp`, { recursive: true });
+    await log.append(entry('c', 0.3));
+    expect(JSON.parse(await readFile(file, 'utf8')).entries).toHaveLength(3);
+  });
+});
+
 describe('a generation log that cannot be read', () => {
   /** The log holds the money already spent. Starting from an empty one would reset the cap, and overwrite the file. */
   const refuses = async (file: string, text: string | null) => {

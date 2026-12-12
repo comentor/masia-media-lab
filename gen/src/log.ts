@@ -88,12 +88,15 @@ export class GenerationLog {
     this.data.entries.push(entry);
     this.data.totalUsd = roundUsd(this.data.entries.reduce((s, e) => s + e.costUsd, 0));
     const snapshot = `${JSON.stringify(this.data, null, 2)}\n`;
-    this.queue = this.queue.then(async () => {
+    // Writes go one after the other. A write that fails fails its own append; the queue only waits for it to be over, so the
+    // next append is written (its snapshot holds the entry the failed one left in memory).
+    const written = this.queue.then(async () => {
       await mkdir(dirname(this.file), { recursive: true });
       const tmp = `${this.file}.tmp`;
       await writeFile(tmp, snapshot);
       await rename(tmp, this.file);
     });
-    return this.queue;
+    this.queue = written.catch(() => undefined);
+    return written;
   }
 }
