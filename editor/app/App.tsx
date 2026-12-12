@@ -138,18 +138,20 @@ export function App(): React.ReactElement {
         <button type="button" className="mini" aria-pressed={muted} onClick={() => setMuted((m) => !m)} title="Mute or unmute the film's own sound">{muted ? 'Sound off' : 'Sound on'}</button>
         <span className="muted">{hello?.file} · draft v{spec.draft.version}</span>
         <span className={`dot ${connected ? 'on' : 'off'}`} title={connected ? 'live: watching the film file' : 'disconnected'} />
-        <button
-          type="button"
-          className="mini"
-          onClick={() =>
-            void resetDemo().then(
-              (a) => push(a.ok ? 'Demo film restored, change log emptied.' : (a.help ?? 'The demo film was not restored.'), !a.ok),
-              (e: unknown) => push(e instanceof Error ? e.message : String(e), true),
-            )
-          }
-        >
-          reset demo
-        </button>
+        {hello?.canReset ? (
+          <button
+            type="button"
+            className="mini"
+            onClick={() =>
+              void resetDemo().then(
+                (a) => push(a.ok ? 'Demo film restored, change log emptied.' : (a.help ?? 'The demo film was not restored.'), !a.ok),
+                (e: unknown) => push(e instanceof Error ? e.message : String(e), true),
+              )
+            }
+          >
+            reset demo
+          </button>
+        ) : null}
       </header>
 
       <aside className="left">

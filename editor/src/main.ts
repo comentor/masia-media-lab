@@ -6,7 +6,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEMO_PROMPTS, PACKAGE_DIR, demoSpec, openStore, resolveDemo, resolveSpecPath } from './config';
+import { DEMO_PROMPTS, PACKAGE_DIR, demoSpec, isDemoWorkingCopy, openStore, resolveDemo, resolveSpecPath } from './config';
 import { resolveFootage } from './footage-source';
 import { ClaudeSession, cliRunner } from './llm/claude-cli';
 import { DEFAULT_MODEL } from './llm/loop';
@@ -57,7 +57,8 @@ async function main(): Promise<void> {
     suggestions: DEMO_PROMPTS[demo],
     port,
     portTries: explicitPort ? 1 : 10,
-    reseed: () => demoSpec(demo, store.path, footage),
+    // "reset demo" is offered on the demo's own working copy only, never over a film file the person chose
+    ...(isDemoWorkingCopy(args, process.env) ? { reseed: () => demoSpec(demo, store.path, footage) } : {}),
     ...(dev ? { fallback } : { staticDir: join(PACKAGE_DIR, 'dist') }),
   });
   console.log(`Media editor (experimental) at ${server.url}`);

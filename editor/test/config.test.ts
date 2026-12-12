@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { validate, type FilmSpec } from '@masia-media-lab/spec';
-import { DEMOS, DEMO_PROMPTS, PACKAGE_DIR, demoSpec, openStore, resolveDemo, resolveSpecPath, seedDemo } from '../src/config';
+import { DEMOS, DEMO_PROMPTS, PACKAGE_DIR, demoSpec, isDemoWorkingCopy, openStore, resolveDemo, resolveSpecPath, seedDemo } from '../src/config';
 import { cutUrl } from '../src/footage';
 import { createEditorServer, type EditorServer } from '../src/server';
 import { syntheticCue } from './helpers';
@@ -31,6 +31,14 @@ describe('which film a process opens', () => {
     expect(resolveSpecPath(['--demo', 'lore-short'], {})).toBe(join(PACKAGE_DIR, '.work', 'lore-short', 'film.json'));
     expect(resolveSpecPath(['--demo', 'lore-12', '--spec', join(dir, 'a.json')], {})).toBe(join(dir, 'a.json'));
     expect(resolveSpecPath(['--demo', 'lore-12'], { MML_FILM_SPEC: join(dir, 'b.json') })).toBe(join(dir, 'b.json'));
+  });
+
+  it('is on its own demo working copy only when neither --spec nor MML_FILM_SPEC picked a film file', () => {
+    expect(isDemoWorkingCopy([], {})).toBe(true);
+    expect(isDemoWorkingCopy(['--demo', 'hello-film'], { MML_EDITOR_DEMO: 'lore-short' })).toBe(true);
+    expect(isDemoWorkingCopy(['--spec', join(dir, 'mine.json')], {})).toBe(false);
+    expect(isDemoWorkingCopy([], { MML_FILM_SPEC: join(dir, 'mine.json') })).toBe(false);
+    expect(isDemoWorkingCopy(['--demo', 'lore-12', '--spec', join(dir, 'mine.json')], {})).toBe(false);
   });
 
   it('refuses an unknown demo name and says which exist', () => {

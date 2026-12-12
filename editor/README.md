@@ -103,7 +103,8 @@ against both. A database adapter plugs in at this seam. Masia's own studio keeps
 this core through such an adapter; it does not today.
 
 The working film is `editor/.work/<demo>/film.json` (git-ignored; `--spec <file>` or `MML_FILM_SPEC` picks another). "reset demo"
-restores the seed.
+restores the seed, but only on that working copy: on a film file you chose with `--spec` or `MML_FILM_SPEC` the button is not shown
+and `POST /api/reset` answers 409, so the editor never replaces a film that is yours.
 
 ## MCP
 

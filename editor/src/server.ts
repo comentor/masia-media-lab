@@ -6,7 +6,8 @@
  *   POST /api/tool     one studio tool call from the page (a drag, an inspector field); same tools, same log
  *   POST /api/prompt   start a prompt-box run: an LLM tool-use loop over the same tools
  *   POST /api/stop     stop the run in flight
- *   POST /api/reset    put the demo film back, empty the change log, start the prompt box's conversation over
+ *   POST /api/reset    put the demo film back, empty the change log, start the prompt box's conversation over (only when the
+ *                      editor runs on its own demo film: on anyone's film file it answers 409 and touches nothing)
  *
  * The file is the only state: an MCP client editing it from another process shows up on the page because this server
  * watches the file, not because it was told. It binds to the loopback interface and refuses foreign Host/Origin headers,
@@ -17,7 +18,6 @@ import { readFile, stat } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join, normalize, relative, sep } from 'node:path';
-import { DEMO_FILM } from './config';
 import type { AgentClient, RunEvent } from './llm/loop';
 import { OFF_HELP } from './llm/modes';
 import { apiRunner, type PromptRunner } from './llm/runner';
@@ -48,7 +48,10 @@ export interface EditorServerOptions {
   port?: number;
   /** How many ports to try, counting from `port`, when one is taken or refused with EACCES, as a Windows port in an excluded range is (default 1: that is an error). */
   portTries?: number;
-  /** The film the demo reset puts back (default: the spec package's short example). */
+  /**
+   * The film the demo reset puts back. Give it only when the film file is the editor's own demo working copy: without it
+   * there is no reset, the page is told so and `POST /api/reset` answers 409. A film file someone else made is never replaced.
+   */
   reseed?: () => Promise<FilmSpec>;
 }
 
@@ -98,7 +101,7 @@ class HttpError extends Error {
   }
 }
 
-const defaultReseed = async (): Promise<FilmSpec> => JSON.parse(await readFile(DEMO_FILM, 'utf8')) as FilmSpec;
+const NO_RESET_HELP = 'This is your own film file, so the editor does not reset it. Reset only works on the demo film: start the editor without --spec or MML_FILM_SPEC.';
 
 export async function createEditorServer(opts: EditorServerOptions): Promise<EditorServer> {
   const { store, agent } = opts;
@@ -126,6 +129,8 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
       ? { configured: true, mode: runner.mode, label: runner.label }
       : { configured: false, mode: 'off', label: 'off', help: offHelp },
     suggestions: opts.suggestions ?? [],
+    /** Whether the page may offer "reset demo": only on the demo film (see {@link EditorServerOptions.reseed}). */
+    canReset: opts.reseed !== undefined,
     tools: registry.tools.map((t) => ({ name: t.name, description: t.description, write: t.write })),
     running: running !== null,
   });
@@ -340,11 +345,15 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
         json(res, 200, { ok: true });
         return true;
       case '/api/reset': {
+        if (!opts.reseed) {
+          json(res, 409, { ok: false, help: NO_RESET_HELP });
+          return true;
+        }
         if (running) {
           json(res, 409, { ok: false, help: 'Stop the running prompt first.' });
           return true;
         }
-        await store.reset(await (opts.reseed ?? defaultReseed)());
+        await store.reset(await opts.reseed());
         // A conversation about the old film answers from memory ("that split is already done"), so it starts over.
         await runner?.forget?.().catch(() => undefined);
         await publishChanges();

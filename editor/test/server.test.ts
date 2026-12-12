@@ -10,7 +10,7 @@ import type { PromptRunner } from '../src/llm/runner';
 import { scripted } from './fake-client';
 import { bench, film, type Bench } from './helpers';
 import { execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 
@@ -204,6 +204,37 @@ describe('editor server, no API key', () => {
     expect(res.status).toBe(415);
     expect((await post('/api/prompt', { prompt: '  ' })).status).toBe(400);
     expect((await get('/api/nothing')).status).toBe(404);
+  });
+});
+
+describe('editor server on a film file that is not the demo (no reseed given)', () => {
+  beforeEach(async () => {
+    srv = await createEditorServer({ store: b.store, agent: null });
+  });
+
+  it('answers a reset with 409 and a help line, and leaves the film file and the change log as they were', async () => {
+    await b.call('studio_scene_park', { scene: 's01', parked: true });
+    const fileBefore = await readFile(b.store.path, 'utf8');
+    const logBefore = await readFile(b.store.logPath, 'utf8').catch(() => '');
+    const { status, body } = await post('/api/reset', {});
+    expect(status).toBe(409);
+    expect(body['ok']).toBe(false);
+    expect(body['help']).toMatch(/your own film file/);
+    expect(body['help']).toMatch(/--spec or MML_FILM_SPEC/);
+    expect(await readFile(b.store.path, 'utf8')).toBe(fileBefore);
+    expect(await readFile(b.store.logPath, 'utf8').catch(() => '')).toBe(logBefore);
+    expect((await b.spec()).scenes[0]!.parked).toBe(true);
+    expect((await b.store.readLog()).map((e) => e.tool)).toEqual(['studio_scene_park']);
+    expect(await readdir(b.dir)).not.toContain('media');
+  });
+
+  it('tells the page the reset is not on offer, and that it is on offer when a reseed is given', async () => {
+    expect((await get('/api/state')).body['canReset']).toBe(false);
+    await srv!.close();
+    srv = await createEditorServer({ store: b.store, agent: null, reseed: async () => film() });
+    expect((await get('/api/state')).body['canReset']).toBe(true);
+    const seen = await sse((events) => events.some((e) => e.event === 'hello'));
+    expect(seen.find((e) => e.event === 'hello')?.data).toMatchObject({ canReset: true });
   });
 });
 

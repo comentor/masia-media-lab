@@ -17,6 +17,8 @@ export interface Hello {
   llm: { configured: true; mode: 'api' | 'cli'; label: string } | { configured: false; mode: 'off'; label: string; help: string };
   /** One-click prompts written for the film being served. */
   suggestions: string[];
+  /** Whether "reset demo" is offered: only when the editor runs on its own demo film, never on a film file the person chose. */
+  canReset: boolean;
   tools: ToolInfo[];
 }
 

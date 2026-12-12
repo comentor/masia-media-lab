@@ -28,8 +28,6 @@ export interface FootageChoice {
 }
 /** The film `pnpm dev` opens on: the full one, with its footage. */
 export const DEFAULT_DEMO: DemoName = 'lore-12';
-/** The film the server resets to when it is not told which (it needs no media folder; the entry points always pass their own). */
-export const DEMO_FILM = requireFromHere.resolve(DEMOS['lore-short']);
 
 /**
  * One-click prompts per film, each one tried against the real film with Claude Code before it was listed. They are the
@@ -64,10 +62,24 @@ export function resolveDemo(argv: readonly string[], env: NodeJS.ProcessEnv): De
  * (so two demos never share a file).
  */
 export function resolveSpecPath(argv: readonly string[], env: NodeJS.ProcessEnv): string {
+  const chosen = chosenSpec(argv, env);
+  if (chosen) return resolve(chosen);
+  return resolve(PACKAGE_DIR, '.work', resolveDemo(argv, env), 'film.json');
+}
+
+/** The film file the person asked for with `--spec` or MML_FILM_SPEC, if they did. */
+function chosenSpec(argv: readonly string[], env: NodeJS.ProcessEnv): string | undefined {
   const at = argv.indexOf('--spec');
   const fromArg = at >= 0 ? argv[at + 1] : undefined;
-  if (fromArg ?? env['MML_FILM_SPEC']) return resolve((fromArg ?? env['MML_FILM_SPEC']) as string);
-  return resolve(PACKAGE_DIR, '.work', resolveDemo(argv, env), 'film.json');
+  return (fromArg ?? env['MML_FILM_SPEC']) || undefined;
+}
+
+/**
+ * Whether the film file is the editor's own demo working copy, the one "reset demo" may put the demo back over. A film the person
+ * chose with `--spec` or MML_FILM_SPEC is theirs: the editor never replaces it.
+ */
+export function isDemoWorkingCopy(argv: readonly string[], env: NodeJS.ProcessEnv): boolean {
+  return chosenSpec(argv, env) === undefined;
 }
 
 /**
