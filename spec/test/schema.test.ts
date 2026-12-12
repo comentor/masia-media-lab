@@ -49,4 +49,10 @@ describe('hash', () => {
   it('stableJson ignores key order', () => {
     expect(stableJson({ b: 1, a: { d: 2, c: 3 } })).toBe(stableJson({ a: { c: 3, d: 2 }, b: 1 }));
   });
+  it('stableJson keeps a member that is named __proto__ (and tells two such objects apart)', () => {
+    const one = JSON.parse('{"__proto__":{"a":1},"b":2}') as unknown;
+    const two = JSON.parse('{"__proto__":{"a":2},"b":2}') as unknown;
+    expect(stableJson(one)).toBe('{"__proto__":{"a":1},"b":2}');
+    expect(stableJson(one)).not.toBe(stableJson(two));
+  });
 });
