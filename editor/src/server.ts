@@ -106,6 +106,9 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
   const runner: PromptRunner | null = opts.runner !== undefined ? opts.runner : agent ? apiRunner({ client: agent.client, model: agent.model, registry, store }) : null;
   const offHelp = opts.offHelp ?? OFF_HELP;
   const clients = new Set<ServerResponse>();
+  /** What every connected page has been sent last: a page that connects now starts from this, in the same tick it is subscribed. */
+  let lastSpec: FilmSpec | undefined;
+  let lastLog: LogEntry[] = [];
   let lastSpecJson = '';
   let lastLogJson = '';
   let running: { runId: string; abort: AbortController } | null = null;
@@ -133,12 +136,14 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
 
   // ── file watching: the file is the source of truth, whoever wrote it ───────────────────────────────────────────
   let timer: NodeJS.Timeout | undefined;
-  async function publishChanges(): Promise<void> {
+  async function publishOnce(): Promise<void> {
     try {
-      const specJson = JSON.stringify((await store.read()).spec);
+      const spec = (await store.read()).spec;
+      const specJson = JSON.stringify(spec);
       if (specJson !== lastSpecJson) {
         lastSpecJson = specJson;
-        broadcast('spec', JSON.parse(specJson));
+        lastSpec = spec;
+        broadcast('spec', spec);
       }
     } catch {
       // mid-replace or a bad edit by hand: keep showing the last good spec
@@ -147,12 +152,38 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
     const logJson = JSON.stringify(log.map((e) => e.id));
     if (logJson !== lastLogJson) {
       lastLogJson = logJson;
+      lastLog = log;
       broadcast('log', log);
     }
   }
+  /**
+   * Read the file and tell the pages what changed, one read at a time. Two reads running side by side can finish in the other
+   * order, and the one that read the older film would then be sent after the newer one; a change that arrives while a read is
+   * under way is picked up by one more read once it is done, and every caller waits for that one too.
+   */
+  let publishing: Promise<void> | undefined;
+  let publishAgain = false;
+  function publishChanges(): Promise<void> {
+    if (publishing) {
+      publishAgain = true;
+      return publishing;
+    }
+    publishing = (async () => {
+      try {
+        do {
+          publishAgain = false;
+          await publishOnce();
+        } while (publishAgain);
+      } finally {
+        publishing = undefined;
+      }
+    })();
+    return publishing;
+  }
+  const publishQuietly = (): void => void publishChanges().catch(() => undefined);
   const stopWatching = store.watch(() => {
     clearTimeout(timer);
-    timer = setTimeout(() => void publishChanges(), 40);
+    timer = setTimeout(publishQuietly, 40);
   });
   await publishChanges();
 
@@ -217,43 +248,68 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
       if (event.type === 'text') answer += event.delta;
       broadcast('run', event);
     };
+    const why = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+    let ended = false;
+    const track = (event: RunEvent): void => {
+      if (event.type === 'done') ended = true;
+      onEvent(event);
+    };
     void runner
-      .run({ prompt, runId, onEvent, signal: abort.signal })
-      .then(async () => {
-        if (answer.trim() !== '') {
-          await store.appendLog({
-            id: `${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`,
-            at: now(),
-            actor: 'llm',
-            runId,
-            tool: '(answer)',
-            args: {},
-            mode: 'read',
-            message: answer.trim(),
-            version: { from: -1, to: -1 },
-            changes: [],
-            truncated: 0,
-          });
-        }
-      })
-      // the answer could not be logged: say so on the page rather than leave an unhandled rejection behind
-      .catch((e: unknown) => broadcast('run', { type: 'error', runId, message: `The answer could not be saved to the change log: ${e instanceof Error ? e.message : String(e)}` }))
+      .run({ prompt, runId, onEvent: track, signal: abort.signal })
+      .then(
+        async () => {
+          if (answer.trim() === '') return;
+          try {
+            await store.appendLog({
+              id: `${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`,
+              at: now(),
+              actor: 'llm',
+              runId,
+              tool: '(answer)',
+              args: {},
+              mode: 'read',
+              message: answer.trim(),
+              version: { from: -1, to: -1 },
+              changes: [],
+              truncated: 0,
+            });
+          } catch (e) {
+            // the run is over and its answer is on the page; only the change log lacks it, and the page is told so
+            broadcast('run', { type: 'error', runId, message: `The answer could not be saved to the change log: ${why(e)}` });
+          }
+        },
+        // A runner is meant to report a failure as an event and not throw; one that throws anyway is a failed run, not a log problem,
+        // and the prompt box is let go of (a run that never says "done" would leave it busy on the page).
+        (e: unknown) => {
+          broadcast('run', { type: 'error', runId, message: `The run failed: ${why(e)}` });
+          if (!ended) broadcast('run', { type: 'done', runId, stopReason: 'error', turns: 0, usage: { input: 0, output: 0 } });
+        },
+      )
       .finally(() => {
         running = null;
-        void publishChanges();
+        publishQuietly();
       });
     return { ok: true, runId };
   }
 
   async function handleApi(req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> {
     if (req.method === 'GET' && path === '/api/events') {
+      // Bring the pages that are connected up to the file, then give this one that same state and subscribe it without a pause in
+      // between (no await): a change cannot be published after the state was taken and before the page listens, and the state it
+      // starts from is never older than one it is sent afterwards.
+      let gone = false;
+      res.on('close', () => {
+        gone = true;
+        clients.delete(res);
+      });
+      await publishChanges();
+      if (gone) return true;
+      if (!lastSpec) throw new HttpError(503, 'The film file cannot be read right now.');
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
       clients.add(res);
-      req.on('close', () => clients.delete(res));
-      const snap = await snapshot();
       send(res, 'hello', hello());
-      send(res, 'spec', snap.spec);
-      send(res, 'log', snap.log);
+      send(res, 'spec', lastSpec);
+      send(res, 'log', lastLog);
       return true;
     }
     if (req.method === 'GET' && path === '/api/state') {
