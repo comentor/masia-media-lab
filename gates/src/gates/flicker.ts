@@ -117,6 +117,13 @@ export function pops(series: VideoSeries, th: Thresholds = DEFAULTS): Pop[] {
   return out;
 }
 
+function popLines(found: readonly Pop[]): string[] {
+  return [
+    ...found.slice(0, 6).map((p) => `pop at ${clock(p.atS)} (frame ${p.index}): ${p.levels > 0 ? '+' : ''}${round(p.levels, 1)} levels against both neighbours`),
+    ...(found.length > 6 ? [`... and ${found.length - 6} more pops`] : []),
+  ];
+}
+
 export function gateFlicker(series: VideoSeries, fps: number, th: Thresholds = DEFAULTS): GateResult {
   const rule =
     `no window of ${th.flickerWindowS} s with a tone of the mean luma at ${th.flickerBandLoHz}-${th.flickerBandHiHz} Hz over ${th.flickerMaxLevels} luma level ` +
@@ -124,7 +131,17 @@ export function gateFlicker(series: VideoSeries, fps: number, th: Thresholds = D
   const unread = unreadable(series);
   if (unread) return unmeasured('flicker', rule, unread);
   if (series.yavg.length < Math.round(th.flickerWindowS * fps)) {
-    return { id: 'flicker', status: 'SKIP', measured: `the picture is shorter than one ${th.flickerWindowS} s window`, rule, detail: [], data: {} };
+    // no window to read a tone from, but a pop is judged on three frames: a flash in a short film is still a flash
+    const short = pops(series, th);
+    if (short.length === 0) return { id: 'flicker', status: 'SKIP', measured: `the picture is shorter than one ${th.flickerWindowS} s window (no pops in it)`, rule, detail: [], data: { pops: 0 } };
+    return {
+      id: 'flicker',
+      status: 'FAIL',
+      measured: `the picture is shorter than one ${th.flickerWindowS} s window, so no tone was judged; ${short.length} pops`,
+      rule,
+      detail: popLines(short),
+      data: { windows: 0, flickeringWindows: 0, strongestLevels: 0, strongestHz: 0, pops: short.length },
+    };
   }
   const windows = flickerWindows(series, fps, th);
   const bad = windows.filter((w) => w.levels > th.flickerMaxLevels && w.ratio >= th.flickerPeakRatio);
@@ -134,8 +151,7 @@ export function gateFlicker(series: VideoSeries, fps: number, th: Thresholds = D
   const detail = [
     ...bad.slice(0, 6).map((w) => `${clock(w.fromS)}: ${round(w.levels, 2)} levels at ${round(w.hz, 1)} Hz (${round(w.ratio, 1)}x the band median)`),
     ...(bad.length > 6 ? [`... and ${bad.length - 6} more windows`] : []),
-    ...found.slice(0, 6).map((p) => `pop at ${clock(p.atS)} (frame ${p.index}): ${p.levels > 0 ? '+' : ''}${round(p.levels, 1)} levels against both neighbours`),
-    ...(found.length > 6 ? [`... and ${found.length - 6} more pops`] : []),
+    ...popLines(found),
   ];
 
   return {

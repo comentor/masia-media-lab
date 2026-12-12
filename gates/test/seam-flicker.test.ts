@@ -111,4 +111,12 @@ describe('flicker', () => {
   it('skips a picture shorter than one window', () => {
     expect(gateFlicker(makeSeries({ frames: 30, fps: FPS }), FPS).status).toBe('SKIP');
   });
+
+  it('still fails a one-frame flash in a picture shorter than one window: the pop rule needs no window', () => {
+    const flash = makeSeries({ frames: 30, fps: FPS, yavg: (i) => (i === 10 ? 125 : 100) });
+    const r = gateFlicker(flash, FPS);
+    expect(r.status).toBe('FAIL');
+    expect(r.detail[0]).toContain('pop at');
+    expect(r.data.pops).toBe(1);
+  });
 });
