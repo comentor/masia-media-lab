@@ -106,6 +106,10 @@ The working film is `editor/.work/<demo>/film.json` (git-ignored; `--spec <file>
 restores the seed, but only on that working copy: on a film file you chose with `--spec` or `MML_FILM_SPEC` the button is not shown
 and `POST /api/reset` answers 409, so the editor never replaces a film that is yours.
 
+The file is the only state, so you can also edit it by hand. If it stops parsing (a half-finished edit), the page keeps showing the last good
+film, a bar over the page says what is wrong with the file, and the terminal prints the same line; both go away when the file parses
+again. A save still under way is not reported: the file is read a second time before it is called broken.
+
 ## MCP
 
 Any MCP client that speaks stdio can drive the same tools, with the page open to show every call live, tagged with the client's name.

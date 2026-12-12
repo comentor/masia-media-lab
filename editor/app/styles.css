@@ -148,3 +148,6 @@ main { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
 .toasts { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 6px; max-width: 420px; z-index: 10; }
 .toast { background: #1d2740; border: 1px solid #34477a; border-radius: 8px; padding: 8px 12px; box-shadow: 0 6px 20px #0008; }
 .toast.bad { background: #331c1c; border-color: #7a3a3a; }
+
+/* The film file cannot be read: laid over the top of the page, so the layout under it does not move. The last good film stays. */
+.file-error { position: fixed; top: 52px; left: 50%; transform: translateX(-50%); max-width: min(720px, calc(100vw - 32px)); z-index: 10; background: #331c1c; border-color: #7a3a3a; color: #f1c7c7; box-shadow: 0 6px 20px #0008; }

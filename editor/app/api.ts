@@ -33,6 +33,8 @@ export interface EditorState {
   spec: FilmSpec | null;
   log: LogEntry[];
   hello: Hello | null;
+  /** Why the film file cannot be read right now (the page keeps showing the last good film), null while it can. */
+  fileError: string | null;
   run: RunView;
 }
 
@@ -41,6 +43,7 @@ export function useEditorState(): EditorState {
   const [spec, setSpec] = useState<FilmSpec | null>(null);
   const [log, setLog] = useState<LogEntry[]>([]);
   const [hello, setHello] = useState<Hello | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
   const [run, dispatch] = useReducer(reduceRun, IDLE_RUN);
 
   useEffect(() => {
@@ -50,11 +53,12 @@ export function useEditorState(): EditorState {
     source.addEventListener('hello', (e) => setHello(JSON.parse((e as MessageEvent<string>).data) as Hello));
     source.addEventListener('spec', (e) => setSpec(JSON.parse((e as MessageEvent<string>).data) as FilmSpec));
     source.addEventListener('log', (e) => setLog(JSON.parse((e as MessageEvent<string>).data) as LogEntry[]));
+    source.addEventListener('file-error', (e) => setFileError((JSON.parse((e as MessageEvent<string>).data) as { message: string | null }).message));
     source.addEventListener('run', (e) => dispatch(JSON.parse((e as MessageEvent<string>).data) as RunEvent));
     return () => source.close();
   }, []);
 
-  return { connected, spec, log, hello, run };
+  return { connected, spec, log, hello, fileError, run };
 }
 
 /**

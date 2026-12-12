@@ -23,7 +23,7 @@ function promptMode(hello: Hello | null): { text: string; title: string; on: boo
 }
 
 export function App(): React.ReactElement {
-  const { connected, spec, log, hello, run } = useEditorState();
+  const { connected, spec, log, hello, fileError, run } = useEditorState();
   const { toasts, push } = useToasts();
   const [selected, setSelected] = useState<string | null>(null);
   const [tMs, setTMs] = useState(0);
@@ -153,6 +153,11 @@ export function App(): React.ReactElement {
           </button>
         ) : null}
       </header>
+      {fileError ? (
+        <p className="help file-error" role="alert" data-testid="file-error">
+          The film file {hello?.file} cannot be read, so this is the last good version of the film: {fileError}
+        </p>
+      ) : null}
 
       <aside className="left">
         <div className="panel-head">Scenes <small>drag to reorder</small></div>

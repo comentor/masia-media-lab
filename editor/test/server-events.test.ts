@@ -1,9 +1,10 @@
+import { readFile, writeFile } from 'node:fs/promises';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { FilmSpec } from '@masia-media-lab/spec';
 import type { FilmStore } from '@masia-media-lab/studio-tools';
 import { createEditorServer, type EditorServer } from '../src/server';
 import type { PromptRunner } from '../src/llm/runner';
-import { bench, type Bench } from './helpers';
+import { bench, film, type Bench } from './helpers';
 
 /**
  * What a page is told, and in what order: the state it starts from, the changes after it, and why a prompt run ended.
@@ -117,7 +118,7 @@ describe('the state a page starts from', () => {
     store.read = async () => {
       throw new Error('mid-replace');
     };
-    srv = await createEditorServer({ store, agent: null });
+    srv = await createEditorServer({ store, agent: null, log: () => undefined });
     const res = await events(srv.port);
     expect(res.status).toBe(503);
     expect((await res.json()).error).toMatch(/cannot be read/);
@@ -211,5 +212,76 @@ describe('a prompt run that ends badly', () => {
     const run = runEvents(page.seen);
     expect(run.find((e) => e.type === 'error')?.message).toBe('The answer could not be saved to the change log: locked by another writer');
     expect(run.filter((e) => e.type === 'done')).toHaveLength(1);
+  });
+});
+
+describe('a film file that cannot be read', () => {
+  const fileErrors = (seen: Seen): Array<string | null> => seen.filter((e) => e.event === 'file-error').map((e) => e.data.message as string | null);
+
+  it('keeps the last good film on the page, says what is wrong with the file, and says when it is readable again', async () => {
+    const said: string[] = [];
+    srv = await createEditorServer({ store: b.store, agent: null, log: (line) => void said.push(line) });
+    const good = await readFile(b.store.path, 'utf8');
+    const page = listen(events(srv.port));
+    await page.until((seen) => seen.some((e) => e.event === 'log'));
+    expect(fileErrors(page.seen)).toEqual([]);
+
+    // someone saves the film by hand and leaves it half finished
+    await writeFile(b.store.path, good.slice(0, good.length >> 1));
+    await page.until((seen) => fileErrors(seen).length > 0);
+    const [message] = fileErrors(page.seen);
+    expect(message).toMatch(/JSON/i);
+    expect(versions(page.seen)).toEqual([0]); // no new film was sent: the page still has the last good one
+    expect(said).toHaveLength(1);
+    expect(said[0]).toContain('film.json');
+    expect(said[0]).toContain(message);
+
+    // a page that opens while the file is broken is given the last good film and told about the file
+    const late = listen(events(srv.port));
+    await late.until((seen) => fileErrors(seen).length > 0 && seen.some((e) => e.event === 'log'));
+    expect(late.seen.find((e) => e.event === 'spec')?.data).toMatchObject({ title: film().title });
+    expect(fileErrors(late.seen)).toEqual([message]);
+
+    // the file is fixed
+    await writeFile(b.store.path, good);
+    await page.until((seen) => fileErrors(seen).includes(null));
+    await late.until((seen) => fileErrors(seen).includes(null));
+    expect(fileErrors(page.seen)).toEqual([message, null]);
+    expect(said).toHaveLength(2);
+    expect(said[1]).toMatch(/can be read again/);
+    expect(await b.version()).toBe(0);
+  });
+
+  it('does not call a file broken that turns readable on the second look, as a save under way does', async () => {
+    const said: string[] = [];
+    let failing = 0; // how many of the next reads fail
+    let broken = false; // every read fails
+    const store = Object.create(b.store) as FilmStore;
+    store.read = async () => {
+      if (broken || failing > 0) {
+        failing = Math.max(0, failing - 1);
+        throw new Error('half written');
+      }
+      return b.store.read();
+    };
+    srv = await createEditorServer({ store, agent: null, log: (line) => void said.push(line) });
+    const page = listen(events(srv.port));
+    await page.until((seen) => seen.some((e) => e.event === 'log'));
+    await sleep(150); // the file system's late news of the setup, if any, is over
+
+    failing = 1; // the first look at the next change fails, the second one reads the film
+    await edit('saved by hand', 0);
+    await page.until((seen) => versions(seen).at(-1) === 1);
+    await sleep(100);
+    expect(page.seen.find((e) => e.event === 'spec' && e.data.draft.version === 1)?.data.title).toBe('saved by hand');
+    expect(fileErrors(page.seen)).toEqual([]);
+    expect(said).toEqual([]);
+
+    broken = true; // both looks fail: now the file is called broken
+    await edit('saved again', 1);
+    await page.until((seen) => fileErrors(seen).length > 0);
+    expect(fileErrors(page.seen)).toEqual(['half written']);
+    expect(said).toHaveLength(1);
+    expect(versions(page.seen)).toEqual([0, 1]);
   });
 });

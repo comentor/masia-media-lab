@@ -1,7 +1,9 @@
 /**
  * The page's backend: a tiny local HTTP server on node:http, no framework.
  *
- *   GET  /api/events   server-sent events: the spec on every change, the change log, the prompt box's run steps
+ *   GET  /api/events   server-sent events: the spec on every change, the change log, the prompt box's run steps, and
+ *                      `file-error` (the parse error, then null again) while the film file cannot be read: the page goes on
+ *                      showing the last good film
  *   GET  /api/state    the same as one JSON snapshot (first paint, tests)
  *   POST /api/tool     one studio tool call from the page (a drag, an inspector field); same tools, same log
  *   POST /api/prompt   start a prompt-box run: an LLM tool-use loop over the same tools
@@ -48,6 +50,8 @@ export interface EditorServerOptions {
   port?: number;
   /** How many ports to try, counting from `port`, when one is taken or refused with EACCES, as a Windows port in an excluded range is (default 1: that is an error). */
   portTries?: number;
+  /** Where the server says what it noticed (default: standard error): a film file that cannot be read. */
+  log?: (line: string) => void;
   /**
    * The film the demo reset puts back. Give it only when the film file is the editor's own demo working copy: without it
    * there is no reset, the page is told so and `POST /api/reset` answers 409. A film file someone else made is never replaced.
@@ -64,6 +68,13 @@ export interface EditorServer {
 
 const LOG_TAIL = 300;
 const BODY_LIMIT = 256 * 1024;
+/**
+ * How long a film file that cannot be read is given to turn readable before the pages are told it is broken. The store already
+ * looks again for a quarter of a second; a writer that truncates the file and then writes it (an editor saving by hand) can take
+ * longer than that on a busy machine, and a page must not flash an error for a save that is about to finish.
+ */
+const FILE_ERROR_GRACE_MS = 300;
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -115,6 +126,9 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
   let lastSpecJson = '';
   let lastLogJson = '';
   let running: { runId: string; abort: AbortController } | null = null;
+  /** Why the film file cannot be read right now, null while it can. The pages keep the last good film and are told this as well. */
+  let fileError: string | null = null;
+  const log = opts.log ?? ((line: string): void => console.error(line));
 
   const send = (res: ServerResponse, event: string, data: unknown): void => {
     res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
@@ -141,17 +155,39 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
 
   // ── file watching: the file is the source of truth, whoever wrote it ───────────────────────────────────────────
   let timer: NodeJS.Timeout | undefined;
-  async function publishOnce(): Promise<void> {
+  const tryRead = async (): Promise<{ spec: FilmSpec } | { problem: string }> => {
     try {
-      const spec = (await store.read()).spec;
-      const specJson = JSON.stringify(spec);
+      return { spec: (await store.read()).spec };
+    } catch (e) {
+      return { problem: e instanceof Error ? e.message : String(e) };
+    }
+  };
+  /** Say, once per change, whether the film file can be read: a server log line and an event to every page. */
+  const setFileError = (problem: string | null): void => {
+    if (problem === fileError) return;
+    fileError = problem;
+    if (problem !== null) log(`The film file ${store.label} cannot be read, the page keeps the last good film: ${problem}`);
+    else log(`The film file ${store.label} can be read again.`);
+    broadcast('file-error', { message: problem });
+  };
+  async function publishOnce(): Promise<void> {
+    let read = await tryRead();
+    // A save that is still under way is not a broken file: look once more before saying so.
+    if ('problem' in read) {
+      await sleep(FILE_ERROR_GRACE_MS);
+      read = await tryRead();
+    }
+    if ('spec' in read) {
+      setFileError(null);
+      const specJson = JSON.stringify(read.spec);
       if (specJson !== lastSpecJson) {
         lastSpecJson = specJson;
-        lastSpec = spec;
-        broadcast('spec', spec);
+        lastSpec = read.spec;
+        broadcast('spec', read.spec);
       }
-    } catch {
-      // mid-replace or a bad edit by hand: keep showing the last good spec
+    } else {
+      // a bad edit by hand: keep showing the last good spec, and say what is wrong with the file
+      setFileError(read.problem);
     }
     const log = await store.readLog(LOG_TAIL);
     const logJson = JSON.stringify(log.map((e) => e.id));
@@ -309,12 +345,13 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
       });
       await publishChanges();
       if (gone) return true;
-      if (!lastSpec) throw new HttpError(503, 'The film file cannot be read right now.');
+      if (!lastSpec) throw new HttpError(503, fileError ? `The film file cannot be read right now: ${fileError}` : 'The film file cannot be read right now.');
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
       clients.add(res);
       send(res, 'hello', hello());
       send(res, 'spec', lastSpec);
       send(res, 'log', lastLog);
+      if (fileError !== null) send(res, 'file-error', { message: fileError });
       return true;
     }
     if (req.method === 'GET' && path === '/api/state') {
