@@ -49,6 +49,58 @@ describe('a clean film', () => {
   });
 });
 
+describe('a film that does not say how long its sound is', () => {
+  const both = ['loudness', 'silence'] as const;
+
+  it('is built as claimed: no length in the container or in the sound, only zeros in the mp4', async () => {
+    for (const name of ['noLength', 'noLengthGap', 'noLengthTail', 'noLengthLoud', 'zeroLength'] as const) {
+      const info = await probe(fx.path[name]);
+      expect(info.audio, name).not.toBeNull();
+      expect(info.audio!.durationS, name).toBeNull();
+      expect(info.durationS, name).toBeNull();
+    }
+  });
+
+  it.each(['noLength', 'zeroLength'] as const)('measures the sound of %s instead of skipping, and passes it when it is fine', async (name) => {
+    const { results } = await check(fx.path[name], { only: [...both] });
+    for (const r of results) expect(r.status, `${r.id}: ${r.measured} ${r.detail.join('; ')}`).toBe('PASS');
+    expect(results.find((r) => r.id === 'loudness')!.data.integratedLufs as number).toBeGreaterThan(-14.5);
+    expect(results.find((r) => r.id === 'silence')!.data.quietStretches).toBe(0);
+  });
+
+  it('fails a hole in the sound the same way it fails one in a file that has a length', async () => {
+    const r = await gate(fx.path.noLengthGap, 'silence');
+    expect(r.status).toBe('FAIL');
+    expect(r.detail.join(' ')).toMatch(/gap 0:02\.\d - 0:05\.\d/);
+  });
+
+  it('fails a silent ending, which needs the length of the sound to be told from a gap', async () => {
+    const r = await gate(fx.path.noLengthTail, 'silence');
+    expect(r.status).toBe('FAIL');
+    expect(r.detail.join(' ')).toMatch(/silent ending: 0:02\.\d - 0:0[56]\.\d/);
+  });
+
+  it('fails a sound that is too loud', async () => {
+    const r = await gate(fx.path.noLengthLoud, 'loudness');
+    expect(r.status).toBe('FAIL');
+    expect(r.data.integratedLufs as number).toBeGreaterThan(-10);
+  });
+
+  it('does not let the run pass with those gates skipped: a bad sound exits 1, a good one exits 0 even under --strict', async () => {
+    expect((await capture(['check', fx.path.noLengthGap, '--only', 'loudness,silence'])).code).toBe(1);
+    expect((await capture(['check', fx.path.noLengthLoud, '--only', 'loudness,silence'])).code).toBe(1);
+    expect((await capture(['check', fx.path.noLength, '--only', 'loudness,silence', '--strict'])).code).toBe(0);
+  });
+
+  it('fails the media gate of a file that says its length is 0 s, as it does one that says nothing', async () => {
+    for (const name of ['noLength', 'zeroLength'] as const) {
+      const r = await gate(fx.path[name], 'media');
+      expect(r.status, name).toBe('FAIL');
+      expect(r.detail.join(' '), name).toContain('does not say its length');
+    }
+  });
+});
+
 describe('media', () => {
   it('fails a film promised at another rate or length', async () => {
     expect((await gate(fx.path.good, 'media', { expectFps: 60 })).status).toBe('FAIL');

@@ -6,7 +6,7 @@
  * double step stands out the way it does on a camera move, and the mean luma is flat, so any flicker is the one we add.
  */
 import { execFile } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -55,6 +55,39 @@ async function film(file: string, video: string, audio: string | null, seconds: 
   await ffmpeg([...inputs, ...(audio ? LOSSY : ['-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '18', '-g', '30', '-pix_fmt', 'yuv420p', '-an']), file]);
 }
 
+/**
+ * A film written to a pipe. Matroska seeks back to fill in its length when it is written to a file, and has nowhere to seek on a
+ * pipe: the file that comes out does not say how long it is, neither for the container nor for any stream (ffprobe prints N/A).
+ */
+async function filmOnAPipe(file: string, video: string, audio: string, seconds: number): Promise<void> {
+  const args = ['-hide_banner', '-v', 'error', '-y', '-f', 'lavfi', '-t', String(seconds), '-i', video, '-f', 'lavfi', '-t', String(seconds), '-i', audio, ...LOSSY, '-f', 'matroska', 'pipe:1'];
+  const { stdout } = await exec(FFMPEG, args, { encoding: 'buffer', maxBuffer: 64 * 1024 * 1024 });
+  await writeFile(file, stdout);
+}
+
+/**
+ * A copy of an mp4 whose headers say every length is 0 (the movie, each track, each stream's media): what a file looks like when
+ * the writer was cut off before it filled the lengths in. Only the version-0 headers ffmpeg writes for a short film are handled.
+ */
+async function withZeroLengths(from: string, to: string): Promise<void> {
+  const bytes = await readFile(from);
+  const walk = (start: number, end: number): void => {
+    for (let at = start; at + 8 <= end; ) {
+      const size = bytes.readUInt32BE(at);
+      const type = bytes.toString('latin1', at + 4, at + 8);
+      if (size < 8) throw new Error(`unexpected box size ${size} for ${type}`);
+      if (type === 'moov' || type === 'trak' || type === 'mdia') walk(at + 8, at + size);
+      if (type === 'mvhd' || type === 'mdhd' || type === 'tkhd') {
+        if (bytes[at + 8] !== 0) throw new Error(`${type} is not version 0: the fixture would not be what it says`);
+        bytes.writeUInt32BE(0, at + 8 + (type === 'tkhd' ? 20 : 16)); // after version/flags, two times, the timescale (or track id and a reserved word)
+      }
+      at += size;
+    }
+  };
+  walk(0, bytes.length);
+  await writeFile(to, bytes);
+}
+
 export interface Fixtures {
   readonly dir: string;
   readonly path: Readonly<Record<FixtureName, string>>;
@@ -77,7 +110,12 @@ export type FixtureName =
   | 'inCont'
   | 'inJump'
   | 'oneFrame'
-  | 'silentLead';
+  | 'silentLead'
+  | 'noLength'
+  | 'noLengthGap'
+  | 'noLengthTail'
+  | 'noLengthLoud'
+  | 'zeroLength';
 
 const QUIET = 0.2818;
 
@@ -101,6 +139,11 @@ export async function buildFixtures(): Promise<Fixtures> {
     inJump: p('seam-in-file-jumps.mp4'),
     oneFrame: p('one-frame.mp4'),
     silentLead: p('silent-lead.mp4'),
+    noLength: p('no-length.mkv'),
+    noLengthGap: p('no-length-gap.mkv'),
+    noLengthTail: p('no-length-tail.mkv'),
+    noLengthLoud: p('no-length-loud.mkv'),
+    zeroLength: p('zero-length.mp4'),
   } satisfies Record<FixtureName, string>;
 
   // a held 24 fps source needs 6 s of input at 24 fps; the others 6 s at 30
@@ -115,7 +158,13 @@ export async function buildFixtures(): Promise<Fixtures> {
     film(path.black, pan({ after: "drawbox=x=0:y=0:w=iw:h=ih:color=black:t=fill:enable='between(t,2,2.5)'" }), tone(QUIET, 6), 6),
     film(path.frozen, pan({ sourceSeconds: 3, after: 'tpad=stop_mode=clone:stop_duration=4' }), tone(QUIET, 7), 7),
     film(path.flicker, pan({ extra: '4*sin(2*PI*12*T)' }), tone(QUIET, 6), 6),
+    // the same sounds as above, in files that do not say how long they are
+    filmOnAPipe(path.noLength, pan(), tone(QUIET, 6), 6),
+    filmOnAPipe(path.noLengthGap, pan(), tone(QUIET, 6, "volume=enable='between(t,2,5)':volume=0"), 6),
+    filmOnAPipe(path.noLengthTail, pan(), tone(QUIET, 6, "volume=enable='gte(t,2)':volume=0"), 6),
+    filmOnAPipe(path.noLengthLoud, pan(), tone(1, 6), 6),
   ]);
+  await withZeroLengths(path.good, path.zeroLength);
   // The seam files are lossless, so two encodes of one picture are identical and the gate's tolerance is not leaned on.
   await Promise.all([
     ffmpeg(['-f', 'lavfi', '-i', pan(), '-frames:v', '90', ...LOSSLESS, path.seamA]),

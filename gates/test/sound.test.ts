@@ -32,8 +32,10 @@ describe('loudness', () => {
     expect(gateLoudness({ integrated: Number.NEGATIVE_INFINITY, range: 0, truePeak: Number.NEGATIVE_INFINITY }).status).toBe('FAIL');
   });
 
-  it('skips when nothing was measured', () => {
-    expect(gateLoudness(null).status).toBe('SKIP');
+  it('fails when nothing was measured: a sound that was not measured is not a sound that passed', () => {
+    const r = gateLoudness(null);
+    expect(r.status).toBe('FAIL');
+    expect(r.measured).toContain('could not be measured');
   });
 });
 
@@ -67,7 +69,16 @@ describe('silence', () => {
     expect(gateSilence([{ startS: 58, endS: 60 }], 60).status).toBe('PASS');
   });
 
-  it('skips when the sound was not measured', () => {
-    expect(gateSilence(null, null).status).toBe('SKIP');
+  it('fails when the sound was not measured', () => {
+    const r = gateSilence(null, null);
+    expect(r.status).toBe('FAIL');
+    expect(r.measured).toContain('could not be measured');
+    expect(gateSilence(null, 60).status).toBe('FAIL');
+  });
+
+  it('fails when the length of the sound is not known, because a silent ending cannot then be told from a gap', () => {
+    const r = gateSilence([], null);
+    expect(r.status).toBe('FAIL');
+    expect(r.measured).toContain('length of the sound is unknown');
   });
 });

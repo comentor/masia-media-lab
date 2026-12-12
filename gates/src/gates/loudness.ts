@@ -27,7 +27,9 @@ export function gateLoudness(l: Loudness | null, opts: LoudnessOptions = {}, th:
   const lraMax = opts.lraMax ?? th.lraMax;
   const rule = `integrated ${target} +/- ${tol} LUFS, true peak at or under ${ceiling} dBTP, loudness range at or under ${lraMax} LU, not silence (over ${th.silentLufs} LUFS)`;
 
-  if (!l) return { id: 'loudness', status: 'SKIP', measured: 'the loudness pass gave nothing', rule, detail: [], data: {} };
+  // a film that has sound and was given no loudness was not measured, and a gate that was not able to measure does not pass or skip
+  // (a file with no sound at all is skipped by the caller, which knows there is none)
+  if (!l) return { id: 'loudness', status: 'FAIL', measured: 'the sound could not be measured', rule, detail: ['no loudness was measured for the sound'], data: {} };
   // the pass ran and printed no summary: a film that has sound and no verdict on it is not a film that passed
   if (Number.isNaN(l.integrated)) {
     return { id: 'loudness', status: 'FAIL', measured: 'the sound could not be measured', rule, detail: ['ffmpeg printed no EBU R128 summary for the sound'], data: {} };

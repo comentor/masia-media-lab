@@ -116,6 +116,23 @@ export function parseSilencedetect(log: string, audioDurationS: number): Silence
   return out;
 }
 
+// ffmpeg -progress
+
+/**
+ * What `-progress pipe:1` ends with: where the last decoded frame or sample lands, in seconds. This is the length of what was
+ * actually decoded, which is what a file that does not state its own length has to be measured by. `out_time_us` is read first
+ * (microseconds; `out_time_ms` is the same number under a wrong name), `out_time` after it; null when neither was printed or the
+ * position is not past zero.
+ */
+export function parseProgressDuration(text: string): number | null {
+  let last: number | null = null;
+  for (const m of text.matchAll(/^out_time_us=(\d+)[ \t\r]*$/gm)) last = Number(m[1]) / 1e6;
+  if (last === null) {
+    for (const m of text.matchAll(/^out_time=(\d+):(\d{2}):(\d{2}(?:\.\d+)?)[ \t\r]*$/gm)) last = Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+  }
+  return last !== null && Number.isFinite(last) && last > 0 ? last : null;
+}
+
 // ffprobe
 
 interface ProbeStream {
@@ -140,6 +157,11 @@ function ratio(text: string | undefined): number | null {
 }
 
 const numberOrNull = (v: string | undefined): number | null => (v !== undefined && Number.isFinite(Number(v)) ? Number(v) : null);
+/** A length: a file that says 0 s (or less) does not know its length, it is not a film of no length. */
+const lengthOrNull = (v: string | undefined): number | null => {
+  const n = numberOrNull(v);
+  return n !== null && n > 0 ? n : null;
+};
 
 /** `ffprobe -show_format -show_streams -of json` (with `-count_packets` for the packet count). */
 export function parseProbe(json: string): MediaInfo {
@@ -148,7 +170,7 @@ export function parseProbe(json: string): MediaInfo {
   const v = streams.find((s) => s.codec_type === 'video');
   const a = streams.find((s) => s.codec_type === 'audio');
   return {
-    durationS: numberOrNull(raw.format?.duration),
+    durationS: lengthOrNull(raw.format?.duration),
     sizeBytes: numberOrNull(raw.format?.size),
     video: v
       ? {
@@ -156,7 +178,7 @@ export function parseProbe(json: string): MediaInfo {
           width: v.width ?? 0,
           height: v.height ?? 0,
           fps: ratio(v.avg_frame_rate) ?? ratio(v.r_frame_rate),
-          durationS: numberOrNull(v.duration),
+          durationS: lengthOrNull(v.duration),
           packets: numberOrNull(v.nb_read_packets),
         }
       : null,
@@ -165,7 +187,7 @@ export function parseProbe(json: string): MediaInfo {
           codec: a.codec_name ?? 'unknown',
           sampleRate: numberOrNull(a.sample_rate),
           channels: a.channels ?? null,
-          durationS: numberOrNull(a.duration),
+          durationS: lengthOrNull(a.duration),
         }
       : null,
     subtitleStreams: streams.filter((s) => s.codec_type === 'subtitle').length,

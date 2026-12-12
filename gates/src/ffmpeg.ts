@@ -5,7 +5,7 @@
  * Binaries come from `FFMPEG` / `FFPROBE` or the PATH.
  */
 import { spawn } from 'node:child_process';
-import { parseEbur128, parseProbe, parseSilencedetect, SignalstatsParser } from './parse.ts';
+import { parseEbur128, parseProbe, parseProgressDuration, parseSilencedetect, SignalstatsParser } from './parse.ts';
 import type { Loudness, MediaInfo, SilenceInterval, VideoSeries } from './types.ts';
 
 export const FFMPEG = process.env.FFMPEG || 'ffmpeg';
@@ -70,14 +70,20 @@ export async function measureVideo(file: string, opts: { readonly height?: numbe
 export interface AudioMeasure {
   readonly loudness: Loudness;
   readonly silence: SilenceInterval[];
+  /** How long the sound is: `audioDurationS` when the file said, else what the pass decoded; null only if neither is known. */
+  readonly durationS: number | null;
 }
 
-/** One audio-only pass: EBU R128 summary and the quiet stretches below `silenceDb`. */
-export async function measureAudio(file: string, silenceDb: number, silenceMinS: number, audioDurationS: number): Promise<AudioMeasure> {
+/**
+ * One audio-only pass: EBU R128 summary and the quiet stretches below `silenceDb`. `audioDurationS` is what the file says its
+ * sound lasts (null when it says nothing): a silence that runs to the end is closed there, or at the length the pass decoded.
+ */
+export async function measureAudio(file: string, silenceDb: number, silenceMinS: number, audioDurationS: number | null): Promise<AudioMeasure> {
   const filter = `silencedetect=noise=${silenceDb}dB:d=${silenceMinS},ebur128=peak=true:framelog=quiet`;
-  const r = await run(FFMPEG, ['-hide_banner', '-nostats', '-i', file, '-map', '0:a:0', '-vn', '-af', filter, '-f', 'null', '-']);
+  const r = await run(FFMPEG, ['-hide_banner', '-nostats', '-progress', 'pipe:1', '-i', file, '-map', '0:a:0', '-vn', '-af', filter, '-f', 'null', '-']);
   if (r.code !== 0) throw failed(`measuring the sound of ${file}`, r);
-  return { loudness: parseEbur128(r.stderr), silence: parseSilencedetect(r.stderr, audioDurationS) };
+  const durationS = audioDurationS ?? parseProgressDuration(r.stdout.toString('utf8'));
+  return { loudness: parseEbur128(r.stderr), silence: parseSilencedetect(r.stderr, durationS ?? 0), durationS };
 }
 
 export interface Picture {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseEbur128, parseProbe, parseSignalstats, parseSilencedetect, SignalstatsParser } from '../src/parse.ts';
+import { parseEbur128, parseProbe, parseProgressDuration, parseSignalstats, parseSilencedetect, SignalstatsParser } from '../src/parse.ts';
 
 const SIGNALSTATS = `frame:0    pts:0       pts_time:0
 lavfi.signalstats.YAVG=120.5
@@ -73,6 +73,32 @@ describe('silencedetect', () => {
   });
 });
 
+describe('ffmpeg -progress', () => {
+  const block = (us: string, end = false): string =>
+    `frame=0\nbitrate=N/A\ntotal_size=N/A\nout_time_us=${us}\nout_time_ms=${us}\nout_time=00:00:04.000000\nspeed= 280x\nprogress=${end ? 'end' : 'continue'}\n`;
+
+  it('reads the position the pass ended at, in seconds', () => {
+    expect(parseProgressDuration(block('4000000', true))).toBe(4);
+  });
+
+  it('takes the last position of a run with several progress blocks', () => {
+    expect(parseProgressDuration(block('1000000') + block('2500000') + block('5750000', true))).toBe(5.75);
+  });
+
+  it('reads out_time when out_time_us is not printed, with Windows line endings', () => {
+    expect(parseProgressDuration('out_time=00:01:02.500000\r\nprogress=end\r\n')).toBe(62.5);
+    expect(parseProgressDuration(block('4000000', true).replace(/\n/g, '\r\n'))).toBe(4);
+  });
+
+  it('gives null when there is no position, or none past zero', () => {
+    expect(parseProgressDuration('')).toBeNull();
+    expect(parseProgressDuration('progress=end\n')).toBeNull();
+    expect(parseProgressDuration(block('N/A', true).replace('out_time=00:00:04.000000', 'out_time=N/A'))).toBeNull();
+    expect(parseProgressDuration(block('-9223372036854775808', true).replace('out_time=00:00:04.000000', 'out_time=-577014:32:22.77'))).toBeNull();
+    expect(parseProgressDuration(block('0', true).replace('out_time=00:00:04.000000', 'out_time=00:00:00.000000'))).toBeNull();
+  });
+});
+
 describe('ffprobe', () => {
   it('reads streams and the packet count', () => {
     const json = JSON.stringify({
@@ -86,6 +112,19 @@ describe('ffprobe', () => {
     expect(info.video).toMatchObject({ width: 640, height: 360, fps: 30, packets: 315 });
     expect(info.audio).toMatchObject({ codec: 'aac', sampleRate: 48000 });
     expect(info.durationS).toBe(10.5);
+  });
+  it('does not take a length of 0 (or N/A) for a length: the file does not know how long it is', () => {
+    const json = JSON.stringify({
+      format: { duration: '0.000000' },
+      streams: [
+        { codec_type: 'video', codec_name: 'h264', width: 320, height: 180, avg_frame_rate: '30/1', duration: '0.000000' },
+        { codec_type: 'audio', codec_name: 'aac', duration: 'N/A' },
+      ],
+    });
+    const info = parseProbe(json);
+    expect(info.durationS).toBeNull();
+    expect(info.video!.durationS).toBeNull();
+    expect(info.audio!.durationS).toBeNull();
   });
   it('reports a missing stream as null', () => {
     expect(parseProbe(JSON.stringify({ format: {}, streams: [] })).video).toBeNull();

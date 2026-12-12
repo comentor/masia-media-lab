@@ -23,7 +23,11 @@ export function gateSilence(intervals: readonly SilenceInterval[] | null, audioD
   const rule =
     `no gap of ${th.silenceMinS} s or more below ${th.silenceDb} dBFS; the sound has begun by ${th.leadMaxS} s; ` +
     `at most ${th.tailMaxS} s of silence at the very end`;
-  if (!intervals || audioDurationS === null) return { id: 'silence', status: 'SKIP', measured: 'no sound was measured', rule, detail: [], data: {} };
+  // not measured, or measured against a length nobody knows: the end of the sound cannot be judged, so the sound is not judged fine
+  if (!intervals) return { id: 'silence', status: 'FAIL', measured: 'the sound could not be measured', rule, detail: ['no quiet stretches were measured for the sound'], data: {} };
+  if (audioDurationS === null) {
+    return { id: 'silence', status: 'FAIL', measured: 'the length of the sound is unknown', rule, detail: ['neither the file nor the decoded sound gave a length, so a silent ending cannot be told from a gap'], data: {} };
+  }
 
   const problems: string[] = [];
   let longest = 0;

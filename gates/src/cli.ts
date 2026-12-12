@@ -1,7 +1,8 @@
 /**
  * `gates check <video.mp4> [options]`: measure a finished film once, hand the numbers to the gates, print the verdicts.
  *
- * Exit code: 0 every gate passed (a skipped gate does not fail unless --strict), 1 a gate failed, 2 the command or a
+ * Exit code: 0 every gate passed (a gate that has nothing to judge, such as the seam gate with no second file, is skipped, and
+ * does not fail unless --strict; a gate that could not measure what it was given fails), 1 a gate failed, 2 the command or a
  * tool was used wrongly (bad flag, missing file, no ffmpeg).
  */
 import { readFile } from 'node:fs/promises';
@@ -96,12 +97,15 @@ export async function check(file: string, opts: CheckOptions = {}): Promise<{ re
   const needSound = want('loudness') || want('silence');
   let loudness: Loudness | null = null;
   let silence: SilenceInterval[] | null = null;
-  const audioDurationS = info.audio?.durationS ?? info.durationS;
-  if (info.audio && needSound && audioDurationS !== null) {
+  let audioDurationS: number | null = info.audio?.durationS ?? info.durationS;
+  if (info.audio && needSound) {
+    // A file that does not state how long its sound is (a recording written to a pipe, a header with a zero length) is still
+    // measured: the pass reports the length it decoded, and a gate that could not be given a length fails, it does not skip.
     say('measuring the sound (EBU R128, silence)');
     const a = await measureAudio(file, th.silenceDb, detectMinS(th), audioDurationS);
     loudness = a.loudness;
     silence = a.silence;
+    audioDurationS = a.durationS;
   }
 
   const fps = opts.expectFps ?? v?.fps ?? (series ? frameRate(series) : 0);
