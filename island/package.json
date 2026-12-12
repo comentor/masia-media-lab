@@ -20,7 +20,7 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "@types/pngjs": "^6.0.5",
-    "tsx": "^4.19.0",
+    "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

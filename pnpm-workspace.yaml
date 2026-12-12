@@ -13,8 +13,14 @@ onlyBuiltDependencies:
   - esbuild
 
 # One version of the tools every package is built and tested with. @types/node follows the oldest Node the packages support
-# (engines.node), so nothing newer than that can be used by mistake.
+# (engines.node), so nothing newer than that can be used by mistake. Playwright is pinned exactly: the export renders frames in
+# the Chromium that this version downloads, and a new version is a new browser.
 catalog:
   "@types/node": ^22
+  esbuild: ^0.28.2
+  playwright: 1.60.0
+  playwright-core: 1.60.0
+  tsx: ^4.23.15
   typescript: ^7.0.2
+  vite: ^8.4.2
   vitest: ^5.1.2
