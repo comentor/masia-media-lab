@@ -243,7 +243,7 @@ function number(name: string, raw: string | undefined): number | undefined {
 function parseHold(raw: string | undefined): Array<readonly [number, number]> {
   if (!raw) return [];
   return raw.split(',').map((part) => {
-    const m = /^\s*([\d.]+)\s*-\s*([\d.]+)\s*$/.exec(part);
+    const m = /^\s*(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\s*$/.exec(part);
     if (!m) throw new UsageError(`--hold wants a-b pairs of seconds, got '${part}'`);
     return [Number(m[1]), Number(m[2])] as const;
   });

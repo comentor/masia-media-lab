@@ -119,6 +119,19 @@ describe('a file that cannot be vouched for', () => {
   });
 });
 
+describe('--hold', () => {
+  it.each(['1.2.3-4', '1-2.3.4', '1..2-3', '-', '1-'])('refuses %s instead of turning it into NaN', async (hold) => {
+    const r = await capture(['check', fx.path.good, '--hold', hold]);
+    expect(r.code).toBe(2);
+    expect(r.err).toMatch(/--hold wants a-b pairs/);
+  });
+
+  it('still takes decimals and several pairs', async () => {
+    const r = await capture(['check', fx.path.good, '--only', 'black-frozen', '--hold', '2.5-7.5, 8-9.25']);
+    expect(r.code).toBe(0);
+  });
+});
+
 describe('flicker', () => {
   it('fails a 12 Hz pulse of the whole picture', async () => {
     const r = await gate(fx.path.flicker, 'flicker');
