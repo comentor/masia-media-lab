@@ -13,7 +13,6 @@
  * since it writes files and spends API credits.
  */
 import { randomBytes } from 'node:crypto';
-import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -22,7 +21,7 @@ import { DEMO_FILM } from './config';
 import type { AgentClient, RunEvent } from './llm/loop';
 import { OFF_HELP } from './llm/modes';
 import { apiRunner, type PromptRunner } from './llm/runner';
-import { isLocalHost, isPrivatePath } from '@masia-media-lab/player/node';
+import { isLocalHost, isPrivatePath, pipeFile } from '@masia-media-lab/player/node';
 import type { FilmSpec } from '@masia-media-lab/spec';
 import { REGISTRY, callTool, type FilmStore, type LogEntry, type Registry } from '@masia-media-lab/studio-tools';
 
@@ -338,11 +337,11 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
         return;
       }
       res.writeHead(206, { 'content-type': type, 'accept-ranges': 'bytes', 'content-range': `bytes ${start}-${end}/${info.size}`, 'content-length': end - start + 1 });
-      createReadStream(file, { start, end }).pipe(res);
+      pipeFile(file, res, { start, end });
       return;
     }
     res.writeHead(200, { 'content-type': type, 'accept-ranges': 'bytes', 'content-length': info.size });
-    createReadStream(file).pipe(res);
+    pipeFile(file, res);
   }
 
   const server = createServer((req, res) => {
