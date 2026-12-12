@@ -1,18 +1,20 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { chromium } from 'playwright';
 import { afterAll, describe, expect, it } from 'vitest';
 import { frameAtMs } from '@masia-media-lab/player/engine';
-import { CHROMIUM_ARGS, openCapture } from '../src/browser.ts';
-import { ffmpegAvailable, run } from '../src/ffmpeg.ts';
+import { openCapture } from '../src/browser.ts';
+import { run } from '../src/ffmpeg.ts';
+import { REQUIRE_RENDER, renderReady, whyNoRender } from './render-env.ts';
 
 /**
  * Frame-accurate video, end to end. A generated clip carries its own frame number as six black or white cells (bit b
  * of the frame index is cell b), so the drawn frame can be read back from the centre of each cell whatever the codec
  * and the colour conversion do to the exact grey levels. The test asks for film frames and decodes the index from
  * the pixels. VP9 must work everywhere; H.264 depends on the browser build, so that case reports itself as skipped
- * when the browser cannot decode it (see the README for what was measured).
+ * when the browser cannot decode it (see the README for what was measured). With MML_REQUIRE_RENDER set (CI does), a
+ * missing ffmpeg or browser fails the file, and so does an H.264 the browser cannot decode: CI's browser can, and the
+ * run must not go green with that case skipped.
  */
 const CLIP_FPS = 24;
 const CLIP_FRAMES = 48;
@@ -20,7 +22,7 @@ const CELLS = 6;
 
 const CODECS = [
   { name: 'VP9', encoder: 'libvpx-vp9', args: ['-c:v', 'libvpx-vp9', '-crf', '10', '-b:v', '0', '-g', '12'], required: true },
-  { name: 'H.264', encoder: 'libx264', args: ['-c:v', 'libx264', '-crf', '10', '-g', '12', '-pix_fmt', 'yuv420p'], required: false },
+  { name: 'H.264', encoder: 'libx264', args: ['-c:v', 'libx264', '-crf', '10', '-g', '12', '-pix_fmt', 'yuv420p'], required: Boolean(process.env[REQUIRE_RENDER]) },
 ] as const;
 
 /** The clip frame a frame buffer shows: bit b is set when cell b is bright. */
@@ -34,20 +36,7 @@ function decodeIndex(px: Uint8Array, width: number, height: number): number {
   return index;
 }
 
-async function ready(): Promise<boolean> {
-  if (!(await ffmpegAvailable())) return false;
-  const enc = await run('ffmpeg', ['-hide_banner', '-encoders']);
-  if (!enc.stdout.includes('libvpx-vp9') || !enc.stdout.includes('libx264')) return false;
-  try {
-    const b = await chromium.launch({ headless: true, args: CHROMIUM_ARGS });
-    await b.close();
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-const can = await ready();
+const can = renderReady(await whyNoRender(['libvpx-vp9', 'libx264']));
 const dir = mkdtempSync(join(tmpdir(), 'mml-video-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 

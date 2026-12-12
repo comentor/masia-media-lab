@@ -60,8 +60,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Install Chromium for Playwright
         run: pnpm --filter @masia-media-lab/export exec playwright install --with-deps chromium
-      # offline: no network, no API key; the one test that needs the published word-timing file skips itself
+      # offline: no network, no API key; the one test that needs the published word-timing file skips itself.
+      # MML_REQUIRE_RENDER: the render tests skip themselves on a machine without ffmpeg or Chromium; here that is an error,
+      # so a green run means the determinism claim was measured.
       - run: pnpm -r --no-bail test
+        env:
+          MML_REQUIRE_RENDER: '1'
 
   # The author works on Windows, and one bug so far showed only there (finding `claude` on PATH). The export and the
   # gates drive ffmpeg and Chromium, which run on Ubuntu above; every other package runs here.

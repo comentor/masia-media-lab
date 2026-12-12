@@ -27,7 +27,7 @@ pnpm --filter @masia-media-lab/export film cut export/out/x.mp4 [--out DIR] [--r
 pnpm --filter @masia-media-lab/export film still spec/examples/lore-short.json --at 26.6 --out out/frame.png
 pnpm --filter @masia-media-lab/export film hash spec/examples/lore-short.json --at 1.5 --at 1.5
 pnpm --filter @masia-media-lab/export film cadence --clip-fps 24 --film-fps 30
-pnpm --filter @masia-media-lab/export test                                  # 48 tests, about 25 s, needs the browser and ffmpeg
+pnpm --filter @masia-media-lab/export test                                  # 51 tests, about 25 s, needs the browser and ffmpeg
 ```
 
 `render` also takes `--scale K` (canvas size as a multiple of the spec's, so `--scale 1.5` turns 720p into 1080p),
@@ -121,6 +121,9 @@ silent. As an extrapolation, not a measurement: at the 7.5 frames/s of the excer
 - The bundled Chromium decodes H.264 and VP9 here: the video test plays a generated clip of each frame-accurately
   (x1, x0.5, from an offset). On a browser build that cannot open H.264 the layer is reported as missing media and
   drawn as a placeholder, and the H.264 case of that test skips itself.
+- The render tests (the determinism file and the video file) skip themselves on a machine with no ffmpeg or no Chromium, so the
+  rest of the suite still runs there. With `MML_REQUIRE_RENDER=1` in the environment, which CI sets, a missing tool fails the run
+  instead, and so does an H.264 clip the browser cannot decode.
 - A missing image or clip never fails a render; it is drawn as a placeholder and listed as a warning.
 - The capture build in `export/.cache/player-dist` is not locked across processes. Two renders started together right
   after a change under `player/` or `spec/` can both rebuild it, and one can empty the folder while the other's page

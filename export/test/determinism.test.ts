@@ -2,29 +2,19 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { chromium } from 'playwright';
 import { afterAll, describe, expect, it } from 'vitest';
 import { sceneSpans, totalDurationMs } from '@masia-media-lab/spec';
-import { CHROMIUM_ARGS, openCapture } from '../src/browser.ts';
-import { ffmpegAvailable, run } from '../src/ffmpeg.ts';
+import { openCapture } from '../src/browser.ts';
+import { run } from '../src/ffmpeg.ts';
 import { captureFrames, frameRange, loadSpecFile, renderFilm } from '../src/render.ts';
+import { renderReady, whyNoRender } from './render-env.ts';
 
 /**
  * The end-to-end half of the determinism claim: real pixels from a real browser. Needs ffmpeg and a Chromium on the
- * machine (no keys, no GPU, no network); when either is missing the file skips instead of failing.
+ * machine (no keys, no GPU, no network). When either is missing the file skips, unless MML_REQUIRE_RENDER is set (CI sets
+ * it), in which case it fails: see render-env.ts.
  */
-async function canRender(): Promise<boolean> {
-  if (!(await ffmpegAvailable())) return false;
-  try {
-    const b = await chromium.launch({ headless: true, args: CHROMIUM_ARGS });
-    await b.close();
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-const ready = await canRender();
+const ready = renderReady(await whyNoRender());
 const lore = resolve(import.meta.dirname, '../../spec/examples/lore-short.json');
 const work = mkdtempSync(join(tmpdir(), 'mml-export-'));
 afterAll(() => rmSync(work, { recursive: true, force: true }));
