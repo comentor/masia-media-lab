@@ -25,11 +25,11 @@ const { result, entry } = await callTool(REGISTRY, 'studio_scenes_get', {}, { st
 | Import | What it gives you |
 |---|---|
 | `REGISTRY` | the 18 tools: name, description (at most 600 characters), zod `schema`, `write` flag, `run` |
-| `callTool(registry, name, args, ctx)` | validates the arguments, runs the tool, turns every failure into a refusal (`success: false`, never a throw) and writes a change-log entry |
+| `callTool(registry, name, args, ctx)` | validates the arguments, runs the tool, turns every failure into a refusal (`success: false`, never a throw) and writes a change-log entry; when that entry cannot be stored the answer says so (and `outcome.logError` carries the reason) instead of the line vanishing |
 | `defineTool`, `makeRegistry` | make your own tools with the same contract and the same refusals |
 | `FilmStore` | the storage port: `read`, `write(next, expectedVersion)`, `watch`, `appendLog`, `readLog`, `reset`, `exists` |
 | `MemoryStore` | the smallest implementation of the port, in memory |
-| `@masia-media-lab/studio-tools/json-file-store` | `JsonFileStore`: a JSON file, a lock file, a change log beside it (Node only) |
+| `@masia-media-lab/studio-tools/json-file-store` | `JsonFileStore`: a JSON file, a lock file (a busy answer such as Windows' EPERM / EBUSY / EACCES is waited out, not thrown), a change log beside it (Node only) |
 | `@masia-media-lab/studio-tools/diff` | `diffJson`, `formatChange`: the structural diff the change log is made of |
 
 Every write is conditional: `write(next, expectedVersion)` stores the film only if it is still at that version and throws

@@ -14,6 +14,8 @@ import { StaleDraftError, StoreBusyError, type FilmStore, type LogEntry, type Ve
 
 const LOCK_TIMEOUT_MS = 4000;
 const LOCK_STALE_MS = 10_000;
+/** What a file system answers for a file that is busy for a moment, not for one that is missing or forbidden for good. */
+const BUSY_CODES: ReadonlySet<string> = new Set(['EPERM', 'EBUSY', 'EACCES']);
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 export class JsonFileStore implements FilmStore {
@@ -137,18 +139,40 @@ export class JsonFileStore implements FilmStore {
         await handle.close();
         break;
       } catch (err) {
-        if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
-        // A crashed writer leaves its lock behind: take it over once it is old.
-        const age = await stat(this.lockPath).then((s) => Date.now() - s.mtimeMs, () => 0);
-        if (age > LOCK_STALE_MS) await unlink(this.lockPath).catch(() => undefined);
-        else if (Date.now() - started > LOCK_TIMEOUT_MS) throw new StoreBusyError();
-        else await sleep(12);
+        const code = (err as NodeJS.ErrnoException).code ?? '';
+        const timedOut = Date.now() - started > LOCK_TIMEOUT_MS;
+        if (code === 'EEXIST') {
+          // A crashed writer leaves its lock behind: take it over once it is old.
+          const age = await stat(this.lockPath).then((s) => Date.now() - s.mtimeMs, () => 0);
+          if (age > LOCK_STALE_MS) await unlink(this.lockPath).catch(() => undefined);
+          else if (timedOut) throw new StoreBusyError();
+          else await sleep(12);
+        } else if (BUSY_CODES.has(code) && !timedOut) {
+          // Windows answers EPERM / EBUSY / EACCES while another process is creating, deleting or scanning the lock file.
+          await sleep(12);
+        } else {
+          throw err;
+        }
       }
     }
     try {
       return await work();
     } finally {
-      await unlink(this.lockPath).catch(() => undefined);
+      await this.release();
+    }
+  }
+
+  /** Delete the lock file; a refusal that is only "busy" is retried, or the lock would stay for the stale time. */
+  private async release(): Promise<void> {
+    for (let attempt = 0; attempt < 6; attempt++) {
+      try {
+        await unlink(this.lockPath);
+        return;
+      } catch (err) {
+        const code = (err as NodeJS.ErrnoException).code ?? '';
+        if (!BUSY_CODES.has(code)) return;
+        await sleep(15 * (attempt + 1));
+      }
     }
   }
 }

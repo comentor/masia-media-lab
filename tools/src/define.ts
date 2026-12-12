@@ -73,6 +73,8 @@ export interface CallContext {
 export interface CallOutcome {
   result: ToolResult;
   entry: LogEntry;
+  /** Why the change-log line could not be stored (the answer says so too); absent when it was written. */
+  logError?: string;
 }
 
 export interface Registry {
@@ -149,8 +151,14 @@ export async function callTool(registry: Registry, name: string, rawArgs: unknow
     changes: diff.changes,
     truncated: diff.truncated,
   };
-  await ctx.store.appendLog(entry).catch(() => undefined);
-  return { result, entry };
+  // A log line that is lost without a word is a change nobody can trace: say it, in the answer and in the outcome.
+  const logError = await ctx.store.appendLog(entry).then(
+    () => undefined,
+    (err: unknown) => (err instanceof Error ? err.message : String(err)),
+  );
+  if (logError === undefined) return { result, entry };
+  const saved = committed ? ' The change itself was saved.' : '';
+  return { result: { ...result, message: `${result.message} (This call could not be written to the change log: ${logError}.${saved})` }, entry, logError };
 }
 
 function refusalOf(err: unknown, tool: string): ToolResult {
