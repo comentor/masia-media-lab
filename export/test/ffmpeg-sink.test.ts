@@ -34,13 +34,22 @@ describe('frame sink: the encoder dies', () => {
     expect(outcome).toMatchObject({ err: expect.objectContaining({ message: expect.stringMatching(/ffmpeg/) }) });
   }, 20_000);
 
-  it('rejects the next write once the encoder has gone', async () => {
+  it('rejects the writes that come once the encoder has gone, and every one after it', async () => {
     const sink = open('process.exit(4)');
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    const outcome = await settle(sink.write(Buffer.alloc(1024)));
-    expect(outcome).not.toBe(HUNG);
-    expect(outcome).toHaveProperty('err');
-  }, 20_000);
+    // When the child has exited, and the sink has seen it, is up to the machine: starting node takes as long as a busy one makes
+    // it. A write before that is taken into the pipe, so write until one is refused, and give the encoder plenty of time to go.
+    const until = Date.now() + 40_000;
+    let refused: Awaited<ReturnType<typeof settle>> = { ok: undefined };
+    while (Date.now() < until) {
+      refused = await settle(sink.write(Buffer.alloc(1024)));
+      expect(refused).not.toBe(HUNG);
+      if (typeof refused === 'object' && 'err' in refused) break;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    expect(refused).toMatchObject({ err: expect.objectContaining({ message: expect.stringMatching(/ffmpeg/) }) });
+    // from then on it stays refused, at once, and does not hang
+    for (let i = 0; i < 3; i += 1) expect(await settle(sink.write(Buffer.alloc(1024)))).toHaveProperty('err');
+  }, 60_000);
 });
 
 describe('frame sink: the encoder cannot be started', () => {

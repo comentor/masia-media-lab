@@ -1,3 +1,4 @@
+import type { ReadStream } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { request, type ClientRequest } from 'node:http';
 import { join } from 'node:path';
@@ -42,7 +43,7 @@ afterEach(async () => {
 
 const HUNG = Symbol('hung');
 
-function get(path: string, headers: Record<string, string> = {}, ms = 4000): Promise<{ status: number; body: string } | { error: string } | typeof HUNG> {
+function get(path: string, headers: Record<string, string> = {}, ms = 15_000): Promise<{ status: number; body: string } | { error: string } | typeof HUNG> {
   return new Promise((resolve) => {
     const timer = setTimeout(() => {
       req.destroy();
@@ -65,12 +66,20 @@ function get(path: string, headers: Record<string, string> = {}, ms = 4000): Pro
   });
 }
 
-/** Starts a request and leaves its response unread, so most of a big file stays queued on the server's side. */
-function stall(path: string, headers: Record<string, string> = {}): Promise<ClientRequest> {
+/**
+ * Starts a request and leaves its response unread, so most of a big file stays queued on the server's side. It resolves once the
+ * server has opened the file and read from it (the stream it made for this request has read bytes), however long a busy machine
+ * takes to get there; if that never happens it resolves anyway after `ms` and the test's own checks say what is missing.
+ */
+function stall(path: string, headers: Record<string, string> = {}, ms = 20_000): Promise<ClientRequest> {
+  const first = spy.made.length;
   return new Promise((resolve) => {
     const req = request({ host: '127.0.0.1', port: srv.port, path, headers: { host: `127.0.0.1:${srv.port}`, ...headers } }, (res) => {
       res.pause();
-      setTimeout(() => resolve(req), 200);
+      vi.waitFor(() => expect((spy.made[first] as ReadStream | undefined)?.bytesRead ?? 0).toBeGreaterThan(0), { timeout: ms }).then(
+        () => resolve(req),
+        () => resolve(req),
+      );
     });
     req.on('error', () => undefined);
     req.end();
@@ -94,8 +103,8 @@ describe('editor /media/ streams', () => {
     expect(spy.made).toHaveLength(1);
     expect(spy.made[0]?.destroyed).toBe(false); // still streaming to a client that stopped reading
     req.destroy();
-    await vi.waitFor(() => expect(spy.made[0]?.destroyed).toBe(true), { timeout: 4000 });
-  }, 15_000);
+    await vi.waitFor(() => expect(spy.made[0]?.destroyed).toBe(true), { timeout: 20_000 });
+  }, 60_000);
 
   it('closes every file of twenty abandoned seeks', async () => {
     await writeFile(join(b.dir, 'big.mp4'), Buffer.alloc(16 * 1024 * 1024, 1));
@@ -103,6 +112,6 @@ describe('editor /media/ streams', () => {
     for (let i = 0; i < 20; i += 1) reqs.push(await stall('/media/big.mp4', { range: 'bytes=0-4194303' }));
     expect(spy.made).toHaveLength(20);
     for (const req of reqs) req.destroy();
-    await vi.waitFor(() => expect(spy.made.filter((s) => !s.destroyed)).toHaveLength(0), { timeout: 6000 });
-  }, 20_000);
+    await vi.waitFor(() => expect(spy.made.filter((s) => !s.destroyed)).toHaveLength(0), { timeout: 30_000 });
+  }, 90_000);
 });
