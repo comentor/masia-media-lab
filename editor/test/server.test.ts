@@ -8,8 +8,10 @@ import { JsonFileStore } from '@masia-media-lab/studio-tools/json-file-store';
 import type { PromptRunner } from '../src/llm/runner';
 import { scripted } from './fake-client';
 import { bench, film, type Bench } from './helpers';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { basename, join } from 'node:path';
 
 let b: Bench;
 let srv: EditorServer | undefined;
@@ -276,6 +278,74 @@ describe('editor server media route, other cases of a private name', () => {
       expect(res.status, path).toBe(403);
       expect(await res.text(), path).not.toMatch(/ANTHROPIC_API_KEY|remote/);
     }
+  });
+});
+
+describe('editor server media route, the other spellings of a private name', () => {
+  const secrets = /ANTHROPIC_API_KEY|remote|outside-secret/;
+  const seed = async (): Promise<void> => {
+    srv = await createEditorServer({ store: b.store, agent: null });
+    await writeFile(join(b.dir, '.env'), 'ANTHROPIC_API_KEY=sk-test');
+    await mkdir(join(b.dir, '.git'), { recursive: true });
+    await writeFile(join(b.dir, '.git', 'config'), '[remote "origin"]');
+  };
+  const status = async (path: string): Promise<{ status: number; text: string }> => {
+    const res = await fetch(`http://127.0.0.1:${srv!.port}${path}`);
+    return { status: res.status, text: await res.text() };
+  };
+
+  it('refuses a trailing dot or space and a stream name: Windows opens .git. and .env::$DATA as the real files', async () => {
+    await seed();
+    for (const path of ['/media/.git./config', '/media/.git%20/config', '/media/.env%20', '/media/.env.', '/media/.env::%24DATA', '/media/.git::%24INDEX_ALLOCATION/config']) {
+      const res = await status(path);
+      expect(res.status, path).toBe(403);
+      expect(res.text, path).not.toMatch(secrets);
+    }
+  });
+
+  it('judges a file by where it really is: a link into .git or out of the film folder is refused, a link inside is served', async (ctx) => {
+    await seed();
+    const outside = await mkdtemp(join(tmpdir(), 'mml-editor-out-'));
+    await writeFile(join(outside, 'secret.txt'), 'outside-secret');
+    await mkdir(join(b.dir, 'clips'));
+    await writeFile(join(b.dir, 'clips', 'a.txt'), 'inside-ok');
+    const links = ['gitlink', 'outlink', 'cliplink'].map((name) => join(b.dir, name));
+    try {
+      await symlink(join(b.dir, '.git'), links[0]!, 'junction');
+      await symlink(outside, links[1]!, 'junction');
+      await symlink(join(b.dir, 'clips'), links[2]!, 'junction');
+    } catch {
+      await rm(outside, { recursive: true, force: true });
+      return ctx.skip(); // this account may not make links here
+    }
+    try {
+      for (const path of ['/media/gitlink/config', '/media/outlink/secret.txt']) {
+        const res = await status(path);
+        expect(res.status, path).toBe(403);
+        expect(res.text, path).not.toMatch(secrets);
+      }
+      expect(await status('/media/cliplink/a.txt')).toEqual({ status: 200, text: 'inside-ok' });
+    } finally {
+      for (const link of links) await rm(link, { recursive: true, force: true });
+      await rm(outside, { recursive: true, force: true });
+    }
+  });
+
+  it.runIf(process.platform === 'win32')('refuses the 8.3 short name of .git, which is no name the check could read', async (ctx) => {
+    await seed();
+    let short = '';
+    try {
+      short = execFileSync('powershell.exe', ['-NoProfile', '-Command', '(New-Object -ComObject Scripting.FileSystemObject).GetFolder($env:MML_DIR).ShortName'], {
+        env: { ...process.env, MML_DIR: join(b.dir, '.git') },
+        encoding: 'utf8',
+      }).trim();
+    } catch {
+      return ctx.skip();
+    }
+    if (!/~\d/.test(short) || short.toLowerCase() === basename(join(b.dir, '.git')).toLowerCase()) return ctx.skip(); // 8.3 names are switched off on this volume
+    const res = await status(`/media/${short}/config`);
+    expect(res.status, short).toBe(403);
+    expect(res.text).not.toMatch(secrets);
   });
 });
 

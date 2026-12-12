@@ -21,7 +21,7 @@ import { DEMO_FILM } from './config';
 import type { AgentClient, RunEvent } from './llm/loop';
 import { OFF_HELP } from './llm/modes';
 import { apiRunner, type PromptRunner } from './llm/runner';
-import { isLocalHost, isPrivatePath, pipeFile } from '@masia-media-lab/player/node';
+import { escapesOrIsPrivate, isLocalHost, isPrivatePath, pipeFile } from '@masia-media-lab/player/node';
 import type { FilmSpec } from '@masia-media-lab/spec';
 import { REGISTRY, callTool, type FilmStore, type LogEntry, type Registry } from '@masia-media-lab/studio-tools';
 
@@ -332,6 +332,11 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
     const info = file.startsWith(root + sep) ? await stat(file).catch(() => null) : null;
     if (!info?.isFile()) {
       res.writeHead(404).end('Not found');
+      return;
+    }
+    // an 8.3 short name or a link can lead into .git or out of the folder under a name the check above cannot read
+    if (escapesOrIsPrivate(root, file)) {
+      res.writeHead(403).end('Not served');
       return;
     }
     const type = MIME[extname(file).toLowerCase()] ?? 'application/octet-stream';
