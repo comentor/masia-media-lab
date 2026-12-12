@@ -76,7 +76,8 @@ export type FixtureName =
   | 'seamJump'
   | 'inCont'
   | 'inJump'
-  | 'oneFrame';
+  | 'oneFrame'
+  | 'silentLead';
 
 const QUIET = 0.2818;
 
@@ -99,12 +100,15 @@ export async function buildFixtures(): Promise<Fixtures> {
     inCont: p('seam-in-file-continues.mp4'),
     inJump: p('seam-in-file-jumps.mp4'),
     oneFrame: p('one-frame.mp4'),
+    silentLead: p('silent-lead.mp4'),
   } satisfies Record<FixtureName, string>;
 
   // a held 24 fps source needs 6 s of input at 24 fps; the others 6 s at 30
   await Promise.all([
     film(path.good, pan(), tone(QUIET, 6), 6),
     film(path.loud, pan(), tone(1, 6), 6),
+    // 1.5 s of silence at the start: over the 1 s the sound may take to begin, under the 2 s that makes a gap
+    film(path.silentLead, pan(), tone(QUIET, 6, "volume=enable='between(t,0,1.5)':volume=0"), 6),
     film(path.gap, pan(), tone(QUIET, 6, "volume=enable='between(t,2,5)':volume=0"), 6),
     film(path.judder, pan({ sourceFps: 24 }), tone(QUIET, 6), 6),
     film(path.dup, pan({ after: 'loop=loop=1:size=1:start=90' }), tone(QUIET, 6), 6),

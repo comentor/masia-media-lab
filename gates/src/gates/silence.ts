@@ -10,6 +10,15 @@ import { DEFAULTS, type Thresholds } from '../thresholds.ts';
 import { clock, round } from '../stats.ts';
 import type { GateResult, SilenceInterval } from '../types.ts';
 
+/**
+ * The shortest quiet stretch `silencedetect` has to report for every rule below to see what it judges. The opening is
+ * judged against `leadMaxS`, which is shorter than the `silenceMinS` a gap needs: asked for 2 s and no less, the filter
+ * would never report a 1.5 s silent opening and the rule could not fail.
+ */
+export function detectMinS(th: Thresholds = DEFAULTS): number {
+  return Math.max(0.01, Math.min(th.leadMaxS, th.silenceMinS));
+}
+
 export function gateSilence(intervals: readonly SilenceInterval[] | null, audioDurationS: number | null, th: Thresholds = DEFAULTS): GateResult {
   const rule =
     `no gap of ${th.silenceMinS} s or more below ${th.silenceDb} dBFS; the sound has begun by ${th.leadMaxS} s; ` +

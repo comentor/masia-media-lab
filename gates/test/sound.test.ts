@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { gateLoudness } from '../src/gates/loudness.ts';
-import { gateSilence } from '../src/gates/silence.ts';
+import { detectMinS, gateSilence } from '../src/gates/silence.ts';
+import { DEFAULTS } from '../src/thresholds.ts';
 
 describe('loudness', () => {
   it('passes the web norm: -14 LUFS, a true peak under -1 dBTP', () => {
@@ -37,6 +38,12 @@ describe('loudness', () => {
 });
 
 describe('silence', () => {
+  it('asks silencedetect for the shortest stretch any of its rules looks at: the opening is judged at 1 s, a gap at 2 s', () => {
+    expect(detectMinS(DEFAULTS)).toBe(DEFAULTS.leadMaxS);
+    expect(detectMinS({ ...DEFAULTS, silenceMinS: 0.5 })).toBe(0.5);
+    expect(detectMinS({ ...DEFAULTS, leadMaxS: 0, silenceMinS: 0 })).toBeGreaterThan(0);
+  });
+
   it('passes a sound with no hole', () => {
     expect(gateSilence([], 60).status).toBe('PASS');
   });

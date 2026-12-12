@@ -15,7 +15,7 @@ import { gateLoudness } from './gates/loudness.ts';
 import { gateMedia } from './gates/media.ts';
 import { diffFrames, gateSeam, type SeamInput } from './gates/seam.ts';
 import { gateSidecar, readSidecar, type RungFact } from './gates/sidecar.ts';
-import { gateSilence } from './gates/silence.ts';
+import { detectMinS, gateSilence } from './gates/silence.ts';
 import { exitCode, formatJson, formatTable, summarize, type Report } from './report.ts';
 import { DEFAULTS, type Thresholds } from './thresholds.ts';
 import type { GateResult, Loudness, MediaInfo, SilenceInterval, VideoSeries } from './types.ts';
@@ -99,7 +99,7 @@ export async function check(file: string, opts: CheckOptions = {}): Promise<{ re
   const audioDurationS = info.audio?.durationS ?? info.durationS;
   if (info.audio && needSound && audioDurationS !== null) {
     say('measuring the sound (EBU R128, silence)');
-    const a = await measureAudio(file, th.silenceDb, th.silenceMinS, audioDurationS);
+    const a = await measureAudio(file, th.silenceDb, detectMinS(th), audioDurationS);
     loudness = a.loudness;
     silence = a.silence;
   }

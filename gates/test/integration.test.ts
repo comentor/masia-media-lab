@@ -91,6 +91,12 @@ describe('loudness and silence', () => {
     expect(r.detail.join(' ')).toContain('true peak');
   });
 
+  it('fails a silent opening of 1.5 s, which is under the length of a gap but over the 1 s the sound may take to begin', async () => {
+    const r = await gate(fx.path.silentLead, 'silence');
+    expect(r.status).toBe('FAIL');
+    expect(r.detail[0]).toMatch(/^silent opening: 0:00\.0 - 0:01\./);
+  });
+
   it('fails a three second hole in the sound', async () => {
     const r = await gate(fx.path.gap, 'silence');
     expect(r.status).toBe('FAIL');
