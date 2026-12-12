@@ -65,12 +65,18 @@ export async function openCapture(opts: CaptureOptions): Promise<CaptureSession>
       // placeholder, so the browser's own "Failed to load resource" line is left out here.
       if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) problems.push(`console: ${m.text()}`);
     });
+    // Files the page asked for and did not get. Only named when the page never becomes ready: a missing film file is
+    // the player's business (above), a missing script of the page itself is why it has no API.
+    const notLoaded: string[] = [];
+    page.on('response', (r) => {
+      if (r.status() >= 400) notLoaded.push(`${r.status()} ${new URL(r.url()).pathname}`);
+    });
     await page.goto(`${server.origin}/capture.html`, { waitUntil: 'load' });
-    // The page is ready when it has defined its API, and `load` is not that moment: the module graph of the build can
-    // still be evaluating after it (a Linux runner showed it with the Vite 8 build). So the API itself is waited for, and
-    // a page that never defines it fails with what it said.
+    // The page is ready when it has defined its API, so that is what is waited for rather than the load event; a page
+    // that never defines it fails with what it said and what it could not load, not with a TypeError.
     await page.waitForFunction(() => '__MML__' in window, undefined, { timeout: 30_000 }).catch((e: unknown) => {
-      throw new Error(`the capture page did not define its API: ${problems.join(' | ') || (e instanceof Error ? e.message : String(e))}`);
+      const said = [...problems, ...notLoaded.map((f) => `not loaded: ${f}`)];
+      throw new Error(`the capture page did not define its API: ${said.join(' | ') || (e instanceof Error ? e.message : String(e))}`);
     });
     const info = await page.evaluate(
       (a) => (window as unknown as { __MML__: CaptureApi }).__MML__.load(a),
