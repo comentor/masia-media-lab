@@ -32,10 +32,14 @@ export function isLocalHost(header: string | undefined): boolean {
 
 /**
  * Never served by any server here, wherever it sits under the served folder: the git history and env files (the editor
- * keeps its API key in `.env`). `rel` is a path relative to that folder.
+ * keeps its API key in `.env`). `rel` is a path relative to that folder. Names are compared in lower case: on a
+ * case-insensitive file system (Windows, macOS) `.GIT` and `.ENV` are the same files.
  */
 export function isPrivatePath(rel: string): boolean {
-  return rel.split(sep).some((segment) => segment === '.git' || segment.startsWith('.env'));
+  return rel.split(sep).some((segment) => {
+    const name = segment.toLowerCase();
+    return name === '.git' || name.startsWith('.env');
+  });
 }
 
 /**

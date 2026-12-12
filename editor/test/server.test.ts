@@ -214,6 +214,20 @@ describe('editor server media route', () => {
   });
 });
 
+describe('editor server media route, other cases of a private name', () => {
+  it('refuses .GIT and .ENV in any case: a case-insensitive disk would serve them', async () => {
+    srv = await createEditorServer({ store: b.store, agent: null });
+    await writeFile(join(b.dir, '.env'), 'ANTHROPIC_API_KEY=sk-test');
+    await mkdir(join(b.dir, '.git'), { recursive: true });
+    await writeFile(join(b.dir, '.git', 'config'), '[remote "origin"]');
+    for (const path of ['/media/.ENV', '/media/.Env', '/media/.GIT/config', '/media/.Git/config', '/media/%2EENV']) {
+      const res = await fetch(`http://127.0.0.1:${srv!.port}${path}`);
+      expect(res.status, path).toBe(403);
+      expect(await res.text(), path).not.toMatch(/ANTHROPIC_API_KEY|remote/);
+    }
+  });
+});
+
 describe('editor server with another prompt runner (Claude Code over MCP)', () => {
   const runner = (calls: string[] = []): PromptRunner => ({
     mode: 'cli',

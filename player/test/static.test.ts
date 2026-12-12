@@ -2,9 +2,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, request, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { isLocalHost, staticHandler } from '../src/node/static.ts';
+import { isLocalHost, isPrivatePath, staticHandler } from '../src/node/static.ts';
 
 let root: string;
 let server: Server;
@@ -54,6 +54,15 @@ describe('isLocalHost', () => {
   });
 });
 
+describe('isPrivatePath', () => {
+  it('matches the git history and env files in any case, at any depth', () => {
+    for (const rel of ['.git', '.GIT', ['.Git', 'config'].join(sep), ['a', '.git', 'config'].join(sep), '.env', '.ENV', '.Env.local', ['a', 'b', '.ENV.production'].join(sep)]) {
+      expect(isPrivatePath(rel), rel).toBe(true);
+    }
+    for (const rel of ['still.png', 'gitlog.txt', 'a.git', ['a', 'env.txt'].join(sep), '']) expect(isPrivatePath(rel), rel).toBe(false);
+  });
+});
+
 describe('staticHandler', () => {
   it('serves a file under the root, and a byte range of it', async () => {
     expect(await get('/repo/still.png')).toEqual({ status: 200, body: 'png-bytes' });
@@ -72,6 +81,15 @@ describe('staticHandler', () => {
 
   it('never serves the git history or an env file, even to this machine', async () => {
     for (const path of ['/repo/.git/config', '/repo/.env', '/repo/editor/.env.local', '/repo/editor/%2Eenv.local']) {
+      const res = await get(path);
+      expect(res.status, path).toBe(403);
+      expect(res.body, path).not.toContain('ANTHROPIC_API_KEY');
+      expect(res.body, path).not.toContain('remote');
+    }
+  });
+
+  it('does not care about the case of those names: a case-insensitive disk would serve them', async () => {
+    for (const path of ['/repo/.GIT/config', '/repo/.Git/config', '/repo/.ENV', '/repo/.Env', '/repo/editor/.ENV.local', '/repo/editor/.Env.Local']) {
       const res = await get(path);
       expect(res.status, path).toBe(403);
       expect(res.body, path).not.toContain('ANTHROPIC_API_KEY');
