@@ -2,7 +2,7 @@
 
 The film's generation scripts shared one design: named stages, a dollar cap (`--max-usd`), a JSON log of every call and
 evidence sheets. This package rebuilds that design as a small tested library (new code, not the original scripts),
-with a content-addressed cache and keyed, resumable stages. 99 tests cover it and need no network, API key or GPU.
+with a content-addressed cache and keyed, resumable stages. 118 tests cover it and need no network, API key or GPU.
 The offline demo is the whole idea in one run (abridged output; it also writes a PNG evidence sheet per take):
 
 ```
@@ -19,7 +19,7 @@ $ pnpm --filter @masia-media-lab/gen demo
 Run it yourself (Node 22 or newer, from the repo root):
 
 ```
-pnpm --filter @masia-media-lab/gen test        # 99 tests, fake provider, no network
+pnpm --filter @masia-media-lab/gen test        # 118 tests, fake provider, no network
 pnpm --filter @masia-media-lab/gen typecheck
 pnpm --filter @masia-media-lab/gen demo        # writes gen-demo/: generation-log.json, state.json, evidence sheets
 pnpm --filter @masia-media-lab/gen cli plan --source-fps 24 --frames 25 --target-fps 24 --duration 10 --rate 0.1
@@ -36,7 +36,15 @@ below comes from the film's own run logs, not from this package.
   allowance with no usable clip, then the provider answered 402 (no credit). A cap that is checked before submit
   turns that failure into a refusal.
 - **Retries.** 429, 5xx and network errors retry with doubling backoff. 402 and moderation refusals never do. A failed
-  download after a paid job is retried without submitting again, and the money is booked either way.
+  download after a paid job is retried without submitting again, and the money is booked either way. A poll that
+  fails is asked again about the same job (up to `maxPollErrors` in a row), never answered by submitting a second
+  one. A job the runner stops watching (timeout, or a provider that stops answering) is cancelled and counts at its
+  estimate, because nobody saw how it ended; a job that reports its own failure counts at the cost it reports, and at
+  nothing when it reports none.
+- **Crashes.** A submitted job's handle is written to `state.json` (`inflight`) before the first poll. If the process
+  dies, or the download fails after the job was paid, the next run asks that job once more instead of paying for a new
+  one; if that fails too, the handle is dropped and the job can be submitted afresh. A job that could not be cancelled
+  keeps its handle until a run settles it.
 - **Determinism.** A job key is the hash of provider, model, prompt, params, seed, input hashes and clip length. The
   same key is never paid for twice, so a rerun is free and a changed prompt re-spends only what it touches.
 - **Evidence.** Each attempt is one log entry: inputs and outputs by sha256, seed, model, estimated and billed cost,

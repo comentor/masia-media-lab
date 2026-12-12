@@ -51,6 +51,8 @@ export interface RunnerOptions {
   jobTimeoutMs?: number;
   /** Tries per job for retryable failures. */
   maxAttempts?: number;
+  /** Polls in a row that may fail before the runner gives up on a job (it never submits the job again because of them). */
+  maxPollErrors?: number;
   backoffMs?: number;
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
@@ -93,8 +95,31 @@ interface StageState {
   finishedAt: string;
 }
 
+/** A job that was submitted and whose outcome the runner has not yet settled. Kept in `state.json` so a crash cannot lose it. */
+interface InFlight {
+  id: string;
+  stage: string;
+  attempt: number;
+  handle: JobHandle;
+  estimatedUsd: number;
+  /** Already booked in the log for this job: a rerun that takes the job over does not book it again. */
+  billedUsd?: number;
+  at: string;
+}
+
 interface StateFile {
   stages: Record<string, StageState>;
+  /** By job key. */
+  inflight?: Record<string, InFlight>;
+}
+
+/** The runner stopped watching a job that may still be running: it timed out, or the provider stopped answering polls. */
+class JobLost extends ProviderError {
+  cancelled: boolean;
+  constructor(message: string, code: 'TIMEOUT' | 'POLL_LOST', cancelled: boolean) {
+    super(message, { retryable: false, code });
+    this.cancelled = cancelled;
+  }
 }
 
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -103,13 +128,14 @@ export class Runner {
   readonly cache: ContentCache;
   readonly log: GenerationLog;
   readonly cap: CostCap;
-  private readonly opts: Required<Pick<RunnerOptions, 'pollIntervalMs' | 'jobTimeoutMs' | 'maxAttempts' | 'backoffMs'>> & RunnerOptions;
+  private readonly opts: Required<Pick<RunnerOptions, 'pollIntervalMs' | 'jobTimeoutMs' | 'maxAttempts' | 'maxPollErrors' | 'backoffMs'>> & RunnerOptions;
   private readonly sleep: (ms: number) => Promise<void>;
   private readonly now: () => number;
   private state: StateFile;
+  private saving: Promise<void> = Promise.resolve();
 
   private constructor(opts: RunnerOptions, log: GenerationLog, state: StateFile) {
-    this.opts = { pollIntervalMs: 3000, jobTimeoutMs: 20 * 60_000, maxAttempts: 2, backoffMs: 2000, ...opts };
+    this.opts = { pollIntervalMs: 3000, jobTimeoutMs: 20 * 60_000, maxAttempts: 2, maxPollErrors: 5, backoffMs: 2000, ...opts };
     this.sleep = opts.sleep ?? defaultSleep;
     this.now = opts.now ?? Date.now;
     this.cache = new ContentCache(opts.cacheDir ?? join(opts.dir, 'cache'));
@@ -130,10 +156,28 @@ export class Runner {
     return new Runner(opts, log, state);
   }
 
-  private async saveState(): Promise<void> {
-    const file = join(this.opts.dir, 'state.json');
-    await writeFile(`${file}.tmp`, `${JSON.stringify(this.state, null, 2)}\n`);
-    await rename(`${file}.tmp`, file);
+  /** Writes are queued: jobs run at once, and two writes through the same temp file would corrupt it. */
+  private saveState(): Promise<void> {
+    const write = async () => {
+      const file = join(this.opts.dir, 'state.json');
+      await writeFile(`${file}.tmp`, `${JSON.stringify(this.state, null, 2)}\n`);
+      await rename(`${file}.tmp`, file);
+    };
+    const next = this.saving.then(write, write);
+    this.saving = next.catch(() => undefined);
+    return next;
+  }
+
+  private async park(jobKey: string, job: InFlight): Promise<void> {
+    (this.state.inflight ??= {})[jobKey] = job;
+    await this.saveState();
+  }
+
+  private async unpark(jobKey: string): Promise<void> {
+    if (!this.state.inflight?.[jobKey]) return;
+    delete this.state.inflight[jobKey];
+    if (Object.keys(this.state.inflight).length === 0) delete this.state.inflight;
+    await this.saveState();
   }
 
   /**
@@ -223,6 +267,7 @@ export class Runner {
     const cached = bypassCache ? null : await this.cache.lookup(jobKey);
     if (cached) {
       counts.hits++;
+      await this.unpark(jobKey);
       await this.log.append({ ...base, status: 'cache-hit', attempt: 0, outputs: cached, estimatedUsd: 0, costUsd: 0, durationMs: 0, at: new Date().toISOString() });
       return cached;
     }
@@ -238,23 +283,44 @@ export class Runner {
     const estimate = provider.estimate(job);
 
     for (let attempt = 1; ; attempt++) {
-      const reservation = this.cap.reserve(req.id, estimate.usd); // throws CostCapExceeded: nothing has been submitted
+      // A job a crashed or failed run left in flight is asked about first, so it is not paid for twice.
+      const resume = attempt === 1 ? this.state.inflight?.[jobKey] : undefined;
+      const prepaid = resume?.billedUsd ?? 0;
+      const due = (usd: number) => (prepaid > 0 ? roundUsd(Math.max(0, usd - prepaid)) : usd);
+      const reservation = this.cap.reserve(req.id, due(estimate.usd)); // throws CostCapExceeded: nothing has been submitted
       const t0 = this.now();
       const entry = (e: Partial<LogEntry> & Pick<LogEntry, 'status' | 'costUsd'>): LogEntry => ({
         ...base, attempt, outputs: [], estimatedUsd: estimate.usd, durationMs: this.now() - t0, at: new Date().toISOString(), ...e,
       });
-      let handle: JobHandle;
+      let handle: JobHandle | undefined = resume?.handle;
+      let parked: InFlight | undefined = resume;
       let status: JobStatus;
+      let billed = 0; // what this attempt costs if it ends in the catch below
       try {
-        handle = await provider.submit(job);
+        if (!handle) {
+          handle = await provider.submit(job);
+          billed = estimate.usd; // from here the job may be running and billing, until its outcome is seen
+          parked = { id: req.id, stage, attempt, handle, estimatedUsd: estimate.usd, at: new Date().toISOString() };
+          await this.park(jobKey, parked);
+        } else {
+          billed = estimate.usd;
+        }
         status = await this.waitFor(provider, handle);
         if (status.state !== 'succeeded') {
+          // the job ended and says what it billed; no word about a bill is no bill
+          billed = Number.isFinite(status.costUsd) && (status.costUsd as number) >= 0 ? roundUsd(status.costUsd as number) : 0;
           throw new ProviderError(status.error ?? `job ${status.state}`, { retryable: status.state === 'failed' && (status.retryable ?? false) });
         }
       } catch (err) {
-        const billed = 0;
-        this.cap.settle(reservation, billed);
-        await this.log.append(entry({ status: 'failed', costUsd: billed, error: err instanceof Error ? err.message : String(err) }));
+        const owed = due(billed);
+        this.cap.settle(reservation, owed);
+        counts.usd += owed;
+        await this.log.append(entry({ status: 'failed', costUsd: owed, error: err instanceof Error ? err.message : String(err) }));
+        if (handle && parked) {
+          // a job nobody could cancel may still be running: its handle stays, with the money booked for it
+          if (err instanceof JobLost && !err.cancelled) await this.park(jobKey, { ...parked, billedUsd: prepaid + owed });
+          else await this.unpark(jobKey);
+        }
         if (err instanceof ProviderError && err.retryable && attempt < this.opts.maxAttempts) {
           await this.sleep(this.opts.backoffMs * 2 ** (attempt - 1));
           continue;
@@ -267,33 +333,67 @@ export class Runner {
         fetched = await this.fetchWithRetry(provider, handle, status);
       } catch (err) {
         // the job ran and was billed: record the money, do not resubmit
-        this.cap.settle(reservation, actual);
-        counts.usd += actual;
-        await this.log.append(entry({ status: 'failed', costUsd: actual, error: `fetch: ${err instanceof Error ? err.message : String(err)}` }));
+        const owed = due(actual);
+        this.cap.settle(reservation, owed);
+        counts.usd += owed;
+        await this.log.append(entry({ status: 'failed', costUsd: owed, error: `fetch: ${err instanceof Error ? err.message : String(err)}` }));
+        // paid for but not downloaded: a rerun takes the output from this job once more, instead of paying for another
+        if (resume) await this.unpark(jobKey);
+        else await this.park(jobKey, { ...(parked as InFlight), billedUsd: owed });
         throw err;
       }
+      const due0 = due(actual);
       const outputs: Artifact[] = [];
       for (const f of fetched) outputs.push(await this.cache.put(f.name, f.data));
       await this.cache.record(jobKey, outputs);
-      this.cap.settle(reservation, actual);
+      this.cap.settle(reservation, due0);
       counts.paid++;
-      counts.usd += actual;
-      await this.log.append(entry({ status: 'succeeded', costUsd: actual, outputs, ...(status.computeSec !== undefined ? { computeSec: status.computeSec } : {}) }));
+      counts.usd += due0;
+      await this.log.append(entry({ status: 'succeeded', costUsd: due0, outputs, ...(status.computeSec !== undefined ? { computeSec: status.computeSec } : {}) }));
+      await this.unpark(jobKey);
       return outputs;
     }
   }
 
+  /**
+   * Poll until the job ends. A poll that fails is asked again (the job is already paid for; a failed poll says nothing about
+   * it), up to `maxPollErrors` in a row. When the runner has to stop watching - timeout, or a provider that stops answering -
+   * it cancels the job and throws `JobLost`: never a reason to submit the job again.
+   */
   private async waitFor(provider: Provider, handle: JobHandle): Promise<JobStatus> {
     const deadline = this.now() + this.opts.jobTimeoutMs;
+    let failures = 0;
     for (;;) {
-      const status = await provider.poll(handle);
-      if (status.state === 'succeeded' || status.state === 'failed' || status.state === 'canceled') return status;
-      if (this.now() > deadline) {
-        await provider.cancel?.(handle).catch(() => undefined);
-        throw new ProviderError(`timed out after ${this.opts.jobTimeoutMs} ms`, { retryable: false, code: 'TIMEOUT' });
+      let status: JobStatus;
+      try {
+        status = await provider.poll(handle);
+        failures = 0;
+      } catch (err) {
+        failures++;
+        const message = err instanceof Error ? err.message : String(err);
+        if (err instanceof ProviderError && err.retryable && failures < this.opts.maxPollErrors && this.now() <= deadline) {
+          await this.sleep(this.opts.backoffMs * failures);
+          continue;
+        }
+        throw await this.lose(provider, handle, `lost track of job ${handle.id}: ${message}${failures > 1 ? ` (${failures} polls in a row failed)` : ''}`, 'POLL_LOST');
       }
+      if (status.state === 'succeeded' || status.state === 'failed' || status.state === 'canceled') return status;
+      if (this.now() > deadline) throw await this.lose(provider, handle, `timed out after ${this.opts.jobTimeoutMs} ms`, 'TIMEOUT');
       await this.sleep(this.opts.pollIntervalMs);
     }
+  }
+
+  private async lose(provider: Provider, handle: JobHandle, message: string, code: 'TIMEOUT' | 'POLL_LOST'): Promise<JobLost> {
+    let cancelled = false;
+    if (provider.cancel) {
+      try {
+        await provider.cancel(handle);
+        cancelled = true;
+      } catch {
+        /* reported below */
+      }
+    }
+    return new JobLost(`${message}; ${cancelled ? 'the job was cancelled' : 'it could not be cancelled and may still be running and billing, so its handle stays in state.json for the next run'}`, code, cancelled);
   }
 
   private async fetchWithRetry(provider: Provider, handle: JobHandle, status: JobStatus) {
