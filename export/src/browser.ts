@@ -66,6 +66,12 @@ export async function openCapture(opts: CaptureOptions): Promise<CaptureSession>
       if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) problems.push(`console: ${m.text()}`);
     });
     await page.goto(`${server.origin}/capture.html`, { waitUntil: 'load' });
+    // The page is ready when it has defined its API, and `load` is not that moment: the module graph of the build can
+    // still be evaluating after it (a Linux runner showed it with the Vite 8 build). So the API itself is waited for, and
+    // a page that never defines it fails with what it said.
+    await page.waitForFunction(() => '__MML__' in window, undefined, { timeout: 30_000 }).catch((e: unknown) => {
+      throw new Error(`the capture page did not define its API: ${problems.join(' | ') || (e instanceof Error ? e.message : String(e))}`);
+    });
     const info = await page.evaluate(
       (a) => (window as unknown as { __MML__: CaptureApi }).__MML__.load(a),
       { specUrl: server.urlOf(opts.specFile), scale: opts.scale, lang: opts.lang, captions: opts.captions ?? 'off', masia: opts.masia },
