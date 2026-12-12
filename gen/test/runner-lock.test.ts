@@ -160,7 +160,10 @@ describe('the lock file of a run directory', () => {
 
   it('is waited for briefly when it is still being written, then refused', async () => {
     const dir = await tmp();
-    await writeFile(lockPath(dir), ''); // created a moment ago, owner not written yet
+    await writeFile(lockPath(dir), ''); // owner not written yet
+    // 'created a moment ago' however long a busy machine takes to give up: an age is measured from the file's time, so it is set ahead
+    const ahead = new Date(Date.now() + 3_600_000);
+    await utimes(lockPath(dir), ahead, ahead);
     const provider = dollar();
     const err = await (await openRunner(dir, provider, 10)).run([clipStage('a')]).catch((e: unknown) => e as Error);
     expect(err).toMatchObject({ name: 'RunnerBusy' });
