@@ -31,7 +31,7 @@ export function assertValid(spec, { allowWarnings = true } = {}) {
   const warnings = problems.filter((p) => p.severity === 'warning');
   if (errors.length || (!allowWarnings && warnings.length)) {
     const lines = problems.map((p) => '  ' + p.severity + ' ' + p.kind + ' ' + p.path + ' - ' + p.message);
-    throw new Error(['generated film is not valid'].concat(lines).join(String.fromCharCode(10)));
+    throw new Error(['generated film is not valid'].concat(lines).join('\n'));
   }
   return { errors, warnings };
 }

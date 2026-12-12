@@ -144,7 +144,7 @@ export async function renderFilm(opts: RenderOptions): Promise<RenderResult> {
   const t1 = frameAtMs(range.first + range.count, fps);
   const sidecar: CueSidecar = buildCues(spec, opts.fromS === undefined && opts.toS === undefined ? undefined : { fromMs: t0, toMs: t1 });
   const cuesFile = out.replace(/\.[^./]+$/, '') + '.cues.json';
-  writeFileSync(cuesFile, JSON.stringify(sidecar, null, 2) + String.fromCharCode(10));
+  writeFileSync(cuesFile, JSON.stringify(sidecar, null, 2) + '\n');
   const p = await probe(out);
   if (p.frames !== range.count) warnings.push(`the file holds ${p.frames} frames, ${range.count} were sent`);
   return { out, cuesFile, frames: range.count, width: session.info.width, height: session.info.height, fps, durationS: range.count / fps, elapsedS: (Date.now() - started) / 1000, probe: p, warnings };

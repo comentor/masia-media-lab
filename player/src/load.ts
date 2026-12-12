@@ -11,7 +11,7 @@ export interface LoadedSpec {
 export class SpecError extends Error {
   constructor(readonly problems: readonly Problem[]) {
     const lines = problems.filter((p) => p.severity === 'error').map((p) => `  ${p.path}: ${p.message}`);
-    super(['invalid film spec', ...lines].join(String.fromCharCode(10)));
+    super(['invalid film spec', ...lines].join('\n'));
   }
 }
 

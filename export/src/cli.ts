@@ -14,7 +14,7 @@ const USAGE = [
   'film still <spec.json> --at S --out <file.png> [--scale K] [--lang L] [--captions off|sentence|karaoke]',
   'film hash <spec.json> --at S [--at S ...] [--scale K]',
   'film cadence --clip-fps N --film-fps N [--rate X] [--seconds S]',
-].join(String.fromCharCode(10));
+].join('\n');
 
 const num = (v: string | undefined, name: string): number | undefined => {
   if (v === undefined) return undefined;
@@ -82,7 +82,7 @@ async function main(argv: string[]): Promise<number> {
       audio: values['no-audio'] ? false : undefined,
       onProgress: (p) => process.stderr.write(`\r${p.done}/${p.total} frames, ${p.rate.toFixed(1)} fps, ${Math.round(p.etaS)} s left   `),
     });
-    process.stderr.write(String.fromCharCode(10));
+    process.stderr.write('\n');
     for (const w of r.warnings) console.error('warning: ' + w);
     console.log(`${r.out}: ${r.probe.width}x${r.probe.height} ${r.probe.fps} fps, ${r.frames} frames, ${r.durationS.toFixed(2)} s, ${(r.probe.bytes / 1e6).toFixed(2)} MB, ${r.probe.kbps} kbit/s, rendered in ${r.elapsedS.toFixed(1)} s (${(r.frames / r.elapsedS).toFixed(1)} frames/s)`);
     console.log(`${r.cuesFile}: cue sidecar`);

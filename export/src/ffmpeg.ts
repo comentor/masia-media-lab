@@ -22,7 +22,7 @@ export function run(cmd: string, args: string[]): Promise<RunResult> {
 
 export async function runOrThrow(cmd: string, args: string[]): Promise<string> {
   const r = await run(cmd, args);
-  if (r.code !== 0) throw new Error(`${cmd} exited ${r.code}: ${r.stderr.trim().split(String.fromCharCode(10)).slice(-6).join(' | ')}`);
+  if (r.code !== 0) throw new Error(`${cmd} exited ${r.code}: ${r.stderr.trim().split('\n').slice(-6).join(' | ')}`);
   return r.stdout;
 }
 
@@ -64,7 +64,7 @@ export function startFrameSink(args: string[], command = 'ffmpeg'): FrameSink {
   });
   // `end()` is the one that reports it; until then a spawn error must not be an unhandled rejection
   exited.catch(() => undefined);
-  const tail = (): string => stderr.trim().split(String.fromCharCode(10)).slice(-6).join(' | ');
+  const tail = (): string => stderr.trim().split('\n').slice(-6).join(' | ');
   /** The encoder is gone or going: wait for its last words, then say why. */
   const stopped = async (): Promise<Error> => {
     if (spawnError) return spawnError;
