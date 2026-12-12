@@ -65,7 +65,10 @@ export function gateMedia(m: MediaMeasured, expect: MediaExpect = {}, th: Thresh
     const drift = Math.abs(m.decoded.lastPtsS - implied);
     data.frames = frames;
     data.rateDriftS = round(drift, 3);
-    if (drift > 1.5 / v.fps) problems.push(`${frames} frames at ${round(v.fps, 3)} fps end at ${round(implied, 3)} s but the last one is shown at ${round(m.decoded.lastPtsS, 3)} s (variable rate or lost frames)`);
+    // NaN compares false with everything: a last frame with no time would pass the drift test below
+    if (!Number.isFinite(m.decoded.lastPtsS)) problems.push('the last frame has no presentation time');
+    else if (frames < 2) problems.push(`${frames} frame${frames === 1 ? '' : 's'} decoded: a film has at least two, and one frame cannot show a rate`);
+    else if (drift > 1.5 / v.fps) problems.push(`${frames} frames at ${round(v.fps, 3)} fps end at ${round(implied, 3)} s but the last one is shown at ${round(m.decoded.lastPtsS, 3)} s (variable rate or lost frames)`);
   }
 
   // length

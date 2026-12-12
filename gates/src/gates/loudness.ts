@@ -27,8 +27,10 @@ export function gateLoudness(l: Loudness | null, opts: LoudnessOptions = {}, th:
   const lraMax = opts.lraMax ?? th.lraMax;
   const rule = `integrated ${target} +/- ${tol} LUFS, true peak at or under ${ceiling} dBTP, loudness range at or under ${lraMax} LU, not silence (over ${th.silentLufs} LUFS)`;
 
-  if (!l || Number.isNaN(l.integrated)) {
-    return { id: 'loudness', status: 'SKIP', measured: 'the loudness pass gave nothing', rule, detail: [], data: {} };
+  if (!l) return { id: 'loudness', status: 'SKIP', measured: 'the loudness pass gave nothing', rule, detail: [], data: {} };
+  // the pass ran and printed no summary: a film that has sound and no verdict on it is not a film that passed
+  if (Number.isNaN(l.integrated)) {
+    return { id: 'loudness', status: 'FAIL', measured: 'the sound could not be measured', rule, detail: ['ffmpeg printed no EBU R128 summary for the sound'], data: {} };
   }
 
   const problems: string[] = [];

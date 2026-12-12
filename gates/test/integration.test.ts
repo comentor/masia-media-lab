@@ -98,6 +98,21 @@ describe('loudness and silence', () => {
   });
 });
 
+describe('a file that cannot be vouched for', () => {
+  it('fails a one-frame mp4 instead of passing it', async () => {
+    const r = await capture(['check', fx.path.oneFrame, '--no-sound']);
+    expect(r.code).toBe(1);
+    expect(r.out).toMatch(/media\s+FAIL/);
+  });
+
+  it('fails a sidecar file that holds null, which is not the same as giving no sidecar', async () => {
+    const file = join(fx.dir, 'null.cues.json');
+    await writeFile(file, 'null');
+    const r = await gate(fx.path.good, 'sidecar', { sidecar: file });
+    expect(r.status).toBe('FAIL');
+  });
+});
+
 describe('flicker', () => {
   it('fails a 12 Hz pulse of the whole picture', async () => {
     const r = await gate(fx.path.flicker, 'flicker');

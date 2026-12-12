@@ -27,7 +27,7 @@
  * is a frame the encoder dropped or doubled.
  */
 import { DEFAULTS, type Thresholds } from '../thresholds.ts';
-import { clock, median, round } from '../stats.ts';
+import { clock, median, round, unmeasured, unreadable } from '../stats.ts';
 import type { GateResult, VideoSeries } from '../types.ts';
 
 /** A stretch of frames judged on its own (a page of the film, or the whole file): [first, end). */
@@ -105,6 +105,8 @@ export function ptsIrregularities(t: readonly number[], fps: number, slack: numb
 }
 
 export function gateCadence(series: VideoSeries, fps: number, spans?: readonly Span[], th: Thresholds = DEFAULTS): GateResult {
+  const unread = unreadable(series);
+  if (unread) return unmeasured('cadence', 'the picture moves evenly on the frame grid', unread);
   const all: readonly Span[] = spans && spans.length > 0 ? spans : [{ label: 'film', first: 0, end: series.ydif.length }];
   const verdicts = judgeSpans(series.ydif, all, fps, th);
   const irregular = verdicts.filter((v) => v.hitchesPerSec >= th.hitchesPerSecMax);

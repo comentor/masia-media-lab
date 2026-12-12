@@ -19,7 +19,7 @@
  * per-pixel meter of the island package, which needs the render passes, not just an mp4.
  */
 import { DEFAULTS, type Thresholds } from '../thresholds.ts';
-import { clock, median, round } from '../stats.ts';
+import { clock, median, round, unmeasured, unreadable } from '../stats.ts';
 import type { GateResult, VideoSeries } from '../types.ts';
 
 /** First difference of the series: d[i] = y[i] - y[i-1], d[0] = 0. */
@@ -121,6 +121,8 @@ export function gateFlicker(series: VideoSeries, fps: number, th: Thresholds = D
   const rule =
     `no window of ${th.flickerWindowS} s with a tone of the mean luma at ${th.flickerBandLoHz}-${th.flickerBandHiHz} Hz over ${th.flickerMaxLevels} luma level ` +
     `(standing ${th.flickerPeakRatio}x over the band's median); no one-frame pop over ${th.popLevels} levels`;
+  const unread = unreadable(series);
+  if (unread) return unmeasured('flicker', rule, unread);
   if (series.yavg.length < Math.round(th.flickerWindowS * fps)) {
     return { id: 'flicker', status: 'SKIP', measured: `the picture is shorter than one ${th.flickerWindowS} s window`, rule, detail: [], data: {} };
   }

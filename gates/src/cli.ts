@@ -51,7 +51,9 @@ const skipped = (id: GateId, why: string): GateResult => ({ id, status: 'SKIP', 
 async function readJson(file: string): Promise<unknown> {
   const text = await readFile(file, 'utf8');
   try {
-    return JSON.parse(text) as unknown;
+    const value = JSON.parse(text) as unknown;
+    // `null` would read as "no sidecar given" further down; a file that holds it is a sidecar that is not one
+    return value === null ? 'not a JSON object: the file holds null' : value;
   } catch (error) {
     return `not JSON: ${(error as Error).message}`;
   }

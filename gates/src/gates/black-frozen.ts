@@ -13,7 +13,7 @@
  * limit, or it is listed with `--hold from-to` (seconds).
  */
 import { DEFAULTS, type Thresholds } from '../thresholds.ts';
-import { clock, round, runsOf } from '../stats.ts';
+import { clock, round, runsOf, unmeasured, unreadable } from '../stats.ts';
 import type { GateResult, VideoSeries } from '../types.ts';
 
 export interface Run {
@@ -47,6 +47,8 @@ export interface BlackFrozenOptions {
 }
 
 export function gateBlackFrozen(series: VideoSeries, fps: number, durationS: number, opts: BlackFrozenOptions = {}, th: Thresholds = DEFAULTS): GateResult {
+  const unread = unreadable(series);
+  if (unread) return unmeasured('black-frozen', 'no black frame the film did not mean, and no picture that stops', unread);
   const blacks = blackRuns(series, fps, th);
   const frozen = frozenRuns(series, fps, th);
   const allow = opts.allowFrozen ?? [];

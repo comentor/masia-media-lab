@@ -1,6 +1,6 @@
 # gates
 
-Evaluation chapter of masia-media-lab. `gates check film.mp4` measures a finished video with ffmpeg and judges it by eight gates. On the published 4:28 cut (1080p60, 16 109 frames) it takes about 95 s on a shared dev machine and passes 8 of 8. Each gate is a pure function over a measured series; 96 tests cover them on ffmpeg-generated fixtures and need nothing but ffmpeg (no keys, no GPU, no network).
+Evaluation chapter of masia-media-lab. `gates check film.mp4` measures a finished video with ffmpeg and judges it by eight gates. On the published 4:28 cut (1080p60, 16 109 frames) it takes about 95 s on a shared dev machine and passes 8 of 8. Each gate is a pure function over a measured series; 105 tests cover them on ffmpeg-generated fixtures and need nothing but ffmpeg (no keys, no GPU, no network).
 
 ## Why gates
 
@@ -12,7 +12,7 @@ The film has twelve scenes from different engines: a 2D comic harness, a page of
 
 ```sh
 pnpm install
-pnpm --filter @masia-media-lab/gates test                  # 96 tests, about 6 s
+pnpm --filter @masia-media-lab/gates test                  # 105 tests, about 6 s
 cd gates
 base=https://media.masia.to/landing-video/story
 for f in 1080p.mp4 720p.mp4 540p.mp4 json; do curl -sSfO "$base/cut-en.2026-11-21c.$f"; done   # 410 MB
@@ -38,6 +38,8 @@ PASS  (8 pass, 0 fail, 0 skipped)
 ```
 
 Exit 0 pass, 1 a gate failed, 2 bad usage or no ffmpeg. `--json` prints the verdicts, `-v --rules` adds each gate's particulars and the rule it judged by, `--only seam,loudness` runs some, `--strict` makes a skipped gate fail, `--no-sound` lets a silent film pass (loudness and silence are skipped; the rendered `examples/hello-film` passes that way, with 4 gates run and 4 skipped). A scene file against the one before it: `gates check scene11.mp4 --prev scene10.mp4 --seam-exact`.
+
+A measurement that could not be read fails, it does not pass or skip: frames whose luma or time ffmpeg's output did not give, a one-frame file, a loudness pass that printed no summary, a sidecar file that holds `null`.
 
 ## The gates, their thresholds, and what each one caught
 

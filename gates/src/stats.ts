@@ -1,4 +1,25 @@
 /** Small numeric helpers shared by the gates. Pure. */
+import type { GateResult, VideoSeries } from './types.ts';
+
+/**
+ * Why a picture series cannot be judged, or null. A frame whose time or luma was not read is NaN, and NaN is not "inside
+ * the threshold": every comparison with it is false, so a gate that only looks for the bad would pass it.
+ */
+export function unreadable(series: Pick<VideoSeries, 't' | 'yavg' | 'ymax'>): string | null {
+  const missing = (values: readonly number[]): number => values.reduce((n, v) => n + (Number.isFinite(v) ? 0 : 1), 0);
+  const parts = [
+    ['time', missing(series.t)],
+    ['mean luma', missing(series.yavg)],
+    ['peak luma', missing(series.ymax)],
+  ] as const;
+  const bad = parts.filter(([, n]) => n > 0).map(([what, n]) => `${n} frames without a ${what}`);
+  return bad.length === 0 ? null : `${bad.join(', ')} of ${series.t.length}: ffmpeg's output was not understood`;
+}
+
+/** A gate that could not measure what it exists to judge. That is a failure, not a skip: nothing is vouched for. */
+export function unmeasured(id: string, rule: string, why: string): GateResult {
+  return { id, status: 'FAIL', measured: `the picture could not be measured: ${why}`, rule, detail: [why], data: {} };
+}
 
 export function median(values: readonly number[]): number {
   if (values.length === 0) return Number.NaN;

@@ -6,7 +6,7 @@
  *
  * Three statuses, and only one of them is green:
  *   PASS  measured, and inside the threshold
- *   FAIL  measured, and outside it (or the thing that must exist is missing)
+ *   FAIL  measured, and outside it (or the thing that must exist is missing, or it could not be read)
  *   SKIP  could not be measured here (no sidecar given, no previous scene, no audio and sound is optional).
  *         A SKIP is printed, never counted as a pass; `--strict` turns it into a failure.
  */

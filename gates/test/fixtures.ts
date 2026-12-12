@@ -75,7 +75,8 @@ export type FixtureName =
   | 'seamCont'
   | 'seamJump'
   | 'inCont'
-  | 'inJump';
+  | 'inJump'
+  | 'oneFrame';
 
 const QUIET = 0.2818;
 
@@ -97,6 +98,7 @@ export async function buildFixtures(): Promise<Fixtures> {
     seamJump: p('seam-b-jumps.mp4'),
     inCont: p('seam-in-file-continues.mp4'),
     inJump: p('seam-in-file-jumps.mp4'),
+    oneFrame: p('one-frame.mp4'),
   } satisfies Record<FixtureName, string>;
 
   // a held 24 fps source needs 6 s of input at 24 fps; the others 6 s at 30
@@ -118,6 +120,7 @@ export async function buildFixtures(): Promise<Fixtures> {
     ffmpeg(['-f', 'lavfi', '-i', pan({ step: 'N-gte(N,90)' }), '-frames:v', '180', ...LOSSLESS, path.inCont]),
     ffmpeg(['-f', 'lavfi', '-i', pan({ step: 'N+6*gte(N,90)' }), '-frames:v', '180', ...LOSSLESS, path.inJump]),
   ]);
+  await ffmpeg(['-f', 'lavfi', '-i', pan(), '-frames:v', '1', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-an', path.oneFrame]);
   // a rendition at half the size and half the rate: every second frame of `good`
   await ffmpeg(['-i', path.good, '-vf', 'scale=160:90,fps=15', ...LOSSY, path.goodHalf]);
 
