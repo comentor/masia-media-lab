@@ -151,6 +151,7 @@ describe('staticHandler', () => {
     }
   });
 
+  // Asking Windows for the short name starts PowerShell, which on a cold CI runner alone takes longer than vitest's 5 s default.
   it.runIf(process.platform === 'win32')('refuses the 8.3 short name of .git, which is no name this check could read', async (ctx) => {
     let short = '';
     try {
@@ -165,7 +166,7 @@ describe('staticHandler', () => {
     const res = await get(`/repo/${short}/config`);
     expect(res.status, short).toBe(403);
     expect(res.body).not.toContain('remote');
-  });
+  }, 30_000);
 
   it('refuses a path that climbs out of the root', async () => {
     expect((await get('/repo/..%2F..%2Fetc%2Fhosts')).status).toBe(403);
