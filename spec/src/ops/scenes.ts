@@ -1,6 +1,6 @@
 /** Scene-level ops: read, add, set, park, reorder. */
 import { z } from 'zod';
-import { LIMITS, TransitionSchema, type FilmSpec, type Scene } from '../schema.ts';
+import { LIMITS, SceneSchema, TransitionSchema, type FilmSpec, type Scene } from '../schema.ts';
 import { sceneSpans, totalDurationMs } from '../timeline.ts';
 import {
   checkDraft, clone, commit, parseArgs, refuse,
@@ -74,8 +74,8 @@ export const SceneAddArgs = z.object({
   after: z.string().min(1).nullable().optional(),
   durMs: dur,
   title: z.string().optional(),
-  /** Explicit id; default is the next free sNN. */
-  id: z.string().min(1).optional(),
+  /** Explicit id, by the schema's own rule (letters, digits and . _ : -); default is the next free sNN. */
+  id: SceneSchema.shape.id.optional(),
 });
 
 export function sceneAdd(spec: FilmSpec, args: z.input<typeof SceneAddArgs>, opts: WriteOpts): OpResult {

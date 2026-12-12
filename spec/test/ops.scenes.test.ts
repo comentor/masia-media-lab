@@ -47,6 +47,14 @@ describe('sceneAdd', () => {
     refused(sceneAdd(base(), { durMs: 1000, after: 'zzz' }, { expectedDraftVersion: 0 }), 'SCENE_UNKNOWN');
     refused(sceneAdd(base(), { durMs: 1000, id: 's01' }, { expectedDraftVersion: 0 }), 'ID_TAKEN');
   });
+  it('refuses an id the schema would not accept, instead of writing a spec that does not validate', () => {
+    for (const id of ['bad id', 'a/b', '../x', '<b>', '-lead', 'x'.repeat(65)]) refused(sceneAdd(base(), { durMs: 1000, id }, { expectedDraftVersion: 0 }), 'BAD_ARGS');
+  });
+  it('takes an id of letters, digits and . _ : -', () => {
+    const r = ok(sceneAdd(base(), { durMs: 1000, id: 'intro.2:a-b_c' }, { expectedDraftVersion: 0 }));
+    expect(r.spec.scenes.at(-1)!.id).toBe('intro.2:a-b_c');
+    expect(hasErrors(validate(r.spec))).toBe(false);
+  });
 });
 
 describe('sceneSet', () => {

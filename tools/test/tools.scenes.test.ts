@@ -58,6 +58,15 @@ describe('studio_scene_add', () => {
     expect(r['filmMs']).toBe(TOTAL_MS + 4000);
   });
 
+  it('refuses an id the film format does not allow, and changes nothing', async () => {
+    for (const id of ['bad id!', '../x', '']) {
+      const r = await b.call('studio_scene_add', { durMs: 2000, id });
+      expect(r.success, id).toBe(false);
+    }
+    expect(await b.version()).toBe(0);
+    expect((await b.spec()).scenes).toHaveLength(4);
+  });
+
   it('puts a scene first with after: null and last when after is omitted', async () => {
     await b.call('studio_scene_add', { after: null, durMs: 1000 });
     await b.call('studio_scene_add', { durMs: 2000 });

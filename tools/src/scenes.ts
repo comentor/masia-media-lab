@@ -1,6 +1,6 @@
 /** Scene-level tools: read the film, add, set, park, reorder. Each is a thin wrapper over one spec op. */
 import { z } from 'zod';
-import { TransitionSchema, type FilmSpec, type OpResult, layerSet, sceneAdd, sceneSet, scenePark, scenesGet, scenesOrder, totalDurationMs, validate } from '@masia-media-lab/spec';
+import { SceneSchema, TransitionSchema, type FilmSpec, type OpResult, layerSet, sceneAdd, sceneSet, scenePark, scenesGet, scenesOrder, totalDurationMs, validate } from '@masia-media-lab/spec';
 import { runWrite, refuseWith, seconds } from './common.ts';
 import { defineTool, expectedDraftVersionArg } from './define.ts';
 
@@ -55,7 +55,7 @@ export const studioSceneAdd = defineTool({
     durMs: z.number().int().describe('Scene length in ms'),
     after: z.string().nullable().optional().describe('Scene id to insert after; null = first; omit = last'),
     title: z.string().optional(),
-    id: z.string().optional().describe('Explicit scene id (default: next free sNN)'),
+    id: SceneSchema.shape.id.optional().describe('Explicit scene id: letters, digits and . _ : - (default: next free sNN)'),
     expectedDraftVersion: expectedDraftVersionArg,
   }),
   run: (args, run) =>
