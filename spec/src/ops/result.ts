@@ -16,6 +16,7 @@ export type RefusalCode =
   | 'ORDER_ILLEGAL'
   | 'WINDOW_OUT_OF_SCENE'
   | 'NOT_VIDEO'
+  | 'NOT_CITY'
   | 'NO_NARRATION'
   | 'SOURCE_DURATION_REQUIRED'
   | 'RETIME_OUT_OF_RANGE'

@@ -22,6 +22,7 @@ import {
 import { CameraReadArgs, CameraSetArgs, cameraRead, cameraSet } from './camera.ts';
 import { MasiaAttachArgs, MasiaSpanArgs, MasiaSeatArgs, MasiaDetachArgs, masiaAttach, masiaSpan, masiaSeat, masiaDetach } from './masia.ts';
 import { BedSetArgs, bedSet } from './bed.ts';
+import { CityFlightSetArgs, cityFlightSet } from './city.ts';
 
 export type OpKind = 'read' | 'plan' | 'write';
 
@@ -66,6 +67,7 @@ export const OPS: Record<string, OpDef> = Object.fromEntries(
     def('masiaSeat', 'write', 'Move, scale or tilt the character, or toggle the porthole frame.', MasiaSeatArgs, masiaSeat),
     def('masiaDetach', 'write', 'Remove the character from a scene.', MasiaDetachArgs, masiaDetach),
     def('bedSet', 'write', 'Set (or, with src null, remove) the film-wide music bed and its gain and fades.', BedSetArgs, bedSet),
+    def('cityFlightSet', 'write', 'Change the flight of a city layer: its seed, where in the flight it starts (fromS) and the timing of the fly-out.', CityFlightSetArgs, cityFlightSet),
     def('layerAdd', 'write', 'Add a text, procedural, image or video layer to a scene.', LayerAddArgs, layerAdd),
     def('layerSet', 'write', 'Patch fields of one layer (window, depth, opacity, params, text).', LayerSetArgs, layerSet),
     def('layerRemove', 'write', 'Delete a layer from a scene (frameShelve keeps a picture instead).', LayerRemoveArgs, layerRemove),

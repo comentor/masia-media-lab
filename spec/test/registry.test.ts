@@ -29,6 +29,7 @@ const CALLS: Record<string, unknown> = {
   masiaSeat: { sceneId: 's01', seat: { x: 0.5 } },
   masiaDetach: { sceneId: 's01' },
   bedSet: { src: 'b.mp3' },
+  cityFlightSet: { sceneId: 's01', layerId: 'sky', seed: 2 },
   layerAdd: { sceneId: 's01', layer: { kind: 'solid-not-a-kind', startMs: 0, endMs: 1 } },
   layerSet: { sceneId: 's01', layerId: 'sky', patch: { opacity: 0.5 } },
   layerRemove: { sceneId: 's01', layerId: 'sky' },
