@@ -86,8 +86,14 @@ export function cliOf(argv: readonly string[]): { flag: (name: string) => boolea
 export function wantedFrames(opt: (name: string) => string | undefined, frames: number): readonly number[] {
   const only = opt('only');
   if (only !== undefined) {
-    const list = only.split(',').filter(Boolean).map(Number);
-    for (const i of list) if (!Number.isInteger(i) || i < 0 || i >= frames) throw new Error(`--only ${only}: frame ${i} is outside 0..${frames - 1}`);
+    // empty entries (a trailing comma) are skipped, but a list with no frame in it is an error, not "write nothing"; `Number(" ")` is 0
+    const parts = only.split(',').map((p) => p.trim()).filter(Boolean);
+    if (parts.length === 0) throw new Error(`--only wants frame indices, such as 9,48,75, not "${only}"`);
+    const list = parts.map((p) => (/^\d+$/.test(p) ? Number(p) : Number.NaN));
+    list.forEach((i, k) => {
+      if (!Number.isInteger(i)) throw new Error(`--only ${only}: "${parts[k]}" is not a frame index`);
+      if (i >= frames) throw new Error(`--only ${only}: frame ${i} is outside 0..${frames - 1}`);
+    });
     return [...new Set(list)].sort((a, b) => a - b);
   }
   const spec = opt('frames');
@@ -100,6 +106,23 @@ export function wantedFrames(opt: (name: string) => string | undefined, frames: 
   return Array.from({ length: b - a + 1 }, (_, k) => a + k);
 }
 
+/** A whole-number option within bounds, or an error that names it: `Number("abc")` is NaN and would otherwise reach the browser as a size. */
+function wholeNumber(opt: (name: string, fallback?: string) => string | undefined, name: string, fallback: string, min: number, max: number): number {
+  const raw = (opt(name, fallback) as string).trim();
+  const n = raw === '' ? Number.NaN : Number(raw);
+  if (!Number.isInteger(n) || n < min || n > max) throw new Error(`--${name} wants a whole number from ${min} to ${max}, not "${raw}"`);
+  return n;
+}
+
+/** The seed and the frame size the shared options ask for, checked. */
+export function packOptions(opt: (name: string, fallback?: string) => string | undefined): { seed: number; width: number; height: number } {
+  return {
+    seed: wholeNumber(opt, 'seed', '1', 0, Number.MAX_SAFE_INTEGER),
+    width: wholeNumber(opt, 'width', '1280', 16, 8192),
+    height: wholeNumber(opt, 'height', '720', 16, 8192),
+  };
+}
+
 async function bundle(entry: string, plugins: readonly Plugin[]): Promise<string> {
   const r = await build({
     entryPoints: [entry], bundle: true, format: 'iife', target: 'chrome120', write: false, minify: false,
@@ -110,9 +133,7 @@ async function bundle(entry: string, plugins: readonly Plugin[]): Promise<string
 
 export async function runPack<Info extends PackPageInfo>(spec: PackSpec<Info>): Promise<void> {
   const { flag, opt } = cliOf(spec.argv ?? process.argv.slice(2));
-  const seed = Number(opt('seed', '1'));
-  const width = Number(opt('width', '1280'));
-  const height = Number(opt('height', '720'));
+  const { seed, width, height } = packOptions(opt);
   const outDir = resolve(process.cwd(), opt('out', 'pack') as string);
   const contactFile = opt('contact');
   const palette = spec.legend.map((e) => e.color);

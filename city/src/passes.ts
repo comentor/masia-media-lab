@@ -117,14 +117,14 @@ export function classify(scene: THREE.Scene, tables: IdTables = CITY_ID_TABLES):
     if (tables.notSolid.includes(o.name)) { hidden.push(o); return; }
     const id = tables.idOfObject[o.name];
     if (id === undefined) {
-      throw new Error(`passes: the scene draws "${o.name || '(unnamed)'}", which is in neither ID_OF_OBJECT nor NOT_SOLID; classify it in ${tables.home}`);
+      throw new Error(`passes: the scene draws "${o.name || '(unnamed)'}", which is in neither the id table nor the not-solid list; classify it in ${tables.home}`);
     }
     if (!(o instanceof THREE.Mesh)) throw new Error(`passes: "${o.name}" carries an id but is not a mesh`);
     solids.push({ object: o, id });
     ids[o.name] = id;
   });
   for (const name of tables.notSolid) {
-    if (!hidden.some((o) => o.name === name)) throw new Error(`passes: the scene has no object named "${name}", which NOT_SOLID lists`);
+    if (!hidden.some((o) => o.name === name)) throw new Error(`passes: the scene has no object named "${name}", which the not-solid list names`);
   }
   return { solids, hidden, ids };
 }
