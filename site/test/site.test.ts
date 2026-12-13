@@ -117,7 +117,10 @@ describe.skipIf(!ready)('site: the index and both viewers under one prefix', () 
     const before = await p99();
     await page.click('[data-variant="weld"]');
     await expect.poll(p99).not.toBe(before);
-    expect(card).toContain(`p99 ${before} to ${await p99()}`);
+    const weld = await p99();
+    await page.click('[data-variant="crossfade"]');
+    await expect.poll(p99).not.toBe(weld);
+    expect(card).toContain(`p99 ${before} degrees per 100 m for a hard paste, ${await p99()} for a crossfade and ${weld} for the weld`);
     const triangles = /([\d,]+) triangles/.exec(await page.locator('#hud-foot').innerText())?.[1];
     expect(triangles).toBeDefined();
     expect(card).toContain(`${triangles} triangles`);
