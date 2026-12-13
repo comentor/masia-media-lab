@@ -12,6 +12,7 @@
  *   --seed 1 --jitter 0.12 --seam-m 0.018 --bevel-m 0.05
  *   --title "..." --note "..."
  *   --no-artifacts        write the file only
+ *   --artifacts <file>    the artifacts.json to update (default: the package's own)
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, extname, resolve } from 'node:path';
@@ -61,7 +62,8 @@ function main(): void {
   console.log(`${id}: ${src.width}x${src.height} -> ${atlas.width}x${atlas.height} ${format}, ${size} bytes, sha256 ${sha256.slice(0, 16)}, ${((performance.now() - t0) / 1000).toFixed(1)} s`);
   console.log(`wrote ${file}`);
   if (flag('no-artifacts')) return;
-  const list = readArtifacts();
+  const artifactsFile = opt('artifacts') ? resolve(from, opt('artifacts') as string) : undefined;
+  const list = readArtifacts(artifactsFile);
   const before = list.find((a) => a.id === id);
   const artifact: Artifact = {
     id, kind: 'texture',
@@ -69,7 +71,7 @@ function main(): void {
     src: srcOf(file), sha256, bytes: size,
     note: opt('note') ?? before?.note ?? `${asAtlas ? 'Resampled' : 'Baked'} from ${basename(input)} by bake:skin${asAtlas ? ' --as-atlas' : ''}.`,
   };
-  writeArtifacts(upsertArtifact(list, artifact));
+  writeArtifacts(upsertArtifact(list, artifact), artifactsFile);
   console.log(`artifacts.json: ${before ? 'updated' : 'added'} ${id} (src ${artifact.src})`);
 }
 
