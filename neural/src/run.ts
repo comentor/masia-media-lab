@@ -140,6 +140,22 @@ export interface NeuralReport {
     readonly failedFrames: number | null;
     /** Each output frame's correlation, in clip order (frame k answers flightFrames[k]). */
     readonly correlations: readonly number[];
+    /**
+     * The temporal diagnostic, never judged: the gate has no tolerance in time, so a model that draws the right shapes a few frames early or
+     * late fails. Every output frame is also read against the pack frames up to `radius` places (one stride of the flight each) before and
+     * after its own: where it correlates best, and how many of the frames under the bar would reach it against one of them. Null when the
+     * gate could not read the frames at all.
+     */
+    readonly temporal: {
+      readonly radius: number;
+      readonly framesBestElsewhere: number;
+      readonly failedFramesReachingTheBarElsewhere: number;
+      /** How many frames had their best reading at each offset: { '0': 40, '1': 30, ... }. */
+      readonly bestOffsets: Record<string, number>;
+      /** Per frame, in clip order: the offset (in places of the clip) of the pack frame it correlates with best, and that correlation. */
+      readonly bestOffset: readonly number[];
+      readonly bestCorrelation: readonly number[];
+    } | null;
   };
   /** Only when the clip was made in several windows: each one's frames, reference, generation and the gate's reading of what it contributed. */
   readonly windows?: readonly NeuralWindowReport[];
@@ -157,6 +173,9 @@ export interface NeuralReport {
   };
   readonly files: Record<string, string>;
 }
+
+/** How many places before and after its own a frame is read against, for the temporal diagnostic. */
+export const TEMPORAL_RADIUS = 2;
 
 const pad = (i: number): string => `f${String(i).padStart(4, '0')}.png`;
 const seconds = (ms: number): number => Math.round(ms) / 1000;
@@ -309,6 +328,17 @@ async function viaWorker(opts: NeuralOptions, prepared: Prepared, out: string, s
   }
 }
 
+/** The report's temporal diagnostic: the gate's totals, and each frame's best reading in clip order. */
+function temporalOf(frames: readonly FrameShape[], totals: unknown): NeuralReport['gate']['temporal'] {
+  if (!totals || frames.some((f) => f.temporal === undefined)) return null;
+  const t = totals as { radius: number; framesBestElsewhere: number; failedFramesReachingTheBarElsewhere: number; bestOffsets: Record<string, number> };
+  return {
+    radius: t.radius, framesBestElsewhere: t.framesBestElsewhere, failedFramesReachingTheBarElsewhere: t.failedFramesReachingTheBarElsewhere, bestOffsets: t.bestOffsets,
+    bestOffset: frames.map((f) => f.temporal!.bestOffset),
+    bestCorrelation: frames.map((f) => Math.round(f.temporal!.bestCorrelation * 1000) / 1000),
+  };
+}
+
 /** The frames of a directory, in the numeric order of their names (the order the gate reads them in). */
 async function framesOnDisk(dir: string): Promise<Uint8Array[]> {
   const files = await pngFilesOf(dir);
@@ -388,7 +418,7 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
   const t3 = Date.now();
   const th: Thresholds = { ...DEFAULTS, shapeCorrMin: opts.minCorrelation ?? DEFAULTS.shapeCorrMin };
   say('scoring the output against the pack (shape gate)');
-  const clip = await scoreClip({ kind: 'dir', path: framesDir }, pack, { thresholds: th, progress: say });
+  const clip = await scoreClip({ kind: 'dir', path: framesDir }, pack, { thresholds: th, temporalRadius: TEMPORAL_RADIUS, progress: say });
   const verdict = gateShape(clip, th);
   say('scoring the pack\'s own beauty frames for the ceiling');
   const own = await scoreClip({ kind: 'dir', path: join(prepared.packDir, 'beauty') }, pack, { thresholds: th });
@@ -464,6 +494,7 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
       medianCorrelation: (verdict.data['medianCorrelation'] as number | undefined) ?? null,
       failedFrames: (verdict.data['failedFrames'] as number | undefined) ?? null,
       correlations: clip.frames.map((f) => Math.round(f.correlation * 1000) / 1000),
+      temporal: temporalOf(clip.frames, verdict.data['temporal']),
     },
     ...(windowReports ? { windows: windowReports } : {}),
     ceiling,

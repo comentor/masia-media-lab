@@ -751,6 +751,51 @@ describe.skipIf(!ready)('a real pack, the dry run, and the shape gate on control
     });
   });
 
+  describe('the temporal diagnostic: a clip that is the right shapes one place late', () => {
+    const dir = (): string => join(work, 'late');
+    let late: NeuralReport;
+
+    beforeAll(async () => {
+      await cp(join(work, 'dry', 'prepared'), join(dir(), 'prepared'), { recursive: true });
+      // frame k shows the pack's frame k + 1 (the last stays): the geometry is right and the time is not
+      late = await runNeural({ ...options(dir()), reuse: true, dryFrames: (beauty) => [...beauty.slice(1), beauty[beauty.length - 1]!] });
+    }, 600_000);
+
+    it('reads every frame against the pack frames two places either side, and reaches the best of them at least as high as the frame\'s own', () => {
+      for (const report of [run, late, mirroredRun]) {
+        const t = report.gate.temporal!;
+        expect(t.radius).toBe(2);
+        expect(t.bestOffset).toHaveLength(FRAMES);
+        expect(t.bestCorrelation).toHaveLength(FRAMES);
+        for (let k = 0; k < FRAMES; k += 1) {
+          expect(t.bestCorrelation[k]!).toBeGreaterThanOrEqual(report.gate.correlations[k]! - 0.001);
+          expect(Math.abs(t.bestOffset[k]!)).toBeLessThanOrEqual(2);
+        }
+        expect(t.framesBestElsewhere).toBe(t.bestOffset.filter((o) => o !== 0).length);
+        expect(Object.values(t.bestOffsets).reduce((a, b) => a + b, 0)).toBe(FRAMES);
+        expect(t.failedFramesReachingTheBarElsewhere).toBeLessThanOrEqual(report.gate.failedFrames!);
+      }
+    });
+
+    it('finds nothing to say about a clip that passes, and says what happened to one that is late: the frames best read one place on', () => {
+      expect(run.gate.temporal!.failedFramesReachingTheBarElsewhere).toBe(0);
+      expect(run.gate.temporal!.bestOffset.filter((o) => o === 0).length).toBeGreaterThanOrEqual(3);
+      expect(late.pass).toBe(false);
+      const t = late.gate.temporal!;
+      expect(t.bestOffsets['1']).toBeGreaterThanOrEqual(2);
+      expect(t.framesBestElsewhere).toBeGreaterThanOrEqual(2);
+      expect(t.failedFramesReachingTheBarElsewhere).toBeGreaterThanOrEqual(1);
+    });
+
+    it('is the numbers of the report the command line prints one line about, only when the gate failed', async () => {
+      const lines: string[] = [];
+      await cp(join(dir(), 'frames'), join(work, 'late-frames'), { recursive: true }); // --frames-dir may not be the folder the command writes
+      const code = await main(['--frames-dir', join(work, 'late-frames'), '--reuse', '--out', dir(), '--frames', String(FRAMES)], (l) => lines.push(l), () => undefined);
+      expect(code).toBe(1);
+      expect(lines.join('\n')).toMatch(/temporal diagnostic, not judged: \d of 5 frames correlate better with a pack frame up to 2 places away than with their own; \d of the \d frames under 0\.65 reach it/);
+    });
+  });
+
   describe('the sampler flags (--sampler, --scheduler, --cfg, --shift): what the 5B\'s own template uses can be asked for', () => {
     it('sends them to the worker and records them, on a pack that is kept', async () => {
       const dir = join(work, 'uni');
