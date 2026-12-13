@@ -15,7 +15,8 @@
     "demo": "tsx src/demo.ts",
     "dev": "node viewer/build.mjs --serve",
     "build:viewer": "node viewer/build.mjs",
-    "control": "node --experimental-strip-types src/control.ts"
+    "control": "node --experimental-strip-types src/control.ts",
+    "forest-figures": "node --experimental-strip-types src/forest-figures.ts"
   },
   "dependencies": {
     "@masia-media-lab/city": "workspace:*",
