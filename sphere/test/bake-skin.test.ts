@@ -98,8 +98,8 @@ describe('bake:skin, the command', () => {
     writeFileSync(pic, encodeImage(contrastSource(128, 64), 'png'));
     const artifacts = join(work, 'artifacts.json');
     copyFileSync(join(PKG, 'artifacts.json'), artifacts);
-    const tsx = resolve(PKG, 'node_modules/.bin/tsx');
-    await exec(tsx, [join(PKG, 'src/bake-skin-cli.ts'), '--texture', pic, '--out', join(work, 'skins'), '--size', '64', '--artifacts', artifacts], { cwd: PKG });
+    // Node with tsx as a loader, not the `.bin/tsx` shim: on Windows that shim is a `.cmd` file, which execFile cannot start.
+    await exec(process.execPath, ['--import', 'tsx', join(PKG, 'src/bake-skin-cli.ts'), '--texture', pic, '--out', join(work, 'skins'), '--size', '64', '--artifacts', artifacts], { cwd: PKG });
     const file = join(work, 'skins/stripes.jpg');
     const added = readArtifacts(artifacts).find((a) => a.id === 'skin-stripes');
     expect(added).toMatchObject({ kind: 'texture', ...digest(readFileSync(file)) });
