@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>sphere viewer · masia-media-lab</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./viewer.css">
+  <script defer src="./viewer.js"></script>
+</head>
+<body>
+  <div class="app" id="app" data-mode="scene">
+    <header class="bar">
+      <h1>sphere <span class="muted">viewer</span></h1>
+      <span class="tag muted">the home sphere, its nest and the capsule: one model, one opening function</span>
+      <span class="spacer"></span>
+      <a class="src" href="https://github.com/comentor/masia-media-lab/tree/main/sphere#readme">README</a>
+    </header>
+
+    <main class="view" id="view">
+      <canvas class="live" id="live" aria-label="The sphere, drawn live"></canvas>
+      <div class="frame" id="frame-box" hidden></div>
+      <p class="boot" id="boot">Loading the skins…</p>
+      <section class="hud" aria-label="Stats">
+        <dl>
+          <dt>t</dt><dd id="h-t"></dd>
+          <dt>world s</dt><dd id="h-w"></dd>
+          <dt>geometry</dt><dd id="h-hash"></dd>
+          <dt>triangles</dt><dd id="h-tris"></dd>
+          <dt>draw calls</dt><dd id="h-calls"></dd>
+          <dt>GL</dt><dd id="h-gl" class="gl"></dd>
+        </dl>
+      </section>
+    </main>
+
+    <section class="dock" aria-label="Controls">
+      <div class="row">
+        <div class="modes" role="tablist" aria-label="Mode">
+          <button type="button" role="tab" data-mode="free" aria-selected="false">Free</button>
+          <button type="button" role="tab" data-mode="scene" aria-selected="true">Scene camera</button>
+          <button type="button" role="tab" data-mode="exact" aria-selected="false">Exact frame</button>
+        </div>
+        <label class="field"><span class="muted">scene</span><select id="scene"></select></label>
+        <label class="field"><span class="muted">subject</span>
+          <select id="subject"><option value="both">both</option><option value="city">city</option><option value="capsule">capsule</option></select>
+        </label>
+        <label class="field"><span class="muted">skin</span><select id="skin"></select></label>
+        <button type="button" id="play" aria-label="Play">Play</button>
+        <button type="button" id="reset" title="The scene's own knobs and timed ramps">Reset scene</button>
+      </div>
+      <div class="row sliders" id="sliders"></div>
+      <div class="row">
+        <label class="field grow"><span class="muted">t</span><input id="scrub" type="range" min="0" max="1" step="any" value="0" aria-label="Layer time"></label>
+        <span class="field" data-show="exact" hidden>
+          <span class="muted">frame</span><input id="frame" type="number" inputmode="numeric" min="0" step="1" enterkeyhint="go">
+          <select id="size"><option value="1280x720">1280×720</option><option value="640x360">640×360</option></select>
+        </span>
+      </div>
+      <p class="exact-info" data-show="exact" hidden>
+        <span id="exact-what"></span> · PNG sha256 <code id="sha">…</code> <span class="muted" id="exact-gl"></span>
+      </p>
+      <p class="hint muted" data-show="free" hidden>Drag to orbit · wheel to zoom · right-drag to pan</p>
+    </section>
+  </div>
+</body>
+</html>
