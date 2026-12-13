@@ -10,13 +10,15 @@ The 3.3 GB package itself stays in Masia's private codebase and is not mirrored 
 
 ```
 pnpm install
-pnpm --filter @masia-media-lab/island test        # 15 tests (typecheck: same filter, script `typecheck`)
+pnpm --filter @masia-media-lab/island test        # 26 tests (typecheck: same filter, script `typecheck`)
 pnpm --filter @masia-media-lab/island demo        # prints the table below, writes PNG previews to island/out/
+pnpm --filter @masia-media-lab/island dev         # the 3D viewer of the miniature at http://localhost:5180/
 ```
 
 | path | what |
 |---|---|
-| `src/`, `test/` | seeded Perlin heightmaps, level-N Gosper outline and mask, band-matched weld, slope-break seam meter, cold-field forest modes, PNG writer; 15 tests |
+| `src/`, `test/` | seeded Perlin heightmaps, level-N Gosper outline and mask, band-matched weld, slope-break seam meter, cold-field forest modes, PNG writer, the seam table and colour scales that `demo` and the viewer share; 26 tests |
+| `viewer/` | the 3D viewer (three.js): page, web worker, mesh, build script; see [The viewer](#the-viewer) |
 | `media/` | `terrain-map.jpg` (the world and the route), `seam-closeups.jpg` (R4c weld), `flyover-valley.jpg` (film, about 2:07), `gosper-cracks.jpg` (film, about 2:25), `miniature-seam.jpg` (this miniature) |
 
 ## Terrain
@@ -152,3 +154,37 @@ area, the score bound (weld under half the paste) and cells near water equal to 
 
 Not in the miniature: real DEMs, erosion (F1), channel guard, pit fill, the picture-space meter, the
 look engine, rendering. The synthetic pair is built so that the texture dip shows; the weld numbers on real tiles are the R4c ones above.
+
+## The viewer
+
+`pnpm --filter @masia-media-lab/island dev` serves a 3D viewer of the miniature at http://localhost:5180/.
+`pnpm --filter @masia-media-lab/island build:viewer` writes a static copy to `island/dist/viewer/`: four files with
+relative paths, so the folder works from a sub-path such as `/masia-media-lab/island/`. The page builds the same
+world as `demo` with the package's own `buildWorld`, in a web worker (about 1 s in Chromium here), and draws its
+heights as a lit mesh: one vertex per cell, true vertical scale, a triangle wherever one of its corners is land.
+
+- **Weld.** Before weld, crossfade and after weld swap the mesh's heights in place: paste, crossfade, weld.
+- **Seam heat.** Colours the cells the meter scores by their slope break, 0 to 40 deg per 100 m, with a legend
+  that marks the p99. The ramp gets lighter at every step (`test/colour.test.ts` checks it in OKLab lightness).
+  The PNG close-ups keep the demo's earlier ramp, which does not, so `media/miniature-seam.jpg` stays what the
+  code writes.
+- **Numbers.** The table on screen is the one `demo` prints, from the same function (`seamTable`). The page also
+  hashes the weld grid with WebCrypto and shows the hash `demo` prints (221ee80de59d0e12 for seed 1).
+- **Camera.** Overview, top-down, along the seam. Drag to orbit, right-drag or two fingers to pan, wheel or pinch
+  to zoom; keys B, C, H and 1 to 3.
+- **Film island.** A second subject behind its own button: a 2.65 MB GLB of a 56 x 60 km window of the film's
+  terrain v8, baked by the private production pipeline from real elevation data. It is not built by this
+  repository and not stored in it; the page downloads it from media.masia.to only when it is chosen and shows the
+  elevation credit from [`NOTICE`](../NOTICE) beside it. The weld and heat controls apply to the miniature only and
+  are disabled while the film island is shown. If the download fails, the page says so and the miniature keeps working.
+- **URL.** `subject=film`, `weld=before|crossfade|after`, `heat=1`, `view=top|seam`, `seed=N`, `fps=1`; the page
+  keeps the URL in step with what it shows.
+
+Tests: `test/mesh.test.ts` (every vertex at its cell's height for all three variants, the swap gives the weld's
+heights, no all-sea triangle, every land quad drawn, unit normals), `test/view.test.ts` (the before and after rows
+equal `seamScore` over the same grids), `test/colour.test.ts` (the heat scale is monotone in lightness).
+
+Frame rate, measured with `fps=1` (draw every frame) in Chromium (Playwright 1.60, headless, ANGLE on Direct3D 11)
+on an NVIDIA GeForce RTX 4070 Ti SUPER: 180 fps, the display's refresh rate, for the miniature (205,034 triangles),
+the heat overlay and the film island (77,266 triangles), at 1440 x 900 and at 390 x 844 at 2x. With vsync and the
+frame limit off, Chromium issued 3,600 to 5,400 draws a second.
