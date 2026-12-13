@@ -137,7 +137,10 @@ export function makePasses(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
   const solids = classes.map(({ object, id }) => {
     const beauty = object.material;
     const src = firstMaterial(beauty);
-    const flat = (src as THREE.MeshStandardMaterial).flatShading === true;
+    // The scene says whether the pack describes this body as flat (`userData.packFlat`, one rule for every look); a scene that
+    // does not say gets what its material shades with.
+    const said = object.userData.packFlat;
+    const flat = typeof said === 'boolean' ? said : (src as THREE.MeshStandardMaterial).flatShading === true;
     const pass = new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3,
       vertexShader: PASS_VERT,
@@ -164,6 +167,8 @@ export function makePasses(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
     const clearColor = new THREE.Color();
     renderer.getClearColor(clearColor);
     const clearAlpha = renderer.getClearAlpha();
+    // Hidden for the pass and put back as they were: a look that does not draw one of them (the vacuum has no sky) keeps it hidden.
+    const wasVisible = hidden.map((o) => o.visible);
     for (const o of hidden) o.visible = false;
     for (const s of solids) s.object.material = s.pass;
     // Cleared to zero: depth 0 means no geometry, id 0 means sky, and alpha stays 0 where nothing was drawn.
@@ -177,7 +182,7 @@ export function makePasses(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
     } finally {
       renderer.setRenderTarget(null);
       for (const s of solids) s.object.material = s.beauty;
-      for (const o of hidden) o.visible = true;
+      hidden.forEach((o, k) => { o.visible = wasVisible[k] as boolean; });
       renderer.setClearColor(clearColor, clearAlpha);
     }
     return buffers;
