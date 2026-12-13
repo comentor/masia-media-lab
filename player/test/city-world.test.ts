@@ -3,7 +3,7 @@ import { GENERATOR_DEFS } from '@masia-media-lab/spec';
 import { MINI_FLIGHT, variantOf } from '@masia-media-lab/city/world';
 import type { CityFlight } from '../src/index.ts';
 
-/** The one place the film side and the city package meet in a test: the numbers the spec's table promises are the numbers the city flies. */
+/** Where the film side and the city package meet in a test (the fly-share rule is the other place: `city/test/fly-share.test.ts`): the numbers the spec's table promises are the numbers the city flies. */
 describe('the city package and the spec table', () => {
   it("flies the miniature for a bare layer: the table's defaults are the miniature's own", () => {
     const d = Object.fromEntries(Object.entries(GENERATOR_DEFS.city.params).map(([k, def]) => [k, def.default]));
