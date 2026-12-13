@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>city viewer · masia-media-lab</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./viewer.css">
+  <script defer src="./viewer.js"></script>
+</head>
+<body>
+  <div class="app" id="app" data-mode="flight">
+    <header class="bar">
+      <h1>city <span class="muted">viewer</span></h1>
+      <span class="tag muted" id="tagline">a seeded sphere city, flown by a camera path</span>
+      <span class="spacer"></span>
+      <a class="src" href="https://github.com/comentor/masia-media-lab/tree/main/city#readme">README</a>
+    </header>
+
+    <main class="view" id="view">
+      <canvas class="live" id="live" aria-label="The city, drawn live"></canvas>
+      <div class="frame" id="frame-box" data-show="exact" hidden></div>
+      <p class="boot" id="boot">Building the city…</p>
+
+      <section class="hud" id="hud" aria-label="Stats">
+        <button class="hud-head" id="hud-toggle" type="button" aria-expanded="true" aria-controls="hud-body">
+          <span id="hud-line"></span>
+        </button>
+        <dl id="hud-body">
+          <dt>seed</dt><dd id="h-seed"></dd>
+          <dt>geometry</dt><dd id="h-hash"></dd>
+          <dt>triangles</dt><dd id="h-tris"></dd>
+          <dt>draw calls</dt><dd id="h-calls"></dd>
+          <dt>frame</dt><dd id="h-ms"></dd>
+          <dt>rung</dt><dd id="h-rung"></dd>
+          <dt>eye to target</dt><dd id="h-dist"></dd>
+          <dt>GL</dt><dd id="h-gl" class="gl"></dd>
+        </dl>
+      </section>
+    </main>
+
+    <section class="dock" aria-label="Controls">
+      <div class="row">
+        <div class="modes" role="tablist" aria-label="Mode">
+          <button type="button" role="tab" data-mode="free" aria-selected="false">Free</button>
+          <button type="button" role="tab" data-mode="flight" aria-selected="true">Flight</button>
+          <button type="button" role="tab" data-mode="exact" aria-selected="false">Exact frame</button>
+        </div>
+
+        <div class="transport" data-show="flight">
+          <button type="button" class="icon" id="play" aria-label="Play">
+            <svg class="i-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>
+            <svg class="i-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></svg>
+          </button>
+          <span class="clock" id="clock"></span>
+        </div>
+
+        <div class="transport" data-show="exact" hidden>
+          <button type="button" class="icon" id="prev" aria-label="Previous frame">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 3 5.5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+          </button>
+          <label class="field"><span class="muted">frame</span>
+            <input id="frame" type="number" inputmode="numeric" min="0" step="1" enterkeyhint="go">
+          </label>
+          <button type="button" class="icon" id="next" aria-label="Next frame">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m5.5 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+          </button>
+          <label class="field"><span class="muted">size</span>
+            <select id="size">
+              <option value="1280x720">1280×720</option>
+              <option value="640x360">640×360</option>
+            </select>
+          </label>
+        </div>
+
+        <p class="hint muted" data-show="free" hidden>
+          <span class="for-mouse">Drag to orbit · wheel to zoom · right-drag to pan</span>
+          <span class="for-touch">Drag to orbit · pinch to zoom · two fingers to pan</span>
+        </p>
+      </div>
+
+      <div class="timeline" id="timeline">
+        <div class="rail" data-show="flight exact">
+          <div class="spans" id="spans"></div>
+          <input class="scrub" id="scrub" type="range" min="0" max="1" step="any" value="0" aria-label="Flight time">
+        </div>
+        <div class="markers" id="markers" aria-label="Beats"><span class="goto muted" data-show="free" hidden>Go to</span></div>
+      </div>
+
+      <p class="exact-info" data-show="exact" hidden>
+        <span id="exact-what"></span>
+        <span>PNG sha256 <code id="sha">…</code></span>
+        <span class="muted" id="exact-gl"></span>
+      </p>
+    </section>
+  </div>
+</body>
+</html>
