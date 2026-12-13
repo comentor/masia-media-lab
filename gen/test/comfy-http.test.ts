@@ -12,8 +12,8 @@ cleanupTmp();
 /**
  * The comfy dialect over a real socket, against `startFakeComfy`: the requests are the ones the provider really sends (a
  * multipart upload, a JSON prompt, a history poll, a view per frame), so what a worker would receive is pinned here instead of
- * being read off a hand-written fetch stub. The fake worker was written from ComfyUI's API as the author knows it; no live
- * ComfyUI has been asked.
+ * being read off a hand-written fetch stub. The fake worker was written from ComfyUI's API as the author knows it. A live
+ * ComfyUI has since accepted this provider's uploads and graph; the frames have never been fetched from one by this code.
  */
 const sha = (b: Uint8Array): string => createHash('sha256').update(b).digest('hex');
 const PNG_HEAD = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];

@@ -24,7 +24,8 @@ import {
  *             given keeps the extension of the bytes (`<sha16>.png`, `<sha16>.mp4`), because a loader node lists its files by
  *             extension. Every image an output node saved is fetched, in order, so a clip that the graph writes as a PNG
  *             sequence comes back as one output per frame. It has been exercised against a fake worker (gen/src/providers/
- *             fake-comfy.ts), not against a live ComfyUI.
+ *             fake-comfy.ts), and once against a live ComfyUI as far as the submit (uploads and graph accepted, the job ran to
+ *             success); the client was killed before the frames came back, so fetching them has only run against the fake.
  *
  * The worker's address comes from env LOCAL_GPU_URL and is read only when `live` is set. There is no price: the card is ours.
  */

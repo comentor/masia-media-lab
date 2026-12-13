@@ -103,8 +103,10 @@ The `comfy` dialect has these properties, each pinned by `test/comfy-http.test.t
   says it completed but names no file is a failed job, not an empty success.
 - Cancel is `POST /interrupt` plus clearing the queue; the worker's address is read from `LOCAL_GPU_URL` only when `live`.
 
-The fake worker is the author's reading of ComfyUI's HTTP API. No live ComfyUI has answered this dialect from this repository; the
-[`neural/`](../neural/) chapter is the first caller written for one.
+The fake worker is the author's reading of ComfyUI's HTTP API. A live ComfyUI has answered this dialect once, from the
+[`neural/`](../neural/) chapter, which is the first caller written for one: it accepted the uploads and the graph and ran the job to
+`success`. The client was killed before the 81 frames came back, so the fetch over `/view` has only run against the fake worker; see
+[the live run](../neural/README.md#first-live-run).
 
 ## Anchor frames and the shape score
 

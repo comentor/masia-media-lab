@@ -12,7 +12,7 @@
  *   KSampler       seed, steps, cfg, euler / simple, denoise 1
  *   VAEDecode -> SaveImage   a PNG per frame, which the provider fetches in order
  *
- * No part of this has run against a live ComfyUI yet; the graph is the one the lead proved by hand, the request is tested against
+ * A live ComfyUI accepted this graph once and ran it to success (neural/README.md, "First live run"); the request is tested against
  * the fake worker in gen.
  */
 import { readFile } from 'node:fs/promises';

@@ -19,7 +19,8 @@ import { ridgeFrame } from '../synthetic.ts';
  * What a 400 from /prompt is made of mirrors what ComfyUI checks before it queues: a link to a node that is not there, a graph
  * with no output node, a loader (`LoadImage.image`, `LoadVideo.file`) naming a file that was never uploaded, and, because this
  * is the template's own mistake, a `{{placeholder}}` that was never filled. What it does NOT check is anything a model would:
- * the sampler, the shapes, the weights. Nothing here has been compared with a live ComfyUI; it is the author's reading of its API.
+ * the sampler, the shapes, the weights. It is the author's reading of ComfyUI's API. One live run has since accepted this dialect's
+ * uploads and graph; this worker's answers on /history and /view have still never been compared with a live one's.
  */
 export interface FakeComfyUpload {
   /** The multipart file's own name, which is the name the worker will list the file under. */
