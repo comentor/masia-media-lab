@@ -100,7 +100,7 @@ panels are about 80 m, not 3.2 m. The clearance planner turns the first three ru
 ```
 pnpm install
 pnpm --filter @masia-media-lab/city exec playwright install chromium   # once; ffmpeg must be on PATH (or set FFMPEG)
-pnpm --filter @masia-media-lab/city test              # 65 tests, 6 files, about 25 s (63 in about 1 s without Chromium)
+pnpm --filter @masia-media-lab/city test              # 109 tests, 9 files, about 35 s (the viewer and control-pack proofs need Chromium)
 pnpm --filter @masia-media-lab/city typecheck
 pnpm --filter @masia-media-lab/city render            # 6 s, 1280x720 -> city/out/ (not committed): city-mini.mp4, contact.png,
                                           # beats.json, diag.json, frames/; about 80 s on software GL
@@ -153,6 +153,88 @@ frame, the display's rate) at 1440x900 and at 390x844 with device pixel ratio 3 
 of a frame to the GPU finishing it took a median of 2.5 to 3.1 ms and at most 5.3 ms at p95, paused on three rungs, while
 playing and in free mode. An exact frame at 1280x720 took 24 to 30 ms to draw and encode as PNG. The viewer test takes
 about 24 s on software GL.
+
+## The control pack
+
+The flight is deterministic, so everything a video model would have to guess about this shot can be handed to it exactly
+instead. `control` exports, per frame, the signals the geometry already knows: the frame itself, the depth of every pixel in
+metres, the view-space normal of every surface, an object-ID mask, and the camera that produced them. Deterministic 3D does the
+exact half; what is left over is the neural pass. And because the geometry is known, a model's output can later be scored
+against these files rather than judged by eye.
+
+```
+pnpm --filter @masia-media-lab/city control -- --out pack --frames 0..179
+```
+
+Options: `--out <dir>`, `--frames a..b` (inclusive), `--only 9,48,75,159`, `--width`/`--height` (default 1280x720),
+`--seed`, `--gpu`, `--contact <file.jpg>`. It needs Chromium, nothing else - no ffmpeg, no network, no model.
+
+![beauty, depth, normals and ids at four frames of the flight](media/05-control-pack.jpg)
+
+Four frames across the flight (0.30 s, 1.60 s, 2.50 s, 5.30 s), written by `--contact`. The depth row is stretched per tile to
+the codes that frame actually holds, because a frame uses a narrow slice of its own near..far and the honest stretch is black.
+
+| In `<out>/` | What |
+|---|---|
+| `beauty/f0009.png` | the bake's own frame, byte for byte: `control` calls the same `init`/`frame` the renderer calls |
+| `depth/f0009.png` | 16-bit grey, linear eye-space depth in metres, log-encoded between that frame's near and far |
+| `normals/f0009.png` | 16-bit RGB, view-space unit normal |
+| `ids/f0009.png` | 8-bit indexed, one id per pixel, no antialiasing |
+| `camera.json` | per frame: t, near, far, eye, target, up, the world-to-camera matrix; plus the shared intrinsics |
+| `manifest.json` | seed, geometry hash, fps, frame range, units, every encoding, the legend, and a SHA-256 of every file |
+
+**Conventions**, also written into `manifest.json` and `camera.json` so a reader never has to infer them. Right-handed, the
+camera looks down -Z, +X right and +Y up; `worldToCamera` is column-major, the order three.js and OpenGL use. Pixels are
+y-down with centres at `(x + 0.5, y + 0.5)`. The lens is a pinhole: the flight holds one lens for the whole move (37.85 deg
+vertical, 35.0 mm on a 24 mm sensor), and `control` re-checks that per frame rather than trusting it. Metres and seconds
+throughout.
+
+**Depth is logarithmic**, not linear, and that is the one real encoding decision here. The flight crosses three decades: the
+Masia sphere is 33.02 m across at 41.5 m, and 5.3 s later the same city is 50 km away behind a far plane of 151,748 m. Spread
+16 bits linearly over that far plane and a code is 2.31 m - fourteen codes across the entire hero sphere. Log-encoded between
+each frame's own near and far, one code is a fixed *fraction* of z: 0.0098 % to 0.0180 % over these four frames, which is 7.5 mm
+at the sphere and about 6 m at the far blobs. Code 0 is reserved for "no solid geometry", so a decoder never confuses the sky
+with a surface on the eye. Float would also work and is lossless; 16-bit PNG was chosen because it is the smaller file,
+needs no format the pack does not already use for `beauty`, and its relative error is far under the facet detail of the geometry itself.
+
+**Normals** encode each component as `(code - 32768) / 32767`, so -1, 0 and +1 are exact and the zero vector (code 32768 in all
+three channels) is an unambiguous "nothing here". They are flat wherever the beauty frame is flat, because they come from the
+same shader rule three uses: the face normal fitted to the 2x2 derivative quad.
+
+**The passes are the beauty frame's own objects.** `passes.ts` swaps each solid's material for one shader that writes depth,
+normal and id to three attachments of a single multi-target draw - same scene graph, same instancing, same depth state, same
+draw order, restored afterwards. There is no second scene to drift out of sync, and the three signals cannot disagree about
+which object won a pixel. `classify()` sorts every drawable into the legend or the list of things that are not solid and
+**throws** on anything it has not been told about, so new geometry fails loudly instead of silently landing in the sky.
+
+A fragment can have no honest depth at all: the top tip of a hoop 3302 m long seen nearly end-on covered a single pixel on
+frame 9 at 640x360, and the rasteriser handed back a negative `1/w` - a point behind the camera, inside a triangle wholly in
+front of it. The pass discards such a fragment rather than writing an id over a number that is not a measurement, and lets
+whatever stands behind it win the pixel.
+
+### What the tests prove
+
+`test/pack.test.ts` and `test/passes.test.ts` are pure maths and run anywhere. `test/control-pack.test.ts` writes two real
+packs with the shipped command, and follows the same rule the render tests already use: it skips when Chromium is missing and
+fails instead of skipping when `MML_REQUIRE_RENDER` is set, which is how CI runs it.
+
+| Claim | How it is shown |
+|---|---|
+| The pack is reproducible | two runs into fresh directories, SHA-256 equal file by file, and the manifest's own hashes checked against the bytes |
+| `beauty` is the bake | `render --only 9,48 --size 640x360` and the pack's `beauty` compared byte for byte |
+| Depth means metres | decoded depth against the analytic ray-sphere intersection with the Masia sphere, over pixels facing within 45 deg: 0.063 % mean and 0.135 % worst at frame 9, 0.009 % and 0.023 % at frame 48 |
+| Depth is usable, not just close | unprojecting a pixel through the intrinsics with its own depth lands on the sphere surface: worst 0.0366 m at frame 9, 0.0542 m at frame 48, on a 16.51 m radius |
+| Depth and ids agree | every pixel with an id has a depth; every pixel without an id has neither depth nor normal |
+| Normals are unit | length within 3 codes of 1 over every pixel with geometry behind it |
+| Normals are the real ones | over the hero sphere, within a facet of the analytic sphere normal; the centre pixel of the facing sphere points at the camera |
+| Ids are a legend, not a picture | every pixel is a value the legend names - antialiasing would show up at once as in-between values |
+| Ids are registered | the hero body's mask centroid within 1.5 px of where the camera projects its centre (1.09 px at frame 9: the ember cap sits at 1.01 R) |
+
+Measured on this machine, software GL, 1280x720: about 0.98 s per frame, and about 2.0 MB per frame on disk (beauty 0.55 MB,
+depth 0.23 MB, normals 0.95 MB, ids 0.03 MB at frame 9).
+
+No model has consumed this pack from this repository yet: it is the exact half, written and checked, and nothing downstream of
+it has been run here.
 
 ## Limits
 
