@@ -357,7 +357,7 @@ describe.skipIf(!ready)('a real pack, the dry run, and the shape gate on control
       expect([changed.reused, changed.packReused]).toEqual([false, true]);
       expect(changed.refFlightFrame).toBe(45);
       expect(sha(await rel(changed.refFile))).toBe(sha(await rel(first.packDir, 'beauty', pad(45))));
-      expect(JSON.parse(await readFile(join(dir, 'prepared.json'), 'utf8')).mapping).toEqual({ floor: 32, fps: 16, ref: 1 });
+      expect(JSON.parse(await readFile(join(dir, 'prepared.json'), 'utf8')).mapping).toEqual({ floor: 32, fps: 16, ref: 1, control: 'depth', depthMap: 'minmax', codec: 'h264' });
     });
 
     it('reads a prepared.json written before the reference could be chosen as the first frame, and keeps what it describes', async () => {
@@ -402,12 +402,12 @@ describe.skipIf(!ready)('a real pack, the dry run, and the shape gate on control
 
     it('records the kind in the report and keeps the pack: only the control video is made again', () => {
       for (const kind of kinds) {
-        expect(runs.get(kind)!.request.control).toEqual({ kind, creaseDeg: 20, lodRadiusPx: 6 });
+        expect(runs.get(kind)!.request.control).toEqual({ kind, creaseDeg: 20, lodRadiusPx: 6, depthMap: kind === 'edges' ? null : 'minmax', clipDepth: null, codec: 'h264' });
         expect(runs.get(kind)!.controlPack.hash).toBe(first.packHash);
         expect(runs.get(kind)!.controlPack.controlSha256).not.toBe(first.controlSha256);
         expect(runs.get(kind)!.gate.status).toBe('PASS'); // the fake worker answers with beauty frames whatever the control
       }
-      expect(run.request.control).toEqual({ kind: 'depth', creaseDeg: null, lodRadiusPx: null });
+      expect(run.request.control).toEqual({ kind: 'depth', creaseDeg: null, lodRadiusPx: null, depthMap: 'minmax', clipDepth: null, codec: 'h264' });
       expect(new Set(kinds.map((k) => runs.get(k)!.controlPack.controlSha256)).size).toBe(3);
     });
 
@@ -467,6 +467,104 @@ describe.skipIf(!ready)('a real pack, the dry run, and the shape gate on control
       const back = await prepare(asked);
       expect([back.reused, back.packReused, back.control]).toEqual([false, true, 'depth']);
       expect(back.controlSha256).toBe(first.controlSha256);
+    });
+  });
+
+  describe('the depth maps (--depth-map) and the codec (--control-codec): how the same depth reaches the model', () => {
+    const variants = { frame: { depthMap: 'frame' }, clip: { depthMap: 'clip' }, lossless: { codec: 'lossless' } } as const;
+    const runs = new Map<string, NeuralReport>();
+    const greys = new Map<string, Buffer>();
+    const pixFmt = (file: string): string =>
+      spawnSync(process.env['FFPROBE'] || 'ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=pix_fmt', '-of', 'csv=p=0', file], { encoding: 'utf8' }).stdout.trim();
+
+    beforeAll(async () => {
+      for (const [name, extra] of Object.entries(variants)) {
+        const dir = join(work, `map-${name}`);
+        await cp(join(work, 'dry', 'prepared'), join(dir, 'prepared'), { recursive: true });
+        runs.set(name, await runNeural({ ...options(dir), ...extra, reuse: true }));
+        greys.set(name, decodeGrey(join(dir, 'prepared', 'control.mp4')));
+      }
+    }, 600_000);
+
+    const at2 = (b: Buffer): Buffer => b.subarray(2 * W * H, 3 * W * H);
+
+    it('records the map, the codec and the depths a clip scale ends at, on a pack that is kept, and the default is unchanged', () => {
+      for (const [name, r] of runs) {
+        expect(r.controlPack.hash).toBe(first.packHash);
+        expect(r.controlPack.controlSha256).not.toBe(first.controlSha256);
+        expect(r.gate.status).toBe('PASS');
+        expect(r.request.control.kind).toBe('depth');
+        expect(r.request.control.depthMap).toBe(name === 'lossless' ? 'minmax' : name);
+        expect(r.request.control.codec).toBe(name === 'lossless' ? 'lossless' : 'h264');
+      }
+      const clip = runs.get('clip')!.request.control.clipDepth!;
+      expect(clip.near).toBeGreaterThan(0);
+      expect(clip.far).toBeGreaterThan(clip.near);
+      expect(runs.get('frame')!.request.control.clipDepth).toBeNull();
+      expect(run.request.control.depthMap).toBe('minmax');
+    });
+
+    it('keeps the sky black and the depth in order whichever map: it is the same picture drawn on another scale', () => {
+      const plain = at2(decodeGrey(first.controlFile));
+      for (const name of ['frame', 'clip']) {
+        const other = at2(greys.get(name)!);
+        let [n, sa, sb, saa, sbb, sab, strays] = [0, 0, 0, 0, 0, 0, 0];
+        for (let p = 0; p < W * H; p += 1) {
+          if (plain[p]! < 8) {
+            if (other[p]! >= 12) strays += 1; // sky stays sky
+            continue;
+          }
+          if (plain[p]! > 45 && other[p]! <= 20) strays += 1; // geometry stays above it (a pixel at an edge may ring in H.264)
+          n += 1;
+          sa += plain[p]!;
+          sb += other[p]!;
+          saa += plain[p]! * plain[p]!;
+          sbb += other[p]! * other[p]!;
+          sab += plain[p]! * other[p]!;
+        }
+        expect(n).toBeGreaterThan(10_000);
+        expect(strays / (W * H)).toBeLessThan(0.005);
+        const r = (n * sab - sa * sb) / Math.sqrt((n * saa - sa * sa) * (n * sbb - sb * sb));
+        expect(r).toBeGreaterThan(0.6); // another scale, the same near-bright picture
+        expect(Buffer.compare(other, plain)).not.toBe(0);
+      }
+    });
+
+    it('lossless is x264 at 4:4:4 and follows the frames more closely than the default does', async () => {
+      expect(pixFmt(first.controlFile)).toBe('yuv420p');
+      expect(pixFmt(join(work, 'map-lossless', 'prepared', 'control.mp4'))).toBe('yuv444p');
+      expect((await stat(join(work, 'map-lossless', 'prepared', 'control.mp4'))).size).toBeGreaterThan((await stat(first.controlFile)).size);
+      const [exact] = await controlFramesOf(first, [2]);
+      const error = (decoded: Buffer): number => {
+        let sum = 0;
+        for (let p = 0; p < W * H; p += 1) sum += Math.abs(decoded[p]! - exact![p]!);
+        return sum / (W * H);
+      };
+      const lossless = error(at2(greys.get('lossless')!));
+      expect(lossless).toBeLessThan(error(at2(decodeGrey(first.controlFile))));
+      expect(lossless).toBeLessThan(1); // what is left is the 16-235 range every H.264 file here is put on
+    });
+
+    it('keys prepared.json on them: another map or codec makes the video again on the kept pack, the edges ignore the map, and the default comes back as the same bytes', async () => {
+      const dir = join(work, 'map-clip', 'prepared');
+      const asked = { seed: 1, out: dir, frames: FRAMES, width: W, height: H, fps: 16, reuse: true };
+      const same = await prepare({ ...asked, depthMap: 'clip' });
+      expect([same.reused, same.packReused]).toEqual([true, true]);
+      expect(same.clipDepth).toEqual(runs.get('clip')!.request.control.clipDepth);
+      expect(JSON.parse(await readFile(join(dir, 'prepared.json'), 'utf8')).clipDepth).toEqual(same.clipDepth);
+      const codec = await prepare({ ...asked, depthMap: 'clip', codec: 'lossless' });
+      expect([codec.reused, codec.packReused]).toEqual([false, true]);
+      const edges = await prepare({ ...asked, control: 'edges' });
+      expect([edges.reused, edges.packReused, edges.depthMap]).toEqual([false, true, null]);
+      const edgesAgain = await prepare({ ...asked, control: 'edges', depthMap: 'frame' });
+      expect(edgesAgain.reused).toBe(true); // the edges draw no depth: the map is not part of what they are
+      const back = await prepare(asked);
+      expect([back.reused, back.packReused, back.depthMap, back.codec]).toEqual([false, true, 'minmax', 'h264']);
+      expect(back.controlSha256).toBe(first.controlSha256);
+    });
+
+    it('draws the contact sheet from the same scale', async () => {
+      expect((await stat(join(work, 'map-clip', 'contact.png'))).size).toBeGreaterThan(1000);
     });
   });
 

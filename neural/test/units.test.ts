@@ -12,7 +12,7 @@ import { fillWorkflow, type Artifact, type Json, type Rgba } from '@masia-media-
 import { main, USAGE, withoutLeadingDashes } from '../src/cli.ts';
 import { mirrored, shifted } from '../src/clips.ts';
 import { contactMoments, contactSheet, greyToRgba, resizeArea } from '../src/contact.ts';
-import { combineEdges, CONTROL_FLOOR, CONTROL_KINDS, controlFrame, edgeFrame, geometryEdges, isControlKind } from '../src/control.ts';
+import { clipDepthOf, combineEdges, CONTROL_CODECS, CONTROL_FLOOR, CONTROL_KINDS, controlFrame, controlFrameClamped, controlFrameClip, DEPTH_MAPS, depthGrey, edgeFrame, geometryEdges, isControlCodec, isControlKind, isDepthMap } from '../src/control.ts';
 import { controlClips, describeReading, main as controlsMain } from '../src/controls.ts';
 import { FLIGHT_FRAMES, pickFrames, refPosition } from '../src/prepare.ts';
 import { loadWorkflow, MODEL_FILES, NEGATIVE_PROMPT, PROMPT, restyleRequest, SAMPLING, type RestyleSpec } from '../src/workflow.ts';
@@ -199,6 +199,97 @@ describe('a depth frame becomes a control frame: near is bright, far is dim, no 
     const wider = Uint16Array.from([code(3 * 2), code(30 * 2), code(300 * 2), 0]); // everything twice as far
     const [one, two] = [controlFrame(depth, NEAR, FAR), controlFrame(wider, NEAR, FAR)];
     for (let i = 0; i < one.length; i += 1) expect(Math.abs(one[i]! - two[i]!)).toBeLessThanOrEqual(1); // the codes round, the values may differ by one step
+  });
+});
+
+describe('the other ways the depth can become grey (--depth-map)', () => {
+  const NEAR = 1;
+  const FAR = 1000;
+  const code = (z: number): number => 1 + Math.round((Math.log(z / NEAR) / Math.log(FAR / NEAR)) * 65534);
+  // a frame of 200 pixels spread over 10 to 40 m, one stray speck at 900 m, one at 1.2 m, and two pixels of sky
+  const spread = (): Uint16Array => {
+    const px = Array.from({ length: 200 }, (_, i) => code(10 + (30 * i) / 199));
+    return Uint16Array.from([...px, code(900), code(1.2), 0, 0]);
+  };
+
+  it('names the three maps and refuses others', () => {
+    expect([...DEPTH_MAPS]).toEqual(['minmax', 'frame', 'clip']);
+    expect(isDepthMap('frame')).toBe(true);
+    expect(isDepthMap('clamp')).toBe(false);
+    expect([...CONTROL_CODECS]).toEqual(['h264', 'lossless']);
+    expect(isControlCodec('lossless')).toBe(true);
+    expect(isControlCodec('h265')).toBe(false);
+  });
+
+  it('minmax is the default map and is the controlFrame already tested above, byte for byte', () => {
+    const depth = spread();
+    expect(Buffer.from(depthGrey('minmax', depth, NEAR, FAR, null))).toEqual(Buffer.from(controlFrame(depth, NEAR, FAR)));
+  });
+
+  it('frame: two stray specks no longer decide the scale, the sky stays 0, the order is kept and nothing real falls to 0', () => {
+    const depth = spread();
+    const minmax = controlFrame(depth, NEAR, FAR);
+    const frame = controlFrameClamped(depth, NEAR, FAR);
+    // the body of the frame (10 to 40 m) is squeezed into a few steps by the speck at 900 m under minmax, and uses the range under frame
+    const body = (grey: Uint8Array): number => Math.max(...grey.subarray(0, 200)) - Math.min(...grey.subarray(0, 200));
+    expect(body(frame)).toBeGreaterThan(body(minmax) * 3);
+    expect(frame[202]).toBe(0);
+    expect(frame[203]).toBe(0);
+    for (let i = 1; i < 200; i += 1) expect(frame[i]!).toBeLessThanOrEqual(frame[i - 1]!); // nearer is brighter (the pixels run away from the eye)
+    expect(Math.min(...[...frame.subarray(0, 202)])).toBeGreaterThanOrEqual(CONTROL_FLOOR);
+    expect(frame[200]).toBe(CONTROL_FLOOR); // the farthest speck is clamped to the far end, which is the floor, not the sky
+    expect(frame[201]).toBe(255);
+  });
+
+  it('frame: the 0.6 gamma lifts the middle: a pixel half way (in inverse depth) between the ends is brighter than the linear mapping gives', () => {
+    const depth = Uint16Array.from(Array.from({ length: 100 }, (_, i) => code(10 + i * 0.5)));
+    const frame = controlFrameClamped(depth, NEAR, FAR, CONTROL_FLOOR, 0.6);
+    const linear = controlFrameClamped(depth, NEAR, FAR, CONTROL_FLOOR, 1);
+    expect(frame[50]!).toBeGreaterThan(linear[50]!);
+    expect(frame[0]).toBe(linear[0]); // the ends do not move
+    expect(frame[99]).toBe(linear[99]);
+  });
+
+  it('frame: no geometry is black, one depth is white', () => {
+    expect([...controlFrameClamped(new Uint16Array(16), NEAR, FAR)].every((v) => v === 0)).toBe(true);
+    expect([...controlFrameClamped(new Uint16Array(16).fill(code(30)), NEAR, FAR)].every((v) => v === 255)).toBe(true);
+  });
+
+  it('clip: the scale is the clip\'s own 1st and 99th percentile of depth over all its frames, found with each frame read once', async () => {
+    // frame 0 sees 10..20 m through a camera with range 1..1000, frame 1 sees 100..200 m through a camera with range 50..5000: codes differ, metres are what count
+    const a = Uint16Array.from(Array.from({ length: 400 }, (_, i) => code(10 + (10 * i) / 399)));
+    const code2 = (z: number): number => 1 + Math.round((Math.log(z / 50) / Math.log(5000 / 50)) * 65534);
+    const b = Uint16Array.from(Array.from({ length: 400 }, (_, i) => code2(100 + (100 * i) / 399)));
+    const reads: number[] = [];
+    const clip = await clipDepthOf([{ near: 1, far: 1000 }, { near: 50, far: 5000 }], async (k) => {
+      reads.push(k);
+      return k === 0 ? a : b;
+    });
+    expect(reads).toEqual([0, 1]);
+    expect(clip.near).toBeGreaterThan(9.5);
+    expect(clip.near).toBeLessThan(11);
+    expect(clip.far).toBeGreaterThan(190);
+    expect(clip.far).toBeLessThan(210);
+    // the same metres are the same grey in both frames, whatever their own codes
+    const x = controlFrameClip(Uint16Array.from([code(150)]), 1, 1000, clip);
+    const y = controlFrameClip(Uint16Array.from([code2(150)]), 50, 5000, clip);
+    expect(Math.abs(x[0]! - y[0]!)).toBeLessThanOrEqual(1);
+    // near is bright, far is the floor, between is between, sky is 0, and it is logarithmic: the geometric mean of the ends is mid grey
+    const mid = Math.sqrt(clip.near * clip.far);
+    const g = controlFrameClip(Uint16Array.from([code(clip.near), code(mid), code(clip.far), 0]), 1, 1000, clip);
+    expect(g[0]).toBe(255);
+    expect(Math.abs(g[1]! - (CONTROL_FLOOR + 255) / 2)).toBeLessThanOrEqual(2);
+    expect(g[2]).toBe(CONTROL_FLOOR);
+    expect(g[3]).toBe(0);
+    // outside the clip's own range it clamps rather than wrapping
+    const out = controlFrameClip(Uint16Array.from([code(2), code(900)]), 1, 1000, clip);
+    expect([out[0], out[1]]).toEqual([255, CONTROL_FLOOR]);
+  });
+
+  it('clip: asking for it without the clip depth, or for a clip with no geometry, is an error', async () => {
+    expect(() => depthGrey('clip', new Uint16Array(4), NEAR, FAR, null)).toThrow(/clip/);
+    await expect(clipDepthOf([{ near: 1, far: 1000 }], async () => new Uint16Array(8))).rejects.toThrow(/no geometry/);
+    await expect(clipDepthOf([], async () => new Uint16Array(8))).rejects.toThrow(/no frames/);
   });
 });
 
@@ -392,6 +483,12 @@ describe('the command line', () => {
     expect(control.err).toContain('--control is one of depth, edges, depth-edges, edges-over-depth');
     expect((await call(['--out', dir, '--dry', '--crease', '0'])).err).toContain('--crease is an angle');
     expect((await call(['--out', dir, '--dry', '--lod=-2'])).err).toContain('--lod is a size');
+    const map = await call(['--out', dir, '--dry', '--depth-map', 'clamp']);
+    expect(map.code).toBe(2);
+    expect(map.err).toContain('--depth-map is one of minmax, frame, clip');
+    const codec = await call(['--out', dir, '--dry', '--control-codec', 'h265']);
+    expect(codec.code).toBe(2);
+    expect(codec.err).toContain('--control-codec is one of h264, lossless');
     const unknown = await call(['--out', dir, '--bogus']);
     expect(unknown.code).toBe(2);
   });

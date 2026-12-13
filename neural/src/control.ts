@@ -19,7 +19,8 @@
  * edges the shape gate holds the output against) and the creases where a flat-shaded surface turns by more than a set angle, so a
  * faceted sphere keeps its facets. A body that covers only a few pixels is drawn as a small filled dot, with no facets, because its
  * creases would be a smear. `depth-edges` is the larger of the edges and 0.6 times the depth; `edges-over-depth` is the depth with
- * the edges drawn black over it.
+ * the edges drawn black over it. The depth itself can be put on three scales (`--depth-map`, `DEPTH_MAPS` below), and the video is written
+ * at the default H.264 or losslessly (`--control-codec`, `ControlCodec`).
  */
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -52,6 +53,145 @@ export function controlFrame(depth: Uint16Array, near: number, far: number, floo
     if (c !== DEPTH_CODE_NONE) out[i] = lut[c]!;
   }
   return out;
+}
+
+/**
+ * How the depth becomes grey (`--depth-map`), for every control that draws it:
+ *
+ *   minmax  the default, `controlFrame` above: one frame's nearest and farthest pixel are the two ends, inverse depth, floor 32.
+ *   frame   one frame's own scale again, but a stretch that one stray pixel cannot spoil: the nearest 1 % of the frame's geometry
+ *           and the farthest 1 % are clamped to the two ends (the 1st and 99th percentile of its depth), then a gamma of 0.6 lifts the
+ *           far field. Sky stays 0, geometry stays above the floor.
+ *   clip    one scale for the whole clip: the clip's own 1st and 99th percentile of depth (`ClipDepth`) are the two ends, on a
+ *           logarithmic axis, so a grey level means the same distance in every frame and nothing pumps; the price is that a close-up
+ *           frame uses only the bright end and a far one only the dark end of the range.
+ */
+export const DEPTH_MAPS = ['minmax', 'frame', 'clip'] as const;
+export type DepthMap = (typeof DEPTH_MAPS)[number];
+export const isDepthMap = (value: string): value is DepthMap => (DEPTH_MAPS as readonly string[]).includes(value);
+
+export const FRAME_GAMMA = 0.6;
+const PERCENTILE_LOW = 0.01;
+const PERCENTILE_HIGH = 0.99;
+
+/** The two depths, in metres, that are the ends of a clip's grey scale: its 1st and 99th percentile. */
+export interface ClipDepth {
+  readonly near: number;
+  readonly far: number;
+}
+
+/** How many pixels of a frame of 16-bit depth codes are geometry, and a histogram of their codes. */
+function codeHistogram(depth: Uint16Array): { counts: Uint32Array; total: number } {
+  const counts = new Uint32Array(65536);
+  let total = 0;
+  for (let i = 0; i < depth.length; i += 1) {
+    const c = depth[i]!;
+    if (c === DEPTH_CODE_NONE) continue;
+    counts[c] = counts[c]! + 1;
+    total += 1;
+  }
+  return { counts, total };
+}
+
+/** `--depth-map frame`: see `DEPTH_MAPS`. */
+export function controlFrameClamped(depth: Uint16Array, near: number, far: number, floor: number = CONTROL_FLOOR, gamma: number = FRAME_GAMMA): Uint8Array {
+  const { counts, total } = codeHistogram(depth);
+  const out = new Uint8Array(depth.length);
+  if (total === 0) return out;
+  // codes are in the order of depth, so the percentiles of the codes are the percentiles of the depth
+  let lo = -1;
+  let hi = -1;
+  let seen = 0;
+  for (let c = 1; c < counts.length; c += 1) {
+    seen += counts[c]!;
+    if (lo < 0 && seen >= PERCENTILE_LOW * total) lo = c;
+    if (seen >= PERCENTILE_HIGH * total) {
+      hi = c;
+      break;
+    }
+  }
+  const inverse = (code: number): number => 1 / decodeDepth(code, near, far);
+  const dNear = inverse(lo);
+  const dFar = inverse(hi);
+  const span = dNear - dFar;
+  const lut = new Uint8Array(65536);
+  for (let c = 1; c < counts.length; c += 1) {
+    if (counts[c] === 0) continue;
+    const t = span > 0 ? Math.min(1, Math.max(0, (inverse(c) - dFar) / span)) : 1;
+    lut[c] = Math.round(floor + (255 - floor) * Math.pow(t, gamma));
+  }
+  for (let i = 0; i < depth.length; i += 1) {
+    const c = depth[i]!;
+    if (c !== DEPTH_CODE_NONE) out[i] = lut[c]!;
+  }
+  return out;
+}
+
+/**
+ * The clip's own near and far: the 1st and 99th percentile of the depth of every geometry pixel of every frame. `ranges[k]` is frame
+ * k's depth range (how its codes are read) and `depthOf(k)` its codes; the frames are read one at a time. Depth is binned on a
+ * logarithmic axis (8192 bins, a bin a little under 0.3 % of a distance wide).
+ */
+export async function clipDepthOf(ranges: readonly { near: number; far: number }[], depthOf: (k: number) => Promise<Uint16Array>): Promise<ClipDepth> {
+  if (ranges.length === 0) throw new RangeError('a clip has no frames');
+  const BINS = 8192;
+  const lnLo = Math.log(Math.min(...ranges.map((r) => r.near)));
+  const lnHi = Math.log(Math.max(...ranges.map((r) => r.far)));
+  const width = (lnHi - lnLo) / BINS || 1;
+  const bins = new Float64Array(BINS);
+  let total = 0;
+  for (let k = 0; k < ranges.length; k += 1) {
+    const { counts } = codeHistogram(await depthOf(k));
+    const r = ranges[k]!;
+    for (let c = 1; c < counts.length; c += 1) {
+      const n = counts[c]!;
+      if (n === 0) continue;
+      const bin = Math.min(BINS - 1, Math.max(0, Math.floor((Math.log(decodeDepth(c, r.near, r.far)) - lnLo) / width)));
+      bins[bin] = bins[bin]! + n;
+      total += n;
+    }
+  }
+  if (total === 0) throw new RangeError('the clip has no geometry in any frame');
+  let near = -1;
+  let far = -1;
+  let seen = 0;
+  for (let b = 0; b < BINS; b += 1) {
+    seen += bins[b]!;
+    if (near < 0 && seen >= PERCENTILE_LOW * total) near = Math.exp(lnLo + (b + 0.5) * width);
+    if (seen >= PERCENTILE_HIGH * total) {
+      far = Math.exp(lnLo + (b + 0.5) * width);
+      break;
+    }
+  }
+  return { near, far };
+}
+
+/** `--depth-map clip`: see `DEPTH_MAPS`. */
+export function controlFrameClip(depth: Uint16Array, near: number, far: number, clip: ClipDepth, floor: number = CONTROL_FLOOR): Uint8Array {
+  const out = new Uint8Array(depth.length);
+  const lnNear = Math.log(clip.near);
+  const span = Math.log(clip.far) - lnNear;
+  const lut = new Uint8Array(65536);
+  const seen = new Uint8Array(65536);
+  for (let i = 0; i < depth.length; i += 1) {
+    const c = depth[i]!;
+    if (c === DEPTH_CODE_NONE) continue;
+    if (!seen[c]) {
+      seen[c] = 1;
+      const t = span > 0 ? Math.min(1, Math.max(0, (Math.log(clip.far) - Math.log(decodeDepth(c, near, far))) / span)) : 1;
+      lut[c] = Math.round(floor + (255 - floor) * t);
+    }
+    out[i] = lut[c]!;
+  }
+  return out;
+}
+
+/** One depth frame to one control frame, by the chosen map; `clip` is needed (and only read) for `clip`. */
+export function depthGrey(map: DepthMap, depth: Uint16Array, near: number, far: number, clip: ClipDepth | null): Uint8Array {
+  if (map === 'minmax') return controlFrame(depth, near, far);
+  if (map === 'frame') return controlFrameClamped(depth, near, far);
+  if (clip === null) throw new Error("--depth-map clip needs the clip's own near and far (clipDepthOf)");
+  return controlFrameClip(depth, near, far, clip);
 }
 
 /** What the control video shows: the depth, the geometry's edges alone, or the two together (see the top of this file). */
@@ -194,7 +334,7 @@ export function edgeFrame(edges: Uint8Array): Uint8Array {
   return out;
 }
 
-/** The control frame of a kind that draws the edges over, or with, a depth control frame `depthGrey` (from `controlFrame`). */
+/** The control frame of a kind that draws the edges over, or with, a depth control frame `depthGrey` (from `depthGrey`, see `DEPTH_MAPS`). */
 export function combineEdges(kind: 'depth-edges' | 'edges-over-depth', depthGrey: Uint8Array, edges: Uint8Array): Uint8Array {
   if (depthGrey.length !== edges.length) throw new RangeError(`the depth frame has ${depthGrey.length} pixels, the edges ${edges.length}`);
   const out = new Uint8Array(edges.length);
@@ -208,15 +348,24 @@ export function combineEdges(kind: 'depth-edges' | 'edges-over-depth', depthGrey
 export const FFMPEG = process.env['FFMPEG'] || 'ffmpeg';
 
 /**
- * Encodes grey frames to an H.264 mp4: crf 10, yuv420p, one thread and no version stamp, so the same frames give the same bytes with
- * the same ffmpeg build (x264's output depends on its thread count and the muxer writes its own version unless told not to).
+ * How the control video is compressed (`--control-codec`): `h264`, the default, is crf 10 at 4:2:0, what a video node reads without
+ * a thought; `lossless` is x264 at crf 0 and 4:4:4, so the codec adds nothing to the grey frames (the grey is still put on the
+ * limited 16-235 range every H.264 file here uses, as in the default). The file is several times larger.
+ */
+export const CONTROL_CODECS = ['h264', 'lossless'] as const;
+export type ControlCodec = (typeof CONTROL_CODECS)[number];
+export const isControlCodec = (value: string): value is ControlCodec => (CONTROL_CODECS as readonly string[]).includes(value);
+
+/**
+ * Encodes grey frames to an H.264 mp4 (see `ControlCodec`), one thread and no version stamp, so the same frames give the same bytes
+ * with the same ffmpeg build (x264's output depends on its thread count and the muxer writes its own version unless told not to).
  * The frames are piped as raw video, so they may be named and numbered however the pack names them.
  */
-export async function encodeControlVideo(frames: Iterable<Uint8Array> | AsyncIterable<Uint8Array>, width: number, height: number, fps: number, file: string): Promise<void> {
+export async function encodeControlVideo(frames: Iterable<Uint8Array> | AsyncIterable<Uint8Array>, width: number, height: number, fps: number, file: string, codec: ControlCodec = 'h264'): Promise<void> {
   const args = [
     '-hide_banner', '-v', 'error', '-nostats', '-y',
     '-f', 'rawvideo', '-pix_fmt', 'gray', '-s', `${width}x${height}`, '-r', String(fps), '-i', '-',
-    '-an', '-c:v', 'libx264', '-preset', 'medium', '-crf', '10', '-pix_fmt', 'yuv420p', '-threads', '1',
+    '-an', '-c:v', 'libx264', '-preset', 'medium', ...(codec === 'lossless' ? ['-crf', '0', '-pix_fmt', 'yuv444p'] : ['-crf', '10', '-pix_fmt', 'yuv420p']), '-threads', '1',
     '-fflags', '+bitexact', '-flags:v', '+bitexact', '-map_metadata', '-1', file,
   ];
   const child = spawn(FFMPEG, args, { stdio: ['pipe', 'ignore', 'pipe'] });

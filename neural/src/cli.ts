@@ -8,7 +8,7 @@
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { DEFAULTS } from '@masia-media-lab/gates';
-import { CONTROL_KINDS, EDGE_DEFAULTS, isControlKind } from './control.ts';
+import { CONTROL_CODECS, CONTROL_KINDS, DEPTH_MAPS, EDGE_DEFAULTS, isControlCodec, isControlKind, isDepthMap } from './control.ts';
 import { runNeural, type NeuralReport } from './run.ts';
 import { MODEL_FILES, NEGATIVE_PROMPT, PROMPT, SAMPLING } from './workflow.ts';
 
@@ -39,6 +39,11 @@ and gen/ (cache, state, generation log: a repeated run with the same request doe
                            edges-over-depth  the depth with the edges drawn black over it
   --crease <deg>         edges: a surface turning by more than this between two pixels is a crease (default ${EDGE_DEFAULTS.creaseDeg})
   --lod <px>             edges: a body whose screen radius is under this is a dot, not outlined (default ${EDGE_DEFAULTS.lodRadiusPx}; 0 = no dots)
+  --depth-map <how>      how the depth becomes grey, for the controls that draw it (default minmax):
+                           minmax  one frame's nearest and farthest pixel are the ends of the scale (inverse depth)
+                           frame   per frame again, clamped to the 1st and 99th percentile of its depth, gamma 0.6; sky 0
+                           clip    one scale for the whole clip (its 1st and 99th percentile, logarithmic): a grey level means one distance
+  --control-codec <c>    how control.mp4 is compressed: h264 (default, crf 10, 4:2:0) or lossless (x264 crf 0, 4:4:4: several times larger)
   --steps <n>            sampler steps (default ${SAMPLING.steps})
   --cfg <x>              guidance (default ${SAMPLING.cfg})
   --shift <x>            ModelSamplingSD3 shift (default ${SAMPLING.shift})
@@ -82,7 +87,7 @@ export async function main(argv: readonly string[], out: (line: string) => void 
       args: withoutLeadingDashes(argv),
       options: {
         url: { type: 'string' }, dry: { type: 'boolean' }, 'frames-dir': { type: 'string' }, out: { type: 'string' }, seed: { type: 'string' }, frames: { type: 'string' }, size: { type: 'string' },
-        fps: { type: 'string' }, stride: { type: 'string' }, 'ref-frame': { type: 'string' }, control: { type: 'string' }, crease: { type: 'string' }, lod: { type: 'string' }, steps: { type: 'string' }, cfg: { type: 'string' }, shift: { type: 'string' }, sampler: { type: 'string' }, scheduler: { type: 'string' }, prompt: { type: 'string' },
+        fps: { type: 'string' }, stride: { type: 'string' }, 'ref-frame': { type: 'string' }, control: { type: 'string' }, crease: { type: 'string' }, lod: { type: 'string' }, 'depth-map': { type: 'string' }, 'control-codec': { type: 'string' }, steps: { type: 'string' }, cfg: { type: 'string' }, shift: { type: 'string' }, sampler: { type: 'string' }, scheduler: { type: 'string' }, prompt: { type: 'string' },
         negative: { type: 'string' }, unet: { type: 'string' }, clip: { type: 'string' }, vae: { type: 'string' }, 'min-correlation': { type: 'string' },
         'timeout-min': { type: 'string' }, reuse: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
       },
@@ -100,6 +105,8 @@ export async function main(argv: readonly string[], out: (line: string) => void 
     const size = values.size ? /^(\d+)x(\d+)$/.exec(values.size) : null;
     if (values.size && !size) throw new UsageError(`--size wants WxH, got '${values.size}'`);
     if (values.control !== undefined && !isControlKind(values.control)) throw new UsageError(`--control is one of ${CONTROL_KINDS.join(', ')}, got '${values.control}'`);
+    if (values['depth-map'] !== undefined && !isDepthMap(values['depth-map'])) throw new UsageError(`--depth-map is one of ${DEPTH_MAPS.join(', ')}, got '${values['depth-map']}'`);
+    if (values['control-codec'] !== undefined && !isControlCodec(values['control-codec'])) throw new UsageError(`--control-codec is one of ${CONTROL_CODECS.join(', ')}, got '${values['control-codec']}'`);
     const crease = values.crease === undefined ? undefined : num('crease', values.crease, EDGE_DEFAULTS.creaseDeg);
     const lod = values.lod === undefined ? undefined : num('lod', values.lod, EDGE_DEFAULTS.lodRadiusPx);
     if (crease !== undefined && !(crease > 0 && crease < 180)) throw new UsageError(`--crease is an angle in degrees, above 0 and under 180, got '${values.crease}'`);
@@ -118,6 +125,8 @@ export async function main(argv: readonly string[], out: (line: string) => void 
       ...(stride !== undefined ? { stride } : {}),
       ...(values['ref-frame'] !== undefined ? { refFrame: values['ref-frame'] } : {}),
       ...(values.control !== undefined ? { control: values.control } : {}),
+      ...(values['depth-map'] !== undefined ? { depthMap: values['depth-map'] } : {}),
+      ...(values['control-codec'] !== undefined ? { codec: values['control-codec'] } : {}),
       ...(crease !== undefined || lod !== undefined ? { edges: { ...(crease !== undefined ? { creaseDeg: crease } : {}), ...(lod !== undefined ? { lodRadiusPx: lod } : {}) } } : {}),
       steps: num('steps', values.steps, SAMPLING.steps),
       cfg: num('cfg', values.cfg, SAMPLING.cfg),
