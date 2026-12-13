@@ -28,6 +28,8 @@ and gen/ (cache, state, generation log: a repeated run with the same request doe
   --size <WxH>           the picture (default 1280x704)
   --fps <n>              frame rate of the control and output videos (default 16)
   --stride <n>           take every n-th flight frame from the start, instead of spreading the clip over the whole 180-frame flight
+  --ref-frame <which>    the frame of the clip that is the model's reference image: first (default), mid (45 % through the clip), k<n> (the
+                         n-th frame of the clip, from 0) or a flight frame number the clip holds. The reference is an appearance donor.
   --steps <n>            sampler steps (default ${SAMPLING.steps})
   --cfg <x>              guidance (default ${SAMPLING.cfg})
   --shift <x>            ModelSamplingSD3 shift (default ${SAMPLING.shift})
@@ -62,7 +64,7 @@ export async function main(argv: readonly string[], out: (line: string) => void 
       args: withoutLeadingDashes(argv),
       options: {
         url: { type: 'string' }, dry: { type: 'boolean' }, 'frames-dir': { type: 'string' }, out: { type: 'string' }, seed: { type: 'string' }, frames: { type: 'string' }, size: { type: 'string' },
-        fps: { type: 'string' }, stride: { type: 'string' }, steps: { type: 'string' }, cfg: { type: 'string' }, shift: { type: 'string' }, prompt: { type: 'string' },
+        fps: { type: 'string' }, stride: { type: 'string' }, 'ref-frame': { type: 'string' }, steps: { type: 'string' }, cfg: { type: 'string' }, shift: { type: 'string' }, prompt: { type: 'string' },
         negative: { type: 'string' }, unet: { type: 'string' }, clip: { type: 'string' }, vae: { type: 'string' }, 'min-correlation': { type: 'string' },
         'timeout-min': { type: 'string' }, reuse: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
       },
@@ -91,6 +93,7 @@ export async function main(argv: readonly string[], out: (line: string) => void 
       height: size ? Number(size[2]) : 704,
       fps: num('fps', values.fps, 16),
       ...(stride !== undefined ? { stride } : {}),
+      ...(values['ref-frame'] !== undefined ? { refFrame: values['ref-frame'] } : {}),
       steps: num('steps', values.steps, SAMPLING.steps),
       cfg: num('cfg', values.cfg, SAMPLING.cfg),
       shift: num('shift', values.shift, SAMPLING.shift),

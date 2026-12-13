@@ -16,7 +16,7 @@
  * says the worker was not called, and nothing of where the frames came from.
  */
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { scoreClip, readPack, gateShape, pngFilesOf, DEFAULTS, type FrameShape, type GateResult, type Thresholds } from '@masia-media-lab/gates';
 import { createLocalGpuProvider, decodePng, encodePng, Runner, sha256, startFakeComfy, type FakeComfy, type Stage } from '@masia-media-lab/gen';
@@ -33,6 +33,8 @@ export interface NeuralOptions extends RestyleSpec {
   /** PNG frames already on disk, one per frame of the clip, in order: the worker is not called. Not allowed with `dry` or `url`. */
   readonly framesDir?: string;
   readonly stride?: number;
+  /** Which frame of the clip is the reference image: `first` (default), `mid`, `k<n>` or a flight frame number (prepare.ts `refPosition`). */
+  readonly refFrame?: string;
   readonly reuse: boolean;
   /** Every frame's edge correlation must reach this (default: the gate's own). */
   readonly minCorrelation?: number;
@@ -53,6 +55,8 @@ export interface NeuralReport {
   readonly request: {
     readonly frames: number;
     readonly flightFrames: readonly number[];
+    /** The reference image: what was asked for, and the frame it came to (its place in the clip, and its number in the flight). */
+    readonly reference: { readonly asked: string; readonly position: number; readonly flightFrame: number };
     readonly width: number;
     readonly height: number;
     readonly fps: number;
@@ -220,7 +224,7 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
   const t0 = Date.now();
   const prepared: Prepared = await prepare({
     seed: opts.seed, out: join(out, 'prepared'), frames: opts.frames, width: opts.width, height: opts.height, fps: opts.fps,
-    ...(opts.stride !== undefined ? { stride: opts.stride } : {}), reuse: opts.reuse, progress: say,
+    ...(opts.stride !== undefined ? { stride: opts.stride } : {}), ...(opts.refFrame !== undefined ? { refFrame: opts.refFrame } : {}), reuse: opts.reuse, progress: say,
   });
   const pack = await readPack(prepared.packDir);
   const tPrepare = Date.now() - t0;
@@ -244,6 +248,7 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
   // 3. the frames, in order, and the film
   const t2 = Date.now();
   const framesDir = join(out, 'frames');
+  await rm(framesDir, { recursive: true, force: true }); // a run of fewer frames after one of more would leave the old ones to be scored
   await mkdir(framesDir, { recursive: true });
   for (let k = 0; k < frameBytes.length; k += 1) await writeFile(join(framesDir, pad(k)), frameBytes[k]!);
   say(`${frameBytes.length} frames in, encoding output.mp4`);
@@ -288,7 +293,9 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
         : 'LIVE RUN: the frames are what the worker returned.',
     seed: opts.seed,
     request: {
-      frames: opts.frames, flightFrames: prepared.indexes, width: opts.width, height: opts.height, fps: opts.fps, steps: opts.steps, cfg: opts.cfg, shift: opts.shift,
+      frames: opts.frames, flightFrames: prepared.indexes,
+      reference: { asked: opts.refFrame ?? 'first', position: prepared.refPosition, flightFrame: prepared.refFlightFrame },
+      width: opts.width, height: opts.height, fps: opts.fps, steps: opts.steps, cfg: opts.cfg, shift: opts.shift,
       sampler: opts.sampler, scheduler: opts.scheduler, models: opts.models, prompt: opts.prompt, negativePrompt: opts.negative,
     },
     generation,

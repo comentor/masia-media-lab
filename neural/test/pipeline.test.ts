@@ -14,7 +14,7 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
-import { cp, mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -307,6 +307,78 @@ describe.skipIf(!ready)('a real pack, the dry run, and the shape gate on control
       const good = await call(['--frames-dir', join(work, 'dry', 'frames'), '--out', join(work, 'disk'), '--frames', String(FRAMES), '--reuse']);
       expect(good.code).toBe(0);
       expect(good.out).toMatch(/^PASS /);
+    });
+  });
+
+  describe('the reference frame (--ref-frame): which of the pack\'s beauty frames the model is shown', () => {
+    let mid: NeuralReport;
+    let viaCommand: NeuralReport;
+
+    /** A copy of the dry run's prepared folder: the pack is kept, only the files made from it are made again. */
+    const copyPrepared = async (name: string): Promise<string> => {
+      await cp(join(work, 'dry', 'prepared'), join(work, name, 'prepared'), { recursive: true });
+      return join(work, name);
+    };
+
+    beforeAll(async () => {
+      const dir = await copyPrepared('refmid');
+      await mkdir(join(dir, 'frames'), { recursive: true });
+      await writeFile(join(dir, 'frames', pad(9)), 'a frame of an earlier run'); // there must be exactly five frames after the run
+      mid = await runNeural({ ...options(dir), refFrame: 'mid', reuse: true });
+      const cmd = await copyPrepared('refcmd');
+      const code = await main(['--dry', '--out', cmd, '--frames', String(FRAMES), '--reuse', '--ref-frame', '134'], () => undefined, () => undefined);
+      expect(code).toBe(0);
+      viaCommand = JSON.parse(await readFile(join(cmd, 'report.json'), 'utf8')) as NeuralReport;
+    }, 300_000);
+
+    it('makes the middle frame of the clip the reference, byte for byte, keeps the pack, and sends that frame to the worker', async () => {
+      expect(mid.request.reference).toEqual({ asked: 'mid', position: 2, flightFrame: 90 });
+      const ref = await rel(work, 'refmid', 'prepared', 'ref.png');
+      expect(sha(ref)).toBe(sha(await rel(first.packDir, 'beauty', pad(90))));
+      expect(sha(ref)).not.toBe(first.refSha256);
+      expect(mid.controlPack.refSha256).toBe(sha(ref));
+      expect(mid.controlPack.hash).toBe(first.packHash); // the same pack: it was not rendered again
+      expect(mid.controlPack.controlSha256).toBe(first.controlSha256); // and the depth control video is the same bytes
+      expect(mid.dryWiring!.inputs['image']).toBe(`${sha(ref).slice(0, 16)}.png`);
+      expect(run.request.reference).toEqual({ asked: 'first', position: 0, flightFrame: 0 });
+    });
+
+    it('takes a flight frame number from the command line, and records what it came to', async () => {
+      expect(viaCommand.request.reference).toEqual({ asked: '134', position: 3, flightFrame: 134 });
+      expect(viaCommand.controlPack.refSha256).toBe(sha(await rel(first.packDir, 'beauty', pad(134))));
+    });
+
+    it('keys prepared.json on it: the same request keeps every file, another reference makes the files again and not the pack', async () => {
+      const dir = join(work, 'refmid', 'prepared');
+      const asked = { seed: 1, out: dir, frames: FRAMES, width: W, height: H, fps: 16, reuse: true };
+      const kept = await prepare({ ...asked, refFrame: 'mid' });
+      expect([kept.reused, kept.packReused]).toEqual([true, true]);
+      const changed = await prepare({ ...asked, refFrame: 'k1' });
+      expect([changed.reused, changed.packReused]).toEqual([false, true]);
+      expect(changed.refFlightFrame).toBe(45);
+      expect(sha(await rel(changed.refFile))).toBe(sha(await rel(first.packDir, 'beauty', pad(45))));
+      expect(JSON.parse(await readFile(join(dir, 'prepared.json'), 'utf8')).mapping).toEqual({ floor: 32, fps: 16, ref: 1 });
+    });
+
+    it('reads a prepared.json written before the reference could be chosen as the first frame, and keeps what it describes', async () => {
+      const dir = join(await copyPrepared('legacy'), 'prepared');
+      const now = JSON.parse(await readFile(join(dir, 'prepared.json'), 'utf8')) as { request: Record<string, unknown>; controlSha256: string; refSha256: string; packHash: string };
+      await writeFile(join(dir, 'prepared.json'), JSON.stringify({ request: { ...now.request, fps: 16, floor: 32 }, controlSha256: now.controlSha256, refSha256: now.refSha256, packHash: now.packHash }));
+      const kept = await prepare({ seed: 1, out: dir, frames: FRAMES, width: W, height: H, fps: 16, reuse: true });
+      expect([kept.reused, kept.packReused]).toEqual([true, true]);
+    });
+
+    it('clears frames/ before it writes, so a frame of an earlier run is not scored', async () => {
+      expect((await readdir(join(work, 'refmid', 'frames'))).sort()).toEqual(first.indexes.map((_, k) => pad(k)));
+      expect(mid.gate.correlations).toHaveLength(FRAMES);
+    });
+
+    it('does not delete a folder in the way of the pack that is not a pack', async () => {
+      const dir = join(work, 'inway');
+      await mkdir(join(dir, 'pack'), { recursive: true });
+      await writeFile(join(dir, 'pack', 'notes.txt'), 'mine');
+      await expect(prepare({ seed: 1, out: dir, frames: FRAMES, width: W, height: H, fps: 16 })).rejects.toThrow(/holds no control pack/);
+      expect(await readFile(join(dir, 'pack', 'notes.txt'), 'utf8')).toBe('mine');
     });
   });
 

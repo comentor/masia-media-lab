@@ -4,7 +4,7 @@
  *   <out>/pack/           the control pack of the chosen frames (city: beauty, depth, normals, ids, camera.json, manifest.json): the
  *                         ground truth the shape gate holds the model's output against
  *   <out>/control.mp4     the pack's depth as an 8-bit video, near bright (control.ts), at the model's frame rate
- *   <out>/ref.png         the pack's first beauty frame, byte for byte: the model's reference first frame
+ *   <out>/ref.png         one of the pack's beauty frames, byte for byte (the first unless `refFrame` says another): the model's reference
  *   <out>/prepared.json   what was asked and the hashes of what came out
  *
  * The flight has 180 frames at 30 fps; a clip of N frames takes N of them evenly spaced over the whole flight (so it ends on the
@@ -12,11 +12,11 @@
  * the gate answers frame i of the output with frame `indexes[i]` of the pack.
  */
 import { spawn } from 'node:child_process';
-import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
-import { decodePng, readPack } from '@masia-media-lab/gates';
+import { decodePng, readPack, type Pack } from '@masia-media-lab/gates';
 import { controlFrame, CONTROL_FLOOR, encodeControlVideo } from './control.ts';
 
 /** Frames in the city's flight. Checked against the pack's own manifest after the render, so a change in the city is an error here, not a silent one. */
@@ -31,6 +31,8 @@ export interface PrepareOptions {
   readonly fps: number;
   /** Take every stride-th flight frame from 0 instead of spreading `frames` over the whole flight. */
   readonly stride?: number;
+  /** Which frame of the clip is the model's reference image: see `refPosition` (default: the first). */
+  readonly refFrame?: string;
   /** Keep a pack already prepared in `out` for the same request instead of rendering it again. */
   readonly reuse?: boolean;
   readonly progress?: (line: string) => void;
@@ -50,8 +52,13 @@ export interface Prepared {
   readonly refSha256: string;
   /** The pack's own content hash (city's manifest): the same seed and size give the same one. */
   readonly packHash: string;
-  /** True when a pack of the same request was already in `out` and was kept. */
+  /** The place in the clip of the frame `ref.png` is (0 is the first), and that frame's number in the flight. */
+  readonly refPosition: number;
+  readonly refFlightFrame: number;
+  /** True when the pack, the control video and the reference frame of this request were all in `out` and were kept. */
   readonly reused: boolean;
+  /** True when the pack was kept (the control video and the reference frame are made again when the request for them changed). */
+  readonly packReused: boolean;
 }
 
 /** Which flight frames a clip of `count` frames is made of. Pure. */
@@ -65,6 +72,32 @@ export function pickFrames(count: number, flightFrames: number = FLIGHT_FRAMES, 
   if (count > flightFrames) throw new RangeError(`the flight has ${flightFrames} frames, a clip of ${count} cannot be made of distinct ones`);
   if (count === 1) return [0];
   return Array.from({ length: count }, (_, k) => Math.round((k * (flightFrames - 1)) / (count - 1)));
+}
+
+/**
+ * Which frame of the clip is the model's reference image: `first` (the default), `mid` (the frame 45 % of the way through the clip),
+ * `k<n>` (the n-th frame of the clip, from 0) or a flight frame number, which must be one the clip holds. The reference is an appearance
+ * donor: the model was trained with a frame from elsewhere in the same clip, and the first frame of this flight is a close-up of one sphere.
+ * Returns the position in the clip. Pure.
+ */
+export function refPosition(spec: string | undefined, indexes: readonly number[]): number {
+  const text = (spec ?? 'first').trim();
+  const last = indexes.length - 1;
+  if (text === 'first') return 0;
+  if (text === 'mid') return Math.round(0.45 * last);
+  const place = /^k(\d+)$/.exec(text);
+  if (place) {
+    const k = Number(place[1]);
+    if (k > last) throw new RangeError(`the reference frame ${text} is not in a clip of ${indexes.length} frames (k0 to k${last})`);
+    return k;
+  }
+  if (/^\d+$/.test(text)) {
+    const at = indexes.indexOf(Number(text));
+    if (at >= 0) return at;
+    const near = [...indexes].sort((a, b) => Math.abs(a - Number(text)) - Math.abs(b - Number(text)) || a - b).slice(0, 2).sort((a, b) => a - b);
+    throw new RangeError(`flight frame ${text} is not one of this clip's frames; the nearest are ${near.map((n) => `${n} (k${indexes.indexOf(n)})`).join(' and ')}`);
+  }
+  throw new RangeError(`--ref-frame wants first, mid, k<n> (a place in the clip) or a flight frame number, got '${text}'`);
 }
 
 const sha = (bytes: Uint8Array | string): string => createHash('sha256').update(bytes).digest('hex');
@@ -98,36 +131,131 @@ async function renderPack(opts: PrepareOptions, indexes: readonly number[], pack
   if (code !== 0) throw new Error(`the city's control command failed (exit ${code}); it needs a headless Chromium (pnpm exec playwright install chromium):\n${tail.trim()}`);
 }
 
+// -- what is written down about a prepared directory ----------------------------------------------------------------------------------
+
+/** The part of a request that decides which pack is rendered. */
+interface PackRequest {
+  readonly seed: number;
+  readonly indexes: readonly number[];
+  readonly width: number;
+  readonly height: number;
+}
+
+/** The part that decides the files made from the pack, which can be made again without rendering the pack again. */
+interface MappingRequest {
+  readonly floor: number;
+  readonly fps: number;
+  /** The place in the clip of the reference frame. */
+  readonly ref: number;
+}
+
 interface PreparedFile {
-  readonly request: { seed: number; indexes: readonly number[]; width: number; height: number; fps: number; floor: number };
+  readonly request: PackRequest;
+  readonly mapping: MappingRequest;
   readonly controlSha256: string;
   readonly refSha256: string;
   readonly packHash: string;
 }
 
+/**
+ * Reads prepared.json, including the first version of it: there the request held the fps and the floor too and nothing said which
+ * frame was the reference (the first). A directory prepared by an earlier version reads as the request it was made for.
+ */
+function readPrepared(raw: string): PreparedFile {
+  const had = JSON.parse(raw) as { request: PackRequest & { fps: number; floor: number }; mapping?: MappingRequest; controlSha256: string; refSha256: string; packHash: string };
+  const { seed, indexes, width, height } = had.request;
+  return {
+    request: { seed, indexes, width, height },
+    mapping: had.mapping ?? { floor: had.request.floor, fps: had.request.fps, ref: 0 },
+    controlSha256: had.controlSha256,
+    refSha256: had.refSha256,
+    packHash: had.packHash,
+  };
+}
+
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+/** The depth control video and the reference frame, made from the pack. */
+async function makeFiles(dir: string, pack: Pack, indexes: readonly number[], fps: number, ref: number, say: (line: string) => void): Promise<{ controlFile: string; refFile: string; controlSha256: string; refSha256: string }> {
+  const controlFile = join(dir, 'control.mp4');
+  const refFile = join(dir, 'ref.png');
+  say('making the depth control video');
+  const greys: Uint8Array[] = [];
+  for (const i of indexes) {
+    const depth = decodePng(await readFile(join(pack.dir, 'depth', pad(i))));
+    const range = pack.range.get(i)!;
+    greys.push(controlFrame(depth.samples, range.near, range.far));
+  }
+  await encodeControlVideo(greys, pack.width, pack.height, fps, controlFile);
+  await copyFile(join(pack.dir, 'beauty', pad(indexes[ref]!)), refFile);
+  return { controlFile, refFile, controlSha256: sha(await readFile(controlFile)), refSha256: sha(await readFile(refFile)) };
+}
+
+/**
+ * Makes the pack's folder ready for a render. A folder that holds a pack (a manifest) is ours to clear: frames of an earlier, larger
+ * request would stay in it otherwise and the folder would hold two packs mixed. Anything else in the way is refused, not deleted.
+ */
+async function clearPackDir(packDir: string): Promise<void> {
+  const present = await stat(packDir).then(
+    (s) => s,
+    () => null,
+  );
+  if (!present) return;
+  if (!present.isDirectory()) throw new Error(`${packDir} is in the way and is not a folder`);
+  const names = await readdir(packDir);
+  if (names.length === 0) return;
+  if (!names.includes('manifest.json')) throw new Error(`${packDir} is not empty and holds no control pack (no manifest.json): not deleting it; move it away or pick another --out`);
+  await rm(packDir, { recursive: true, force: true });
+}
+
 export async function prepare(opts: PrepareOptions): Promise<Prepared> {
   const say = opts.progress ?? (() => undefined);
   const indexes = pickFrames(opts.frames, FLIGHT_FRAMES, opts.stride);
+  const ref = refPosition(opts.refFrame, indexes);
   const dir = resolve(opts.out);
   const packDir = join(dir, 'pack');
-  const controlFile = join(dir, 'control.mp4');
-  const refFile = join(dir, 'ref.png');
-  const request = { seed: opts.seed, indexes, width: opts.width, height: opts.height, fps: opts.fps, floor: CONTROL_FLOOR };
+  const request: PackRequest = { seed: opts.seed, indexes, width: opts.width, height: opts.height };
+  const mapping: MappingRequest = { floor: CONTROL_FLOOR, fps: opts.fps, ref };
   await mkdir(dir, { recursive: true });
 
+  const result = (files: { controlFile: string; refFile: string; controlSha256: string; refSha256: string }, packHash: string, reused: boolean, packReused: boolean): Prepared => ({
+    dir, packDir, ...files, indexes, width: opts.width, height: opts.height, fps: opts.fps, seed: opts.seed, packHash, refPosition: ref, refFlightFrame: indexes[ref]!, reused, packReused,
+  });
+  const write = async (files: { controlSha256: string; refSha256: string }, packHash: string): Promise<void> => {
+    const file: PreparedFile = { request, mapping, controlSha256: files.controlSha256, refSha256: files.refSha256, packHash };
+    await writeFile(join(dir, 'prepared.json'), `${JSON.stringify(file, null, 2)}\n`);
+  };
+
   if (opts.reuse) {
+    // reading what was left is guarded (nothing usable there: render it); making the files again is not, a failure there is a failure
+    let had: PreparedFile | null = null;
     try {
-      const had = JSON.parse(await readFile(join(dir, 'prepared.json'), 'utf8')) as PreparedFile;
-      if (JSON.stringify(had.request) === JSON.stringify(request) && sha(await readFile(controlFile)) === had.controlSha256 && sha(await readFile(refFile)) === had.refSha256) {
-        say('the pack, the control video and the reference frame of this request are already here: kept');
-        return { dir, packDir, controlFile, refFile, indexes, width: opts.width, height: opts.height, fps: opts.fps, seed: opts.seed, controlSha256: had.controlSha256, refSha256: had.refSha256, packHash: had.packHash, reused: true };
-      }
+      const found = readPrepared(await readFile(join(dir, 'prepared.json'), 'utf8'));
+      const manifest = JSON.parse(await readFile(join(packDir, 'manifest.json'), 'utf8')) as { contentHash?: string };
+      if (same(found.request, request) && (manifest.contentHash ?? '') === found.packHash) had = found;
     } catch {
-      // nothing usable there: render it
+      had = null;
+    }
+    if (had) {
+      const controlFile = join(dir, 'control.mp4');
+      const refFile = join(dir, 'ref.png');
+      const unchanged = await Promise.all([readFile(controlFile), readFile(refFile)]).then(
+        ([c, r]) => same(had!.mapping, mapping) && sha(c) === had!.controlSha256 && sha(r) === had!.refSha256,
+        () => false,
+      );
+      if (unchanged) {
+        say('the pack, the control video and the reference frame of this request are already here: kept');
+        return result({ controlFile, refFile, controlSha256: had.controlSha256, refSha256: had.refSha256 }, had.packHash, true, true);
+      }
+      say('the pack of this request is already here: kept; making the control video and the reference frame again');
+      const files = await makeFiles(dir, await readPack(packDir), indexes, opts.fps, ref, say);
+      await write(files, had.packHash);
+      return result(files, had.packHash, false, true);
     }
   }
 
   say(`rendering the control pack: ${indexes.length} frames of the flight, ${opts.width}x${opts.height}, seed ${opts.seed}`);
+  await clearPackDir(packDir);
   await renderPack(opts, indexes, packDir);
   const pack = await readPack(packDir);
   if (pack.width !== opts.width || pack.height !== opts.height || JSON.stringify(pack.written) !== JSON.stringify(indexes)) {
@@ -136,22 +264,10 @@ export async function prepare(opts: PrepareOptions): Promise<Prepared> {
   const manifest = JSON.parse(await readFile(join(packDir, 'manifest.json'), 'utf8')) as { flightFrames?: number; contentHash?: string };
   if (manifest.flightFrames !== FLIGHT_FRAMES) throw new Error(`the city's flight has ${String(manifest.flightFrames)} frames, this chapter was written for ${FLIGHT_FRAMES}: update FLIGHT_FRAMES`);
 
-  say('making the depth control video');
-  const greys: Uint8Array[] = [];
-  for (const i of indexes) {
-    const depth = decodePng(await readFile(join(packDir, 'depth', pad(i))));
-    const range = pack.range.get(i)!;
-    greys.push(controlFrame(depth.samples, range.near, range.far));
-  }
-  await encodeControlVideo(greys, opts.width, opts.height, opts.fps, controlFile);
-  await copyFile(join(packDir, 'beauty', pad(indexes[0]!)), refFile);
-
-  const controlSha256 = sha(await readFile(controlFile));
-  const refSha256 = sha(await readFile(refFile));
+  const files = await makeFiles(dir, pack, indexes, opts.fps, ref, say);
   const packHash = manifest.contentHash ?? '';
-  const file: PreparedFile = { request, controlSha256, refSha256, packHash };
-  await writeFile(join(dir, 'prepared.json'), `${JSON.stringify(file, null, 2)}\n`);
-  return { dir, packDir, controlFile, refFile, indexes, width: opts.width, height: opts.height, fps: opts.fps, seed: opts.seed, controlSha256, refSha256, packHash, reused: false };
+  await write(files, packHash);
+  return result(files, packHash, false, false);
 }
 
 /** The 8-bit control frames of a prepared pack, recomputed from its depth: for the contact sheet, which shows what the model was given. */

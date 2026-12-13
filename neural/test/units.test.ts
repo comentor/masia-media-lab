@@ -14,7 +14,7 @@ import { mirrored, shifted } from '../src/clips.ts';
 import { contactMoments, contactSheet, greyToRgba, resizeArea } from '../src/contact.ts';
 import { CONTROL_FLOOR, controlFrame } from '../src/control.ts';
 import { controlClips, describeReading, main as controlsMain } from '../src/controls.ts';
-import { FLIGHT_FRAMES, pickFrames } from '../src/prepare.ts';
+import { FLIGHT_FRAMES, pickFrames, refPosition } from '../src/prepare.ts';
 import { loadWorkflow, MODEL_FILES, NEGATIVE_PROMPT, PROMPT, restyleRequest, SAMPLING, type RestyleSpec } from '../src/workflow.ts';
 
 describe('which flight frames a clip is made of', () => {
@@ -44,6 +44,29 @@ describe('which flight frames a clip is made of', () => {
     expect(() => pickFrames(181)).toThrow(/cannot be made of distinct/);
     expect(() => pickFrames(81, FLIGHT_FRAMES, 3)).toThrow(/run past/);
     expect(() => pickFrames(5, FLIGHT_FRAMES, 0)).toThrow(/stride/);
+  });
+});
+
+describe('which frame of the clip is the reference image', () => {
+  const clip = pickFrames(81); // flight frames 0, 2, 4, 7, 9, ...
+  it('is the first by default, the one 45 % through the clip for mid, and a place or a flight frame when named', () => {
+    expect(refPosition(undefined, clip)).toBe(0);
+    expect(refPosition('first', clip)).toBe(0);
+    expect(refPosition('mid', clip)).toBe(36); // round(0.45 * 80)
+    expect(clip[36]).toBe(81);
+    expect(refPosition('k12', clip)).toBe(12);
+    expect(refPosition('k80', clip)).toBe(80);
+    expect(refPosition(String(clip[40]), clip)).toBe(40);
+    expect(refPosition('mid', [0, 45, 90, 134, 179])).toBe(2);
+    expect(refPosition('mid', [7])).toBe(0);
+  });
+
+  it('refuses a place past the clip, a flight frame the clip does not hold (naming the nearest two), and words it does not know', () => {
+    expect(() => refPosition('k81', clip)).toThrow(/not in a clip of 81 frames \(k0 to k80\)/);
+    expect(clip).not.toContain(82);
+    expect(() => refPosition('82', clip)).toThrow(/flight frame 82 is not one of this clip's frames; the nearest are 81 \(k36\) and 83 \(k37\)/);
+    expect(() => refPosition('middle', clip)).toThrow(/first, mid, k<n>/);
+    expect(() => refPosition('-3', clip)).toThrow(/first, mid, k<n>/);
   });
 });
 
