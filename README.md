@@ -2,6 +2,26 @@
 
 [![CI](https://github.com/comentor/masia-media-lab/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/comentor/masia-media-lab/actions/workflows/ci.yml)
 
+Deterministic 3D can hand a video model what it would otherwise have to guess. For every frame of a camera flight this
+repository writes the frame itself, the depth of every pixel, the normals, an object mask and the camera, all computed by
+code and checked against known geometry. The model is left with the last pass only, and its output can be scored against exact
+shape. That half is built and tested here; no model has consumed it in this repository yet.
+
+![The frame, depth, normals and ids at four frames of the city flight](city/media/05-control-pack.jpg)
+
+The city and an island run as 3D viewers in the browser, at
+[comentor.github.io/masia-media-lab](https://comentor.github.io/masia-media-lab/). The city viewer plays the flight and shows
+any frame as the city render draws it, with the same PNG hash in the same Chromium on the same GL. The island viewer draws the
+seam meter on the terrain: the slope break across the join is p99 31.9 degrees per 100 m for a hard paste, 10.0 for a plain
+crossfade and 10.9 for the weld, which keeps the terrain's texture where the crossfade blurs it.
+
+![The city viewer plays the flight from one home out to the whole city](city/media/viewer-flight.webp)
+
+Around that: a player in which every frame is a pure function of `t`, a film as one validated JSON spec that an agent edits
+through typed tools, capped and logged generation, and gates that pass or fail a finished mp4.
+
+## Where it comes from
+
 Media engineering experiments by Eugene, made while building [Masia](https://masia.to), an AI family assistant that is in
 closed beta. They grew out of an old interest in film and animation (years ago he took part in several short films). While
 working on Masia, that interest turned into a fictional world with its own lore: animated stories, a procedural island and a
@@ -37,26 +57,12 @@ practical way into the code, not the point of the repository.
 Watch the [full English cut](https://media.masia.to/landing-video/story/cut-en.2026-11-21c.1080p.mp4) (4:28, 1080p) or the
 [50-second trailer](examples/lore-film/media/trailer.mp4).
 
-The island and the city also run as 3D viewers in the browser, at
-[comentor.github.io/masia-media-lab](https://comentor.github.io/masia-media-lab/). The city viewer plays the flight and shows
-any frame as the city render draws it, with the same PNG hash in the same Chromium on the same GL. The island viewer draws the
-seam meter on the terrain: the slope break across the join is p99 31.9 degrees per 100 m for a hard paste, 10.0 for a plain
-crossfade and 10.9 for the weld, which keeps the terrain's texture where the crossfade blurs it.
-
-The same exact geometry can feed a video model: the city writes, per frame, depth, normals, an id mask and the camera, so
-the model is left with the last pass only and its output can be scored against known shape. That half is built and tested
-here; no model has consumed it in this repository yet.
-
-![The frame, depth, normals and ids at four frames of the city flight](city/media/05-control-pack.jpg)
-
-![The city viewer plays the flight from one home out to the whole city](city/media/viewer-flight.webp)
-
 ## What is explored here
 
 | Question | What is here | Where |
 |---|---|---|
 | Programmatic and procedural animation | A player in which every frame is a pure function of `t`: one clock, camera paths, transitions, seeded generators | [`player/`](player/), [`examples/hello-film`](examples/hello-film/) |
-| Deterministic rendering and temporal consistency | Export that steps a virtual clock one frame at a time, with a test that the same instant hashes the same in a fresh browser; a city miniature that gave identical bytes in three renders on one machine (software GL, pinned Chromium; not checked across machines) | [`export/`](export/), [`city/`](city/), [`docs/rendering.md`](docs/rendering.md) |
+| Deterministic rendering: the same frame every time | Export that steps a virtual clock one frame at a time, with a test that the same instant hashes the same in a fresh browser; a city miniature that gave identical bytes in three renders on one machine (software GL, pinned Chromium; not checked across machines) | [`export/`](export/), [`city/`](city/), [`docs/rendering.md`](docs/rendering.md) |
 | Procedural 3D environments | An island: real elevation (Copernicus GLO-30, USGS 3DEP) pasted into a synthetic terrain inside a Gosper outline, with a meter for the seams; a seeded city of 99,360 spheres flown by a camera path. Both ship as miniatures with 3D viewers: the island's draws the seam meter on the terrain, the city's draws any frame of the flight as the city render does, to the byte in the same Chromium on the same GL | [`island/`](island/), [`city/`](city/), [viewers](https://comentor.github.io/masia-media-lab/) |
 | Exact geometry as control signals for a video model | Per frame of the city flight: the frame, 16-bit depth that decodes to metres, view-space normals, an id mask with a legend, and the camera, with depth and normals checked against the analytic sphere at two beats of the flight and the ids against the camera's projection ([contact sheet](city/media/05-control-pack.jpg)). No model has consumed the pack in this repository yet | [`city/`](city/README.md#the-control-pack) |
 | Compositing and camera movement | Layered scenes with painted plates, baked clips, live painters and per-frame occluders. The film's 12 scene harnesses are documented scene by scene; their code is private | [`examples/lore-film`](examples/lore-film/) |

@@ -160,7 +160,7 @@ look engine, rendering. The synthetic pair is built so that the texture dip show
 `pnpm --filter @masia-media-lab/island dev` serves a 3D viewer of the miniature at http://localhost:5180/.
 `pnpm --filter @masia-media-lab/island build:viewer` writes a static copy to `island/dist/viewer/`: four files with
 relative paths, so the folder works from a sub-path such as `/masia-media-lab/island/`. The page builds the same
-world as `demo` with the package's own `buildWorld`, in a web worker (about 1 s in Chromium here), and draws its
+world as `demo` with the package's own `buildWorld`, in a web worker (about 1 s in Chromium on a desktop), and draws its
 heights as a lit mesh: one vertex per cell, true vertical scale, a triangle wherever one of its corners is land.
 
 - **Weld.** Before weld, crossfade and after weld swap the mesh's heights in place: paste, crossfade, weld.
@@ -185,7 +185,7 @@ Tests: `test/mesh.test.ts` (every vertex at its cell's height for all three vari
 heights, no all-sea triangle, every land quad drawn, unit normals), `test/view.test.ts` (the before and after rows
 equal `seamScore` over the same grids), `test/colour.test.ts` (the heat scale is monotone in lightness).
 
-Frame rate, measured with `fps=1` (draw every frame) in Chromium (Playwright 1.60, headless, ANGLE on Direct3D 11)
+Frame rate, measured once on one desktop (a reading, not a benchmark) with `fps=1` (draw every frame) in Chromium (Playwright 1.60, headless, ANGLE on Direct3D 11)
 on an NVIDIA GeForce RTX 4070 Ti SUPER: 180 fps, the display's refresh rate, for the miniature (205,034 triangles),
 the heat overlay and the film island (77,266 triangles), at 1440 x 900 and at 390 x 844 at 2x. With vsync and the
 frame limit off, Chromium issued 3,600 to 5,400 draws a second.

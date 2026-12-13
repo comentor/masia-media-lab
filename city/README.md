@@ -148,7 +148,7 @@ GLs: on a GPU the picture is the same frame but the bytes differ, as they do wit
 tests, it needs Chromium: it skips without one, unless `MML_REQUIRE_RENDER` is set, as in CI's Ubuntu test job. Before the
 viewer existed it failed (no build), and with exact-frame mode drawing frame i + 1 it failed on the first hash.
 
-Measured here, in headless Chromium on a desktop GPU with a 180 Hz display: free and flight mode held 180 fps (5.6 ms a
+Measured once, on one desktop (headless Chromium, a discrete GPU, a 180 Hz display), so a reading and not a benchmark: free and flight mode held 180 fps (5.6 ms a
 frame, the display's rate) at 1440x900 and at 390x844 with device pixel ratio 3 (drawn at pixel ratio 2). From the start
 of a frame to the GPU finishing it took a median of 2.5 to 3.1 ms and at most 5.3 ms at p95, paused on three rungs, while
 playing and in free mode. An exact frame at 1280x720 took 24 to 30 ms to draw and encode as PNG. The viewer test takes
