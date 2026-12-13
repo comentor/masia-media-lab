@@ -2,90 +2,47 @@
  * The neural pass of a scene (neural/README.md): the control pack a model was given, the runs it made with the numbers of the checks,
  * and the run the scene shows. Four tools: attach a pass, add a run's record, pick a run (it becomes a video layer of the scene), read.
  *
- * The record's shape is the neural chapter's contract (`neural/src/contract.ts`); the schemas below are its argument-side copy, held to
- * it by a type test (test/tools.neural.test.ts) until the contract moves into the film's schema. Until then the scene keeps the two
- * fields (`artifacts`, `neural`) beside the ones the schema knows, and the stores keep them as they are.
- *
- * Not in the registry yet: `NEURAL_TOOLS` is the list to add to it.
+ * The record's shape is the film's schema (`Scene.artifacts`, `Scene.neural` in `@masia-media-lab/spec`); a run's record is also held
+ * to `neuralRunProblems` (its shape status must agree with its frames under the bar), the rule `validate` applies to a film.
  */
 import { z } from 'zod';
-import { clone, commit, layerAdd, layerSet, refuse, type Change, type FilmSpec, type OpResult, type Refusal, type Scene } from '@masia-media-lab/spec';
+import {
+  ArtifactSchema,
+  NeuralPassSchema,
+  NeuralRunSchema as RunRecordSchema,
+  clone,
+  commit,
+  layerAdd,
+  layerSet,
+  neuralRunProblems,
+  refuse,
+  type Artifact,
+  type Change,
+  type FilmSpec,
+  type NeuralPass,
+  type NeuralRun,
+  type OpResult,
+  type Refusal,
+  type Scene,
+} from '@masia-media-lab/spec';
 import { refuseWith, runPreviewed, seconds } from './common.ts';
 import { defineTool, expectedDraftVersionArg } from './define.ts';
 
-const shortId = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/, 'a short lower-case id: letters, digits, - and _, up to 64');
-const count = z.number().int().min(0);
-const unit = z.number().min(-1).max(1);
-const share = z.number().min(0).max(1);
-
-export const ARTIFACT_KINDS = ['model', 'texture', 'sprite-pack', 'image', 'video', 'audio', 'data', 'engine'] as const;
-
-export const ArtifactSchema = z.object({
-  id: shortId,
-  kind: z.enum(ARTIFACT_KINDS),
-  title: z.string().min(1),
-  src: z.string().min(1).describe('A path relative to the film file or an https URL'),
-  sha256: z.string().regex(/^[0-9a-f]{64}$/).optional().describe('Of the file; of a control pack, its manifest\'s contentHash'),
-  bytes: count.optional(),
-  note: z.string().optional(),
+/** A run's record as a tool takes it: the schema's, with the numbers held to agree with each other. */
+export const NeuralRunSchema = RunRecordSchema.superRefine((run, ctx) => {
+  for (const message of neuralRunProblems(run)) ctx.addIssue({ code: 'custom', path: ['gates', 'shape'], message });
 });
 
-export const ShapeNumbersSchema = z.object({
-  status: z.enum(['PASS', 'FAIL']),
-  frames: count.min(1),
-  bar: unit,
-  ownMargin: share.nullable(),
-  failedFrames: count,
-  failedFramesRelative: count.nullable(),
-  worstCorrelation: unit,
-  worstFrame: count,
-  medianCorrelation: unit,
-  reads: z.enum(['depth+masks', 'masks']),
-});
+/** The id rule of a pass, a run and an artifact: the schema's. */
+const shortId = NeuralPassSchema.shape.id;
 
-export const SkyNumbersSchema = z.object({ framesRead: count, medianShare: share.nullable(), worstShare: share.nullable(), worstFrame: count.nullable(), framesOver: count });
-
-export const FlickerNumbersSchema = z.object({ status: z.enum(['PASS', 'FAIL', 'SKIP']), windows: count, flickeringWindows: count, strongestLevels: z.number().min(0), pops: count });
-
-export const NeuralRunSchema = z
-  .object({
-    id: shortId,
-    model: z.string().min(1),
-    seed: count,
-    video: z.string().min(1).describe('The run\'s video as the film reaches it: a path relative to the film file or an https URL'),
-    gates: z.object({ shape: ShapeNumbersSchema, sky: SkyNumbersSchema.optional(), flicker: FlickerNumbersSchema.optional() }),
-  })
-  .superRefine((run, ctx) => {
-    const s = run.gates.shape;
-    const issue = (message: string): void => ctx.addIssue({ code: 'custom', path: ['gates', 'shape'], message });
-    if (s.failedFrames > s.frames || (s.failedFramesRelative ?? 0) > s.frames) issue('more frames under the bar than frames read');
-    if ((s.ownMargin === null) !== (s.failedFramesRelative === null)) issue('ownMargin and failedFramesRelative are both set or both null');
-    const failing = s.failedFramesRelative ?? s.failedFrames;
-    if ((s.status === 'PASS') !== (failing === 0)) issue(`the status says ${s.status} but ${failing} frames are under their bar`);
-  });
-
-export const NeuralPassSchema = z.object({
-  id: shortId,
-  adapter: z.string().min(1),
-  controlPack: shortId.describe('The id of the scene\'s artifact that is the control pack'),
-  runs: z.array(NeuralRunSchema),
-  pick: shortId.optional(),
-});
-
-export type ArtifactRecord = z.infer<typeof ArtifactSchema>;
-export type NeuralRunRecord = z.infer<typeof NeuralRunSchema>;
-export type NeuralPassRecord = z.infer<typeof NeuralPassSchema>;
-
-/** A scene with the two fields the film's schema does not have yet. */
-type SceneWithNeural = Scene & { artifacts?: ArtifactRecord[]; neural?: NeuralPassRecord[] };
-
-const sceneOf = (spec: FilmSpec, id: string): SceneWithNeural | Refusal =>
-  (spec.scenes.find((s) => s.id === id) as SceneWithNeural | undefined) ??
+const sceneOf = (spec: FilmSpec, id: string): Scene | Refusal =>
+  spec.scenes.find((s) => s.id === id) ??
   refuse('SCENE_UNKNOWN', `There is no scene "${id}". Scenes: ${spec.scenes.map((s) => s.id).join(', ') || '(none)'}.`, { id });
 
 const isRefusal = (v: unknown): v is Refusal => typeof v === 'object' && v !== null && (v as { ok?: unknown }).ok === false;
 
-const passOf = (scene: SceneWithNeural, id: string): NeuralPassRecord | Refusal =>
+const passOf = (scene: Scene, id: string): NeuralPass | Refusal =>
   scene.neural?.find((p) => p.id === id) ??
   refuse('BAD_ARGS', `Scene ${scene.id} has no neural pass "${id}". Passes: ${(scene.neural ?? []).map((p) => p.id).join(', ') || '(none)'}.`, { sceneId: scene.id, pass: id });
 
@@ -93,9 +50,9 @@ const ids = (xs: readonly { id: string }[] | undefined): string[] => (xs ?? []).
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 /** The scene of a clone of `spec`, to edit in place. */
-function editable(spec: FilmSpec, sceneId: string): { next: FilmSpec; scene: SceneWithNeural } {
+function editable(spec: FilmSpec, sceneId: string): { next: FilmSpec; scene: Scene } {
   const next = clone(spec);
-  return { next, scene: next.scenes.find((s) => s.id === sceneId) as SceneWithNeural };
+  return { next, scene: next.scenes.find((s) => s.id === sceneId)! };
 }
 
 // -- the ops ----------------------------------------------------------------------------------------------------------------------
@@ -104,7 +61,7 @@ export interface AttachArgs {
   scene: string;
   pass: string;
   adapter: string;
-  controlPack: string | ArtifactRecord;
+  controlPack: string | Artifact;
 }
 
 /** A new pass on a scene, over a control pack that is one of its artifacts (given by id, or given whole and added). */
@@ -135,7 +92,7 @@ export function neuralAttach(spec: FilmSpec, a: AttachArgs): OpResult {
 export interface RunAddArgs {
   scene: string;
   pass: string;
-  run: NeuralRunRecord;
+  run: NeuralRun;
 }
 
 /** One run's record (what `pnpm --filter @masia-media-lab/neural pass -- --json` prints) added to a pass. */
@@ -212,7 +169,7 @@ const previewArgs = {
   expectedDraftVersion: expectedDraftVersionArg,
 };
 
-const passesOf = (spec: FilmSpec, sceneId: string): NeuralPassRecord[] => (spec.scenes.find((s) => s.id === sceneId) as SceneWithNeural | undefined)?.neural ?? [];
+const passesOf = (spec: FilmSpec, sceneId: string): NeuralPass[] => spec.scenes.find((s) => s.id === sceneId)?.neural ?? [];
 
 export const studioNeuralAttach = defineTool({
   name: 'studio_neural_attach',
@@ -314,7 +271,7 @@ export const studioNeuralGet = defineTool({
       const one = sceneOf(spec, args.scene);
       if (isRefusal(one)) refuseWith(one);
     }
-    const scenes = (spec.scenes as SceneWithNeural[])
+    const scenes = spec.scenes
       .filter((s) => (args.scene === undefined ? (s.neural?.length ?? 0) > 0 || (s.artifacts?.length ?? 0) > 0 : s.id === args.scene))
       .map((s) => ({
         id: s.id,
@@ -335,5 +292,5 @@ export const studioNeuralGet = defineTool({
   },
 });
 
-/** The four tools, for the registry. */
+/** The four tools; `REGISTRY` holds them. */
 export const NEURAL_TOOLS = [studioNeuralAttach, studioNeuralRunAdd, studioNeuralPick, studioNeuralGet] as const;

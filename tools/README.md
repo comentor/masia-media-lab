@@ -1,6 +1,6 @@
 # @masia-media-lab/studio-tools
 
-The studio tool catalogue: 28 typed tools that edit a [FilmSpec](../spec/) (split a scene, reorder, retime, park, place a
+The studio tool catalogue: 32 typed tools that edit a [FilmSpec](../spec/) (split a scene, reorder, retime, park, place a
 frame, attach a character, set the music bed, change the flight of a 3D city layer, edit any layer, engine param, camera key
 or sentence, attach the files a scene is made of), and the `FilmStore` port they run on. The editor in this repository, its MCP
 server and its prompt box all call these tools. So can your own agent, script or service.
@@ -25,7 +25,7 @@ const { result, entry } = await callTool(REGISTRY, 'studio_scenes_get', {}, { st
 
 | Import | What it gives you |
 |---|---|
-| `REGISTRY` | the 28 tools: name, description (at most 600 characters), zod `schema`, `write` flag, `run` |
+| `REGISTRY` | the 32 tools: name, description (at most 600 characters), zod `schema`, `write` flag, `run` |
 | `callTool(registry, name, args, ctx)` | validates the arguments, runs the tool, turns every failure into a refusal (`success: false`, never a throw) and writes a change-log entry; when that entry cannot be stored the answer says so (and `outcome.logError` carries the reason) instead of the line vanishing |
 | `defineTool`, `makeRegistry` | make your own tools with the same contract and the same refusals |
 | `FilmStore` | the storage port: `read`, `write(next, expectedVersion)`, `watch`, `appendLog`, `readLog`, `reset`, `exists` |
@@ -49,13 +49,13 @@ The scene edits, one field or one param at a time, all preview first and write w
 
 `studio_frame_scene_read` hands a model the same: camera, layers, sentences, artifacts and engine schemas of one scene.
 
-`src/neural.ts` holds four more tools, for a scene's neural pass ([`neural/`](../neural/README.md#a-pass-over-any-engines-pack)). They are not in `REGISTRY` yet, and the package does not export them: `NEURAL_TOOLS` is the list to add.
+`src/neural.ts` holds four tools for a scene's neural pass ([`neural/`](../neural/README.md#a-pass-over-any-engines-pack)), in `REGISTRY` and exported as `NEURAL_TOOLS`.
 - `studio_neural_attach` starts a pass on a scene over a control pack. The pack is given as the id of one of the scene's `artifacts`, or as a whole artifact, which is then added.
 - `studio_neural_run_add` adds one run's record. The record's shape status must agree with its frames under the bar.
 - `studio_neural_pick` makes a run the pass's `pick` and a video layer of the scene, `neural-<pass>` over the whole scene unless told otherwise. Picking again points that layer at the new run. A run that failed the shape gate is refused unless `acceptFailed: true`.
 - `studio_neural_get` reads the passes.
 
-The three writes preview first and apply with the preview's `planHash`. The scene keeps `artifacts` and `neural` beside the fields the film's schema knows; the stores and the other tools leave them as they are. Their schemas are a copy of the neural package's contract, and `test/tools.neural.test.ts` fails to compile if the two differ.
+The three writes preview first and apply with the preview's `planHash`. A pass and its runs are the film schema's `Scene.neural` (`NeuralPassSchema` in the spec package); a run's record must also pass `neuralRunProblems`, the rule `validate` applies to a whole film. The neural package re-exports the same types, and `test/tools.neural.test.ts` fails to compile if they drift apart.
 
 Every write is conditional: `write(next, expectedVersion)` stores the film only if it is still at that version and throws
 `StaleDraftError` otherwise, so two writers cannot overwrite each other. A database adapter implements `FilmStore` and runs

@@ -295,6 +295,9 @@ importers:
       '@masia-media-lab/gen':
         specifier: workspace:*
         version: link:../gen
+      '@masia-media-lab/spec':
+        specifier: workspace:*
+        version: link:../spec
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

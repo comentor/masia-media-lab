@@ -5,11 +5,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import type { Artifact, NeuralPass, NeuralRun } from '../../neural/src/contract.ts';
 import { JsonFileStore } from '../src/json-file-store.ts';
-import { NEURAL_TOOLS, type ArtifactSchema, type NeuralPassSchema, type NeuralRunSchema } from '../src/neural.ts';
-import { REGISTRY, callTool, makeRegistry, type ToolResult } from '../src/index.ts';
+import type { ArtifactSchema, NeuralPassSchema } from '@masia-media-lab/spec';
+import type { NeuralRunSchema } from '../src/neural.ts';
+import { REGISTRY, callTool, type ToolResult } from '../src/index.ts';
 import { film, seedScene } from './helpers';
 
-// The tools' schemas are the argument-side copy of the neural chapter's contract: the two must say the same, or this file does not compile.
+// The tools take the film schema's records, and the neural package re-exports the same types: the three must say the same, or this file
+// does not compile.
 type DeepReadonly<T> = T extends readonly (infer U)[] ? readonly DeepReadonly<U>[] : T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 const contractHolds: [
@@ -18,7 +20,7 @@ const contractHolds: [
   Same<DeepReadonly<z.infer<typeof NeuralPassSchema>>, DeepReadonly<NeuralPass>>,
 ] = [true, true, true];
 
-const registry = makeRegistry([...REGISTRY.tools, ...NEURAL_TOOLS]);
+const registry = REGISTRY;
 
 let dir: string;
 let store: JsonFileStore;

@@ -155,11 +155,12 @@ describe('artifacts', () => {
 });
 
 describe('neural passes', () => {
+  const SHAPE_PASS = { status: 'PASS', frames: 9, bar: 0.65, ownMargin: 0.1, failedFrames: 1, failedFramesRelative: 0, worstCorrelation: 0.6, worstFrame: 4, medianCorrelation: 0.91, reads: 'depth+masks' } as const;
   const pass = (over: Partial<NeuralPass> = {}): NeuralPass => ({
     id: 'n1',
     adapter: 'depth-ctrl',
     controlPack: 'pack',
-    runs: [{ id: 'r1', model: 'video-model-a', seed: 7, video: 'media/n1-r1.mp4', gates: { shape: { pass: true, score: 0.91 }, sky: { pass: false } } }],
+    runs: [{ id: 'r1', model: 'video-model-a', seed: 7, video: 'media/n1-r1.mp4', gates: { shape: SHAPE_PASS, sky: { framesRead: 9, medianShare: 0.01, worstShare: 0.2, worstFrame: 4, framesOver: 1 } } }],
     pick: 'r1',
     ...over,
   });
@@ -178,6 +179,12 @@ describe('neural passes', () => {
     expect(kinds(film)).toEqual(expect.arrayContaining(['neural-control-pack-unknown', 'neural-pick-unknown']));
     const twice = edit(lore(), (d) => { d.scenes[0]!.artifacts = [PACK]; d.scenes[0]!.neural = [pass(), pass()]; });
     expect(kinds(twice)).toContain('duplicate-id');
+  });
+
+  it('name a run whose shape numbers disagree with its status', () => {
+    const bad = pass({ runs: [{ ...pass().runs[0]!, gates: { shape: { ...SHAPE_PASS, failedFramesRelative: 2 } } }] });
+    const film = edit(lore(), (d) => { d.scenes[0]!.artifacts = [PACK]; d.scenes[0]!.neural = [bad]; });
+    expect(validate(film).filter((p) => p.kind === 'neural-run-numbers').map((p) => p.message)).toEqual(['run r1 of neural pass n1: the status says PASS but 2 frames are under their bar']);
   });
 });
 

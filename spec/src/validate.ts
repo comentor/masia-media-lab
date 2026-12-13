@@ -7,7 +7,7 @@
  *             early with nothing under it, a retime faster than the studio allows, ...).
  * Ops refuse inputs that would add errors; they never silently clamp what a person typed.
  */
-import { GENERATORS, LIMITS, FilmSpecSchema, type FilmSpec, type Scene } from './schema.ts';
+import { GENERATORS, LIMITS, FilmSpecSchema, type FilmSpec, type NeuralRun, type Scene } from './schema.ts';
 import { isGeneratorId } from './generators.ts';
 import { artifactParamNames, engineCrossProblems, engineParamProblem } from './engines.ts';
 import { videoMaxRate, videoSegmentsPlayMs } from './video.ts';
@@ -42,7 +42,8 @@ export type ProblemKind =
   | 'artifact-unknown'
   | 'artifact-kind'
   | 'neural-control-pack-unknown'
-  | 'neural-pick-unknown';
+  | 'neural-pick-unknown'
+  | 'neural-run-numbers';
 
 export interface Problem {
   kind: ProblemKind;
@@ -239,9 +240,25 @@ function validateArtifacts(scene: Scene, at: string, add: (p: Problem) => void):
     n.runs.forEach((r, k) => {
       if (runIds.has(r.id)) add({ kind: 'duplicate-id', severity: 'error', path: `${p}.runs[${k}].id`, ...base, message: `run id "${r.id}" is used twice in neural pass ${n.id}` });
       runIds.add(r.id);
+      for (const m of neuralRunProblems(r)) add({ kind: 'neural-run-numbers', severity: 'error', path: `${p}.runs[${k}].gates.shape`, ...base, message: `run ${r.id} of neural pass ${n.id}: ${m}` });
     });
     if (n.pick !== undefined && !runIds.has(n.pick)) add({ kind: 'neural-pick-unknown', severity: 'error', path: `${p}.pick`, ...base, message: `neural pass ${n.id} picks run "${n.pick}", which it does not have (runs: ${[...runIds].join(', ') || 'none'})` });
   });
+}
+
+/**
+ * How the shape numbers of one neural run must agree with each other: no more frames under a bar than frames read, `ownMargin` and
+ * `failedFramesRelative` both set or both null, and the status PASS exactly when no frame is under its bar. One home for the rule:
+ * `validate`, the studio tools that take a run's record and the neural package all ask it.
+ */
+export function neuralRunProblems(run: Pick<NeuralRun, 'gates'>): string[] {
+  const s = run.gates.shape;
+  const out: string[] = [];
+  if (s.failedFrames > s.frames || (s.failedFramesRelative ?? 0) > s.frames) out.push('more frames under the bar than frames read');
+  if ((s.ownMargin === null) !== (s.failedFramesRelative === null)) out.push('ownMargin and failedFramesRelative are both set or both null');
+  const failing = s.failedFramesRelative ?? s.failedFrames;
+  if ((s.status === 'PASS') !== (failing === 0)) out.push(`the status says ${s.status} but ${failing} frames are under their bar`);
+  return out;
 }
 
 function validateVideo(

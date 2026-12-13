@@ -162,22 +162,44 @@ export const ArtifactSchema = z.object({
   note: z.string().optional(),
 });
 
-/** What one check said about one neural run. */
-export const GateReadingSchema = z.object({
-  pass: z.boolean(),
-  /** The number the check measured, in its own unit. */
-  score: z.number().optional(),
-  note: z.string().optional(),
+const count = z.number().int().min(0);
+const correlation = z.number().min(-1).max(1);
+const share = z.number().min(0).max(1);
+
+/**
+ * The shape gate's numbers for one run, as the gates package measures them. `bar` is the plain bar; with `ownMargin` set, each
+ * frame was judged at the lower of the bar and the control pack's own reading of that frame less the margin,
+ * `failedFramesRelative` counts the frames under that, and `status` follows it. `reads`: what the pack gave the gate, its depth
+ * and its masks, or the masks alone (an engine that draws in 2D has no depth). How the numbers must agree: `neuralRunProblems`.
+ */
+export const ShapeNumbersSchema = z.object({
+  status: z.enum(['PASS', 'FAIL']),
+  frames: count.min(1),
+  bar: correlation,
+  ownMargin: share.nullable(),
+  failedFrames: count,
+  failedFramesRelative: count.nullable(),
+  worstCorrelation: correlation,
+  worstFrame: count,
+  medianCorrelation: correlation,
+  reads: z.enum(['depth+masks', 'masks']),
 });
+
+/** The sky diagnostic, never judged: of the pixels the pack's masks call sky, the share lit in the output. */
+export const SkyNumbersSchema = z.object({ framesRead: count, medianShare: share.nullable(), worstShare: share.nullable(), worstFrame: count.nullable(), framesOver: count });
+
+/** The flicker gate over the frames' mean luma: windows read, windows with a tone, one-frame pops. */
+export const FlickerNumbersSchema = z.object({ status: z.enum(['PASS', 'FAIL', 'SKIP']), windows: count, flickeringWindows: count, strongestLevels: z.number().min(0), pops: count });
 
 export const NeuralRunSchema = z.object({
   id,
   /** The model the adapter ran. */
   model: z.string().min(1),
-  seed: z.number().int(),
+  seed: count,
   /** The output video: path relative to the film file, or a URL. */
   video: z.string().min(1),
-  gates: z.object({ shape: GateReadingSchema, sky: GateReadingSchema.optional(), flicker: GateReadingSchema.optional() }),
+  /** What the checks read on the output. */
+  gates: z.object({ shape: ShapeNumbersSchema, sky: SkyNumbersSchema.optional(), flicker: FlickerNumbersSchema.optional() }),
 });
 
 /**
@@ -249,7 +271,9 @@ export type Transition = z.infer<typeof TransitionSchema>;
 export type Masia = z.infer<typeof MasiaSchema>;
 export type ArtifactKind = z.infer<typeof ArtifactKindSchema>;
 export type Artifact = z.infer<typeof ArtifactSchema>;
-export type GateReading = z.infer<typeof GateReadingSchema>;
+export type ShapeNumbers = z.infer<typeof ShapeNumbersSchema>;
+export type SkyNumbers = z.infer<typeof SkyNumbersSchema>;
+export type FlickerNumbers = z.infer<typeof FlickerNumbersSchema>;
 export type NeuralRun = z.infer<typeof NeuralRunSchema>;
 export type NeuralPass = z.infer<typeof NeuralPassSchema>;
 export type Scene = z.infer<typeof SceneSchema>;

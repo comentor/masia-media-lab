@@ -6,6 +6,7 @@ import { studioCityFlightSet } from './city.ts';
 import { studioFramePlace, studioFrameRestore, studioFrameRetime, studioFrameSceneRead, studioFrameSceneSet, studioFrameShelve } from './frames.ts';
 import { studioCameraKeysSet, studioEngineParamsSet, studioLayerAdd, studioLayerRemove, studioLayerSet, studioSentenceSet } from './layers.ts';
 import { studioMasiaAttach, studioMasiaPorthole, studioMasiaSpan } from './masia.ts';
+import { NEURAL_TOOLS } from './neural.ts';
 import { studioSceneSplit, studioScenesRelay, studioScenesRenumber } from './plans.ts';
 import { studioSceneAdd, studioScenePark, studioSceneSet, studioScenesGet, studioScenesOrder } from './scenes.ts';
 
@@ -38,4 +39,5 @@ export const REGISTRY = makeRegistry([
   studioMasiaPorthole,
   studioBedSet,
   studioCityFlightSet,
+  ...NEURAL_TOOLS,
 ]);
