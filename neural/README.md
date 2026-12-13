@@ -297,6 +297,61 @@ reference), `wallTimeS` (prepare, generate, encode, gate, total), `gate` (status
 worst frame, failed frames (under the bar), `ownMargin`, `failedFramesRelative` (under each frame's own bar) and `bars`, every frame's correlation, and the four readings that are not judged: `temporal`, `strength`, `bodies` and `sky`, each per frame in clip order, see [the gates README](../gates/README.md#the-shape-gate-did-the-model-keep-the-geometry)), `packOwn` (the worst and median correlation of the pack's own beauty frames under the same gate, and its correlation on every frame in clip order, so a frame of the run can be read against the same frame of the pack, and the same `sky` reading of those frames), `pass`, `contactFlightFrames` (the flight frames of `contact.png`'s rows, four or, when a frame failed and another passed, five) and, in a dry run only, `dryWiring`: what the fake worker
 received (the uploads by name, the graph's node classes and the values in its loaders and sampler). The worker's address is not in it.
 
+## A pass over any engine's pack
+
+`pnpm --filter @masia-media-lab/neural pass -- --pack <dir> --adapter fake --out <dir>` runs one pass with no model and no GPU.
+`--adapter comfy-wan` runs WAN 2.2 Fun Control through a ComfyUI at 127.0.0.1:8188 (`--url` for another; `--model 5b|14b`, `--steps`). After the run, done or failed, it asks the worker to free the card: `POST /free` with `unload_models` and `free_memory`. `--no-free` leaves the models loaded.
+
+Other flags:
+- `--list-adapters` lists the adapters.
+- `--record <run dir>` prints the record of a run already made, read from a pass's `run.json` or a `neural:run`'s `report.json`.
+- `--json` prints the new run's record and nothing else.
+
+The exit code is 0 when the shapes held and the flicker gate did not fail, 1 when a check failed, and 2 when the command was used wrongly or the run broke. The pass is `src/pass.ts`, the command `src/pass-cli.ts`.
+
+**The pack** (`src/pack.ts`) is the contract any engine writes, not only the city:
+
+| File | What it holds |
+|---|---|
+| `frames/fNNNN.png` | the engine's own picture of frame NNNN (the city's folder is `beauty/`) |
+| `masks/fNNNN.png` | one id per pixel: 8-bit grey or a palette index, or one colour per body with black for nothing solid (the city's folder is `ids/`) |
+| `depth/fNNNN.png` | optional: 16-bit codes, 0 for nothing solid, log-encoded between the frame's near and far |
+| `normals/fNNNN.png` | optional: 16-bit RGB |
+| `camera.json` | each frame's near and far; needed when there is depth |
+| `manifest.json` | the frame numbers, the size, the legend (the id named `sky` is nothing solid), every other file with its bytes and sha256, and `contentHash` |
+
+`writeControlPack` writes a pack. `readControlPack` checks all of it before a pass reads it:
+- every file against its sha256 and size;
+- every frame of every layer, listed;
+- the content hash;
+- the camera, where there is depth.
+
+The city's packs read as they are.
+
+**What the shape gate reads of a pack without depth.** An engine that draws in 2D gives frames and masks, nothing more. The shape gate's truth is then the outlines of the masks and nothing else:
+- no depth edge, so no line where a body passes in front of a part of itself;
+- no crease inside a body.
+
+A pass on such a pack says that the outlines held, not that the geometry did, and the record says which the gate read (`reads: masks` or `depth+masks`). For `comfy-wan`, the control video of such a pack is the outlines drawn white on black, where the city's is its depth. No pack without depth, and no pack of an engine other than the city, has been through a model yet.
+
+**The adapter** (`src/adapter.ts`, `src/adapters/`) is the only part that changes with the model. Its interface is `{ id, describe(), run(pack, options) }`, and `run` gives back one PNG per frame. `fake` answers with the pack's own frames, re-graded: 0.85 of the level, lifted by 12, with a grain of 6 levels drawn from the seed. The same pack and seed give the same bytes. `--shift-px n --shift-frames i,j` moves the picture off its shapes on those frames, for the gate to catch. A new model is a file in `src/adapters/` and one `registerAdapter` line.
+
+**What is recorded.** `run.json` holds both gates' answers in full. Its `record` is what a scene keeps of the run (`src/contract.ts`): `{ id, model, seed, video, gates: { shape, sky, flicker } }`. Its shape numbers are:
+- the bar;
+- the margin against the pack's own reading (0.10, unless `--own-margin none`);
+- the frames under the bar, and under each frame's own bar;
+- the worst and the median.
+
+A scene keeps its control pack as one of its `artifacts`, and its passes as `neural: [{ id, adapter, controlPack, runs, pick }]`. `iterationTable(scene)` makes the table of every run. Four studio tools edit and read them (`tools/src/neural.ts`):
+- `studio_neural_attach`
+- `studio_neural_run_add`
+- `studio_neural_pick`: the picked run becomes a video layer of the scene
+- `studio_neural_get`
+
+The types live in this package until the film's schema has them.
+
+**Flicker** is read on the mean luma of the PNG frames, at full range, where a film's is read on an mp4 at limited range. The same swing reads 255/219 times as many levels here, so the gate is stricter here. A clip shorter than the gate's 2 s window skips it. A run passes when the shape gate passes and the flicker gate does not fail.
+
 ## The live runs
 
 Nine runs, one seed (1), 81 of the 180 flight frames, 1280x704, 16 fps, on one machine with a 16 GB consumer GPU; the ComfyUI version was
@@ -519,6 +574,7 @@ What failed is the middle of the flight, among the spheres.
   the bar and a median of 0.820 there, against 17 of 81 and 0.822 here. The gate's reading was reproduced across the two machines; the pixels are not claimed to be the same.
 - The bar (0.65) is set from controls, and the pack's own frames clear it by 0.042 at their worst at 1280 (at 832 they do not clear it on 10 of 81 frames). A faithful model could fall under it
   on edge style alone; no run so far needed that margin to fail. The bar against the pack's own reading (0.10 below it) is a choice from one pack at two widths (see above), was not read at 640, and has been applied to saved frames, not to a live run's verdict: `gate.failedFramesRelative` is first written by a run made after it.
+- **A pass has not run a model.** `comfy-wan` has run against the fake ComfyUI only: the job, the frames back, `POST /free`. No live run went through the pass, so the flicker gate has not read a model's frames.
 - The report from `--frames-dir` is the gate's reading of hand-copied frames. Its `request` section is the command's arguments, which on run 1
   were the defaults the live command used, not a record read back from the worker.
 - The tests that render the pack and encode the film need a Chromium and an ffmpeg with libx264. They skip on a machine without
@@ -532,9 +588,26 @@ What failed is the middle of the flight, among the spheres.
 
 ## Tests
 
-`pnpm --filter @masia-media-lab/neural test`, 163 tests: `test/units.test.ts` (83 tests: which flight frames a clip is made of, the depth-to-control map, the
-graph's placeholders against the request, the contact sheet and which moments it shows, the controls' makers, the command lines' refusals, `--frames-dir`'s refusals; needs nothing) and `test/pipeline.test.ts`
-(80 tests: a real pack at 1280x704 from Chromium, the dry run through the ComfyUI dialect against the fake worker, exit codes, the gate on
-controls, and frames supplied from disk scored against a kept pack with no worker; a minute and a half on the machine above, seven and a half on a shared one under load). `src/` holds `control.ts` (depth to control video), `prepare.ts` (pack, control, reference), `workflow.ts`
-(the two graphs, prompts, request), `run.ts` (the whole pass), `contact.ts` (the contact image), `clips.ts` and `controls.ts` (the controls, and the
-command that measures them) and `cli.ts`.
+`pnpm --filter @masia-media-lab/neural test` runs 177 tests in three files.
+
+- **`test/units.test.ts`, 83 tests; needs nothing.** Which flight frames a clip is made of, the depth-to-control map, the graph's placeholders against the request, the contact sheet and which moments it shows, the controls' makers, the command lines' refusals, and `--frames-dir`'s refusals.
+- **`test/pipeline.test.ts`, 80 tests.** A real pack at 1280x704 from Chromium, the dry run through the ComfyUI dialect against the fake worker, exit codes, the gate on controls, and frames supplied from disk scored against a kept pack with no worker. It takes a minute and a half on the machine above, and seven and a half on a shared one under load.
+- **`test/pass.test.ts`, 14 tests; about 20 s.** It uses packs drawn by the test, three moving discs, one in 2D with colour masks alone and one with depth, 8-bit masks and a camera. It covers:
+  - the pack's checks (a changed file, a frame not listed, depth without a camera);
+  - the mask numbering and the gate's view of a pack;
+  - the adapter registry;
+  - the `fake` adapter end to end: pack, run, the checks, the record, the iteration table;
+  - one frame moved 24 px off its shapes, which fails the shape gate on that frame alone;
+  - a `neural:run` report read as a record;
+  - the `pass` command;
+  - `comfy-wan` against gen's fake ComfyUI, which must get one job and then `POST /free`. This test needs ffmpeg.
+
+`src/` holds:
+- `control.ts`: depth to control video;
+- `prepare.ts`: pack, control, reference;
+- `workflow.ts`: the two graphs, prompts, request;
+- `run.ts`: the whole `neural:run`;
+- `contact.ts`: the contact image;
+- `clips.ts` and `controls.ts`: the controls, and the command that measures them;
+- `cli.ts`;
+- `pack.ts`, `adapter.ts` with `adapters/`, `pass.ts`, `pass-cli.ts` and `contract.ts`: a pass over any engine's pack.
