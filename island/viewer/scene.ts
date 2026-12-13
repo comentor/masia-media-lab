@@ -55,7 +55,9 @@ export class Stage {
   private orbit: Orbit | null = null;
   private overlay = false;
   private forest: ForestView | null = null;
-  private dirty = true;
+  /** how many times the picture has been asked to change, and how many of those the last render has answered */
+  private asked = 1;
+  private answered = 0;
   private tween: { from: Pose; to: Pose; t0: number; ms: number } | null = null;
 
   constructor(canvas: HTMLCanvasElement, host: HTMLElement) {
@@ -78,7 +80,7 @@ export class Stage {
     this.controls.maxPolarAngle = THREE.MathUtils.degToRad(87);
     this.controls.minDistance = 0.8;
     this.controls.maxDistance = 220;
-    this.controls.addEventListener("change", () => (this.dirty = true));
+    this.controls.addEventListener("change", () => this.invalidate());
     this.controls.addEventListener("start", () => (this.tween = null));
 
     const resize = () => {
@@ -88,7 +90,7 @@ export class Stage {
       this.renderer.setSize(w, h, false);
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
-      this.dirty = true;
+      this.invalidate();
     };
     new ResizeObserver(resize).observe(host);
     resize();
@@ -137,7 +139,7 @@ export class Stage {
     lightLevel(this.lights, heat);
     this.mini?.setOverlay(heat);
     this.mini?.setForest(this.forest);
-    this.dirty = true;
+    this.invalidate();
   }
 
   // ---------------------------------------------------------------- film island
@@ -166,7 +168,7 @@ export class Stage {
     group.visible = this.subject === "film";
     this.scene.add(group);
     this.film = { group, box, info };
-    this.dirty = true;
+    this.invalidate();
     return info;
   }
 
@@ -265,7 +267,7 @@ export class Stage {
       this.camera.position.copy(p.position);
       this.controls.target.copy(p.target);
       this.controls.update();
-      this.dirty = true;
+      this.invalidate();
     } else {
       this.tween = { from: { position: this.camera.position.clone(), target: this.controls.target.clone() }, to: p, t0: performance.now(), ms: 750 };
     }
@@ -306,7 +308,7 @@ export class Stage {
       this.controls.target.copy(o.target);
       this.controls.enabled = true;
       this.controls.update();
-      this.dirty = true;
+      this.invalidate();
       return;
     }
     if (!this.orbit) {
@@ -322,7 +324,7 @@ export class Stage {
     this.camera.position.set(cam.position[0] * k, cam.position[1] * k, cam.position[2] * k);
     this.camera.up.set(...cam.up);
     this.camera.lookAt(cam.target[0] * k, cam.target[1] * k, cam.target[2] * k);
-    this.dirty = true;
+    this.invalidate();
   }
 
   private stepTween(now: number): boolean {
@@ -340,10 +342,17 @@ export class Stage {
     requestAnimationFrame(this.loop);
     const gliding = !this.orbit && this.stepTween(now);
     const moved = !this.orbit && this.controls.update();
-    if (this.continuous || this.dirty || gliding || moved) {
+    if (this.continuous || this.asked !== this.answered || gliding || moved) {
       this.renderer.render(this.scene, this.camera);
-      this.dirty = false;
+      this.answered = this.asked;
       this.frames++;
+      document.body.dataset.undrawn = "0";
     }
   };
+
+  /** Ask for a new picture. The count of the asks not yet drawn is on the page (`data-undrawn`), for the tests: a screenshot taken when it is 0 shows what was last changed. */
+  private invalidate(): void {
+    this.asked++;
+    document.body.dataset.undrawn = String(this.asked - this.answered);
+  }
 }

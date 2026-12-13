@@ -31,8 +31,8 @@ const ready = renderReady(await whyNoBrowser());
 
 const BASE = "/masia-media-lab/island/";
 const SEAM_AT = 14.4;
-/** The page's eye is a float32 in km, printed to the centimetre: a tenth of a metre is generous. */
-const EYE_TOL_M = 0.5;
+/** The page prints the eye in metres to the centimetre (so it is at most half a centimetre off the double it holds): a tenth of a metre is generous. */
+const EYE_TOL_M = 0.1;
 
 const exec = promisify(execFile);
 const near = (got: string | undefined, want: readonly number[], tol: number): void => {
@@ -51,8 +51,10 @@ describe.skipIf(!ready)("viewer: the flight and the forest field in a browser", 
   const errors: string[] = [];
 
   const dataset = (key: string): Promise<string | undefined> => page.evaluate((k) => document.body.dataset[k], key);
-  /** The time the page shows, once it has settled on a flight frame. */
+  /** The time the page shows, as it holds it (not rounded), once it has settled on a flight frame. */
   const flightT = async (): Promise<number> => Number(await dataset("flightT"));
+  /** The page counts what it was asked to draw and has not yet (`data-undrawn`): at 0, a screenshot shows what was last changed. No wall-clock wait. */
+  const drawn = (): Promise<unknown> => page.waitForFunction(() => document.body.dataset.undrawn === "0");
   const expectAt = async (t: number): Promise<void> => {
     const cam = flight.cameraAt(t);
     expect(await flightT()).toBeCloseTo(t, 2);
@@ -128,14 +130,38 @@ describe.skipIf(!ready)("viewer: the flight and the forest field in a browser", 
       el.dispatchEvent(new Event("change", { bubbles: true }));
     });
     await expectAt(7.25);
+    await drawn();
     const first = await page.locator("#view").screenshot();
     await page.click('[data-beat="summit"]');
+    await drawn();
     const second = await page.locator("#view").screenshot();
     expect(first.equals(second)).toBe(false);
 
     await page.goto(`${site.url}?view=flight&t=21.5`);
     await page.locator('body[data-state="ready"]').waitFor();
     await expectAt(21.5);
+  }, 300_000);
+
+  it("a time that is not a round number still puts the camera on the route, where the route is fastest", async () => {
+    // Where the route moves fastest, half a millisecond of time is metres of camera: the page must hold the time it was given, not a rounded one.
+    let fast = 0;
+    let top = 0;
+    for (let t = 0; t < flight.spec.seconds; t += 0.01) {
+      const [a, b] = [flight.cameraAt(t).position, flight.cameraAt(t + 0.01).position];
+      const speed = Math.hypot(b[0]! - a[0]!, b[1]! - a[1]!, b[2]! - a[2]!) / 0.01;
+      if (speed > top) [fast, top] = [t, speed];
+    }
+    const t = fast + 0.00049;
+    const rounded = flight.cameraAt(Number(t.toFixed(3))).position;
+    const exact = flight.cameraAt(t).position;
+    // the test has teeth: rounding this time to a millisecond would move the camera well past the tolerance
+    expect(Math.hypot(exact[0]! - rounded[0]!, exact[1]! - rounded[1]!, exact[2]! - rounded[2]!)).toBeGreaterThan(2 * EYE_TOL_M);
+    await page.goto(`${site.url}?view=flight&t=${t}`);
+    await page.locator('body[data-state="ready"]').waitFor();
+    // the page's own time, read back, is the time it was given, and the camera is the route's at exactly that time
+    const shown = await flightT();
+    expect(shown).toBe(t);
+    await expectAt(shown);
   }, 300_000);
 
   it("plays on the clock, pauses where it is, and leaves the camera to the orbit controls", async () => {
@@ -145,6 +171,7 @@ describe.skipIf(!ready)("viewer: the flight and the forest field in a browser", 
     expect(await page.locator("#flight-play").innerText()).toBe("Pause");
     await page.waitForFunction(() => Number(document.body.dataset.flightT) > 5.6);
     await page.click("#flight-play");
+    // paused: the clock no longer moves, so the page's own time is what the camera it shows is checked against (no wall-clock figure enters the comparison)
     const held = await flightT();
     expect(held).toBeGreaterThan(5.6);
     await page.waitForTimeout(600);
@@ -211,6 +238,7 @@ describe.skipIf(!ready)("viewer: the flight and the forest field in a browser", 
   }, 300_000);
 
   it("the slider moves the field, the second rule reads latitude bands, and the link keeps both", async () => {
+    await drawn();
     const before = await page.locator("#view").screenshot();
     await page.locator("#forest-cold").evaluate((el) => {
       (el as HTMLInputElement).value = "-1.5";
@@ -219,6 +247,7 @@ describe.skipIf(!ready)("viewer: the flight and the forest field in a browser", 
     expect(await dataset("forestCold")).toBe("-1.5");
     expect(await dataset("forestCells")).toBe(forestCounts("paste", { coldKm: -1.5, bands: false }));
     expect(page.url()).toContain("cold=-1.5");
+    await drawn();
     const slid = await page.locator("#view").screenshot();
     expect(before.equals(slid)).toBe(false);
 
@@ -227,6 +256,7 @@ describe.skipIf(!ready)("viewer: the flight and the forest field in a browser", 
     expect(await dataset("forestCells")).toBe(forestCounts("paste", { coldKm: -1.5, bands: true }));
     expect(page.url()).toContain("forest=bands");
     expect(await page.locator('[data-forest-rule="bands"]').getAttribute("aria-pressed")).toBe("true");
+    await drawn();
     const bands = await page.locator("#view").screenshot();
     expect(slid.equals(bands)).toBe(false);
 

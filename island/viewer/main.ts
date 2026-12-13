@@ -191,7 +191,8 @@ function showFlight(): void {
   $("#flight-clock").textContent = `${flight.t.toFixed(1)} / ${f.spec.seconds} s · frame ${frame} of ${f.frames}${beat ? ` · ${BEAT_TITLE[beat.id]}` : ""}`;
   $("#flight-eye").textContent = `eye ${Math.round(cam.position[1])} m above the datum, ${Math.round(cam.clearanceM)} m clear of the ground around it`;
   const m = (v: readonly number[]) => v.map((x) => x.toFixed(2)).join(",");
-  document.body.dataset.flightT = flight.t.toFixed(3);
+  // the time as it is, not rounded: the route moves up to 4.5 km/s, so a time rounded to a millisecond can be half a metre or more off the camera shown
+  document.body.dataset.flightT = String(flight.t);
   document.body.dataset.flightFrame = String(frame);
   document.body.dataset.flightEye = m(cam.position);
   document.body.dataset.flightTarget = m(cam.target);
