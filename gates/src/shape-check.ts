@@ -9,7 +9,7 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { grabLumaFrames, probe, ToolError } from './ffmpeg.ts';
-import { gateShape, scoreFrame, truthOf, type FrameShape } from './gates/shape.ts';
+import { gateShape, scoreFrame, truthOf, type FrameShape, type Neighbour, type Truth } from './gates/shape.ts';
 import { decodePng, lumaOf } from './png.ts';
 import { DEFAULTS, type Thresholds } from './thresholds.ts';
 import type { GateResult } from './types.ts';
@@ -92,6 +92,36 @@ export interface ScoredClip {
 export interface ScoreOptions {
   readonly thresholds?: Thresholds;
   readonly progress?: (line: string) => void;
+  /**
+   * The temporal diagnostic: also read every output frame against the pack frames up to this many places before and after its own
+   * (0, the default, reads only its own). Judges nothing: it says whether the shapes are there, only at another frame.
+   */
+  readonly temporalRadius?: number;
+}
+
+/** The pack's truths of the frames around the one being scored, each read once while it is still needed (frames are scored in order). */
+function truthsAround(pack: Pack, th: Thresholds, radius: number): { at(place: number): Promise<Truth>; neighbours(place: number): Promise<Neighbour[]> } {
+  const held = new Map<number, Promise<Truth>>();
+  const at = (place: number): Promise<Truth> => {
+    for (const k of held.keys()) if (k < place - radius) held.delete(k);
+    let truth = held.get(place);
+    if (!truth) {
+      truth = packTruth(pack, pack.written[place]!, th);
+      held.set(place, truth);
+    }
+    return truth;
+  };
+  return {
+    at,
+    async neighbours(place: number): Promise<Neighbour[]> {
+      const found: Neighbour[] = [];
+      for (let offset = -radius; offset <= radius; offset += 1) {
+        if (offset === 0 || place + offset < 0 || place + offset >= pack.written.length) continue;
+        found.push({ offset, truth: await at(place + offset) });
+      }
+      return found;
+    },
+  };
 }
 
 /** Scores every frame of a clip against the pack; reports a mismatch of count or size instead of throwing. */
@@ -100,6 +130,10 @@ export async function scoreClip(source: ShapeSource, pack: Pack, opts: ScoreOpti
   const say = opts.progress ?? (() => undefined);
   const sizeText = `${pack.width}x${pack.height}`;
   const frames: FrameShape[] = [];
+  const radius = opts.temporalRadius ?? 0;
+  if (!Number.isInteger(radius) || radius < 0) throw new RangeError(`the temporal radius is a whole number of places, 0 or more, got ${radius}`);
+  const truths = truthsAround(pack, th, radius);
+  const scoreAt = async (i: number, luma: Uint8Array): Promise<FrameShape> => scoreFrame(pack.written[i]!, await truths.at(i), luma, th, radius > 0 ? await truths.neighbours(i) : []);
 
   if (source.kind === 'dir') {
     const files = await pngFilesOf(source.path);
@@ -109,7 +143,7 @@ export async function scoreClip(source: ShapeSource, pack: Pack, opts: ScoreOpti
     for (let i = 0; i < files.length; i += 1) {
       const img = decodePng(await readFile(files[i]!));
       if (img.width !== pack.width || img.height !== pack.height) return { frames, mismatch: `${files[i]} is ${img.width}x${img.height}, the pack is ${sizeText}` };
-      frames.push(scoreFrame(pack.written[i]!, await packTruth(pack, pack.written[i]!, th), lumaOf(img), th));
+      frames.push(await scoreAt(i, lumaOf(img)));
       if ((i + 1) % 20 === 0) say(`scored ${i + 1} of ${files.length} frames`);
     }
     return { frames, mismatch: null };
@@ -119,12 +153,18 @@ export async function scoreClip(source: ShapeSource, pack: Pack, opts: ScoreOpti
   const v = info.video;
   if (!v) return { frames, mismatch: `${source.path} has no picture` };
   if (v.width !== pack.width || v.height !== pack.height) return { frames, mismatch: `the film is ${v.width}x${v.height}, the pack is ${sizeText}` };
-  const lumas = await grabLumaFrames(source.path, v.width, v.height);
+  // the count is read from the container before a frame is decoded, and the decoding stops one frame past the pack's: a film of
+  // thousands of frames is a mismatch, not a few gigabytes of grey in memory
+  if (v.packets !== null && v.packets !== pack.written.length) {
+    return { frames, mismatch: `the film has ${v.packets} frames, the pack ${pack.written.length}: frame i answers pack frame written[i], so the counts must match` };
+  }
+  const lumas = await grabLumaFrames(source.path, v.width, v.height, pack.written.length + 1);
   if (lumas.length !== pack.written.length) {
-    return { frames, mismatch: `the film has ${lumas.length} frames, the pack ${pack.written.length}: frame i answers pack frame written[i], so the counts must match` };
+    const have = lumas.length > pack.written.length ? `more than ${pack.written.length}` : String(lumas.length);
+    return { frames, mismatch: `the film has ${have} frames, the pack ${pack.written.length}: frame i answers pack frame written[i], so the counts must match` };
   }
   for (let i = 0; i < lumas.length; i += 1) {
-    frames.push(scoreFrame(pack.written[i]!, await packTruth(pack, pack.written[i]!, th), lumas[i]!, th));
+    frames.push(await scoreAt(i, lumas[i]!));
     if ((i + 1) % 20 === 0) say(`scored ${i + 1} of ${lumas.length} frames`);
   }
   return { frames, mismatch: null };

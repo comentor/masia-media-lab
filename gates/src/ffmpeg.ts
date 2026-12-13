@@ -127,10 +127,12 @@ export async function grabPairAt(file: string, width: number, height: number, fp
 /**
  * Every frame of a film as 8-bit grey, in order, at the film's own size: for the shape gate, which compares luminance edges and
  * so has no use for colour. The caller says the size it expects; a film of another size is its caller's mismatch to report.
+ * `limit` stops the decoding after that many frames, so a film far longer than the caller can use is not all held in memory.
  */
-export async function grabLumaFrames(file: string, width: number, height: number): Promise<Uint8Array[]> {
+export async function grabLumaFrames(file: string, width: number, height: number, limit?: number): Promise<Uint8Array[]> {
   const size = width * height;
-  const r = await run(FFMPEG, ['-hide_banner', '-v', 'error', '-nostats', '-i', file, '-map', '0:v:0', '-an', '-f', 'rawvideo', '-pix_fmt', 'gray', '-']);
+  const cap = limit !== undefined ? ['-frames:v', String(limit)] : [];
+  const r = await run(FFMPEG, ['-hide_banner', '-v', 'error', '-nostats', '-i', file, '-map', '0:v:0', '-an', ...cap, '-f', 'rawvideo', '-pix_fmt', 'gray', '-']);
   if (r.code !== 0) throw failed(`decoding ${file}`, r);
   const frames: Uint8Array[] = [];
   for (let at = 0; at + size <= r.stdout.length; at += size) frames.push(new Uint8Array(r.stdout.buffer, r.stdout.byteOffset + at, size));

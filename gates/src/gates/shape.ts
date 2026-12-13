@@ -272,6 +272,25 @@ export function correlation(a: Float32Array, b: Float32Array): number {
 
 // -- one frame, and the clip ----------------------------------------------------------------------------------------------------
 
+/** A pack frame next to the one a frame answers, `offset` places away in the clip (-1 is the one before, 2 the second after). */
+export interface Neighbour {
+  readonly offset: number;
+  readonly truth: Truth;
+}
+
+/**
+ * Where the same output frame correlates best among the pack frames around its own. A DIAGNOSTIC, never judged: the gate has no
+ * tolerance in time, so a model that draws the right shapes a few frames early or late fails, and this says that is what happened.
+ * Offsets count places in the clip (one stride of the flight apart), not frames of the flight.
+ */
+export interface TemporalReading {
+  /** Every offset tried, ascending, 0 (the frame's own pack frame) included. */
+  readonly byOffset: readonly { readonly offset: number; readonly correlation: number }[];
+  /** The offset with the highest correlation; the smaller one when two tie, 0 before any other. */
+  readonly bestOffset: number;
+  readonly bestCorrelation: number;
+}
+
 export interface FrameShape {
   /** The frame's number in the flight (the pack's `written` list), not its place in the clip. */
   readonly frame: number;
@@ -279,22 +298,41 @@ export interface FrameShape {
   readonly correlation: number;
   /** Recall, precision and F1 within the tolerance: diagnostics (lost outline or invented outline), not judged. */
   readonly edges: EdgeScore;
+  /** Only when neighbouring pack frames were given: see TemporalReading. Not judged. */
+  readonly temporal?: TemporalReading;
 }
 
 /** Pixels of the box the edge maps are softened by, and of the tolerance recall and precision use: shares of the width, at least 1. */
 export const softRadius = (width: number, th: Thresholds): number => Math.max(1, Math.round(th.shapeSoftFrac * width));
 export const tolerancePx = (width: number, th: Thresholds): number => Math.max(1, Math.round(th.shapeTolFrac * width));
 
-/** Scores one output frame (its luma) against one pack frame. */
-export function scoreFrame(frame: number, truth: Truth, luma: Uint8Array, th: Thresholds = DEFAULTS): FrameShape {
+/** A pack frame's softened edges, kept while the frame's truth is: a clip scored with neighbours reads each pack frame up to five times. */
+const softened = new WeakMap<Truth, { readonly r: number; readonly map: Float32Array }>();
+function softTruth(truth: Truth, r: number): Float32Array {
+  const have = softened.get(truth);
+  if (have && have.r === r) return have.map;
+  const map = soften(truth.edges, truth.width, truth.height, r);
+  softened.set(truth, { r, map });
+  return map;
+}
+
+/**
+ * Scores one output frame (its luma) against one pack frame. With `neighbours` it also reads the same frame against those pack
+ * frames, for the temporal diagnostic; the number that is judged is always the one against `truth`.
+ */
+export function scoreFrame(frame: number, truth: Truth, luma: Uint8Array, th: Thresholds = DEFAULTS, neighbours: readonly Neighbour[] = []): FrameShape {
   const { width, height } = truth;
   const out = lumaEdges(luma, width, height, th.shapeMinStep, th.shapeRelativeStep);
   const r = softRadius(width, th);
-  return {
-    frame,
-    correlation: correlation(soften(truth.edges, width, height, r), soften(out, width, height, r)),
-    edges: compareEdges(truth.edges, out, width, height, tolerancePx(width, th)),
-  };
+  const softOut = soften(out, width, height, r);
+  const own = correlation(softTruth(truth, r), softOut);
+  const result: FrameShape = { frame, correlation: own, edges: compareEdges(truth.edges, out, width, height, tolerancePx(width, th)) };
+  if (neighbours.length === 0) return result;
+  const byOffset = [{ offset: 0, correlation: own }, ...neighbours.map((n) => ({ offset: n.offset, correlation: correlation(softTruth(n.truth, r), softOut) }))].sort((a, b) => a.offset - b.offset);
+  const nearestFirst = [...byOffset].sort((a, b) => Math.abs(a.offset) - Math.abs(b.offset) || a.offset - b.offset);
+  let best = nearestFirst[0]!;
+  for (const o of nearestFirst) if (o.correlation > best.correlation) best = o;
+  return { ...result, temporal: { byOffset, bestOffset: best.offset, bestCorrelation: best.correlation } };
 }
 
 export interface ShapeInput {
@@ -319,6 +357,18 @@ export function gateShape(input: ShapeInput, th: Thresholds = DEFAULTS): GateRes
   const at = (f: FrameShape): string =>
     `frame ${f.frame}: correlation ${round(f.correlation, 3)} (edge recall ${round(f.edges.recall, 3)}, precision ${round(f.edges.precision, 3)})`;
   const detail = bad.length > 0 ? bad.map((f) => `${at(f)} - below ${th.shapeCorrMin}`) : [`worst: ${at(worst)}`];
+  const read = frames.filter((f) => f.temporal !== undefined);
+  const elsewhere = read.filter((f) => f.temporal!.bestOffset !== 0);
+  const badReach = bad.filter((f) => (f.temporal?.bestCorrelation ?? Number.NEGATIVE_INFINITY) >= th.shapeCorrMin);
+  const offsets: Record<string, number> = {};
+  for (const f of read) offsets[String(f.temporal!.bestOffset)] = (offsets[String(f.temporal!.bestOffset)] ?? 0) + 1;
+  const radius = read.length > 0 ? Math.max(...read.flatMap((f) => f.temporal!.byOffset.map((o) => Math.abs(o.offset)))) : 0;
+  if (read.length > 0) {
+    detail.push(
+      `temporal diagnostic, not judged: ${elsewhere.length} of ${read.length} frames correlate better with a pack frame up to ${radius} places away than with their own` +
+        (bad.length > 0 ? `; ${badReach.length} of the ${bad.length} frames under ${th.shapeCorrMin} reach it against one of them` : ''),
+    );
+  }
 
   return {
     id: 'shape',
@@ -342,7 +392,18 @@ export function gateShape(input: ShapeInput, th: Thresholds = DEFAULTS): GateRes
         recall: round(f.edges.recall, 4),
         precision: round(f.edges.precision, 4),
         f1: round(f.edges.f1, 4),
+        ...(f.temporal ? { bestOffset: f.temporal.bestOffset, bestCorrelation: round(f.temporal.bestCorrelation, 4) } : {}),
       })),
+      ...(read.length > 0
+        ? {
+            temporal: {
+              radius,
+              framesBestElsewhere: elsewhere.length,
+              failedFramesReachingTheBarElsewhere: badReach.length,
+              bestOffsets: offsets,
+            },
+          }
+        : {}),
     },
   };
 }

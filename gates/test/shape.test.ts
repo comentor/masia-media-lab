@@ -131,6 +131,54 @@ describe('the gate over a clip', () => {
   });
 });
 
+describe('the temporal diagnostic: the same shapes at another frame', () => {
+  const a = scene(31);
+  const b = scene(32);
+  const c = scene(33);
+  const [ta, tb, tc] = [truthOfScene(a), truthOfScene(b), truthOfScene(c)];
+
+  it('reads nothing when no neighbours are given, and the judged number is the same when they are', () => {
+    const plain = scoreFrame(1, tb, b.luma);
+    expect(plain.temporal).toBeUndefined();
+    const read = scoreFrame(1, tb, b.luma, DEFAULTS, [{ offset: -1, truth: ta }, { offset: 1, truth: tc }]);
+    expect(read.correlation).toBe(plain.correlation);
+    expect(read.edges).toEqual(plain.edges);
+    expect(read.temporal!.byOffset.map((o) => o.offset)).toEqual([-1, 0, 1]);
+    expect(read.temporal!.bestOffset).toBe(0);
+  });
+
+  it('says a frame that draws the previous pack frame\'s shapes is a frame early, and that it is not judged any better for it', () => {
+    const early = scoreFrame(1, tb, a.luma, DEFAULTS, [{ offset: -2, truth: tc }, { offset: -1, truth: ta }, { offset: 1, truth: tc }]);
+    expect(early.correlation).toBeLessThan(TH);
+    expect(early.temporal!.bestOffset).toBe(-1);
+    expect(early.temporal!.bestCorrelation).toBeGreaterThan(0.9);
+  });
+
+  it('prefers the frame\'s own pack frame, then the nearer one, when two read the same', () => {
+    const tie = scoreFrame(1, ta, a.luma, DEFAULTS, [{ offset: -2, truth: ta }, { offset: -1, truth: ta }, { offset: 1, truth: ta }, { offset: 2, truth: ta }]);
+    expect(tie.temporal!.bestOffset).toBe(0);
+    const near = scoreFrame(1, tb, a.luma, DEFAULTS, [{ offset: -2, truth: ta }, { offset: -1, truth: ta }, { offset: 1, truth: ta }]);
+    expect(near.temporal!.bestOffset).toBe(-1);
+  });
+
+  it('is told by the gate in words and in the JSON, and never changes pass or fail', () => {
+    const frames = [scoreFrame(0, ta, a.luma, DEFAULTS, [{ offset: 1, truth: tb }]), scoreFrame(20, tb, a.luma, DEFAULTS, [{ offset: -1, truth: ta }, { offset: 1, truth: tc }])];
+    const plain = [scoreFrame(0, ta, a.luma), scoreFrame(20, tb, a.luma)];
+    const r = gateShape({ frames, mismatch: null });
+    const p = gateShape({ frames: plain, mismatch: null });
+    expect(r.status).toBe('FAIL');
+    expect(r.status).toBe(p.status);
+    expect(r.measured).toBe(p.measured);
+    expect(r.data.failedFrames).toBe(p.data.failedFrames);
+    expect(r.detail.join('\n')).toMatch(/temporal diagnostic, not judged: 1 of 2 frames correlate better.*1 of the 1 frames under 0\.65 reach it/);
+    const temporal = r.data.temporal as { radius: number; framesBestElsewhere: number; failedFramesReachingTheBarElsewhere: number; bestOffsets: Record<string, number> };
+    expect(temporal).toMatchObject({ radius: 1, framesBestElsewhere: 1, failedFramesReachingTheBarElsewhere: 1, bestOffsets: { '0': 1, '-1': 1 } });
+    expect((r.data.perFrame as Array<{ bestOffset?: number }>)[1]!.bestOffset).toBe(-1);
+    expect(p.data.temporal).toBeUndefined();
+    expect(p.detail.join('\n')).not.toMatch(/temporal/);
+  });
+});
+
 describe('reading a pack and a clip from disk', () => {
   let dir: string;
   const flight = [0, 20, 40];
@@ -148,6 +196,7 @@ describe('reading a pack and a clip from disk', () => {
     await clip('good', scenes.map((s, i) => regraded(s.luma, i)));
     await clip('mirrored', scenes.map((s, i) => (i === 1 ? mirrored(s.luma) : s.luma)));
     await clip('short', scenes.slice(0, 2).map((s) => s.luma));
+    await clip('late', [scenes[0]!, scenes[0]!, scenes[1]!].map((s) => s.luma)); // frames 1 and 2 draw the pack frame before their own
   }, 120_000);
   afterAll(async () => {
     await rm(dir, { recursive: true, force: true });
@@ -164,6 +213,20 @@ describe('reading a pack and a clip from disk', () => {
     const bad = await checkShape(join(dir, 'mirrored'), join(dir, 'pack'));
     expect(bad.status).toBe('FAIL');
     expect(bad.data.worstFrame).toBe(20);
+  });
+
+  it('reads a clip against its neighbours when asked, and judges it the same either way', async () => {
+    const plain = await checkShape(join(dir, 'late'), join(dir, 'pack'));
+    const read = await checkShape(join(dir, 'late'), join(dir, 'pack'), { temporalRadius: 1 });
+    expect(plain.status).toBe('FAIL');
+    expect(read.status).toBe('FAIL');
+    expect(read.measured).toBe(plain.measured);
+    expect(plain.data.temporal).toBeUndefined();
+    const perFrame = read.data.perFrame as Array<{ bestOffset: number; bestCorrelation: number }>;
+    expect(perFrame.map((f) => f.bestOffset)).toEqual([0, -1, -1]);
+    expect(perFrame.every((f) => f.bestCorrelation > 0.9)).toBe(true);
+    expect((read.data.temporal as { failedFramesReachingTheBarElsewhere: number }).failedFramesReachingTheBarElsewhere).toBe(2);
+    await expect(checkShape(join(dir, 'late'), join(dir, 'pack'), { temporalRadius: 1.5 })).rejects.toThrow(/whole number/);
   });
 
   it('fails a clip with a different number of frames than the pack, and says so', async () => {
@@ -186,6 +249,16 @@ describe('reading a pack and a clip from disk', () => {
     expect(r.measured).toMatch(/320x176.*640x352/);
   });
 
+  it('counts a film\'s frames before decoding it: a film longer than the pack fails without being read whole', async () => {
+    const ffmpeg = process.env.FFMPEG || 'ffmpeg';
+    const long = join(dir, 'long.mp4');
+    const make = spawnSync(ffmpeg, ['-hide_banner', '-v', 'error', '-y', '-f', 'lavfi', '-i', `color=c=gray:s=${W}x${H}:r=3:d=40`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', long]);
+    expect(make.status, String(make.stderr)).toBe(0);
+    const r = await checkShape(long, join(dir, 'pack'));
+    expect(r.status).toBe('FAIL');
+    expect(r.measured).toMatch(/120 frames, the pack 3/);
+  });
+
   it('is a command: exit 0 on a pass, 1 on a fail, 2 on misuse, and the JSON carries every frame', async () => {
     const lines: string[] = [];
     const errs: string[] = [];
@@ -199,6 +272,12 @@ describe('reading a pack and a clip from disk', () => {
     expect(await go(['shape', join(dir, 'good')])).toBe(2); // no --pack
     expect(await go(['shape', join(dir, 'good'), '--pack', join(dir, 'nowhere')])).toBe(2);
     expect(await go(['shape', join(dir, 'good'), '--pack', join(dir, 'pack'), '--min-correlation', 'high'])).toBe(2);
+    expect(await go(['shape', join(dir, 'good'), '--pack', join(dir, 'pack'), '--temporal', '1.5'])).toBe(2);
+    expect(await go(['shape', join(dir, 'good'), '--pack', join(dir, 'pack'), '--temporal', '-1'])).toBe(2);
+    lines.length = 0;
+    expect(await go(['shape', join(dir, 'late'), '--pack', join(dir, 'pack'), '--temporal', '2', '--json'])).toBe(1);
+    const read = JSON.parse(lines[lines.length - 1]!) as { gates: Array<{ data: { temporal: { radius: number } } }> };
+    expect(read.gates[0]!.data.temporal.radius).toBe(2);
     expect(await go(['shape', join(dir, 'mirrored'), '--pack', join(dir, 'pack'), '--min-correlation=-1'])).toBe(0);
   });
 });
