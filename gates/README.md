@@ -105,6 +105,8 @@ The threshold sits between the lowest reading of the pack's own frames and a reg
 in the middle of the flight (0.566). It is tight on purpose and it is set from controls, not from a model's output: a faithful restyle
 may well score under it, and the report of a live run prints the pack's own ceiling (the same gate on the beauty frames) beside the
 model's numbers so the two can be read together. `--min-correlation` moves the bar.
+One live run has been scored this way, a local Wan 2.2 Fun Control that failed it on 17 of 81 frames: see
+[the first live run](../neural/README.md#first-live-run).
 
 **Limits that the table shows.**
 

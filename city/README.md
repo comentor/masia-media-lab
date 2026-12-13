@@ -237,12 +237,12 @@ depth bound comes from the facet's sagitta, the normal bound from the facet's co
 Measured once on a 12-core laptop, software GL, 1280x720: about 0.98 s per frame, and about 2.0 MB per frame on disk (beauty 0.55 MB,
 depth 0.23 MB, normals 0.95 MB, ids 0.03 MB at frame 9).
 
-No model has consumed this pack from this repository yet: it is the exact half, written and checked, and nothing downstream of
-it has been run here.
-
-What would consume it is written, and tested without a model: [`neural/`](../neural/README.md) turns a flight's depth into a control
-video for a local video model, ships the ComfyUI workflow and one command for the live pass, and scores the model's frames against this
-pack with [`gates shape`](../gates/README.md#the-shape-gate-did-the-model-keep-the-geometry). It has not been run on a model.
+One local model has consumed this pack once: [`neural/`](../neural/README.md) turns a flight's depth into a control video for Wan 2.2
+Fun Control 5B in ComfyUI, ships the workflow and one command for the pass, and scores the model's frames against this pack with
+[`gates shape`](../gates/README.md#the-shape-gate-did-the-model-keep-the-geometry). The gate failed that run: 17 of 81 frames under the
+bar, the worst in the middle of the flight where the model painted blobs over the spheres, while the pack's own frames all clear it.
+One run, one seed, one machine; the frames were copied from the worker by hand, because fetching them back did not complete. The
+numbers, the contact image and what is unproven are in [the live run](../neural/README.md#first-live-run).
 
 ## In a film
 
