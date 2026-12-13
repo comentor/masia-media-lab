@@ -18,7 +18,7 @@ pnpm --filter @masia-media-lab/site shots         # remakes the two card picture
 
 ```
 site/dist/
-  index.html, site.css      3.0 KB, 2.5 KB   the index (site/page/)
+  index.html, site.css      3.0 KB, 2.6 KB   the index (site/page/)
   media/city.jpg            123.1 KB         card pictures (site/page/media/)
   media/island.jpg          77.3 KB
   city/                     583.4 KB         city/dist/viewer/: index.html, viewer.css, viewer.js
