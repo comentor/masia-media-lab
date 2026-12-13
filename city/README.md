@@ -88,7 +88,9 @@ Same rule, same constants (the table above), a fraction of the detail. `src/`:
 | `flight.ts` | the ln D flight: Hermite timeline, beats with frames, smootherstep framing |
 | `clearance.ts`, `rungs.ts` | distance to every surface; picks the side the camera leaves from |
 | `scene.ts` | three.js scene from the arrays: instanced meshes, sky, membrane, aurora, lights, ember |
-| `page.ts`, `render.mjs` | browser entry; Playwright with a virtual clock, PNG frames, ffmpeg, contact sheet |
+| `frame.ts` | one frame as the bake draws it: the stage (city, rungs, flight, scene), a renderer at pixel ratio 1, frame i, its PNG |
+| `page.ts`, `render.mjs` | browser entry of the bake; Playwright with a virtual clock, PNG frames, ffmpeg, contact sheet |
+| `timeline.ts`, `viewer.ts`, `viewer-build.mjs` | the viewer (below): beat markers from the flight, the page, the esbuild build and dev server |
 
 Four rungs (sphere, grono, node, city), 6 s at 30 fps, 180 frames, 1.4 million triangles in 16 draw calls. The hero grono hangs on the first cradle of the
 layer-2 node on the +X avenue. Dropped: flora, the light orchestra, focus dimming, per-frame detail switching, interiors; skin
@@ -98,7 +100,7 @@ panels are about 80 m, not 3.2 m. The clearance planner turns the first three ru
 ```
 pnpm install
 pnpm --filter @masia-media-lab/city exec playwright install chromium   # once; ffmpeg must be on PATH (or set FFMPEG)
-pnpm --filter @masia-media-lab/city test              # 56 tests, 4 files, about 1.5 s
+pnpm --filter @masia-media-lab/city test              # 65 tests, 6 files, about 25 s (63 in about 1 s without Chromium)
 pnpm --filter @masia-media-lab/city typecheck
 pnpm --filter @masia-media-lab/city render            # 6 s, 1280x720 -> city/out/ (not committed): city-mini.mp4, contact.png,
                                           # beats.json, diag.json, frames/; about 80 s on software GL
@@ -111,10 +113,52 @@ render hash (`ce04a99c21d0...`) with 0 of 180 frames different; `render:check` m
 world (846, 42, 2520, 10152, 9936, 99360), same seed same hash, different seed different hash, beats on `round(at x fps)`,
 a quarter-speed beat, monotone zoom, under 2.5 degrees of turn per frame, and 10 m of clearance on every frame.
 
+## The viewer
+
+An interactive look at the miniature. It builds the city, the rungs, the flight and the scene with the same `buildStage`
+(`frame.ts`) the bake calls, so there is no second scene builder.
+
+```
+pnpm --filter @masia-media-lab/city dev            # http://127.0.0.1:5180/, rebuilds on save, opens the browser
+pnpm --filter @masia-media-lab/city build:viewer   # city/dist/viewer/ (not committed): index.html, viewer.js, viewer.css
+```
+
+The static folder uses relative paths only, so it works from any sub-path such as `/masia-media-lab/city/`. `?seed=7` builds
+another city; `?mode=exact&frame=120&size=640x360` opens one frame.
+
+- **Free**: orbit, zoom and pan with mouse or touch (three.js OrbitControls). The eye stays 25 m to 110 km from what it
+  looks at, and that point stays within 20 km of the centre. A beat button moves the camera to that rung's framing.
+- **Flight**: the camera from `flightPath` at t. Play, pause, scrub; one marker per beat of the flight, at the beat's time,
+  over its slow window. The miniature has four (sphere, grono, node, city), so the timeline has four.
+- **Exact frame**: frame i drawn by the bake's own `renderFrame` on a renderer made by the bake's `frameTarget` (1280x720 or
+  640x360, pixel ratio 1): the code path of `__mml.frame(i)` in `render.mjs`. It shows the frame index and the sha256 of
+  the PNG (16 hex digits; hover for all 64). Arrow keys step one frame.
+
+The stats panel shows the seed, the geometry hash, triangles, draw calls, frame time, the rung, the eye-to-target distance
+and the GL renderer. Free and flight mode draw on requestAnimationFrame and read the clock: that is the viewer, not the
+bake. An exact frame depends on its index alone.
+
+**What the exact-frame check proves.** `test/viewer.test.ts` bakes five frames with `render.mjs --only` (the four beats and
+frame 120) at 640x360, builds the viewer the way `build:viewer` does, serves it under `/masia-media-lab/city/` and opens it
+in a fresh Chromium on the same software GL. It moves the camera by hand in free mode and by a marker in flight mode, then
+clicks each beat marker in exact-frame mode and types 120 into the frame field. The sha256 the page shows equals the
+bake's for all five frames, and the page asks for nothing outside its sub-path. So the frame in exact-frame mode is the
+frame the bake writes, byte for byte, and the live modes leave nothing behind that changes it. It says nothing about other
+GLs: on a GPU the picture is the same frame but the bytes differ, as they do with `render --gpu`. Like the export's render
+tests, it needs Chromium: it skips without one, unless `MML_REQUIRE_RENDER` is set, as in CI's Ubuntu test job. Before the
+viewer existed it failed (no build), and with exact-frame mode drawing frame i + 1 it failed on the first hash.
+
+Measured here, in headless Chromium on a desktop GPU with a 180 Hz display: free and flight mode held 180 fps (5.6 ms a
+frame, the display's rate) at 1440x900 and at 390x844 with device pixel ratio 3 (drawn at pixel ratio 2). From the start
+of a frame to the GPU finishing it took a median of 2.5 to 3.1 ms and at most 5.3 ms at p95, paused on three rungs, while
+playing and in free mode. An exact frame at 1280x720 took 24 to 30 ms to draw and encode as PNG. The viewer test takes
+about 24 s on software GL.
+
 ## Limits
 
 - The miniature is not the engine: no flora, no light orchestra, no focus dimming, one fixed detail level. It shares the
   rule and the numbers, not the code or the look.
 - Pixel identity is claimed for software GL (SwiftShader) with the Chromium that Playwright 1.60 installs; `--gpu` is for speed.
+  The same holds for the viewer's exact-frame hash: on a GPU it is that GPU's bytes, not the bake's.
 - The stills are today's engine with flora off, not cut frames; the 22.5 s to 19.5 s fit is not traced; the cut's in-between
   frames come from RIFE (interpolated, not rendered).
