@@ -24,7 +24,7 @@ import { main } from '../src/cli.ts';
 import { FFMPEG } from '../src/control.ts';
 import { controlFramesOf, prepare, type Prepared } from '../src/prepare.ts';
 import { BODY_MIN_PX, mirroredBeauty, runNeural, type NeuralOptions, type NeuralReport } from '../src/run.ts';
-import { MODEL_FILES, NEGATIVE_PROMPT, PROMPT, SAMPLING } from '../src/workflow.ts';
+import { LIGHTNING_FILES, MODEL_FILES, MODEL_FILES_14B, NEGATIVE_PROMPT, PROMPT, SAMPLING } from '../src/workflow.ts';
 import { beautyOf, edgeRender, filmFrames, pad, writeClip } from '../src/clips.ts';
 import { controlClips } from '../src/controls.ts';
 import { pipelineReady, whyNoPipeline } from './env.ts';
@@ -673,6 +673,95 @@ describe.skipIf(!ready)('a real pack, the dry run, and the shape gate on control
       expect(again.request.flightFrames).toEqual([100, 110, 120]);
       expect(again.controlPack.hash).toBe(report.controlPack.hash);
       expect(again.controlPack.controlSha256).toBe(report.controlPack.controlSha256);
+    });
+  });
+
+  describe('the 14B pair (--model 14b) through the fake worker', () => {
+    const dir = (name: string): string => join(work, name);
+    const via14b = async (name: string, more: Partial<NeuralOptions> = {}): Promise<NeuralReport> => {
+      await cp(join(work, 'dry', 'prepared'), join(dir(name), 'prepared'), { recursive: true });
+      return runNeural({ ...options(dir(name)), model: '14b', models: { ...MODEL_FILES_14B }, reuse: true, ...more });
+    };
+    const sorted = (r: NeuralReport): string[] => Object.values(r.dryWiring!.nodes).sort();
+    const twoModels = [
+      'CLIPLoader', 'CLIPTextEncode', 'CLIPTextEncode', 'GetVideoComponents', 'KSamplerAdvanced', 'KSamplerAdvanced', 'LoadImage', 'LoadVideo', 'ModelSamplingSD3', 'ModelSamplingSD3', 'SaveImage',
+      'UNETLoader', 'UNETLoader', 'VAEDecode', 'VAELoader', 'Wan22FunControlToVideo',
+    ];
+
+    it('queues the two-model graph with both files, the 2.1 VAE and a sampler for each half of the steps, and the gate reads its frames as ever', async () => {
+      const r = await via14b('m14');
+      expect(r.pass).toBe(true);
+      expect(r.gate.correlations).toHaveLength(FRAMES);
+      expect(r.dryWiring!.prompts).toBe(1);
+      expect(sorted(r)).toEqual(twoModels);
+      expect(r.dryWiring!.inputs).toMatchObject({
+        unets: [MODEL_FILES_14B.unet, MODEL_FILES_14B.unetLow], vae: 'wan_2.1_vae.safetensors', clip: MODEL_FILES_14B.clip, length: FRAMES, seed: 1, steps: 20, cfg: 3.5, shift: 8, sampler: 'euler', scheduler: 'simple', prefix: 'neural/seed1',
+        loras: [],
+        samplers: [
+          { addNoise: 'enable', start: 0, end: 10, leftover: 'enable', latentFrom: 'Wan22FunControlToVideo' },
+          { addNoise: 'disable', start: 10, end: 10000, leftover: 'disable', latentFrom: 'KSamplerAdvanced' },
+        ],
+      });
+      expect(r.dryWiring!.uploads).toHaveLength(2); // the same two uploads: the reference and the control video
+    });
+
+    it('records which model and which graph ran, where the two hand over, and that the 5B run is a run of the 5B', async () => {
+      const r = JSON.parse(await readFile(join(dir('m14'), 'report.json'), 'utf8')) as NeuralReport;
+      expect(r.request.model).toEqual({ name: '14b', id: 'wan2.2-fun-control-14b', workflow: 'wan22-fun-control-14b.json', twoModels: { switchStep: 10, switchSigma: 0.889 }, lightning: null });
+      expect(r.request.models).toEqual({ ...MODEL_FILES_14B });
+      expect(run.request.model).toEqual({ name: '5b', id: 'wan2.2-fun-control-5b', workflow: 'wan22-fun-control-5b.json', twoModels: null, lightning: null });
+      expect(sorted(run)).not.toEqual(twoModels);
+      expect(r.controlPack).toEqual(run.controlPack); // the same control and reference: only the graph differs
+    });
+
+    it('runs the command with --lightning: 4 steps (2 and 2), cfg 1, a LoRA on each model, and says the LoRAs are the image-to-video ones', async () => {
+      await cp(join(work, 'dry', 'prepared'), join(dir('m14-light'), 'prepared'), { recursive: true });
+      const code = await main(['--dry', '--model', '14b', '--lightning', '--size', `${W}x${H}`, '--frames', String(FRAMES), '--reuse', '--out', dir('m14-light')], () => undefined, () => undefined);
+      expect(code).toBe(0);
+      const r = JSON.parse(await readFile(join(dir('m14-light'), 'report.json'), 'utf8')) as NeuralReport;
+      expect(r.request).toMatchObject({ steps: 4, cfg: 1, shift: 8, width: W, height: H, frames: FRAMES });
+      expect(r.request.models).toEqual({ ...MODEL_FILES_14B, loraHigh: LIGHTNING_FILES.high, loraLow: LIGHTNING_FILES.low });
+      expect(r.request.model.twoModels).toEqual({ switchStep: 2, switchSigma: 0.889 });
+      expect(r.request.model.lightning).toMatchObject({ loraHigh: LIGHTNING_FILES.high, loraLow: LIGHTNING_FILES.low });
+      expect(r.request.model.lightning!.note).toMatch(/image-to-video/);
+      expect(r.request.model.lightning!.note).toMatch(/not made for Fun Control/);
+      expect(r.dryWiring!.inputs).toMatchObject({
+        loras: [LIGHTNING_FILES.high, LIGHTNING_FILES.low], steps: 4, cfg: 1,
+        samplers: [{ start: 0, end: 2, addNoise: 'enable' }, { start: 2, end: 10000, addNoise: 'disable' }],
+      });
+      expect(sorted(r)).toEqual([...twoModels, 'LoraLoaderModelOnly', 'LoraLoaderModelOnly'].sort());
+    });
+
+    it('starts from the beauty frames at a step: both models from a denoise above a half, only the low-noise one under it', async () => {
+      const high = await via14b('m14-init-high', { init: 'beauty', denoise: 0.75 });
+      expect(high.request.init).toEqual({ source: 'beauty', denoise: 0.75, startSigma: 0.96, startStep: 5, highNoiseModelSkipped: false });
+      expect(high.dryWiring!.uploads).toHaveLength(3);
+      expect(high.dryWiring!.inputs['unets']).toEqual([MODEL_FILES_14B.unet, MODEL_FILES_14B.unetLow]);
+      expect(high.dryWiring!.inputs['samplers']).toEqual([
+        { addNoise: 'enable', start: 5, end: 10, leftover: 'enable', latentFrom: 'VAEEncode' },
+        { addNoise: 'disable', start: 10, end: 10000, leftover: 'disable', latentFrom: 'KSamplerAdvanced' },
+      ]);
+      const low = await via14b('m14-init-low', { init: 'beauty', denoise: 0.25 });
+      expect(low.request.init).toEqual({ source: 'beauty', denoise: 0.25, startSigma: 0.727, startStep: 15, highNoiseModelSkipped: true });
+      expect(low.dryWiring!.inputs['unets']).toEqual([MODEL_FILES_14B.unetLow]); // the high-noise model is not in the graph, so it is not loaded
+      expect(low.dryWiring!.inputs['samplers']).toEqual([{ addNoise: 'enable', start: 15, end: 10000, leftover: 'disable', latentFrom: 'VAEEncode' }]);
+      for (const r of [high, low]) {
+        expect(r.pass).toBe(true);
+        expect(r.gate.correlations).toHaveLength(FRAMES);
+        expect(r.controlPack.controlSha256).toBe(first.controlSha256);
+        expect(r.controlPack.refSha256).toBe(first.refSha256);
+      }
+    });
+
+    it('refuses a pair that is not one, LoRAs without --lightning, and --lightning on the 5B, before anything is prepared', async () => {
+      const dry = options(dir('m14-refused'));
+      await expect(runNeural({ ...dry, model: '14b' })).rejects.toThrow(/--unet-low/);
+      await expect(runNeural({ ...dry, model: '14b', models: { ...MODEL_FILES_14B }, steps: 1 })).rejects.toThrow(/--steps is 2 or more/);
+      await expect(runNeural({ ...dry, lightning: true })).rejects.toThrow(/--model 14b/);
+      await expect(runNeural({ ...dry, models: { ...MODEL_FILES_14B } })).rejects.toThrow(/--unet-low/);
+      await expect(runNeural({ ...dry, model: '14b', models: { ...MODEL_FILES_14B, loraHigh: 'a', loraLow: 'b' } })).rejects.toThrow(/give --lightning with them/);
+      await expect(runNeural({ ...dry, model: '14b', lightning: true, models: { ...MODEL_FILES_14B } })).rejects.toThrow(/--lora-high and --lora-low/);
+      await expect(stat(join(dir('m14-refused'), 'prepared'))).rejects.toThrow(); // nothing was rendered
     });
   });
 

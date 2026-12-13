@@ -16,7 +16,10 @@ import { clipDepthOf, combineEdges, CONTROL_CODECS, CONTROL_FLOOR, CONTROL_KINDS
 import { controlClips, describeReading, main as controlsMain } from '../src/controls.ts';
 import { FLIGHT_FRAMES, pickFrames, planWindows, refPosition, windowOfPlace } from '../src/prepare.ts';
 import { joinWindows } from '../src/run.ts';
-import { loadWorkflow, MODEL_FILES, NEGATIVE_PROMPT, PROMPT, restyleRequest, SAMPLING, startSigma, withBeautyInit, type RestyleSpec } from '../src/workflow.ts';
+import {
+  initStartStep, LIGHTNING_FILES, LIGHTNING_SAMPLING, loadWorkflow, MODEL_FILES, MODEL_FILES_14B, NEGATIVE_PROMPT, PROFILES, PROMPT, restyleGraph, restyleRequest, SAMPLING, startSigma, switchStep, withBeautyInit, withLightning,
+  type RestyleSpec,
+} from '../src/workflow.ts';
 
 describe('which flight frames a clip is made of', () => {
   it('spreads 81 frames over the whole flight: first frame 0, last frame 179, strictly increasing', () => {
@@ -478,6 +481,138 @@ describe('the graph and the request that fills it', () => {
       expect(startSigma(8, 0.1)).toBeLessThan(startSigma(8, 0.2));
     });
   });
+
+  describe('the 14B pair (--model 14b)', () => {
+    type Graph = Record<string, { class_type: string; inputs: Record<string, unknown> }>;
+    const spec14: RestyleSpec = { ...spec, model: '14b', width: 832, height: 480, models: { ...MODEL_FILES_14B } };
+    const lightSpec: RestyleSpec = {
+      ...spec14, lightning: true, steps: LIGHTNING_SAMPLING.steps, cfg: LIGHTNING_SAMPLING.cfg, models: { ...MODEL_FILES_14B, loraHigh: LIGHTNING_FILES.high, loraLow: LIGHTNING_FILES.low },
+    };
+    const ref = artifact('ref.png');
+    const control = artifact('control.mp4');
+    /** The graph a request carries, filled the way the provider fills it (the three uploads by made-up names). */
+    const filled = (request: ReturnType<typeof restyleRequest>): Graph => {
+      const values: Record<string, Json> = { prompt: request.prompt ?? '', seed: request.seed ?? 0, ref_image: 'aaaa.png', control_video: 'bbbb.mp4', init_video: 'cccc.mp4' };
+      for (const [k, v] of Object.entries(request.params ?? {})) if (k !== 'workflow') values[k] = v as Json;
+      return fillWorkflow(request.params!['workflow'] as Json, values) as Graph;
+    };
+    const names = (graph: Json): Set<string> => new Set([...JSON.stringify(graph).matchAll(/"\{\{(\w+)\}\}"/g)].map((m) => m[1]!));
+
+    it('is the official template\'s graph: a loader, a shift and a sampler for each of the two models, the first leaving noise in for the second', async () => {
+      const workflow = await loadWorkflow('14b');
+      const g = filled(restyleRequest(spec14, workflow, ref, control));
+      expect(JSON.stringify(g)).not.toContain('{{');
+      const count = (c: string): number => Object.values(g).filter((n) => n.class_type === c).length;
+      expect([count('UNETLoader'), count('ModelSamplingSD3'), count('KSamplerAdvanced'), count('KSampler'), count('LoraLoaderModelOnly')]).toEqual([2, 2, 2, 0, 0]);
+      expect(g['9']!.inputs).toMatchObject({ unet_name: 'wan2.2_fun_control_high_noise_14B_fp8_scaled.safetensors', weight_dtype: 'default' });
+      expect(g['17']!.inputs).toMatchObject({ unet_name: 'wan2.2_fun_control_low_noise_14B_fp8_scaled.safetensors', weight_dtype: 'default' });
+      expect(g['10']!.inputs).toEqual({ model: ['9', 0], shift: 8 });
+      expect(g['18']!.inputs).toEqual({ model: ['17', 0], shift: 8 });
+      expect(g['4']!.inputs['vae_name']).toBe('wan_2.1_vae.safetensors'); // the 14B uses the 2.1 VAE
+      expect(g['1']!.inputs).toMatchObject({ clip_name: 'umt5_xxl_fp8_e4m3fn_scaled.safetensors', type: 'wan' });
+      expect(g['8']!.class_type).toBe('Wan22FunControlToVideo');
+      expect(g['8']!.inputs).toMatchObject({ width: 832, height: 480, length: 81, batch_size: 1, ref_image: ['5', 0], control_video: ['7', 0] });
+      const shared = { positive: ['8', 0], negative: ['8', 1], noise_seed: 7, steps: 20, cfg: 3.5, sampler_name: 'euler', scheduler: 'simple' };
+      expect(g['11']!.inputs).toEqual({ ...shared, model: ['10', 0], add_noise: 'enable', latent_image: ['8', 2], start_at_step: 0, end_at_step: 10, return_with_leftover_noise: 'enable' });
+      expect(g['19']!.inputs).toEqual({ ...shared, model: ['18', 0], add_noise: 'disable', latent_image: ['11', 0], start_at_step: 10, end_at_step: 10000, return_with_leftover_noise: 'disable' });
+      expect(g['12']!.inputs).toEqual({ samples: ['19', 0], vae: ['4', 0] });
+    });
+
+    it('supplies every placeholder of the graph it sends, and nothing the graph ignores, plain, with the LoRAs and from the beauty frames', async () => {
+      const workflow = await loadWorkflow('14b');
+      const init = (denoise: number) => ({ video: artifact('init.mp4'), denoise });
+      for (const [s, from] of [[spec14, undefined], [lightSpec, undefined], [spec14, init(0.75)]] as const) {
+        const request = restyleRequest(s, workflow, ref, control, undefined, from);
+        const supplied = new Set([...Object.keys(request.params ?? {}).filter((k) => k !== 'workflow'), ...Object.keys(request.inputs ?? {}), 'prompt', 'seed']);
+        const named = names(request.params!['workflow'] as Json);
+        expect([...named].filter((k) => !supplied.has(k))).toEqual([]);
+        expect([...supplied].filter((k) => !named.has(k))).toEqual([]);
+      }
+      // from frames noised past the hand-over the high-noise model is out of the graph: what it was told about (and the hand-over step, which only it needed) is supplied and unused, nothing else is
+      for (const [s, ignored] of [[spec14, ['unet_name', 'split_step']], [lightSpec, ['unet_name', 'lora_high_name', 'split_step']]] as const) {
+        const request = restyleRequest(s, workflow, ref, control, undefined, init(0.25));
+        const supplied = new Set([...Object.keys(request.params ?? {}).filter((k) => k !== 'workflow'), ...Object.keys(request.inputs ?? {}), 'prompt', 'seed']);
+        const named = names(request.params!['workflow'] as Json);
+        expect([...named].filter((k) => !supplied.has(k))).toEqual([]);
+        expect([...supplied].filter((k) => !named.has(k)).sort()).toEqual([...ignored].sort());
+      }
+    });
+
+    it('names the model in the request, with the LoRAs when they are on, and asks for the low-noise model by name', async () => {
+      const workflow = await loadWorkflow('14b');
+      const plain = restyleRequest(spec14, workflow, ref, control);
+      expect(plain.model).toBe('wan2.2-fun-control-14b');
+      expect(plain.params).toMatchObject({ unet_name: MODEL_FILES_14B.unet, unet_low_name: MODEL_FILES_14B.unetLow, vae_name: 'wan_2.1_vae.safetensors', split_step: 10, steps: 20 });
+      expect(plain.params).not.toHaveProperty('lora_high_name');
+      const light = restyleRequest(lightSpec, workflow, ref, control);
+      expect(light.model).toBe('wan2.2-fun-control-14b+lightx2v-4steps');
+      expect(light.params).toMatchObject({ lora_high_name: LIGHTNING_FILES.high, lora_low_name: LIGHTNING_FILES.low, steps: 4, cfg: 1, split_step: 2 });
+      expect(restyleRequest(spec, await loadWorkflow(), ref, control).model).toBe('wan2.2-fun-control-5b'); // the 5B request is what it was
+      expect(() => restyleRequest({ ...spec14, models: { ...MODEL_FILES_14B, unetLow: undefined } as never }, workflow, ref, control)).toThrow(/models\.unetLow/);
+      expect(() => restyleRequest({ ...lightSpec, models: { ...MODEL_FILES_14B } }, workflow, ref, control)).toThrow(/needs a LoRA for each model/);
+    });
+
+    it('puts a LoRA on each model between its loader and its shift, each its own, and leaves the graph it was given as it was', async () => {
+      const workflow = await loadWorkflow('14b');
+      const before = JSON.stringify(workflow);
+      const fiveB = await loadWorkflow();
+      const g = withLightning(workflow) as unknown as Graph;
+      expect(JSON.stringify(workflow)).toBe(before);
+      expect(g['20']).toEqual({ class_type: 'LoraLoaderModelOnly', inputs: { model: ['9', 0], lora_name: '{{lora_high_name}}', strength_model: 1 } });
+      expect(g['21']).toEqual({ class_type: 'LoraLoaderModelOnly', inputs: { model: ['17', 0], lora_name: '{{lora_low_name}}', strength_model: 1 } });
+      expect(g['10']!.inputs['model']).toEqual(['20', 0]);
+      expect(g['18']!.inputs['model']).toEqual(['21', 0]);
+      expect(Object.keys(g).length).toBe(Object.keys(workflow as object).length + 2);
+      const filledLight = filled(restyleRequest(lightSpec, workflow, ref, control));
+      expect(filledLight['20']!.inputs['lora_name']).toBe('wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors');
+      expect(filledLight['21']!.inputs['lora_name']).toBe('wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors');
+      // 4 steps: two and two, cfg 1
+      expect(filledLight['11']!.inputs).toMatchObject({ steps: 4, cfg: 1, start_at_step: 0, end_at_step: 2 });
+      expect(filledLight['19']!.inputs).toMatchObject({ steps: 4, cfg: 1, start_at_step: 2, end_at_step: 10000 });
+      expect(() => withLightning(fiveB)).toThrow(/for the 14B graph/);
+      expect(() => withLightning(g as unknown as Json)).toThrow(/already has a node/);
+    });
+
+    it('starts the high-noise model at the step the denoise names while that is in its half, and the low-noise model alone past it', async () => {
+      const workflow = await loadWorkflow('14b');
+      // 20 steps, a denoise of 0.75: step 5, in the high-noise model's half; it starts there with the encoded frames and the noise of that step
+      const both = filled(restyleRequest(spec14, workflow, ref, control, undefined, { video: artifact('init.mp4'), denoise: 0.75 }));
+      expect(both['16']).toEqual({ class_type: 'VAEEncode', inputs: { pixels: ['15', 0], vae: ['4', 0] } });
+      expect(both['11']!.inputs).toMatchObject({ add_noise: 'enable', latent_image: ['16', 0], start_at_step: 5, end_at_step: 10, return_with_leftover_noise: 'enable' });
+      expect(both['19']!.inputs).toMatchObject({ add_noise: 'disable', latent_image: ['11', 0], start_at_step: 10 });
+      expect(Object.values(both).filter((n) => n.class_type === 'KSamplerAdvanced')).toHaveLength(2);
+      // a denoise of 0.25: step 15, past the hand-over: the high-noise model is not in the graph at all, the low-noise one adds the noise
+      const low = filled(restyleRequest(spec14, workflow, ref, control, undefined, { video: artifact('init.mp4'), denoise: 0.25 }));
+      expect(low['19']!.inputs).toMatchObject({ add_noise: 'enable', latent_image: ['16', 0], start_at_step: 15, end_at_step: 10000, return_with_leftover_noise: 'disable', noise_seed: 7 });
+      for (const gone of ['9', '10', '11']) expect(low).not.toHaveProperty(gone);
+      expect(Object.values(low).filter((n) => n.class_type === 'UNETLoader').map((n) => n.inputs['unet_name'])).toEqual([MODEL_FILES_14B.unetLow]);
+      expect(low['12']!.inputs).toEqual({ samples: ['19', 0], vae: ['4', 0] });
+      expect(low['8']!.inputs).toMatchObject({ ref_image: ['5', 0], control_video: ['7', 0] }); // the control and the reference stay wired
+      // with the LoRAs, the high-noise one goes with its model
+      const lowLight = filled(restyleRequest(lightSpec, workflow, ref, control, undefined, { video: artifact('init.mp4'), denoise: 0.25 }));
+      expect(lowLight['19']!.inputs).toMatchObject({ steps: 4, start_at_step: 3, add_noise: 'enable' }); // round(4 x 0.25) = 1 step: step 3 of 4
+      expect(Object.values(lowLight).filter((n) => n.class_type === 'LoraLoaderModelOnly').map((n) => n.inputs['lora_name'])).toEqual([LIGHTNING_FILES.low]);
+      expect(() => withBeautyInit(workflow)).toThrow(/needs the steps and the denoise/);
+      // the graph is the same graph through restyleGraph
+      expect(restyleGraph(spec14, workflow, { denoise: 0.25 })).toEqual(withBeautyInit(workflow, { steps: 20, denoise: 0.25 }));
+    });
+
+    it('hands over after half the steps and starts a denoise at the last steps of the schedule', () => {
+      expect([switchStep(20), switchStep(4), switchStep(5), switchStep(2)]).toEqual([10, 2, 3, 1]);
+      expect([initStartStep(20, 0.25), initStartStep(20, 0.75), initStartStep(4, 0.25), initStartStep(4, 0.5)]).toEqual([15, 5, 3, 2]);
+      expect(initStartStep(20, 0.001)).toBe(19); // at least one step is run
+      expect(initStartStep(20, 0.999)).toBe(0);
+      // shift 8: the hand-over at half the steps is at sigma 0.889
+      expect(startSigma(8, 1 - switchStep(20) / 20)).toBeCloseTo(0.889, 3);
+    });
+
+    it('is a profile of its own: the 14B pair, the 2.1 VAE, 832x480, and the numbers of the official template', () => {
+      expect(PROFILES['14b']).toMatchObject({ name: '14b', template: 'wan22-fun-control-14b.json', size: { width: 832, height: 480 }, sampling: { steps: 20, cfg: 3.5, shift: 8, sampler: 'euler', scheduler: 'simple' } });
+      expect(PROFILES['14b'].files.vae).toBe('wan_2.1_vae.safetensors');
+      expect(PROFILES['5b'].files).toEqual(MODEL_FILES);
+      expect(LIGHTNING_SAMPLING).toEqual({ steps: 4, cfg: 1 });
+    });
+  });
 });
 
 describe('which moments the contact image shows', () => {
@@ -534,6 +669,9 @@ describe('the command line', () => {
     expect(USAGE).toContain('--url');
     expect(USAGE).toContain('--dry');
     expect(USAGE).toContain(MODEL_FILES.unet);
+    for (const file of [MODEL_FILES_14B.unet, MODEL_FILES_14B.unetLow, MODEL_FILES_14B.vae, LIGHTNING_FILES.high, LIGHTNING_FILES.low]) expect(USAGE).toContain(file);
+    expect(USAGE).toContain('--model <size>');
+    expect(USAGE).toContain('image-to-video LoRAs'); // what the lightning LoRAs are, where the flag is
   });
 
   it('exits 2 and says what is missing', async () => {
@@ -624,6 +762,13 @@ describe('the command line', () => {
     expect((await call(['--out', dir, '--dry', '--init', 'beauty', '--denoise', 'x'])).err).toContain('--denoise wants a number');
     expect((await call(['--out', dir, '--dry', '--init', 'noise', '--denoise', '0.3'])).err).toContain('--init is beauty');
     expect((await call(['--out', dir, '--frames-dir', dir, '--init', 'beauty', '--denoise', '0.3'])).err).toContain('--init has no effect with --frames-dir');
+    // the 14B pair: the model is one of two, and the flags that belong to it or to --lightning are refused without it, before anything is rendered
+    expect((await call(['--out', dir, '--dry', '--model', '13b'])).err).toContain('--model is one of 5b, 14b');
+    expect((await call(['--out', dir, '--dry', '--lightning'])).err).toContain('--lightning is the 4-step LoRAs of the 14B pair: give --model 14b');
+    expect((await call(['--out', dir, '--dry', '--model', '5b', '--lightning'])).err).toContain('give --model 14b');
+    expect((await call(['--out', dir, '--dry', '--unet-low', 'x.safetensors'])).err).toContain('--unet-low is the low-noise model of the 14B pair');
+    expect((await call(['--out', dir, '--dry', '--model', '14b', '--lora-high', 'x.safetensors'])).err).toContain('are the LoRAs of --lightning');
+    expect((await call(['--out', dir, '--dry', '--model', '14b', '--steps', '1'])).err).toContain('--steps is 2 or more');
     const unknown = await call(['--out', dir, '--bogus']);
     expect(unknown.code).toBe(2);
   });

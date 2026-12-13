@@ -1,7 +1,7 @@
 /**
  * The ComfyUI graph and the request that carries it through gen's local provider (dialect `comfy`).
  *
- * The graph is `workflows/wan22-fun-control-5b.json` in ComfyUI's API format, with `{{placeholders}}` where a value belongs. The provider
+ * The graph is `workflows/wan22-fun-control-5b.json` (or `wan22-fun-control-14b.json`, see below) in ComfyUI's API format, with `{{placeholders}}` where a value belongs. The provider
  * fills them (gen/src/providers/localGpu.ts `fillWorkflow`): a seed stays a number, and the two input files are uploaded first and
  * their stored names put where `{{ref_image}}` and `{{control_video}}` stand. What the graph does:
  *
@@ -16,8 +16,13 @@
  * the fake worker in gen.
  *
  * With `--init beauty --denoise x` the sampler starts from the window's beauty frames instead of an empty latent and denoises only
- * the share x of the way (`withBeautyInit`): the same graph with three more nodes of ComfyUI's core and a third uploaded file. That
- * variant has not been run against a live ComfyUI.
+ * the share x of the way (`withBeautyInit`): the same graph with three more nodes of ComfyUI's core and a third uploaded file.
+ *
+ * `--model 14b` is the graph of ComfyUI's own Wan 2.2 14B Fun Control template (`workflows/wan22-fun-control-14b.json`): the same
+ * conditioning node, but two models that each denoise a part of the way, a high-noise one for the first half of the steps and a
+ * low-noise one for the rest, each a UNETLoader -> ModelSamplingSD3 -> KSamplerAdvanced chain (the first leaves its noise in, the second
+ * continues from it), and the 2.1 VAE. `--lightning` puts a 4-step LoRA on each chain (`withLightning`). The graph was written from the
+ * template and the node definitions of a live ComfyUI; it has not been run when this was written (neural/README.md says where it stands).
  */
 import { readFile } from 'node:fs/promises';
 import type { Artifact, GenRequest, Json } from '@masia-media-lab/gen';
@@ -29,6 +34,52 @@ export const MODEL_FILES = {
 } as const;
 
 export const SAMPLING = { steps: 20, cfg: 3.5, shift: 8, sampler: 'euler', scheduler: 'simple' } as const;
+
+/** The 14B Fun Control pair (fp8 scaled): the high-noise model takes the first half of the steps, the low-noise one the rest. The 14B uses the Wan 2.1 VAE. */
+export const MODEL_FILES_14B = {
+  unet: 'wan2.2_fun_control_high_noise_14B_fp8_scaled.safetensors',
+  unetLow: 'wan2.2_fun_control_low_noise_14B_fp8_scaled.safetensors',
+  clip: 'umt5_xxl_fp8_e4m3fn_scaled.safetensors',
+  vae: 'wan_2.1_vae.safetensors',
+} as const;
+
+/**
+ * The 4-step distillation LoRAs of lightx2v, one per model of the pair (strength 1, before ModelSamplingSD3), and the steps and guidance
+ * they are used with: 4 steps (2 and 2) at cfg 1, as ComfyUI's own template does. These are the IMAGE-to-video LoRAs: they were not made
+ * for Fun Control, and whether they work with it is for a run to say.
+ */
+export const LIGHTNING_FILES = {
+  high: 'wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors',
+  low: 'wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors',
+} as const;
+export const LIGHTNING_SAMPLING = { steps: 4, cfg: 1 } as const;
+export const LIGHTNING_NOTE =
+  'the lightx2v LoRAs are the image-to-video ones (the files are named i2v), not made for Fun Control: whether they work with it is what the run shows';
+
+/** The two model sizes the command can run. */
+export const MODELS = ['5b', '14b'] as const;
+export type ModelName = (typeof MODELS)[number];
+export const isModel = (v: string): v is ModelName => (MODELS as readonly string[]).includes(v);
+
+/** Every file a graph names. `unetLow` is the low-noise model of a 14B pair; the LoRAs are named only with `--lightning`. (A type, not an interface: it is part of the job's params, which are JSON.) */
+export type ModelFiles = {
+  readonly unet: string;
+  readonly unetLow?: string;
+  readonly clip: string;
+  readonly vae: string;
+  readonly loraHigh?: string;
+  readonly loraLow?: string;
+};
+
+/** What a model is run with unless it is told otherwise: its graph, its files, its picture size and the numbers of its template. */
+export interface ModelProfile {
+  readonly name: ModelName;
+  readonly id: string;
+  readonly template: string;
+  readonly size: { readonly width: number; readonly height: number };
+  readonly files: ModelFiles;
+  readonly sampling: { readonly steps: number; readonly cfg: number; readonly shift: number; readonly sampler: string; readonly scheduler: string };
+}
 
 /**
  * A restyle that keeps the subject. The city is not buildings: it is a sphere of spheres, a cluster of glowing homes hung on struts and
@@ -47,34 +98,139 @@ export const NEGATIVE_PROMPT =
 /** The model name the request carries in the generation log (the provider does not read it: the graph names the weights). */
 export const MODEL_ID = 'wan2.2-fun-control-5b';
 
-export async function loadWorkflow(): Promise<Json> {
-  return JSON.parse(await readFile(new URL('../workflows/wan22-fun-control-5b.json', import.meta.url), 'utf8')) as Json;
+/**
+ * The two models. 5B: 1280x704, the sampling of its template. 14B: 832x480 (what the model was made for, and the conditioning node's own
+ * default; the official template's 640x640 is the size of its example picture), and the numbers of the official 14B template, which are
+ * the same as the 5B's here: 20 steps, cfg 3.5, shift 8, euler, simple.
+ */
+export const PROFILES: Readonly<Record<ModelName, ModelProfile>> = {
+  '5b': { name: '5b', id: MODEL_ID, template: 'wan22-fun-control-5b.json', size: { width: 1280, height: 704 }, files: MODEL_FILES, sampling: SAMPLING },
+  '14b': { name: '14b', id: 'wan2.2-fun-control-14b', template: 'wan22-fun-control-14b.json', size: { width: 832, height: 480 }, files: MODEL_FILES_14B, sampling: SAMPLING },
+};
+
+export async function loadWorkflow(model: ModelName = '5b'): Promise<Json> {
+  return JSON.parse(await readFile(new URL(`../workflows/${PROFILES[model].template}`, import.meta.url), 'utf8')) as Json;
 }
 
-/** The graph's nodes `withBeautyInit` reads, adds and changes. */
-export const NODE = { vae: '4', sampler: '11', initVideo: '14', initComponents: '15', initEncode: '16' } as const;
+/**
+ * The graph's nodes the variants below read, add and change. `sampler` is the KSampler of the 5B graph and the high-noise KSamplerAdvanced of
+ * the 14B one, `samplerLow` the low-noise one; `loraHigh` and `loraLow` are made by `withLightning`, the three init nodes by `withBeautyInit`.
+ */
+export const NODE = {
+  vae: '4', sampler: '11', initVideo: '14', initComponents: '15', initEncode: '16',
+  unetHigh: '9', shiftHigh: '10', unetLow: '17', shiftLow: '18', samplerLow: '19', loraHigh: '20', loraLow: '21',
+} as const;
 
 type Graph = Record<string, { class_type: string; inputs: Record<string, Json> }>;
 
 /**
- * The same graph, started from the window's beauty frames: the video is loaded (`{{init_video}}`), split into frames and encoded to a
- * latent by the same VAE, and that latent, not the conditioning's empty one, is what the sampler denoises, by `{{denoise}}` (above 0
- * and under 1: 1 is the plain graph, a small number stays near the beauty frames). The control and the reference stay wired as they
- * were. Pure: the graph it is given is not changed.
+ * Where the high-noise and the low-noise model of a 14B graph hand over: after half the steps, as the official graph does (the first
+ * model runs steps 0 to n - 1 of the schedule, the second the rest). At 20 steps and shift 8 that is step 10, about sigma 0.889. Pure.
  */
-export function withBeautyInit(workflow: Json): Json {
+export const switchStep = (steps: number): number => Math.round(steps / 2);
+
+/**
+ * The step of a schedule of `steps` a denoise of `denoise` begins at, for a sampler that has no denoise (KSamplerAdvanced): the last
+ * round(steps x denoise) steps are run, so 20 steps and 0.25 start at step 15 and run 5. Kept from 0 to steps - 1. Pure.
+ */
+export const initStartStep = (steps: number, denoise: number): number => Math.min(steps - 1, Math.max(0, steps - Math.round(steps * denoise)));
+
+const OUTPUT_NODES: ReadonlySet<string> = new Set(['SaveImage']);
+const linkedNode = (v: Json): string | null => (Array.isArray(v) && v.length === 2 && typeof v[0] === 'string' && typeof v[1] === 'number' ? v[0] : null);
+
+/** Takes out the nodes no output node reads, however far back: a model that nothing samples with is not loaded. */
+function dropUnused(graph: Graph): void {
+  const used = new Set<string>();
+  const visit = (id: string): void => {
+    const node = graph[id];
+    if (!node || used.has(id)) return;
+    used.add(id);
+    for (const value of Object.values(node.inputs)) {
+      const to = linkedNode(value);
+      if (to !== null) visit(to);
+    }
+  };
+  for (const [id, node] of Object.entries(graph)) if (OUTPUT_NODES.has(node.class_type)) visit(id);
+  for (const id of Object.keys(graph)) if (!used.has(id)) delete graph[id];
+}
+
+/** What a graph with two samplers needs to start from the beauty frames: the number of steps, and the share of the way to denoise. */
+export interface InitPlan {
+  readonly steps: number;
+  readonly denoise: number;
+}
+
+/**
+ * The same graph, started from the window's beauty frames: the video is loaded (`{{init_video}}`), split into frames and encoded to a
+ * latent by the same VAE, and that latent, not the conditioning's empty one, is what the sampler denoises. The control and the reference
+ * stay wired as they were. Pure: the graph it is given is not changed.
+ *
+ * The 5B graph (one KSampler) denoises by `{{denoise}}` (above 0 and under 1: 1 is the plain graph, a small number stays near the beauty
+ * frames). The 14B graph has KSamplerAdvanced samplers, which have no denoise: they start at a step (`initStartStep`, which needs `plan`).
+ * While that step is in the high-noise model's half (a denoise of about a half or more) the high-noise sampler starts there, from the
+ * encoded frames with the noise of that step added, and hands over as before. Past it the frames are already as clean as the high-noise
+ * model hands over, so that model is left out (its nodes are dropped, it is not loaded) and the low-noise sampler adds the noise itself.
+ */
+export function withBeautyInit(workflow: Json, plan?: InitPlan): Json {
   const graph = structuredClone(workflow) as unknown as Graph;
   for (const id of [NODE.initVideo, NODE.initComponents, NODE.initEncode]) {
     if (graph[id]) throw new Error(`the graph already has a node ${id}: pick other ids for the init nodes`);
   }
   const sampler = graph[NODE.sampler];
-  if (sampler?.class_type !== 'KSampler') throw new Error(`node ${NODE.sampler} of the graph is not the KSampler`);
+  if (sampler?.class_type !== 'KSampler' && sampler?.class_type !== 'KSamplerAdvanced') {
+    throw new Error(`node ${NODE.sampler} of the graph is not the KSampler (or the high-noise KSamplerAdvanced of a 14B graph)`);
+  }
   graph[NODE.initVideo] = { class_type: 'LoadVideo', inputs: { file: '{{init_video}}' } };
   graph[NODE.initComponents] = { class_type: 'GetVideoComponents', inputs: { video: [NODE.initVideo, 0] } };
   graph[NODE.initEncode] = { class_type: 'VAEEncode', inputs: { pixels: [NODE.initComponents, 0], vae: [NODE.vae, 0] } };
-  sampler.inputs['latent_image'] = [NODE.initEncode, 0];
-  sampler.inputs['denoise'] = '{{denoise}}';
+  if (sampler.class_type === 'KSampler') {
+    sampler.inputs['latent_image'] = [NODE.initEncode, 0];
+    sampler.inputs['denoise'] = '{{denoise}}';
+    return graph as unknown as Json;
+  }
+  const low = graph[NODE.samplerLow];
+  if (low?.class_type !== 'KSamplerAdvanced') throw new Error(`node ${NODE.samplerLow} of the graph is not the low-noise KSamplerAdvanced`);
+  if (!plan) throw new Error('a graph of two samplers starts from the beauty frames at a step: withBeautyInit needs the steps and the denoise');
+  const start = initStartStep(plan.steps, plan.denoise);
+  if (start < switchStep(plan.steps)) {
+    sampler.inputs['latent_image'] = [NODE.initEncode, 0];
+    sampler.inputs['start_at_step'] = start;
+  } else {
+    low.inputs['latent_image'] = [NODE.initEncode, 0];
+    low.inputs['add_noise'] = 'enable';
+    low.inputs['start_at_step'] = start;
+    dropUnused(graph);
+  }
   return graph as unknown as Json;
+}
+
+/**
+ * The 14B graph with a 4-step LoRA on each model, between its loader and ModelSamplingSD3 (the order of ComfyUI's own lightning
+ * variant): the high-noise LoRA on the high-noise model, the low-noise one on the low-noise model. Steps and cfg are the request's
+ * (`LIGHTNING_SAMPLING`: 4 and 1). Pure.
+ */
+export function withLightning(workflow: Json): Json {
+  const graph = structuredClone(workflow) as unknown as Graph;
+  const chains = [
+    { unet: NODE.unetHigh, shift: NODE.shiftHigh, lora: NODE.loraHigh, name: '{{lora_high_name}}' },
+    { unet: NODE.unetLow, shift: NODE.shiftLow, lora: NODE.loraLow, name: '{{lora_low_name}}' },
+  ];
+  for (const { unet, shift, lora, name } of chains) {
+    const model = graph[shift];
+    if (graph[unet]?.class_type !== 'UNETLoader' || model?.class_type !== 'ModelSamplingSD3') {
+      throw new Error(`--lightning is for the 14B graph: nodes ${unet} and ${shift} are not a UNETLoader and a ModelSamplingSD3`);
+    }
+    if (graph[lora]) throw new Error(`the graph already has a node ${lora}: pick other ids for the LoRA nodes`);
+    graph[lora] = { class_type: 'LoraLoaderModelOnly', inputs: { model: [unet, 0], lora_name: name, strength_model: 1 } };
+    model.inputs['model'] = [lora, 0];
+  }
+  return graph as unknown as Json;
+}
+
+/** The graph a request sends: the template, with the LoRAs when asked, and started from the beauty frames when `init` is given. Pure. */
+export function restyleGraph(spec: Pick<RestyleSpec, 'lightning' | 'steps'>, workflow: Json, init?: { readonly denoise: number }): Json {
+  const graph = spec.lightning ? withLightning(workflow) : workflow;
+  return init ? withBeautyInit(graph, { steps: spec.steps, denoise: init.denoise }) : graph;
 }
 
 /**
@@ -97,7 +253,11 @@ export interface RestyleSpec {
   readonly scheduler: string;
   readonly prompt: string;
   readonly negative: string;
-  readonly models: { readonly unet: string; readonly clip: string; readonly vae: string };
+  readonly models: ModelFiles;
+  /** Which graph: `5b` (default) or `14b`. */
+  readonly model?: ModelName;
+  /** 14B only: the 4-step LoRAs on both models (`models.loraHigh` and `models.loraLow` name them). */
+  readonly lightning?: boolean;
 }
 
 /** Start from the beauty frames: the window's beauty video, and the share of the denoising done on it. */
@@ -114,16 +274,20 @@ export interface RestyleInit {
  */
 export function restyleRequest(spec: RestyleSpec, workflow: Json, ref: Artifact, control: Artifact, window?: number, init?: RestyleInit): GenRequest {
   const suffix = window === undefined ? '' : `-w${window}`;
+  const model = spec.model ?? '5b';
+  const pair = model === '14b';
+  if (pair && !spec.models.unetLow) throw new Error('the 14B graph has two models: models.unetLow names the low-noise one');
+  if (spec.lightning && (!spec.models.loraHigh || !spec.models.loraLow)) throw new Error('--lightning needs a LoRA for each model: models.loraHigh and models.loraLow');
   return {
     id: `restyle-seed${spec.seed}${suffix}`,
     provider: 'local-gpu',
     kind: 'video',
-    model: MODEL_ID,
+    model: PROFILES[model].id + (spec.lightning ? '+lightx2v-4steps' : ''),
     prompt: spec.prompt,
     seed: spec.seed,
     outputSeconds: spec.frames / spec.fps,
     params: {
-      workflow: init ? withBeautyInit(workflow) : workflow,
+      workflow: restyleGraph(spec, workflow, init),
       negative_prompt: spec.negative,
       width: spec.width,
       height: spec.height,
@@ -136,8 +300,10 @@ export function restyleRequest(spec: RestyleSpec, workflow: Json, ref: Artifact,
       clip_name: spec.models.clip,
       vae_name: spec.models.vae,
       unet_name: spec.models.unet,
+      ...(pair ? { unet_low_name: spec.models.unetLow as string, split_step: switchStep(spec.steps) } : {}),
+      ...(spec.lightning ? { lora_high_name: spec.models.loraHigh as string, lora_low_name: spec.models.loraLow as string } : {}),
       filename_prefix: `neural/seed${spec.seed}${suffix}`,
-      ...(init ? { denoise: init.denoise } : {}),
+      ...(init && !pair ? { denoise: init.denoise } : {}), // the 14B graph starts at a step it was built with, not at a denoise it is given
     },
     inputs: { ref_image: ref, control_video: control, ...(init ? { init_video: init.video } : {}) },
   };

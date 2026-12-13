@@ -10,12 +10,12 @@ import { pathToFileURL } from 'node:url';
 import { DEFAULTS } from '@masia-media-lab/gates';
 import { CONTROL_CODECS, CONTROL_KINDS, DEPTH_MAPS, EDGE_DEFAULTS, isControlCodec, isControlKind, isDepthMap } from './control.ts';
 import { runNeural, type NeuralReport } from './run.ts';
-import { MODEL_FILES, NEGATIVE_PROMPT, PROMPT, SAMPLING } from './workflow.ts';
+import { LIGHTNING_FILES, LIGHTNING_SAMPLING, MODEL_FILES, MODEL_FILES_14B, MODELS, NEGATIVE_PROMPT, PROFILES, PROMPT, SAMPLING, isModel } from './workflow.ts';
 
 export const USAGE = `neural:run -- --url <worker> --out <dir> [options]
 neural:run -- --frames-dir <dir> --out <dir> [options]      (frames already on disk: no worker)
 
-A flight of the city becomes a depth control video; a local video model (Wan 2.2 Fun Control 5B in ComfyUI) restyles it; the shape gate
+A flight of the city becomes a control video; a local video model (Wan 2.2 Fun Control in ComfyUI, the 5B or the 14B pair) restyles it; the shape gate
 scores whether the output kept the geometry. Writes <out>/report.json, contact.png, output.mp4, frames/, prepared/ (pack, control.mp4, ref.png)
 and gen/ (cache, state, generation log: a repeated run with the same request does not call the worker again).
 
@@ -26,7 +26,7 @@ and gen/ (cache, state, generation log: a repeated run with the same request doe
   --out <dir>            where everything goes (required)
   --seed <n>             the city's seed and the sampler's seed (default 1)
   --frames <n>           frames in the clip (one window of it with --windows), 4k + 1 for Wan (default 81; 121 is what the 5B was trained at, with --fps 24)
-  --size <WxH>           the picture (default 1280x704)
+  --size <WxH>           the picture (default 1280x704; 832x480 with --model 14b)
   --fps <n>              frame rate of the control and output videos (default 16)
   --stride <n>           take every n-th flight frame, instead of spreading the clip over the whole 180-frame flight (from 0, unless --from or --window)
   --from <frame>         start the clip at this flight frame: --frames frames from it, --stride apart (default stride 1)
@@ -54,17 +54,25 @@ and gen/ (cache, state, generation log: a repeated run with the same request doe
                          third file, init.mp4, and are encoded by the VAE (LoadVideo, GetVideoComponents, VAEEncode): standard ComfyUI nodes, not yet run
                          against a live ComfyUI. The control and the reference stay wired as before.
   --denoise <x>          with --init: the share of the way the sampler denoises, above 0 and under 1. The start is at sigma = shift x / (1 + (shift - 1) x):
-                         shift 8 and x 0.25 begin near 0.73, shift 3 and x 0.45 near 0.71.
-  --steps <n>            sampler steps (default ${SAMPLING.steps})
+                         shift 8 and x 0.25 begin near 0.73, shift 3 and x 0.45 near 0.71. With --model 14b the samplers have no denoise: they start at
+                         step steps - round(steps x) (20 steps and 0.25: step 15), and under about a half only the low-noise model works.
+  --steps <n>            sampler steps (default ${SAMPLING.steps}; the 14b pair splits them in half, so 2 or more)
   --cfg <x>              guidance (default ${SAMPLING.cfg})
   --shift <x>            ModelSamplingSD3 shift (default ${SAMPLING.shift})
   --sampler <name>       the KSampler's sampler_name, as ComfyUI spells it (default ${SAMPLING.sampler}; the 5B template uses uni_pc)
   --scheduler <name>     the KSampler's scheduler (default ${SAMPLING.scheduler})
   --prompt <text>        the restyle prompt (default: a painterly flight through a cluster of glowing spheres)
   --negative <text>      the negative prompt
-  --unet <file>          UNET file name in ComfyUI's models (default ${MODEL_FILES.unet})
+  --model <size>         5b (default): one Fun Control 5B model and one sampler; 14b: the Fun Control 14B pair, the high-noise model for the first half of the
+                         steps and the low-noise one for the rest (ComfyUI's own 14B template; 832x480; the same steps, cfg and shift as the 5B)
+  --lightning            14b only: a 4-step lightx2v LoRA on each model, ${LIGHTNING_SAMPLING.steps} steps (2 and 2) and cfg ${LIGHTNING_SAMPLING.cfg} unless --steps and --cfg say otherwise.
+                         They are the image-to-video LoRAs, not made for Fun Control: whether they work with it is for a run to show.
+  --unet <file>          UNET file name in ComfyUI's models (default ${MODEL_FILES.unet}; with --model 14b the high-noise model, default ${MODEL_FILES_14B.unet})
+  --unet-low <file>      --model 14b: the low-noise model (default ${MODEL_FILES_14B.unetLow})
+  --lora-high <file>     --lightning: the LoRA on the high-noise model (default ${LIGHTNING_FILES.high})
+  --lora-low <file>      --lightning: the LoRA on the low-noise model (default ${LIGHTNING_FILES.low})
   --clip <file>          text encoder file name (default ${MODEL_FILES.clip})
-  --vae <file>           VAE file name (default ${MODEL_FILES.vae})
+  --vae <file>           VAE file name (default ${MODEL_FILES.vae}; with --model 14b ${MODEL_FILES_14B.vae})
   --min-correlation <x>  every frame's edge correlation must reach this (default ${DEFAULTS.shapeCorrMin})
   --timeout-min <n>      how long the worker may take, minutes (default 45)
   --reuse                keep the pack in <out>/prepared when it is already there for the same request
@@ -105,7 +113,7 @@ export async function main(argv: readonly string[], out: (line: string) => void 
       args: withoutLeadingDashes(argv),
       options: {
         url: { type: 'string' }, dry: { type: 'boolean' }, 'frames-dir': { type: 'string' }, out: { type: 'string' }, seed: { type: 'string' }, frames: { type: 'string' }, size: { type: 'string' },
-        fps: { type: 'string' }, stride: { type: 'string' }, 'ref-frame': { type: 'string' }, from: { type: 'string' }, window: { type: 'string' }, windows: { type: 'string' }, control: { type: 'string' }, 'facet-px': { type: 'string' }, crease: { type: 'string' }, lod: { type: 'string' }, 'depth-map': { type: 'string' }, 'control-codec': { type: 'string' }, init: { type: 'string' }, denoise: { type: 'string' }, steps: { type: 'string' }, cfg: { type: 'string' }, shift: { type: 'string' }, sampler: { type: 'string' }, scheduler: { type: 'string' }, prompt: { type: 'string' },
+        fps: { type: 'string' }, stride: { type: 'string' }, 'ref-frame': { type: 'string' }, from: { type: 'string' }, window: { type: 'string' }, windows: { type: 'string' }, control: { type: 'string' }, 'facet-px': { type: 'string' }, model: { type: 'string' }, lightning: { type: 'boolean' }, 'unet-low': { type: 'string' }, 'lora-high': { type: 'string' }, 'lora-low': { type: 'string' }, crease: { type: 'string' }, lod: { type: 'string' }, 'depth-map': { type: 'string' }, 'control-codec': { type: 'string' }, init: { type: 'string' }, denoise: { type: 'string' }, steps: { type: 'string' }, cfg: { type: 'string' }, shift: { type: 'string' }, sampler: { type: 'string' }, scheduler: { type: 'string' }, prompt: { type: 'string' },
         negative: { type: 'string' }, unet: { type: 'string' }, clip: { type: 'string' }, vae: { type: 'string' }, 'min-correlation': { type: 'string' },
         'timeout-min': { type: 'string' }, reuse: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
       },
@@ -125,6 +133,14 @@ export async function main(argv: readonly string[], out: (line: string) => void 
     if (values.control !== undefined && !isControlKind(values.control)) throw new UsageError(`--control is one of ${CONTROL_KINDS.join(', ')}, got '${values.control}'`);
     if (values['depth-map'] !== undefined && !isDepthMap(values['depth-map'])) throw new UsageError(`--depth-map is one of ${DEPTH_MAPS.join(', ')}, got '${values['depth-map']}'`);
     if (values['control-codec'] !== undefined && !isControlCodec(values['control-codec'])) throw new UsageError(`--control-codec is one of ${CONTROL_CODECS.join(', ')}, got '${values['control-codec']}'`);
+    const model = values.model ?? '5b';
+    if (!isModel(model)) throw new UsageError(`--model is one of ${MODELS.join(', ')}, got '${model}'`);
+    const profile = PROFILES[model];
+    const lightning = Boolean(values.lightning);
+    if (lightning && model !== '14b') throw new UsageError('--lightning is the 4-step LoRAs of the 14B pair: give --model 14b with it');
+    if (model !== '14b' && values['unet-low'] !== undefined) throw new UsageError('--unet-low is the low-noise model of the 14B pair: give --model 14b with it');
+    if (!lightning && (values['lora-high'] !== undefined || values['lora-low'] !== undefined)) throw new UsageError('--lora-high and --lora-low are the LoRAs of --lightning: give --lightning with them');
+    const sampling = lightning ? { ...profile.sampling, ...LIGHTNING_SAMPLING } : profile.sampling;
     if (values.init !== undefined && values.init !== 'beauty') throw new UsageError(`--init is beauty, got '${values.init}'`);
     const crease = values.crease === undefined ? undefined : num('crease', values.crease, EDGE_DEFAULTS.creaseDeg);
     const lod = values.lod === undefined ? undefined : num('lod', values.lod, EDGE_DEFAULTS.lodRadiusPx);
@@ -156,8 +172,10 @@ export async function main(argv: readonly string[], out: (line: string) => void 
       dry: Boolean(values.dry),
       seed: num('seed', values.seed, 1),
       frames: stretch ? stretch.frames : each + ((windows ?? 1) - 1) * (each - 1),
-      width: size ? Number(size[1]) : 1280,
-      height: size ? Number(size[2]) : 704,
+      width: size ? Number(size[1]) : profile.size.width,
+      height: size ? Number(size[2]) : profile.size.height,
+      ...(model !== '5b' ? { model } : {}),
+      ...(lightning ? { lightning } : {}),
       fps: num('fps', values.fps, 16),
       ...(stretch ? { stride: stretch.stride, from: stretch.from } : { ...(stride !== undefined ? { stride } : {}), ...(from !== undefined ? { from } : {}) }),
       ...(windows !== undefined ? { windows } : {}),
@@ -168,14 +186,20 @@ export async function main(argv: readonly string[], out: (line: string) => void 
       ...(values.init === 'beauty' ? { init: 'beauty' as const } : {}),
       ...(values.denoise !== undefined ? { denoise: num('denoise', values.denoise, 1) } : {}),
       ...(crease !== undefined || lod !== undefined || facet !== undefined ? { edges: { ...(crease !== undefined ? { creaseDeg: crease } : {}), ...(lod !== undefined ? { lodRadiusPx: lod } : {}), ...(facet !== undefined ? { facetPx: facet } : {}) } } : {}),
-      steps: num('steps', values.steps, SAMPLING.steps),
-      cfg: num('cfg', values.cfg, SAMPLING.cfg),
-      shift: num('shift', values.shift, SAMPLING.shift),
-      sampler: name('sampler', values.sampler, SAMPLING.sampler),
-      scheduler: name('scheduler', values.scheduler, SAMPLING.scheduler),
+      steps: num('steps', values.steps, sampling.steps),
+      cfg: num('cfg', values.cfg, sampling.cfg),
+      shift: num('shift', values.shift, sampling.shift),
+      sampler: name('sampler', values.sampler, sampling.sampler),
+      scheduler: name('scheduler', values.scheduler, sampling.scheduler),
       prompt: values.prompt ?? PROMPT,
       negative: values.negative ?? NEGATIVE_PROMPT,
-      models: { unet: values.unet ?? MODEL_FILES.unet, clip: values.clip ?? MODEL_FILES.clip, vae: values.vae ?? MODEL_FILES.vae },
+      models: {
+        unet: values.unet ?? profile.files.unet,
+        ...(model === '14b' ? { unetLow: values['unet-low'] ?? MODEL_FILES_14B.unetLow } : {}),
+        clip: values.clip ?? profile.files.clip,
+        vae: values.vae ?? profile.files.vae,
+        ...(lightning ? { loraHigh: values['lora-high'] ?? LIGHTNING_FILES.high, loraLow: values['lora-low'] ?? LIGHTNING_FILES.low } : {}),
+      },
       ...(values['min-correlation'] !== undefined ? { minCorrelation: num('min-correlation', values['min-correlation'], DEFAULTS.shapeCorrMin) } : {}),
       timeoutMin: num('timeout-min', values['timeout-min'], 45),
       reuse: Boolean(values.reuse),

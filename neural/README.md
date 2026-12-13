@@ -36,6 +36,10 @@ pnpm neural:run -- --dry --out neural/out/dry
 # the live pass, against a ComfyUI that has the three model files (below)
 pnpm neural:run -- --url http://127.0.0.1:8188 --seed 1 --out neural/out/seed1
 
+# the same pass with the 14B Fun Control pair instead of the 5B (832x480; the files are below), and with the 4-step LoRAs
+pnpm neural:run -- --url http://127.0.0.1:8188 --seed 1 --model 14b --out neural/out/seed1-14b
+pnpm neural:run -- --url http://127.0.0.1:8188 --seed 1 --model 14b --lightning --out neural/out/seed1-14b-lightning
+
 # no worker, frames already on disk (a worker's output folder, after a client that died): score them against the pack kept in --out
 pnpm neural:run -- --frames-dir <folder of 81 PNGs> --seed 1 --out neural/out/seed1 --reuse
 ```
@@ -44,7 +48,7 @@ pnpm neural:run -- --frames-dir <folder of 81 PNGs> --seed 1 --out neural/out/se
 control video and the reference frame, uploads both, queues the graph, polls, fetches the 81 frames, encodes them, runs the shape gate
 and writes the report. It exits 0 when every frame's score reached the bar, 1 when the gate failed, 2 on bad usage or a broken run.
 `pnpm neural:run -- --help` lists the options: `--frames` (4k + 1, default 81), `--size` (default 1280x704), `--fps` (16), `--steps` (20),
-`--cfg` (3.5), `--shift` (8), `--prompt`, `--negative`, `--unet`, `--clip`, `--vae`, `--min-correlation` (0.65), `--timeout-min` (45), `--reuse`
+`--cfg` (3.5), `--shift` (8), `--prompt`, `--negative`, `--model` (`5b` or `14b`), `--unet`, `--unet-low`, `--clip`, `--vae`, `--min-correlation` (0.65), `--timeout-min` (45), `--reuse`
 (keep a pack already rendered for the same request), and the [experiment knobs](#experiment-knobs) (the reference frame, the control, the
 sampler, where the clip starts and how it is cut, starting from the beauty frames). `--seed` is both the city's seed and the
 sampler's. A second run of the same request into the same `--out` is a cache hit in `gen`: the worker is not called again.
@@ -82,7 +86,10 @@ were accepted by a real ComfyUI on the live run below. The fetch over `/view` ha
 **What the worker needs.** A ComfyUI with the `Wan22FunControlToVideo`, `LoadVideo` and `GetVideoComponents` nodes (the one on the live run had
 them; its version was not recorded, so which release is the first to have them is not known here), and these files in its models folders:
 `wan2.2_fun_control_5B_bf16.safetensors` (`diffusion_models`; capital B: a worker matches names exactly), `umt5_xxl_fp8_e4m3fn_scaled.safetensors`
-(`text_encoders`) and `wan2.2_vae.safetensors` (`vae`). The names are the defaults of `--unet`, `--clip` and `--vae`.
+(`text_encoders`) and `wan2.2_vae.safetensors` (`vae`). The names are the defaults of `--unet`, `--clip` and `--vae`. For `--model 14b` the
+worker needs the pair `wan2.2_fun_control_high_noise_14B_fp8_scaled.safetensors` and `wan2.2_fun_control_low_noise_14B_fp8_scaled.safetensors`
+(`--unet`, `--unet-low`) and the older `wan_2.1_vae.safetensors` (the 14B does not use the 5B's VAE), and for `--lightning` the two LoRAs
+`wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors` and `..._low_noise.safetensors` (`loras`; `--lora-high`, `--lora-low`).
 
 ## Experiment knobs
 
@@ -106,7 +113,9 @@ of this repository's.
 | `--control-codec h264\|lossless` | how `control.mp4` is compressed: crf 10, 4:2:0 (default), or x264 crf 0 in 4:4:4 (several times larger) | 8-bit 4:2:0 H.264 crushes small, low-contrast spheres | `request.control.codec` |
 | `--from <frame>`, `--stride <n>`, `--window a..b` | where the clip starts and how far apart its frames are. `--window a..b` is the stretch from a to b at the stride (1 unless given), and sets the frame count itself | a clip of the stretch where the first run failed (flight frames 101 to 128) is 28 flight frames, not the whole flight | `request.flightFrames` |
 | `--windows <n>` | the clip is n windows of `--frames` frames that share their boundary frame, each its own job with its own control video and reference (default: the middle of the window), the same seed. The clip is the windows joined without the first frame of every window after the first, 1 + n x (frames - 1) frames | the model makes a few seconds well and a whole flight badly; a window's reference is a frame from inside it | `request.windows`, `windows[]` |
-| `--init beauty --denoise <x>` | the sampler starts from the window's beauty frames (a third upload, `init.mp4`, encoded by the VAE) and denoises the share x of the way, 0 < x < 1, with the control and the reference wired as before. Where it starts: sigma = shift x / (1 + (shift - 1) x), so shift 8 and x 0.25 begin near 0.73, shift 3 and x 0.45 near 0.71 | the layout is then already the pack's, and the model restyles it. The control is still followed but no longer has to make the layout from noise | `request.init` |
+| `--model 5b\|14b` | which graph. `5b` (default): one Fun Control 5B model, one `KSampler`, 1280x704. `14b`: the Fun Control 14B pair, 832x480, the graph of ComfyUI's own Wan 2.2 14B Fun Control template: a high-noise model denoises the first half of the steps and leaves its noise in, a low-noise model continues from there to the end, and the 2.1 VAE decodes. `--unet` is then the high-noise file, `--unet-low` the low-noise one; every other knob works as it does on the 5B | the 5B fails at the same dense frames in every run; a larger model is the next lever, and the 14B pair is what the published Fun Control weights come in | `request.model`, `request.models` |
+| `--lightning` | with `--model 14b`: a lightx2v 4-step LoRA on each of the two models (strength 1, between the loader and `ModelSamplingSD3`, the order of ComfyUI's own lightning variant), 4 steps split 2 and 2, cfg 1, unless `--steps` and `--cfg` say otherwise. **These are the image-to-video LoRAs** (the files are named `i2v`), not made for Fun Control: whether they work with it is for a run to show. `report.json` says so in `request.model.lightning.note` | about a fifth of the sampling time, if they work | `request.model.lightning`, `request.models.loraHigh`, `loraLow` |
+| `--init beauty --denoise <x>` | the sampler starts from the window's beauty frames (a third upload, `init.mp4`, encoded by the VAE) and denoises the share x of the way, 0 < x < 1, with the control and the reference wired as before. Where it starts: sigma = shift x / (1 + (shift - 1) x), so shift 8 and x 0.25 begin near 0.73, shift 3 and x 0.45 near 0.71. With `--model 14b` the samplers (`KSamplerAdvanced`) have no denoise: the run starts at step steps - round(steps x), so 20 steps and 0.25 start at step 15 and run 5; from step 10 on (about x under a half) only the low-noise model works, and the high-noise one is not in the graph, so not loaded | the layout is then already the pack's, and the model restyles it. The control is still followed but no longer has to make the layout from noise | `request.init` |
 
 Every window is its own stage in `gen`, so a run that stops after window 2 of 3 resumes there. With windows, `report.json` gets `windows[]`: each
 window's frames and flight frames, its reference, its control and reference hashes, how it ran, and the gate's reading of the frames
@@ -171,7 +180,23 @@ The prompt keeps the subject. The city is not buildings: it is a cluster of glow
 aurora; the prompt says so and the negative prompt names what a model reaches for instead (buildings, skyscrapers, streets, windows). Both
 are in `src/workflow.ts`.
 
-The graph was proved by hand first. What this repository did not have before this chapter was the path to it: a video upload that stays an
+**The 14B graph** (`workflows/wan22-fun-control-14b.json`, `--model 14b`) is the shape of ComfyUI's own Wan 2.2 14B Fun Control template, with this chapter's inputs and a `SaveImage` in place of the template's video writer. The conditioning node is the same
+`Wan22FunControlToVideo` (832 x 480, 81 frames, the reference and the control video), the VAE is `wan_2.1_vae.safetensors`, and the model is two chains:
+
+| Node | |
+|---|---|
+| `UNETLoader` → `ModelSamplingSD3` → `KSamplerAdvanced` (high noise) | `wan2.2_fun_control_high_noise_14B_fp8_scaled.safetensors`, shift 8; adds the noise (seed), runs steps 0 to 10 of 20 with cfg 3.5, `euler`, `simple`, and returns its leftover noise |
+| `UNETLoader` → `ModelSamplingSD3` → `KSamplerAdvanced` (low noise) | `wan2.2_fun_control_low_noise_14B_fp8_scaled.safetensors`, shift 8; adds no noise, takes the first sampler's latent and runs steps 10 to the end |
+| `VAEDecode` → `SaveImage` | the low-noise sampler's latent, decoded with the 2.1 VAE; a PNG per frame |
+
+The hand-over is after half the steps, as in the template (20 steps and shift 8: step 10, about sigma 0.889; `report.json` records the step and the sigma under
+`request.model.twoModels`). With `--lightning` each chain gets a `LoraLoaderModelOnly` between its loader and its `ModelSamplingSD3`, with 4 steps (2 and 2) and cfg 1,
+as in the template's own lightning variant. Where this graph differs from the template: the size (the template's 640 x 640 is the size of its example picture; 832 x 480
+is the node's own default and what the 14B is made for, and the gate scales its tolerance with the width, so a score at 832 is read against the `packOwn` score of the same
+run, not against the bar's 1280-wide calibration), the output (PNG frames instead of a video file) and the negative prompt (ours; the template's is a Chinese default text).
+The node definitions it was written against were read from a running ComfyUI. **This graph has been written and tested against the fake worker; it has not been queued against a real ComfyUI as this was written.**
+
+This repository added the path to the graph: a video upload that stays an
 `.mp4`, and a provider that fetches an 81-image sequence in frame order. Both are fixed in `gen` and pinned by `gen/test/comfy-http.test.ts`
 and by this chapter's dry run against `startFakeComfy`, a ComfyUI-shaped worker on a local port that refuses what ComfyUI refuses
 (a link to a missing node, no output node, a loader naming a file nobody uploaded, an unfilled placeholder). That worker is the author's
@@ -315,10 +340,14 @@ about either (frame 0 is the reference itself, and the late frames are blind). W
 
 ## What is not verified
 
-- **Fetching over `/view` against a real worker.** The first live run died on the client side before the fetch (above). Uploads, loaders and
-  the graph have run against a real ComfyUI once; the 81-image fetch has not. The ComfyUI version and the GPU model were not recorded.
-- **One run.** One seed, one prompt, one set of sampler settings, one model file. A repeat may differ: the worker's output is not
-  deterministic by contract, and a second run was not made.
+- **The ComfyUI version and the GPU model were not recorded.** The nodes the graph needs (`Wan22FunControlToVideo`, `LoadVideo`,
+  `GetVideoComponents`) were there on the machine used, so which release has them is not known here.
+- **The 14B graph and the lightning LoRAs have not been run.** `--model 14b` is written from ComfyUI's own template and the node definitions of a live ComfyUI and is tested
+  against the fake worker (the wiring, the two samplers' steps and noise, the files named, the LoRAs, the start from the beauty frames); no real ComfyUI has queued it as this
+  was written. `--lightning` uses the image-to-video LoRAs, which were not made for Fun Control. The start from the beauty frames at a step (the 14B's way of a denoise)
+  rests on `KSamplerAdvanced` noising the encoded frames to the sigma of its start step, which is the author's understanding of ComfyUI and has not been checked against one.
+- **One seed, one machine.** Five runs, all seed 1. A repeat may differ: the worker's output is not deterministic by contract, and no run
+  was repeated with the same settings.
 - The bar (0.65) is set from controls, and the pack's own frames clear it by 0.042 at their worst. A faithful model could fall under it
   on edge style alone; this run's model did not need that margin to fail.
 - The report from `--frames-dir` is the gate's reading of hand-copied frames. Its `request` section is the command's arguments, which on this

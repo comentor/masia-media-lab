@@ -24,7 +24,7 @@ import { createLocalGpuProvider, decodePng, encodePng, Runner, sha256, startFake
 import { contactMoments, contactSheet, greyToRgba, sheetPng } from './contact.ts';
 import { controlFramesOf, planWindows, prepare, type Prepared } from './prepare.ts';
 import { encodeFramesToMp4, type ControlCodec, type ControlKind, type DepthMap, type EdgeOptions } from './control.ts';
-import { loadWorkflow, restyleRequest, startSigma, withBeautyInit, NODE, type RestyleSpec } from './workflow.ts';
+import { LIGHTNING_NOTE, PROFILES, loadWorkflow, restyleGraph, restyleRequest, startSigma, switchStep, initStartStep, NODE, type ModelFiles, type ModelName, type RestyleSpec } from './workflow.ts';
 
 export interface NeuralOptions extends RestyleSpec {
   readonly out: string;
@@ -110,7 +110,7 @@ export interface NeuralReport {
      * Start from the beauty frames: the share of the denoising done, and about where on the noise scale (1 pure noise, 0 clean) the sampler begins at
      * the shift asked for. Null: the sampler starts from noise.
      */
-    readonly init: { readonly source: 'beauty'; readonly denoise: number; readonly startSigma: number } | null;
+    readonly init: { readonly source: 'beauty'; readonly denoise: number; readonly startSigma: number; readonly startStep?: number; readonly highNoiseModelSkipped?: boolean } | null;
     /** The clip is made in this many jobs of this many frames each (one window: the whole clip). */
     readonly windows: { readonly count: number; readonly framesEach: number };
     readonly width: number;
@@ -121,7 +121,18 @@ export interface NeuralReport {
     readonly shift: number;
     readonly sampler: string;
     readonly scheduler: string;
-    readonly models: { readonly unet: string; readonly clip: string; readonly vae: string };
+    readonly models: ModelFiles;
+    /**
+     * Which graph ran: the model, the template file, for the 14B pair where the high-noise model hands over to the low-noise one (the step, and
+     * about where on the noise scale that is), and with `--lightning` the LoRAs and what is not known about them.
+     */
+    readonly model: {
+      readonly name: ModelName;
+      readonly id: string;
+      readonly workflow: string;
+      readonly twoModels: { readonly switchStep: number; readonly switchSigma: number } | null;
+      readonly lightning: { readonly loraHigh: string; readonly loraLow: string; readonly note: string } | null;
+    };
     readonly prompt: string;
     readonly negativePrompt: string;
   };
@@ -214,6 +225,14 @@ export const mirroredBeauty = async (beauty: Uint8Array[]): Promise<Uint8Array[]
 function wiringOf(fake: FakeComfy): NonNullable<NeuralReport['dryWiring']> {
   const graph = fake.prompts[0]?.graph ?? {};
   const byClass = (cls: string): Record<string, unknown> | undefined => Object.values(graph).find((n) => n.class_type === cls)?.inputs;
+  const unets = Object.entries(graph).filter(([, n]) => n.class_type === 'UNETLoader');
+  const samplers = Object.entries(graph).filter(([, n]) => n.class_type === 'KSamplerAdvanced');
+  // the sampler: the KSampler, or the first (high-noise) KSamplerAdvanced
+  const first = byClass('KSampler') ?? byClass('KSamplerAdvanced');
+  const sampled = (id: string): Record<string, unknown> | undefined => {
+    const n = graph[id]?.inputs;
+    return n && { addNoise: n['add_noise'], start: n['start_at_step'], end: n['end_at_step'], leftover: n['return_with_leftover_noise'], latentFrom: graph[String((n['latent_image'] as unknown[] | undefined)?.[0])]?.class_type };
+  };
   return {
     uploads: fake.uploads.map((u) => ({ name: u.filename, bytes: u.bytes })),
     prompts: fake.prompts.length,
@@ -225,13 +244,21 @@ function wiringOf(fake: FakeComfy): NonNullable<NeuralReport['dryWiring']> {
       image: byClass('LoadImage')?.['image'],
       video: byClass('LoadVideo')?.['file'],
       length: byClass('Wan22FunControlToVideo')?.['length'],
-      seed: byClass('KSampler')?.['seed'],
-      steps: byClass('KSampler')?.['steps'],
-      cfg: byClass('KSampler')?.['cfg'],
-      sampler: byClass('KSampler')?.['sampler_name'],
-      scheduler: byClass('KSampler')?.['scheduler'],
+      seed: first?.['seed'] ?? first?.['noise_seed'],
+      steps: first?.['steps'],
+      cfg: first?.['cfg'],
+      sampler: first?.['sampler_name'],
+      scheduler: first?.['scheduler'],
       shift: byClass('ModelSamplingSD3')?.['shift'],
       prefix: byClass('SaveImage')?.['filename_prefix'],
+      // a graph of two models: every loader's file, the LoRAs, and how each KSamplerAdvanced is set (noise, steps it runs, leftover noise, what feeds it)
+      ...(samplers.length > 0
+        ? {
+            unets: unets.map(([, n]) => n.inputs['unet_name']),
+            loras: Object.values(graph).filter((n) => n.class_type === 'LoraLoaderModelOnly').map((n) => n.inputs['lora_name']),
+            samplers: samplers.map(([id]) => sampled(id)),
+          }
+        : {}),
       // a graph started from the beauty frames: the file it loads, how far it denoises, and what feeds the sampler's latent
       ...(graph[NODE.initVideo]
         ? {
@@ -292,7 +319,7 @@ async function viaWorker(opts: NeuralOptions, prepared: Prepared, out: string, s
       jobTimeoutMs: opts.timeoutMin * 60_000,
       requestTimeoutMs: 15 * 60_000, // the output is 81 PNGs fetched one request each, the upload a few MB
     });
-    const workflow = await loadWorkflow();
+    const workflow = await loadWorkflow(opts.model ?? '5b');
     const initDenoise = prepared.init ? opts.denoise : undefined;
     const count = prepared.windows.length;
     const took = new Map<number, number>();
@@ -305,7 +332,7 @@ async function viaWorker(opts: NeuralOptions, prepared: Prepared, out: string, s
         id: count === 1 ? 'restyle' : `restyle-w${w.index}`,
         params: {
           seed: opts.seed, width: opts.width, height: opts.height, frames, steps: opts.steps, cfg: opts.cfg, shift: opts.shift, sampler: opts.sampler, scheduler: opts.scheduler, prompt: opts.prompt, negative: opts.negative,
-          models: opts.models, control: w.controlSha256, ref: w.refSha256, workflow: sha256(JSON.stringify(initDenoise === undefined ? workflow : withBeautyInit(workflow))),
+          models: opts.models, control: w.controlSha256, ref: w.refSha256, workflow: sha256(JSON.stringify(restyleGraph(spec, workflow, initDenoise === undefined ? undefined : { denoise: initDenoise }))),
           ...(count > 1 ? { window: w.index, windows: count } : {}),
           ...(initDenoise !== undefined ? { init: w.initSha256, denoise: initDenoise } : {}),
         },
@@ -380,9 +407,34 @@ async function framesOnDisk(dir: string): Promise<Uint8Array[]> {
 /** The frames of one window of a clip of `total` frames cut into `count` windows (prepare.ts `planWindows` throws when it cannot be cut). */
 const windowFramesOf = (total: number, count: number): number => (count === 1 ? total : planWindows(total, count)[0]!.last + 1);
 
+/**
+ * Where a start from the beauty frames begins on the noise scale. The 5B sampler has a denoise and starts at the sigma it names; the 14B ones start at
+ * a step (`initStartStep`), which is where on the scale the sigma of that step is, and past the high-noise model's half the high-noise model is left out.
+ */
+function initOf(model: ModelName, opts: NeuralOptions): NonNullable<NeuralReport['request']['init']> {
+  const denoise = opts.denoise as number;
+  if (model === '5b') return { source: 'beauty', denoise, startSigma: Math.round(startSigma(opts.shift, denoise) * 1000) / 1000 };
+  const start = initStartStep(opts.steps, denoise);
+  return { source: 'beauty', denoise, startSigma: Math.round(startSigma(opts.shift, 1 - start / opts.steps) * 1000) / 1000, startStep: start, highNoiseModelSkipped: start >= switchStep(opts.steps) };
+}
+
 export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
   const say = opts.progress ?? (() => undefined);
   const out = resolve(opts.out);
+  const model: ModelName = opts.model ?? '5b';
+  if (!Object.hasOwn(PROFILES, model)) throw new Error(`--model is one of ${Object.keys(PROFILES).join(', ')}, got '${String(opts.model)}'`);
+  if (model === '14b') {
+    if (!opts.models.unetLow) throw new Error('--model 14b has two models: the low-noise one is --unet-low <file> (--unet is the high-noise one)');
+    if (opts.steps < 2) throw new Error(`--model 14b gives each of its two models at least one step: --steps is 2 or more, got ${opts.steps}`);
+  } else if (opts.models.unetLow !== undefined) {
+    throw new Error('--unet-low is the low-noise model of the 14B pair: it goes with --model 14b');
+  }
+  if (opts.lightning) {
+    if (model !== '14b') throw new Error('--lightning is the 4-step LoRAs of the 14B pair: it goes with --model 14b');
+    if (!opts.models.loraHigh || !opts.models.loraLow) throw new Error('--lightning needs a LoRA for each model of the pair (--lora-high and --lora-low)');
+  } else if (opts.models.loraHigh !== undefined || opts.models.loraLow !== undefined) {
+    throw new Error('--lora-high and --lora-low are the LoRAs of --lightning: give --lightning with them');
+  }
   if (opts.init !== undefined && opts.init !== 'beauty') throw new Error(`--init is beauty, got '${String(opts.init)}'`);
   if (opts.init === 'beauty') {
     if (opts.denoise === undefined) throw new Error('--init beauty needs --denoise, the share of the way the sampler denoises (above 0, under 1: 0.25 at shift 8, 0.45 at shift 3, begin near sigma 0.7)');
@@ -508,10 +560,16 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
         kind: prepared.control, creaseDeg: prepared.edges?.creaseDeg ?? null, lodRadiusPx: prepared.edges?.lodRadiusPx ?? null, facetPx: prepared.edges ? (prepared.edges.facetPx ?? 0) : null,
         depthMap: prepared.depthMap, clipDepth: prepared.clipDepth, codec: prepared.codec,
       },
-      init: opts.init === 'beauty' && opts.denoise !== undefined ? { source: 'beauty', denoise: opts.denoise, startSigma: Math.round(startSigma(opts.shift, opts.denoise) * 1000) / 1000 } : null,
+      init: opts.init === 'beauty' && opts.denoise !== undefined ? initOf(model, opts) : null,
       windows: { count: prepared.windows.length, framesEach: prepared.windows[0]!.indexes.length },
       width: opts.width, height: opts.height, fps: opts.fps, steps: opts.steps, cfg: opts.cfg, shift: opts.shift,
-      sampler: opts.sampler, scheduler: opts.scheduler, models: opts.models, prompt: opts.prompt, negativePrompt: opts.negative,
+      sampler: opts.sampler, scheduler: opts.scheduler, models: opts.models,
+      model: {
+        name: model, id: PROFILES[model].id, workflow: PROFILES[model].template,
+        twoModels: model === '14b' ? { switchStep: switchStep(opts.steps), switchSigma: r3(startSigma(opts.shift, 1 - switchStep(opts.steps) / opts.steps)) } : null,
+        lightning: opts.lightning ? { loraHigh: opts.models.loraHigh as string, loraLow: opts.models.loraLow as string, note: LIGHTNING_NOTE } : null,
+      },
+      prompt: opts.prompt, negativePrompt: opts.negative,
     },
     generation,
     ...(supplied ? { suppliedFrames: supplied } : {}),
