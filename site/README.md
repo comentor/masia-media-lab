@@ -39,7 +39,7 @@ The two pictures on the index are screenshots of the viewers, not renders made f
 site, opens each viewer at 1200 x 750 in headless Chromium on software GL (the GL the city's bake uses) and saves the page as
 JPEG at quality 82, failing if a picture is over 200 KB:
 
-- `city.jpg`: exact-frame mode on the grono beat (frame 48 at 1280 x 720), stats folded to one line. The hash on screen is
+- `city.jpg`: exact-frame mode on the grono beat (frame 285 of the 40 s flight, at 1280 x 720), stats folded to one line. The hash on screen is
   the PNG sha256 the bake writes for that frame on this GL.
 - `island.jpg`: the miniature before the weld, with the seam heat on.
 

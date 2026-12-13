@@ -8,7 +8,7 @@ code and checked against known geometry. The model is left with the last pass on
 shape. That half is built and tested here. One local model has consumed it, in several runs that the [neural chapter](neural/README.md)
 lists, and the shape gate failed every one of them.
 
-![The frame, depth, normals and ids at four frames of the city flight](city/media/05-control-pack.jpg)
+![The frame, depth, normals and ids at four frames of the city flight (the first 6 s miniature, `--flight mini`)](city/media/05-control-pack.jpg)
 
 The city and an island run as 3D viewers in the browser, at
 [comentor.github.io/masia-media-lab](https://comentor.github.io/masia-media-lab/). The city viewer plays the flight and shows
@@ -16,7 +16,7 @@ any frame as the city render draws it, with the same PNG hash in the same Chromi
 seam meter on the terrain: the slope break across the join is p99 31.9 degrees per 100 m for a hard paste, 10.0 for a plain
 crossfade and 10.9 for the weld, which keeps the terrain's texture where the crossfade blurs it.
 
-![The city viewer plays the flight from one home out to the whole city](city/media/viewer-flight.webp)
+![The city viewer plays the flight from one home out to the whole city (recorded on the first 6 s miniature; the viewer now plays the 40 s zoom-out)](city/media/viewer-flight.webp)
 
 Around that: a player in which every frame is a pure function of `t`, a film as one validated JSON spec that an agent edits
 through typed tools, capped and logged generation, and gates that pass or fail a finished mp4.
@@ -63,9 +63,9 @@ Watch the [full English cut](https://media.masia.to/landing-video/story/cut-en.2
 | Question | What is here | Where |
 |---|---|---|
 | Programmatic and procedural animation | A player in which every frame is a pure function of `t`: one clock, camera paths, transitions, seeded generators | [`player/`](player/), [`examples/hello-film`](examples/hello-film/) |
-| Deterministic rendering: the same frame every time | Export that steps a virtual clock one frame at a time, with a test that the same instant hashes the same in a fresh browser; a city miniature that gave identical bytes in three renders on one machine (software GL, pinned Chromium; not checked across machines) | [`export/`](export/), [`city/`](city/), [`docs/rendering.md`](docs/rendering.md) |
+| Deterministic rendering: the same frame every time | Export that steps a virtual clock one frame at a time, with a test that the same instant hashes the same in a fresh browser; a city miniature that gave identical bytes in three renders on one machine (the first 6 s flight, measured before it was changed; software GL, pinned Chromium; not checked across machines) | [`export/`](export/), [`city/`](city/), [`docs/rendering.md`](docs/rendering.md) |
 | Procedural 3D environments | An island: real elevation (Copernicus GLO-30, USGS 3DEP) pasted into a synthetic terrain inside a Gosper outline, with a meter for the seams; a seeded city of 99,360 spheres flown by a camera path. Both ship as miniatures with 3D viewers: the island's draws the seam meter on the terrain, the city's draws any frame of the flight as the city render does, to the byte in the same Chromium on the same GL. The city is also a layer of a film: a `city` layer in the spec (seed, flight length, where in the flight it starts), drawn by the player from the city's own stage code and retuned by a typed tool ([`examples/city-flight`](examples/city-flight/)) | [`island/`](island/), [`city/`](city/), [viewers](https://comentor.github.io/masia-media-lab/) |
-| Exact geometry as control signals for a video model | Per frame of the city flight: the frame, 16-bit depth that decodes to metres, view-space normals, an id mask with a legend, and the camera, with depth and normals checked against the analytic sphere at two beats of the flight and the ids against the camera's projection ([contact sheet](city/media/05-control-pack.jpg)). One local model has consumed it (Wan 2.2 Fun Control 5B through ComfyUI, one seed, several runs on one machine), and the shape gate failed every run: 17 to 47 of 81 frames under the bar, the worst always at flight frame 119, in the middle of the flight where the model painted blobs over the spheres. Drawing the geometry's edges as the control instead of its depth read best so far (17 under, median 0.82). The control video, the ComfyUI workflow, the gate and the runs are in [`neural/`](neural/README.md#the-live-runs); from the second run on, the client ran end to end (upload, queue, poll, fetch of the 81 frames, encode, gate) | [`city/`](city/README.md#the-control-pack), [`neural/`](neural/) |
+| Exact geometry as control signals for a video model | Per frame of the city flight: the frame, 16-bit depth that decodes to metres, view-space normals, an id mask with a legend, and the camera, with depth and normals checked against the analytic sphere at two frames of the 6 s miniature flight and the ids against the camera's projection ([contact sheet](city/media/05-control-pack.jpg)). One local model has consumed it (Wan 2.2 Fun Control 5B through ComfyUI, one seed, several runs on one machine), and the shape gate failed every run: 17 to 47 of 81 frames under the bar, the worst always at flight frame 119, in the middle of the flight where the model painted blobs over the spheres. Drawing the geometry's edges as the control instead of its depth read best so far (17 under, median 0.82). The control video, the ComfyUI workflow, the gate and the runs are in [`neural/`](neural/README.md#the-live-runs); from the second run on, the client ran end to end (upload, queue, poll, fetch of the 81 frames, encode, gate) | [`city/`](city/README.md#the-control-pack), [`neural/`](neural/) |
 | Compositing and camera movement | Layered scenes with painted plates, baked clips, live painters and per-frame occluders. The film's 12 scene harnesses are documented scene by scene; their code is private | [`examples/lore-film`](examples/lore-film/) |
 | Structured editing that an agent can drive | A film as one validated JSON spec; 19 typed tools over a prompt box, scripts or MCP; dry runs and version checks | [`spec/`](spec/), [`tools/`](tools/), [`editor/`](editor/) |
 | Generation and automatic evaluation of the output | Capped, resumable, logged generation: a dollar cap, a content-addressed cache and a call log (model outputs themselves do not reproduce); eight PASS/FAIL gates over a finished mp4 | [`gen/`](gen/), [`gates/`](gates/) |
@@ -109,7 +109,7 @@ cd gates && pnpm gates check ../examples/hello-film/out/hello-film.mp4 --no-soun
 
 pnpm --filter @masia-media-lab/city dev        # the city viewer -> http://127.0.0.1:5180/
 pnpm --filter @masia-media-lab/island dev      # the island viewer -> http://localhost:5180/ (same port: one at a time)
-pnpm --filter @masia-media-lab/city render     # a 6 s seeded city flight -> city/out/
+pnpm --filter @masia-media-lab/city render     # the 40 s seeded city flight, 1,200 frames -> city/out/ (add -- --flight mini for the 6 s one)
 pnpm --filter @masia-media-lab/island demo     # the terrain weld and its seam meter -> island/out/
 pnpm --filter @masia-media-lab/gen demo        # a capped, resumable generation run against a fake provider
 pnpm neural:run -- --dry --out neural/out/dry  # a city flight's depth control video, a fake ComfyUI and the shape gate: the wiring, no model
@@ -141,7 +141,7 @@ Measured by the code in this repository:
 | | |
 |---|---|
 | Export | lore-short at 720p30, 882 frames in 15.5 s; a 5 s excerpt of the 12-scene spec at 1080p60 in 39.8 s (one machine, software canvas) |
-| City | three full renders of the miniature, 0 of 180 frames different; the four beat frames matched in two fresh browsers; the viewer's exact frames matched the render's PNG hashes, 5 of 5 |
+| City | on the first 6 s miniature: three full renders, 0 of 180 frames different, and the four beat frames matched in two fresh browsers; on the 40 s flight: the six beat frames matched in two fresh browsers and two orders (6 of 6, one run), and the exact frames of the viewer matched the PNG hashes of the bake, 7 of 7 |
 | Gates | the published cut passes all 8 in about 95 s |
 
 Quoted from the production logs and harnesses of the published film (the code that made them is private):
