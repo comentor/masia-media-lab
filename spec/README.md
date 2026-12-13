@@ -69,6 +69,8 @@ node spec/scripts/build-lore-12.mjs      # regenerate the 12-scene structure
   flight left to fly out in, or more (seeds 1 to 12 at 2 s and 6 s, each timing in turn taking all it may; at exactly half also seeds 1 to 3 at 30 s and 60 s, which is longer than the 20 s a flight may now be), and it did step back with 45%
   (every seed at 6 s, by 0.002 in the logarithm of the distance, and up to 0.03 at 30 s and 60 s) and with 42% (by 0.07 at 2 s and 0.13 at 6 s). Half is a round number four points above
   the lowest share found clean, not a proof for other seeds and lengths; `city/test/fly-share.test.ts` repeats part of it.
+  Those readings are of the first miniature's law. Under the film's law (`city/src/flight.ts`; seed 1, 6 s, one run) the same corners were clean at 50%, a single stop (grono or node) was
+  still clean at 42% and stepped back at 30% (0.21), and the two stops together stepped back at 42% (0.13); so half keeps a margin, and the test repeats the corners at half and the one at 42%.
 - **Paths.** `src` is resolved relative to the spec file. `lore-12.json` points at `../../examples/lore-film/media/scene-NN.jpg`, which is `<repo>/examples/lore-film/media/`
   from `spec/examples/`.
 - **Unknown keys** are dropped on read, so a newer writer does not break an older reader. `validate` returns named problems (25 kinds, error or warning) instead of one schema error.

@@ -105,7 +105,8 @@ export const GENERATOR_DEFS: Record<GeneratorId, { doc: string; params: Record<s
  * - at 45% every seed steps back at 6 s, by up to 0.002 (2 s is still clean), and seeds 1 to 3 at 30 s and 60 s by up to 0.03;
  * - at 42% every seed steps back, by up to 0.07 at 2 s and 0.13 at 6 s.
  * So half is a round number four points above the lowest share found clean (46%), not a proof: other seeds and lengths were not
- * tried. `city/test/fly-share.test.ts` repeats part of it: the corners at exactly half, and one set of corners below it.
+ * tried. Those readings are of the first miniature's law; under the film's law (seed 1, 6 s, one run) a single stop was still clean at
+ * 42% and the two stops together stepped back there (0.13), so half keeps a margin. `city/test/fly-share.test.ts` repeats part of it: the corners at exactly half, and one set of corners below it.
  */
 export const CITY_MIN_FLY_SHARE = 0.5;
 

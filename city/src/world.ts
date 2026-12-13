@@ -10,7 +10,11 @@ import type { BufferGeometry, InstancedMesh, Material, Object3D } from 'three';
 import { MINI_FLIGHT, type FlightVariant } from './flight';
 import { buildStage, drawAt, frameTarget, type FrameTarget, type Stage } from './frame';
 
-/** The miniature's flight, which a bare film layer reproduces: the table of the film spec's `city` generator has the same defaults. */
+/**
+ * The miniature's flight, which a bare film layer reproduces: the table of the film spec's `city` generator has the same defaults.
+ * It is the short four-rung flight (sphere, grono, node, city), flown under the same law as the longer variants; the longer ones
+ * (`ZOOMOUT_FLIGHT`, `SHORT_FLIGHT`) are not reachable from a film's `city` layer, whose spec allows at most 20 s and has no field for the other rungs.
+ */
 export { MINI_FLIGHT };
 
 /** What a film's `city` layer says about its flight: the city's seed, and the timing of the fly-out in seconds. */
@@ -27,7 +31,7 @@ export interface CityFlight {
   readonly finalS: number;
 }
 
-/** The flight's timing as the city's own variant: the five seconds of a layer, the rest the miniature's. */
+/** The flight's timing as the city's own variant: the five seconds of a layer, the rest (the four rungs, the framing) the miniature's. */
 export function variantOf(f: CityFlight): FlightVariant {
   return { ...MINI_FLIGHT, seconds: f.flightS, holdS: f.holdS, beatS: { grono: f.gronoS, node: f.nodeS }, finalS: f.finalS };
 }
