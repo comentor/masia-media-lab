@@ -92,7 +92,7 @@ describe("the route is low and close over the relief", () => {
     const above = times.filter((t) => flight.cameraAt(t).position[1] > peak);
     // it is not above the peak's height until the last stretch of the route, the climb over the summit
     expect(Math.min(...above)).toBeGreaterThan(flight.beats.find((b) => b.id === "seam")!.at);
-    // height over the surface straight below the eye: about 480 m in the median, 80 m at the lowest (the clearance floor), 11 km in the pull-out
+    // height over the surface straight below the eye: about 490 m in the median, 80 m at the lowest (the clearance floor), 11 km in the pull-out
     const agl = times.map((t) => {
       const c = flight.cameraAt(t);
       return c.position[1] - surfaceAt(ground, c.position[0], c.position[2]);

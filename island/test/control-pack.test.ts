@@ -8,7 +8,7 @@ import {
   type PackCameraFrame, type PackIntrinsics,
 } from "@masia-media-lab/city/pack";
 import { decodePng } from "@masia-media-lab/city/png";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ID, ID_LEGEND, ID_OF_OBJECT, LAND_IDS, cellIds, triangleId } from "../src/classes.ts";
 import { FOV_DEG, islandFlight } from "../src/flight.ts";
 import { hashGridBytes } from "../src/grid.ts";
@@ -45,8 +45,15 @@ const MEDIAN_LAND_NORMAL_DEG = 0.2;
 const P99_LAND_NORMAL_DEG = 1;
 /** a beat shows what it is named for with at least this many pixels; measured: at least 70,000 */
 const MIN_BEAT_PIXELS = 500;
+/** the approach beat: the one that has the sea in it for certain */
+const SEA_BEAT = 18;
+/** a median of the sea's normals over fewer pixels than this is not a claim worth making */
+const MIN_SEA_PIXELS = 200;
 /** land pixels whose id differs from the triangle under them; measured at most 0.0001 */
 const MAX_WRONG_ID_FRACTION = 0.001;
+
+/** One run of the command, browser and all, takes seconds; a run stuck for longer than this is a failure, not a wait. */
+const RUN_TIMEOUT_MS = 180_000;
 
 const work = mkdtempSync(join(tmpdir(), "mml-island-control-"));
 afterAll(() => rmSync(work, { recursive: true, force: true }));
@@ -59,7 +66,7 @@ function control(out: string, frames: readonly number[], extra: readonly string[
   execFileSync(
     process.execPath,
     ["--experimental-strip-types", "src/control.ts", "--out", out, "--only", frames.join(","), "--width", String(WIDTH), "--height", String(HEIGHT), ...extra],
-    { cwd: root, stdio: "pipe" },
+    { cwd: root, stdio: "pipe", timeout: RUN_TIMEOUT_MS },
   );
 }
 
@@ -202,12 +209,15 @@ function signals(pack: Pack, i: number) {
 
 let packA: Pack;
 let packB: Pack;
-if (ready) {
+// The two runs happen here, not as the file loads: a run that hangs fails this hook at its timeout, with the other tests of
+// the file reported as not run, instead of hanging the collection of the file.
+beforeAll(() => {
+  if (!ready) return;
   control(join(work, "a"), FRAMES, ["--contact", join(work, "contact.jpg")]);
   control(join(work, "b"), SUBSET);
   packA = read(join(work, "a"));
   packB = read(join(work, "b"));
-}
+}, 2 * RUN_TIMEOUT_MS + 30_000);
 
 describe.skipIf(!ready)("the control pack is the same pack twice", () => {
   it("a second run writes the same bytes for the frames it shares, and the manifest says so", () => {
@@ -342,7 +352,7 @@ describe.skipIf(!ready)("normals", () => {
     expect(worst).toBeLessThan(3 / (NORMAL_CODE_ZERO - 1));
   });
 
-  it.each(FRAMES)("frame %i: the sea's normal, put back in the world, points straight up", (i) => {
+  it.for(FRAMES)("frame %i: the sea's normal, put back in the world, points straight up", (i, { skip }) => {
     const s = signals(packA, i);
     const errs: number[] = [];
     for (let p = 0; p < s.width * s.height; p += 1) {
@@ -350,8 +360,10 @@ describe.skipIf(!ready)("normals", () => {
       errs.push(angleDeg(unit(dirToWorld(s.cam.worldToCamera, s.nAt(p))), [0, 1, 0]));
     }
     // The sea is a plane, so every pixel of it has the one normal; any single pixel's can be off by the depth code it was
-    // derived from, so the claim is about the middle of them, and the sea may be out of frame (a summit beat).
-    if (errs.length < 200) return;
+    // derived from, so the claim is about the middle of them. A beat with next to no sea in it (the summit) says nothing about
+    // it, and is reported as skipped, not as passed; the approach beat is the one that must have it.
+    if (i === SEA_BEAT) expect(errs.length).toBeGreaterThan(MIN_BEAT_PIXELS);
+    if (errs.length < MIN_SEA_PIXELS) skip(`only ${errs.length} sea pixels in frame ${i}`);
     errs.sort((a, b) => a - b);
     expect(errs[Math.floor(errs.length / 2)]!).toBeLessThan(MEDIAN_SEA_NORMAL_DEG);
   });
