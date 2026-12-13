@@ -360,6 +360,9 @@ export interface CapsuleArrays {
   readonly seams: Arrays;
   readonly hatchTop: Arrays;
   readonly hatchBottom: Arrays;
+  /** The lids' inner faces (plain, turned inward) and their cut edges: an open lid shows them. */
+  readonly hatchTopBack: Arrays;
+  readonly hatchBottomBack: Arrays;
   readonly rims: Arrays;
 }
 
@@ -414,14 +417,30 @@ export function capsuleArrays(d: Dims, tone: ToneOf): CapsuleArrays {
     pushRibbon(seams, pts, side);
   }
   // Hatches: a cap of skin on each pole (outer face with the atlas, inner face plain) and the cut edge of the skin around it.
+  const capRect = (top: boolean): Rect => ({ phi0: 0, dPhi: 2 * Math.PI, theta0: top ? 0 : th1, dTheta: d.hatchTheta });
   const cap = (top: boolean): Arrays => {
     const lid = emptyArrays();
-    const rect = { phi0: 0, dPhi: 2 * Math.PI, theta0: top ? 0 : th1, dTheta: d.hatchTheta };
-    pushBand(lid, d.cr, rect, { segW: 24, segH: 3, tiles, color: tone(0, top ? 0 : CAPSULE.rows - 1) });
+    pushBand(lid, d.cr, capRect(top), { segW: 24, segH: 3, tiles, color: tone(0, top ? 0 : CAPSULE.rows - 1) });
     return lid;
+  };
+  const capBack = (top: boolean): Arrays => {
+    const back = emptyArrays();
+    pushBand(back, d.cr - d.ct, capRect(top), { segW: 24, segH: 3, tiles, flip: true, noUv: true });
+    const th = top ? th0 : th1;
+    const outer: Vec3[] = [];
+    const innerLoop: Vec3[] = [];
+    for (let i = 0; i < 32; i += 1) {
+      const phi = (2 * Math.PI * i) / 32;
+      outer.push(mul(sphereDir(phi, th), d.cr));
+      innerLoop.push(mul(sphereDir(phi, th), d.cr - d.ct));
+    }
+    pushStrip(back, outer, innerLoop);
+    return back;
   };
   const hatchTop = cap(true);
   const hatchBottom = cap(false);
+  const hatchTopBack = capBack(true);
+  const hatchBottomBack = capBack(false);
   const rims = emptyArrays();
   for (const th of [th0, th1]) {
     const outer: Vec3[] = [];
@@ -433,5 +452,5 @@ export function capsuleArrays(d: Dims, tone: ToneOf): CapsuleArrays {
     }
     pushStrip(rims, outer, innerLoop);
   }
-  return { skin, inner, seams, hatchTop, hatchBottom, rims };
+  return { skin, inner, seams, hatchTop, hatchBottom, hatchTopBack, hatchBottomBack, rims };
 }

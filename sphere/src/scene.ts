@@ -59,11 +59,42 @@ export interface SphereMaterials {
   readonly inner: THREE.MeshStandardMaterial;
   readonly seam: THREE.MeshStandardMaterial;
   readonly glow: THREE.MeshBasicMaterial;
-  readonly halo: THREE.MeshBasicMaterial;
+  /** The re-entry glow: strongest at the capsule's outline, nothing at its own edge; `uniforms.opacity` is the heat. */
+  readonly halo: THREE.ShaderMaterial;
 }
 
 /** The skin without a texture (tests in Node, or before the image arrives): the film atlas's mean blue. */
 const BARE_SKIN = '#6f9fc4';
+
+/**
+ * The halo is a sphere seen from inside (its back faces). Where the view ray grazes the halo's edge the back face is edge-on, and
+ * where it passes near the capsule it faces the eye; so a glow of (facing)^1.5 fades from the capsule's outline to nothing at the
+ * edge of the halo, with no ring.
+ */
+function haloMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { color: { value: new THREE.Color('#ff7a2a') }, opacity: { value: 0 } },
+    vertexShader: `
+      varying vec3 vN;
+      varying vec3 vV;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vN = normalize(normalMatrix * normal);
+        vV = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      uniform vec3 color;
+      uniform float opacity;
+      varying vec3 vN;
+      varying vec3 vV;
+      void main() {
+        float facing = abs(dot(normalize(vN), normalize(vV)));
+        gl_FragColor = vec4(color * opacity * pow(facing, 1.5), 1.0);
+      }`,
+    transparent: true, blending: THREE.AdditiveBlending, side: THREE.BackSide, depthWrite: false,
+  });
+}
 
 function materials(): SphereMaterials {
   const std = (o: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial(o);
@@ -78,7 +109,7 @@ function materials(): SphereMaterials {
     inner: std({ color: '#2a2622', roughness: 0.9, metalness: 0.1, side: THREE.DoubleSide }),
     seam: std({ color: '#3b2f25', roughness: 0.6, metalness: 0.4, emissive: '#ffa53c', emissiveIntensity: 0 }),
     glow: new THREE.MeshBasicMaterial({ color: '#ffb46a' }),
-    halo: new THREE.MeshBasicMaterial({ color: '#ff7a2a', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, side: THREE.BackSide, depthWrite: false }),
+    halo: haloMaterial(),
   };
 }
 
@@ -214,9 +245,11 @@ export function buildSphere(params: Pick<SphereParams, 'subject' | 'tone' | 'see
     add(ball, mesh(c.inner, mats.inner, 'capsule-inner'));
     add(ball, mesh(c.seams, mats.seam, 'capsule-seams'));
     add(ball, mesh(c.hatchBottom, mats.ballSkin, 'capsule-hatch-bottom', { cast: true, receive: true }));
+    add(ball, mesh(c.hatchBottomBack, mats.inner, 'capsule-hatch-bottom-back'));
     add(ball, mesh(c.rims, mats.under, 'capsule-hatch-rims'));
     hatch = posed('capsule-hatch');
     add(hatch, mesh(c.hatchTop, mats.ballSkin, 'capsule-hatch-top', { cast: true, receive: true }));
+    add(hatch, mesh(c.hatchTopBack, mats.inner, 'capsule-hatch-top-back', { cast: true }));
     ball.add(hatch);
     halo = new THREE.Mesh(new THREE.SphereGeometry(d.cr * HALO_PER_R, 48, 24), mats.halo);
     halo.name = 'capsule-halo';
@@ -245,7 +278,7 @@ export function buildSphere(params: Pick<SphereParams, 'subject' | 'tone' | 'see
       }
       mats.ballSkin.emissiveIntensity = 1.4 * pose.heat;
       mats.seam.emissiveIntensity = 3 * Math.max(pose.charge, pose.heat);
-      mats.halo.opacity = 0.55 * pose.heat;
+      (mats.halo.uniforms.opacity as { value: number }).value = 0.9 * pose.heat;
       if (halo) halo.visible = pose.heat > 0;
 
       const cam = pose.camera;

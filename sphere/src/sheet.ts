@@ -29,7 +29,7 @@ export const CAPSULE_PHASES: readonly { label: string; knobs: SphereParamsInput 
 ];
 
 const STILL: SphereParamsInput = { openAtS: -1, ejectAtS: -1, bg: '#0b0f1a' };
-const HOME_VIEW: SphereParamsInput = { subject: 'both', camTarget: 'nest', camDist: 46, camAz: 30, camEl: 16 };
+const HOME_VIEW: SphereParamsInput = { subject: 'both', camTarget: 'nest', camDist: 64, camAz: 24, camEl: 14 };
 const CAPSULE_VIEW: SphereParamsInput = { subject: 'capsule', camDist: 12.5, camAz: 25, camEl: 32 };
 
 export function sheetCells(skins: readonly string[] = [SKIN_IDS.film, SKIN_IDS.contrast]): SheetSpec[] {

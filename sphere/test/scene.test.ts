@@ -57,6 +57,6 @@ describe('buildSphere: the scene, no GL needed', () => {
     rig.apply(pose, 2);
     expect(rig.camera.position.toArray()).toEqual([...pose.camera.position]);
     expect(rig.camera.aspect).toBe(2);
-    expect(rig.materials.halo.opacity).toBeGreaterThan(0);
+    expect(rig.materials.halo.uniforms.opacity!.value).toBeGreaterThan(0);
   });
 });
