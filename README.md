@@ -66,7 +66,7 @@ Watch the [full English cut](https://media.masia.to/landing-video/story/cut-en.2
 | Procedural 3D environments | An island: real elevation (Copernicus GLO-30, USGS 3DEP) pasted into a synthetic terrain inside a Gosper outline, with a meter for the seams; a seeded city of 99,360 spheres flown by a camera path. Both ship as miniatures with 3D viewers: the island's draws the seam meter on the terrain, the city's draws any frame of the flight as the city render does, to the byte in the same Chromium on the same GL | [`island/`](island/), [`city/`](city/), [viewers](https://comentor.github.io/masia-media-lab/) |
 | Exact geometry as control signals for a video model | Per frame of the city flight: the frame, 16-bit depth that decodes to metres, view-space normals, an id mask with a legend, and the camera, with depth and normals checked against the analytic sphere at two beats of the flight and the ids against the camera's projection ([contact sheet](city/media/05-control-pack.jpg)). No model has consumed the pack in this repository yet | [`city/`](city/README.md#the-control-pack) |
 | Compositing and camera movement | Layered scenes with painted plates, baked clips, live painters and per-frame occluders. The film's 12 scene harnesses are documented scene by scene; their code is private | [`examples/lore-film`](examples/lore-film/) |
-| Structured editing that an agent can drive | A film as one validated JSON spec; 18 typed tools over a prompt box, scripts or MCP; dry runs and version checks | [`spec/`](spec/), [`tools/`](tools/), [`editor/`](editor/) |
+| Structured editing that an agent can drive | A film as one validated JSON spec; 19 typed tools over a prompt box, scripts or MCP; dry runs and version checks | [`spec/`](spec/), [`tools/`](tools/), [`editor/`](editor/) |
 | Generation and automatic evaluation of the output | Capped, resumable, logged generation: a dollar cap, a content-addressed cache and a call log (model outputs themselves do not reproduce); eight PASS/FAIL gates over a finished mp4 | [`gen/`](gen/), [`gates/`](gates/) |
 
 Neural video generation has been explored only a little. Model-generated clips appear in four of the film's twelve scenes
@@ -117,7 +117,7 @@ plus a secret scan.
 
 ## The editor
 
-A prompt goes to a model together with 18 tools. Each tool is one pure operation on the spec (split a scene, reorder, retime,
+A prompt goes to a model together with 19 tools. Each tool is one pure operation on the spec (split a scene, reorder, retime,
 park, place a frame, attach a character) and reports what it changed. Larger edits run as a dry run first and apply only with
 that plan's hash. Every write checks the spec version, so a stale edit cannot overwrite a newer one. Films are read and written
 through a `FilmStore` port; this repository ships a JSON-file store and an in-memory one. Most edits to the published film

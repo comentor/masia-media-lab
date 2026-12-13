@@ -10,6 +10,7 @@ const EXPECTED = [
   'studio_frame_place', 'studio_frame_shelve', 'studio_frame_restore', 'studio_frame_retime',
   'studio_frame_scene_read', 'studio_frame_scene_set',
   'studio_masia_attach', 'studio_masia_span', 'studio_masia_porthole', 'studio_bed_set',
+  'studio_city_flight_set',
 ];
 
 describe('tool registry', () => {

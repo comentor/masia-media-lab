@@ -108,6 +108,8 @@ export async function runPreviewed(
   op: (spec: FilmSpec) => OpResult,
   say: (changes: OpChange[], after: FilmSpec) => string,
   nothing: string,
+  /** More to say about what the change does, as fields of the answer (the preview and the written answer alike). */
+  extra?: (before: FilmSpec, after: FilmSpec) => Record<string, unknown>,
 ): Promise<ToolResult> {
   const before = await run.open(args.expectedDraftVersion);
   const out = op(before);
@@ -115,6 +117,7 @@ export async function runPreviewed(
   if (out.changes.length === 0) {
     return { success: true, message: nothing, draftVersion: before.draft.version, filmMs: totalDurationMs(before), changes: [] };
   }
+  const more = extra ? extra(before, out.spec) : {};
   const planHash = planHashOf(tool, opArgs, out.changes, before);
   if (args.apply !== true) {
     return {
@@ -125,6 +128,7 @@ export async function runPreviewed(
       filmMs: totalDurationMs(out.spec),
       planHash,
       changes: out.changes.map(describeChange),
+      ...more,
     };
   }
   if (args.planHash === undefined) {
@@ -137,5 +141,5 @@ export async function runPreviewed(
     });
   }
   const after = await run.commit(before, out.spec);
-  return writeAnswer(say(out.changes, after), after, out.changes);
+  return writeAnswer(say(out.changes, after), after, out.changes, more);
 }

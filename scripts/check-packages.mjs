@@ -138,7 +138,7 @@ try {
       ? [
           `import { emptyFilm } from '@masia-media-lab/spec';`,
           `import { REGISTRY, MemoryStore, callTool } from '@masia-media-lab/studio-tools';`,
-          `if (REGISTRY.tools.length !== 18) throw new Error('expected 18 tools, got ' + REGISTRY.tools.length);`,
+          `if (REGISTRY.tools.length !== 19) throw new Error('expected 19 tools, got ' + REGISTRY.tools.length);`,
           `const store = new MemoryStore(emptyFilm({ title: 'check' }));`,
           `const { result } = await callTool(REGISTRY, 'studio_scenes_get', {}, { store, actor: 'check' });`,
           `if (result.success !== true) throw new Error('studio_scenes_get failed: ' + result.message);`,

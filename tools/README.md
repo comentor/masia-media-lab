@@ -1,7 +1,7 @@
 # @masia-media-lab/studio-tools
 
-The studio tool catalogue: 18 typed tools that edit a [FilmSpec](../spec/) (split a scene, reorder, retime, park, place a
-frame, attach a character, set the music bed), and the `FilmStore` port they run on. The editor in this repository, its MCP
+The studio tool catalogue: 19 typed tools that edit a [FilmSpec](../spec/) (split a scene, reorder, retime, park, place a
+frame, attach a character, set the music bed, change the flight of a 3D city layer), and the `FilmStore` port they run on. The editor in this repository, its MCP
 server and its prompt box all call these tools. So can your own agent, script or service.
 
 ```bash
@@ -24,7 +24,7 @@ const { result, entry } = await callTool(REGISTRY, 'studio_scenes_get', {}, { st
 
 | Import | What it gives you |
 |---|---|
-| `REGISTRY` | the 18 tools: name, description (at most 600 characters), zod `schema`, `write` flag, `run` |
+| `REGISTRY` | the 19 tools: name, description (at most 600 characters), zod `schema`, `write` flag, `run` |
 | `callTool(registry, name, args, ctx)` | validates the arguments, runs the tool, turns every failure into a refusal (`success: false`, never a throw) and writes a change-log entry; when that entry cannot be stored the answer says so (and `outcome.logError` carries the reason) instead of the line vanishing |
 | `defineTool`, `makeRegistry` | make your own tools with the same contract and the same refusals |
 | `FilmStore` | the storage port: `read`, `write(next, expectedVersion)`, `watch`, `appendLog`, `readLog`, `reset`, `exists` |

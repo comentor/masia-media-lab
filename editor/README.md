@@ -132,7 +132,7 @@ Same names as the production studio tools; input names follow the spec package's
 | scenes | `studio_scene_add`, `studio_scene_set`, `studio_scene_park`, `studio_scenes_order` |
 | dry run, then apply with `planHash` | `studio_scene_split`, `studio_scenes_renumber`, `studio_scenes_relay` |
 | pictures | `studio_frame_place`, `studio_frame_shelve`, `studio_frame_restore` |
-| preview, then `apply: true` + `planHash` | `studio_frame_retime`, `studio_frame_scene_set` (camera), `studio_bed_set` |
+| preview, then `apply: true` + `planHash` | `studio_frame_retime`, `studio_frame_scene_set` (camera), `studio_bed_set`, `studio_city_flight_set` (the flight of a 3D city layer) |
 | character | `studio_masia_attach`, `studio_masia_span`, `studio_masia_porthole` |
 
 Every write takes an optional `expectedDraftVersion` and is refused if the film moved on. A `planHash` covers the tool, its

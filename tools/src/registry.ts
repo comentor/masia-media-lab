@@ -1,6 +1,7 @@
 /** The studio tool set: the registry the MCP server, the prompt box and the page's own edits all call. */
 import { makeRegistry } from './define.ts';
 import { studioBedSet } from './bed.ts';
+import { studioCityFlightSet } from './city.ts';
 import { studioFramePlace, studioFrameRestore, studioFrameRetime, studioFrameSceneRead, studioFrameSceneSet, studioFrameShelve } from './frames.ts';
 import { studioMasiaAttach, studioMasiaPorthole, studioMasiaSpan } from './masia.ts';
 import { studioSceneSplit, studioScenesRelay, studioScenesRenumber } from './plans.ts';
@@ -25,4 +26,5 @@ export const REGISTRY = makeRegistry([
   studioMasiaSpan,
   studioMasiaPorthole,
   studioBedSet,
+  studioCityFlightSet,
 ]);
