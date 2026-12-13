@@ -124,7 +124,7 @@ mode starts it for you.
 
 ## The tools
 
-Same names as the production studio tools; input names follow the spec package's op arguments (`sceneId` is `scene`, `layerId` is `layer`).
+The names are the production studio tools' names, except `studio_city_flight_set`: the `city` layer, its op and this tool are new in this repository and have no production counterpart. Input names follow the spec package's op arguments (`sceneId` is `scene`, `layerId` is `layer`).
 
 | Group | Tools |
 |---|---|
@@ -162,7 +162,7 @@ Claude Code's own.
 
 ## Tests
 
-`pnpm --filter @masia-media-lab/studio-tools --filter @masia-media-lab/editor test` runs 284 tests in 27 files (145 in the tools
+`pnpm --filter @masia-media-lab/studio-tools --filter @masia-media-lab/editor test` runs 287 tests in 27 files (148 in the tools
 package, 139 in the editor) with no key, no network and no GPU: every tool (happy path, dry run
 then apply, stale `expectedDraftVersion`, stale `planHash`), the same tools on the 12-scene film (268.484 s), the `FilmStore`
 contract against both stores plus the file store's lock and two-writer race, the footage mapping (scene to segment, split on a
@@ -183,7 +183,7 @@ the `--demo` seeding, and the retiming plan of the demo video. `scripts/smoke-pa
   noticed this and added the second as a pause instead of lengthening the clip; both are valid edits of different things.
 - The Claude Code path ran live (the nine suggested prompts, three on each of the three films, and the demo below). The API-key path ran against a
   scripted client in tests, not against the live API: no key was available where this was built.
-- Tool inputs were written from the spec package's ops and the tool names, not copied from the production tools. Additions:
+- Tool inputs were written from the spec package's ops and the tool names, not copied from the production tools. Additions: the tool `studio_city_flight_set` (new here),
   `detail: true` on `studio_scenes_get` (sentence ids and text, layer ids; without it a model cannot name a sentence) and the
   preview-then-`apply` gate on retime, camera and bed.
 - It is one film on one machine and no accounts. Media referenced by a relative path must sit next to the film file (served

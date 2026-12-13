@@ -88,12 +88,13 @@ without such a layer must not have to load three.js, so the library entries (`.`
   `frame(flightS)` is an image of that second of the flight. `FilmPlayer.create({ city })` takes a loader for it, a function that returns the world.
 - `Assets.load` calls the loader once, and only for a film that has a city layer, then prepares one shot per distinct flight at the frame's size. That is
   the order of a video's decode: asynchronous before the first `renderAt`, synchronous after it. A world that is not there or cannot start (no WebGL) goes into
-  `missing` with its reason, and the layer draws the placeholder card, `city: nothing to draw it with`.
+  `missing` with its reason (and the capture page's `info.cityWorld` names it apart from the missing files), and the layer draws the placeholder card, `city: nothing to draw it with`. A preview can live with that card; the export cannot, and refuses to render or to take a still of such a film ([`export/`](../export/README.md#pipeline)).
 - `renderAt(t)` draws the shot at flight second `(layer time + timeOffsetMs) / 1000` and builds nothing. The layer fills the frame exactly: there is no
   overscan, so a film camera that zooms out or pans shows the edge of the layer. The flight was framed for landscape; a portrait film was not tried.
 - `src/city.ts` (`@masia-media-lab/player/city`) is the one file that names the city package, as `import('@masia-media-lab/city/world')`. The hosts that draw
   films pass its `loadCityWorld`: `src/capture.ts` (so the export), `src/dev/main.ts` and the editor's stage. A bundler cuts the dynamic import into a chunk of its
-  own, so the 3D code is fetched only by a film that has a city layer. The city is a devDependency of the player, not a dependency.
+  own, so the 3D code is fetched only by a film that has a city layer. What shows it: `test/city.test.ts` counts the calls of a fake loader (none for a film without a city layer, one for a film with one), and a real browser fetched, from the export's capture page, two scripts for a film with no city layer (`capture-*.js`, `player-*.js`) and those two plus a third (`world-*.js`, 547,192 bytes in that build) for a one-scene film with a city layer (one build, one run, counted from the page's responses).
+  The city is an optional peer dependency of the player (`peerDependenciesMeta`) and a devDependency for its own tests; the hosts that bundle the player (`export/`, `editor/`) list it as a devDependency.
 
 The alternative that was rejected is the obvious one: the player imports `@masia-media-lab/city/world` itself, as a dependency. It is less code, but then the player's
 browser entry carries three.js for every film, including the ones that never draw a city, and the player's Node tests could not run the layer against
@@ -108,8 +109,8 @@ a fake world (they do: `test/city.test.ts`). With the port, a host that has no c
   and a 2 s excerpt of lore-short rendered twice (60 frames, 221,184,000 bytes of RGBA) is identical byte for byte.
 - A city layer in a real browser (`export/test/city-layer.test.ts`, software GL): the same instants give the same hashes in one
   browser asked in reverse and in a fresh one, a flight cut across two scenes shows the same frames as the flight in one scene,
-  and a frame is the city's own bake frame byte for byte. The tripwire counted 0 reads on every frame of a probe (t = 0, 0, 1000,
-  2000, 2000 and 4000 ms), the first included, once the world draws a frame while it is prepared: without that, the first draw
+  and a frame is the city's own bake frame byte for byte. The export refuses a frame that reads a clock or `Math.random`, so every frame the test draws (t = 0, 2500, 4900, 5100, 8000 and 11,900 ms, in both orders) counted 0 reads; a scratch
+  probe that is not a test (t = 0, 0, 1000, 2000, 2000 and 4000 ms) counted 0 on every frame too, the first included, once the world draws a frame while it is prepared: without that, the first draw
   counted 8 reads, three.js naming its own helper objects with `Math.random`, and the export refused the frame. A frame costs
   0.34 to 0.53 s at 1280x720 on software GL here (the first, with the shader compile, 0.87 s; one run), so a city film renders at about 2.6
   frames per second: the 12 s example took 141 s, see [`export/`](../export/README.md#measured).

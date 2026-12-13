@@ -101,7 +101,7 @@ panels are about 80 m, not 3.2 m. The clearance planner turns the first three ru
 ```
 pnpm install
 pnpm --filter @masia-media-lab/city exec playwright install chromium   # once; ffmpeg must be on PATH (or set FFMPEG)
-pnpm --filter @masia-media-lab/city test              # 109 tests, 9 files, about 30 s (the viewer and control-pack proofs need Chromium)
+pnpm --filter @masia-media-lab/city test              # 129 tests, 10 files, about 22 s (the viewer and control-pack proofs need Chromium)
 pnpm --filter @masia-media-lab/city typecheck
 pnpm --filter @masia-media-lab/city render            # 6 s, 1280x720 -> city/out/ (not committed): city-mini.mp4, contact.png,
                                           # beats.json, diag.json, frames/; about 80 s on software GL
@@ -245,18 +245,21 @@ it has been run here.
 A film spec can place the flight as a layer: the `city` generator of [`spec/`](../spec/README.md#the-model) (a seed, the flight's length and four timings, and the second of the flight the
 layer starts at), drawn by the player of [`player/`](../player/README.md#the-city-layer), changed by the tool `studio_city_flight_set` and shown in
 [`examples/city-flight`](../examples/city-flight/README.md). This package is the 3D side of that. `src/world.ts` is its only export, `@masia-media-lab/city/world`, which the player loads
-lazily, so a film without a city layer never fetches three.js. There is no second scene builder: `cityWorld.shot(flight, width, height)` calls `buildStage(seed, variantOf(flight))`,
+lazily (how that is shown is in [`player/`](../player/README.md#the-city-layer)). There is no second scene builder: `cityWorld.shot(flight, width, height)` calls `buildStage(seed, variantOf(flight))`,
 and `frame(flightS)` calls `drawAt`, the function `drawFrame` calls too.
 
 - **The flight is the miniature's with five seconds changed.** `variantOf` takes the length, the first hold, the two near-stops and the final drift from the layer and keeps everything else of
   `MINI_FLIGHT`: four rungs, the framing, the camera's orbit. A layer with no params flies the miniature itself (a test in `player/` checks that the spec's defaults are `MINI_FLIGHT`).
 - **One renderer, a few stages.** A WebGL context is scarce and building a stage is the slow part of a first frame, so the world keeps one renderer (recreated when the size changes) and the
-  last three stages. A shot draws one frame when it is made: the first draw of a stage makes three's helper objects, which take UUIDs from `Math.random`, and the export's tripwire refused
+  last three stages (an evicted stage is disposed, instance buffers included; a shot that still holds one draws it again, which three.js allows: it uploads what was disposed at the next draw. A film of four seeds, one more than the world keeps, gave the same frame for the first seed at 1 s and for the last at 7 s as films of that seed alone, one run, in `export/test/city-layer.test.ts`). A shot draws one frame when it is made: the first draw of a stage makes three's helper objects, which take UUIDs from `Math.random`, and the export's tripwire refused
   such a frame (8 reads, measured). A UUID reaches no pixel; a frame that reads `Math.random` is refused all the same.
-- **Software GL, like the bake.** The export starts Chromium with `--disable-gpu`; three.js then falls back to the same SwiftShader the bake asks for by name.
+- **What a flight costs to prepare.** Building a stage plans the camera over every frame of the flight, on the thread that loads the film, so it grows with the length. In Node on one
+  machine, three readings each, seed 1: `buildCity` 90 to 116 ms and `buildScene` 10 to 26 ms whatever the flight, and `planRungs` 236 to 270 ms for 6 s, 389 to 400 ms for 10 s, 773 to 784 ms
+  for 20 s, 1154 to 1165 ms for 30 s and 2294 to 2399 ms for 60 s: about 40 ms per second of flight. That is why the spec allows no flight over 20 s (about a second of planning); a longer layer
+  holds its last view. In the export's browser (software GL, on the Windows machine of the next bullet), one reading each, a page with no city layer opened in 419 ms (browser start, server and page load), and a one-scene film with a city layer opened in 893 and 902 ms at 6 s, 1084 ms at 10 s and 1446 and 1417 ms at 20 s; the first frame then took 50 ms without a city layer and 844 to 921 ms with one, whatever the flight.
+- **Software GL, like the bake.** The export starts Chromium with `--disable-gpu`. On the Windows machine this was measured on, WebGL then reported `ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)` (one reading), which is SwiftShader, the software renderer the bake asks for with `--use-angle=swiftshader`. What the fallback is on another machine was not read. A browser with no WebGL context makes `shot` throw; the player then records the world as missing, and the export stops instead of rendering a placeholder (see [`export/`](../export/README.md#pipeline)).
 - **A film frame is the bake's frame.** One scene, a `city` layer with no params and a still camera, rendered by the export at 1280x720, gave PNG bytes identical to this package's bake for frames
-  0, 30, 60, 90, 120, 150 and 179 (7 of 7, one run, one machine); a fresh browser gave the same bytes again. `export/test/city-layer.test.ts` asserts it for frames 0, 90 and 150, so the claim is
-  re-measured wherever that test runs. A caption, another layer or a moving scene camera changes the pixels of course; only the city's own part is the bake's.
+  0, 30, 60, 90, 120, 150 and 179 (7 of 7, one run, one machine); a fresh browser gave the same bytes again. `export/test/city-layer.test.ts` asserts it for frames 0, 90 and 150. That test ran, and passed, on both Ubuntu jobs of the CI run of this branch (Node 22 and 24, with `MML_REQUIRE_RENDER` set, so it could not skip), so the frames are equal on that CI runner and on the one Windows machine. The Windows CI job does not run the export tests. A caption, another layer or a moving scene camera changes the pixels of course; only the city's own part is the bake's.
 
 ## Limits
 
