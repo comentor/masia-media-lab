@@ -464,6 +464,10 @@ describe.skipIf(!ready)('a real pack, the dry run, and the shape gate on control
       const stricter = await prepare({ ...asked, control: 'edges', edges: { creaseDeg: 8 } });
       expect([stricter.reused, stricter.packReused]).toEqual([false, true]);
       expect(stricter.edges).toEqual({ creaseDeg: 8, lodRadiusPx: 6 });
+      const facets = await prepare({ ...asked, control: 'edges', edges: { creaseDeg: 8, facetPx: 12 } });
+      expect([facets.reused, facets.packReused]).toEqual([false, true]); // the facet width is part of the key too
+      expect(facets.edges).toEqual({ creaseDeg: 8, lodRadiusPx: 6, facetPx: 12 });
+      expect(facets.controlSha256).not.toBe(stricter.controlSha256);
       const back = await prepare(asked);
       expect([back.reused, back.packReused, back.control]).toEqual([false, true, 'depth']);
       expect(back.controlSha256).toBe(first.controlSha256);
@@ -472,10 +476,6 @@ describe.skipIf(!ready)('a real pack, the dry run, and the shape gate on control
 
   describe('the depth maps (--depth-map) and the codec (--control-codec): how the same depth reaches the model', () => {
     const variants = { frame: { depthMap: 'frame' }, clip: { depthMap: 'clip' }, lossless: { codec: 'lossless' } } as const;
-      const facets = await prepare({ ...asked, control: 'edges', edges: { creaseDeg: 8, facetPx: 12 } });
-      expect([facets.reused, facets.packReused]).toEqual([false, true]); // the facet width is part of the key too
-      expect(facets.edges).toEqual({ creaseDeg: 8, lodRadiusPx: 6, facetPx: 12 });
-      expect(facets.controlSha256).not.toBe(stricter.controlSha256);
     const runs = new Map<string, NeuralReport>();
     const greys = new Map<string, Buffer>();
     const pixFmt = (file: string): string =>

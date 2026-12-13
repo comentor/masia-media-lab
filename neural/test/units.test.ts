@@ -144,9 +144,6 @@ describe('the edges a control video can show: outlines, creases of flat facets, 
     expect([strict[32 * w + 69], strict[32 * w + 70]]).toEqual([1, 1]); // a lower angle draws it
   });
 
-  it('draws a body of a few pixels as a filled dot of 3 to 5 pixels, with no facets and no outline', () => {
-    const frame = frameOf([big45, tiny]);
-    const edges = geometryEdges(frame, { creaseDeg: 20, lodRadiusPx: 6 });
   it('draws a turn under the angle as a crease only where the facet it bounds is wide enough to be seen', () => {
     const small10: Disc = { cx: 90, cy: 56, r: 7, z: 50, id: 7, left: [0, 0, 1], right: tilt(10) }; // the same 10 degrees on a body a third the size
     const frame = frameOf([big10, small10]);
@@ -166,6 +163,9 @@ describe('the edges a control video can show: outlines, creases of flat facets, 
     expect([smooth[32 * w + 69], smooth[32 * w + 70]]).toEqual([0, 0]);
   });
 
+  it('draws a body of a few pixels as a filled dot of 3 to 5 pixels, with no facets and no outline', () => {
+    const frame = frameOf([big45, tiny]);
+    const edges = geometryEdges(frame, { creaseDeg: 20, lodRadiusPx: 6 });
     const dot = inBox(edges, 86, 99, 0, 16);
     expect(dot).toBeGreaterThanOrEqual(7); // 3 pixels across
     expect(dot).toBeLessThanOrEqual(21); // 5 pixels across
@@ -595,6 +595,7 @@ describe('the command line', () => {
     expect(control.err).toContain('--control is one of depth, edges, depth-edges, edges-over-depth');
     expect((await call(['--out', dir, '--dry', '--crease', '0'])).err).toContain('--crease is an angle');
     expect((await call(['--out', dir, '--dry', '--lod=-2'])).err).toContain('--lod is a size');
+    expect((await call(['--out', dir, '--dry', '--facet-px=-1'])).err).toContain('--facet-px is a size');
     expect((await call(['--out', dir, '--dry', '--window', '10..5'])).err).toContain('--window a..b wants two flight frames');
     expect((await call(['--out', dir, '--dry', '--window', '10..200'])).err).toContain('--window a..b wants two flight frames');
     expect((await call(['--out', dir, '--dry', '--window', '10-20'])).err).toContain('--window wants a..b');
@@ -680,4 +681,3 @@ describe('the controls the shape gate is held to', () => {
     expect(errs.join('\n')).toContain('WxH');
   });
 });
-    expect((await call(['--out', dir, '--dry', '--facet-px=-1'])).err).toContain('--facet-px is a size');

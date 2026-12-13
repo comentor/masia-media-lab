@@ -128,8 +128,10 @@ export async function main(argv: readonly string[], out: (line: string) => void 
     if (values.init !== undefined && values.init !== 'beauty') throw new UsageError(`--init is beauty, got '${values.init}'`);
     const crease = values.crease === undefined ? undefined : num('crease', values.crease, EDGE_DEFAULTS.creaseDeg);
     const lod = values.lod === undefined ? undefined : num('lod', values.lod, EDGE_DEFAULTS.lodRadiusPx);
+    const facet = values['facet-px'] === undefined ? undefined : num('facet-px', values['facet-px'], 0);
     if (crease !== undefined && !(crease > 0 && crease < 180)) throw new UsageError(`--crease is an angle in degrees, above 0 and under 180, got '${values.crease}'`);
     if (lod !== undefined && !(lod >= 0)) throw new UsageError(`--lod is a size in pixels, 0 or more, got '${values.lod}'`);
+    if (facet !== undefined && !(facet >= 0)) throw new UsageError(`--facet-px is a size in pixels, 0 or more, got '${values['facet-px']}'`);
     const stride = values.stride === undefined ? undefined : num('stride', values.stride, 1);
     const from = values.from === undefined ? undefined : whole('from', values.from, 0, 0);
     const windows = values.windows === undefined ? undefined : whole('windows', values.windows, 1, 1);
@@ -144,10 +146,8 @@ export async function main(argv: readonly string[], out: (line: string) => void 
       const step = stride ?? 1;
       if (!Number.isInteger(step) || step < 1) throw new UsageError(`--stride is a whole number of frames, 1 or more, got '${values.stride}'`);
       if (!(a < b) || b > 179) throw new UsageError(`--window a..b wants two flight frames with a under b, both from 0 to 179, got '${values.window}'`);
-    const facet = values['facet-px'] === undefined ? undefined : num('facet-px', values['facet-px'], 0);
       stretch = { from: a, stride: step, frames: Math.floor((b - a) / step) + 1 };
     }
-    if (facet !== undefined && !(facet >= 0)) throw new UsageError(`--facet-px is a size in pixels, 0 or more, got '${values['facet-px']}'`);
     const each = num('frames', values.frames, 81);
     const report: NeuralReport = await runNeural({
       out: values.out,
