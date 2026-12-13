@@ -9,8 +9,6 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,6 +26,7 @@ import { passMain } from '../src/pass-cli.ts';
 import { neuralPassOf, runPass, type PassJournal } from '../src/pass.ts';
 import { PROFILES } from '../src/workflow.ts';
 import { REQUIRE_RENDER } from './env.ts';
+import { recorded } from './recorded.ts';
 
 const W = 192;
 const H = 112;
@@ -167,7 +166,7 @@ describe('the control pack', () => {
 
 describe('the adapters', () => {
   it('are a file each, picked by id, and an id is registered once', async () => {
-    expect(await adapterIds()).toEqual(['comfy-wan', 'fake']);
+    expect(await adapterIds()).toEqual(['comfy-wan', 'fake', 'fake-ends']);
     await expect(adapterOf('nope')).rejects.toThrow(/no adapter "nope": the adapters are comfy-wan, fake/);
     expect(() => registerAdapter(fakeModel)).toThrow(/the adapter "fake" is registered already/);
     expect(() => registerAdapter({ ...fakeModel, id: 'Fake' })).toThrow(/short and lower-case/);
@@ -273,7 +272,7 @@ describe('the pass command', () => {
     const say = (l: string): void => void lines.push(l);
     const err = (l: string): void => void errs.push(l);
     expect(await passMain(['--list-adapters'], say, err)).toBe(0);
-    expect(lines.map((l) => l.split(':')[0])).toEqual(['comfy-wan', 'fake']);
+    expect(lines.map((l) => l.split(':')[0])).toEqual(['comfy-wan', 'fake', 'fake-ends']);
     lines.length = 0;
     expect(await passMain(['--', '--pack', flat, '--adapter', 'fake', '--out', join(root, 'cli-run'), '--seed', '4', '--no-video', '--json'], say, err)).toBe(0);
     expect(JSON.parse(lines.join('\n'))).toMatchObject({ id: 'fake-s4', seed: 4, gates: { shape: { status: 'PASS' } } });
@@ -319,29 +318,6 @@ describe.skipIf(why !== null)('comfy-wan against a fake ComfyUI', () => {
     await expect(runPass({ pack: eight, adapter: 'comfy-wan', adapterConfig: { url: 'http://127.0.0.1:9' }, out: join(root, 'run-8'), seed: 1, video: false })).rejects.toThrow(/4k \+ 1 frames/);
   });
 });
-
-/** A service that answers from a recording: each request gets the next answer recorded for it (the last one again when they run out). */
-async function recorded(answers: Record<string, ReadonlyArray<{ readonly status: number; readonly json?: unknown; readonly body?: Uint8Array }>>) {
-  const asked: Array<{ readonly what: string; readonly auth: string | undefined }> = [];
-  const served = new Map<string, number>();
-  const server = createServer((req, res) => {
-    const what = `${req.method} ${req.url}`;
-    asked.push({ what, auth: req.headers.authorization });
-    req.resume();
-    req.on('end', () => {
-      const list = answers[what];
-      if (!list) return void res.writeHead(404).end();
-      const k = served.get(what) ?? 0;
-      served.set(what, k + 1);
-      const a = list[Math.min(k, list.length - 1)]!;
-      if (a.body) return void res.writeHead(a.status, { 'content-type': 'video/mp4' }).end(a.body);
-      res.writeHead(a.status, { 'content-type': 'application/json' }).end(JSON.stringify(a.json));
-    });
-  });
-  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
-  return { url, asked, close: () => new Promise<void>((done) => server.close(() => done())) };
-}
 
 describe('a model plugged in as one file', () => {
   const KEY = 'EXAMPLE_VIDEO_KEY';
