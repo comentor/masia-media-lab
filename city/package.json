@@ -14,7 +14,8 @@
     "dev": "node src/viewer-build.mjs --serve",
     "build:viewer": "node src/viewer-build.mjs",
     "render": "node src/render.mjs",
-    "render:check": "node src/render.mjs --check"
+    "render:check": "node src/render.mjs --check",
+    "control": "node --experimental-strip-types src/control.ts"
   },
   "dependencies": {
     "three": "^0.185.1"
