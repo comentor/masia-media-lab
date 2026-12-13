@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>island: seam viewer · masia-media-lab</title>
+<meta name="description" content="The terrain miniature of masia-media-lab's island package in 3D, with its seam meter: before and after the weld, as a heat overlay and as numbers.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="viewer.css">
+<script defer src="main.js"></script>
+</head>
+<body data-state="building" data-film="idle">
+<div class="app">
+  <div class="stage" id="stage">
+    <canvas id="view" aria-label="3D view of the island. Drag to orbit, right-drag or two fingers to pan, wheel or pinch to zoom."></canvas>
+    <div class="hud">
+      <span id="hud-title">Miniature</span>
+      <span id="hud-fps" hidden></span>
+    </div>
+    <p class="stage-note" id="stage-note" role="status"></p>
+    <div class="hud-foot"><span id="hud-foot"></span><span class="hint">drag: orbit · right-drag or two fingers: pan · wheel or pinch: zoom</span></div>
+  </div>
+
+  <aside class="panel">
+    <header class="head">
+      <h1>island <span>seam viewer</span></h1>
+      <p>The terrain miniature that <a href="https://github.com/comentor/masia-media-lab/tree/main/island">island/</a> builds, measured by its seam meter.</p>
+    </header>
+
+    <section class="block">
+      <h2>Subject</h2>
+      <div class="seg two" role="group" aria-label="Subject">
+        <button type="button" data-subject="mini" aria-pressed="true">Miniature<small>built by this package</small></button>
+        <button type="button" data-subject="film" aria-pressed="false">Film island<small>baked model, 2.65 MB download</small></button>
+      </div>
+      <p class="note bad" id="film-error" hidden></p>
+    </section>
+
+    <section class="block">
+      <h2>Weld <span class="tag" id="mini-only" hidden>miniature only</span></h2>
+      <div class="seg three" role="group" aria-label="Weld state">
+        <button type="button" data-variant="paste" aria-pressed="true">Before weld</button>
+        <button type="button" data-variant="crossfade" aria-pressed="false">Crossfade</button>
+        <button type="button" data-variant="weld" aria-pressed="false">After weld</button>
+      </div>
+      <p class="readout" id="readout" aria-live="polite"></p>
+    </section>
+
+    <section class="block">
+      <label class="switch">
+        <input type="checkbox" id="heat">
+        <span>Seam heat <small>slope break on the cells the meter scores</small></span>
+      </label>
+      <div class="legend off" id="legend" aria-hidden="true">
+        <div class="legend-scale">
+          <div class="legend-bar" id="legend-bar"></div>
+          <div class="legend-marker" id="legend-p99"></div>
+        </div>
+        <div class="legend-ticks"><span>0</span><span>10</span><span>20</span><span>30</span><span id="legend-max">40+</span></div>
+        <p>deg of slope per 100 m, 0 to 40: the scale of the demo's close-ups. Outside the zone the island keeps its colours, dimmed.</p>
+      </div>
+    </section>
+
+    <section class="block">
+      <h2>Camera</h2>
+      <div class="seg three" role="group" aria-label="Camera view">
+        <button type="button" data-view="overview" aria-pressed="true">Overview</button>
+        <button type="button" data-view="top" aria-pressed="false">Top-down</button>
+        <button type="button" data-view="seam" aria-pressed="false">Along the seam</button>
+      </div>
+    </section>
+
+    <section class="block numbers" id="numbers">
+      <h2>Seam meter</h2>
+      <table>
+        <thead><tr><th scope="col">variant</th><th scope="col">max</th><th scope="col">p99</th><th scope="col">mean</th><th scope="col">texture</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p class="note" id="table-note"></p>
+    </section>
+
+    <section class="block about" id="about-mini">
+      <h2>What this is</h2>
+      <p>A 512 x 384 world at 60 m inside a level-4 Gosper coast, with two synthetic alpine sources joined three ways: a hard
+        paste, a plain crossfade and the weld (a wide feather, then the detail band's roughness pulled back to its parents').
+        Your browser builds it with the package's own code (<code>buildWorld</code>, in a web worker), so the meshes and the numbers
+        are the ones <code>demo</code> computes. Synthetic terrain only.</p>
+    </section>
+
+    <section class="block about" id="about-film" hidden>
+      <h2>The film island</h2>
+      <p><b>Not built by this repository.</b> A lite model of a window of the film's island (terrain v8, with the lake pair and
+        the fall), baked by the private production pipeline from the data package that made scene 7: synthetic terrain with real
+        elevation pasted in. The page downloads it from media.masia.to when you choose it; the file is not stored in this
+        repository. <span id="film-facts"></span></p>
+      <p class="credit">Elevation: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH
+        2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the
+        Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.
+        USGS 3D Elevation Program (Yosemite): courtesy of the U.S. Geological Survey; public domain. See <a href="https://github.com/comentor/masia-media-lab/blob/main/NOTICE">NOTICE</a>.</p>
+    </section>
+
+    <footer class="block foot">
+      <p class="keys">Keys: <kbd>B</kbd> before/after · <kbd>C</kbd> crossfade · <kbd>H</kbd> heat · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> camera</p>
+      <p>Source: <a href="https://github.com/comentor/masia-media-lab/tree/main/island/viewer">island/viewer</a> · MIT</p>
+    </footer>
+  </aside>
+</div>
+</body>
+</html>

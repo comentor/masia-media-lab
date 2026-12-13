@@ -11,8 +11,10 @@
   },
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
-    "demo": "tsx src/demo.ts"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p viewer",
+    "demo": "tsx src/demo.ts",
+    "dev": "node viewer/build.mjs --serve",
+    "build:viewer": "node viewer/build.mjs"
   },
   "dependencies": {
     "pngjs": "^7.0.0"
@@ -20,6 +22,9 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "@types/pngjs": "^6.0.5",
+    "@types/three": "^0.185.0",
+    "esbuild": "catalog:",
+    "three": "^0.185.1",
     "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
