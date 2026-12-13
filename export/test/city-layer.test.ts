@@ -54,7 +54,7 @@ describe.skipIf(!ready)('a city layer, end to end', () => {
     await s.close();
     const px = new Uint32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
     expect(px.length).toBe(1280 * 720);
-    // a placeholder is a flat plate with a line of text; a city is shaded buildings, sky and fog
+    // a placeholder is a flat plate with a line of text; a city is shaded spheres, sky and fog
     expect(new Set(px).size).toBeGreaterThan(5000);
   });
 
