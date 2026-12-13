@@ -10,21 +10,28 @@
  *
  * `dry` does every step against a fake ComfyUI in this process (gen's fake-comfy), which answers with the pack's own beauty frames:
  * the wiring is exercised end to end and the gate passes by construction, so a dry pass says nothing about a model.
+ *
+ * `framesDir` skips the worker: the frames are PNGs already on disk (a worker's output folder after a client that died, a run
+ * copied from another machine). They are copied into <out>/frames in order, and everything after the worker runs as usual; the report
+ * says the worker was not called, and nothing of where the frames came from.
  */
+import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { scoreClip, readPack, gateShape, DEFAULTS, type FrameShape, type GateResult, type Thresholds } from '@masia-media-lab/gates';
+import { scoreClip, readPack, gateShape, pngFilesOf, DEFAULTS, type FrameShape, type GateResult, type Thresholds } from '@masia-media-lab/gates';
 import { createLocalGpuProvider, decodePng, encodePng, Runner, sha256, startFakeComfy, type FakeComfy, type Stage } from '@masia-media-lab/gen';
-import { contactSheet, greyToRgba, sheetPng } from './contact.ts';
+import { contactMoments, contactSheet, greyToRgba, sheetPng } from './contact.ts';
 import { controlFramesOf, prepare, type Prepared } from './prepare.ts';
 import { encodeFramesToMp4 } from './control.ts';
 import { loadWorkflow, restyleRequest, type RestyleSpec } from './workflow.ts';
 
 export interface NeuralOptions extends RestyleSpec {
   readonly out: string;
-  /** The worker's address (a ComfyUI server). Not used, and not allowed, with `dry`. */
+  /** The worker's address (a ComfyUI server). Not used, and not allowed, with `dry` or `framesDir`. */
   readonly url?: string;
   readonly dry: boolean;
+  /** PNG frames already on disk, one per frame of the clip, in order: the worker is not called. Not allowed with `dry` or `url`. */
+  readonly framesDir?: string;
   readonly stride?: number;
   readonly reuse: boolean;
   /** Every frame's edge correlation must reach this (default: the gate's own). */
@@ -39,6 +46,8 @@ export interface NeuralOptions extends RestyleSpec {
 export interface NeuralReport {
   readonly kind: 'neural-run';
   readonly dry: boolean;
+  /** Where the frames came from: a worker, the fake worker of a dry run, or PNGs supplied from disk (the worker was not called). */
+  readonly source: 'worker' | 'dry' | 'disk';
   readonly note: string;
   readonly seed: number;
   readonly request: {
@@ -56,7 +65,9 @@ export interface NeuralReport {
     readonly prompt: string;
     readonly negativePrompt: string;
   };
-  readonly generation: { readonly status: 'ran' | 'resumed'; readonly outputs: number; readonly costUsd: number };
+  readonly generation: { readonly status: 'ran' | 'resumed' | 'skipped'; readonly outputs: number; readonly costUsd: number };
+  /** Frames supplied from disk only: how many, and the sha256 of their sha256s in order (what was scored, without saying where it was). */
+  readonly suppliedFrames?: { readonly count: number; readonly sha256: string };
   readonly controlPack: { readonly hash: string; readonly controlSha256: string; readonly refSha256: string };
   readonly wallTimeS: { readonly prepare: number; readonly generate: number; readonly encode: number; readonly gate: number; readonly total: number };
   readonly gate: {
@@ -74,6 +85,8 @@ export interface NeuralReport {
   /** The pack's own beauty frames, scored by the same gate: the highest a frame can read, whatever a model does. */
   readonly ceiling: { readonly worstCorrelation: number; readonly medianCorrelation: number };
   readonly pass: boolean;
+  /** The flight frames the rows of contact.png show, top to bottom. */
+  readonly contactFlightFrames: readonly number[];
   /** Dry runs only: what the fake worker was sent, so the wiring is on the record (names of the uploads, the graph's loaders and sampler). */
   readonly dryWiring?: {
     readonly uploads: readonly { readonly name: string; readonly bytes: number }[];
@@ -125,27 +138,15 @@ function wiringOf(fake: FakeComfy): NonNullable<NeuralReport['dryWiring']> {
   };
 }
 
-export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
-  const say = opts.progress ?? (() => undefined);
-  if (opts.dry && opts.url) throw new Error('--dry answers from a fake worker of its own; drop --url (or drop --dry to use the worker at that address)');
-  if (!opts.dry && !opts.url) throw new Error('--url <worker address> is required (a ComfyUI server, e.g. http://127.0.0.1:8188), or --dry for a run against a fake one');
-  if (!opts.dry && (opts.frames - 1) % 4 !== 0) throw new Error(`Wan makes 4k + 1 frames (81, 49, 33, ...), not ${opts.frames}; --frames ${Math.round((opts.frames - 1) / 4) * 4 + 1} is the nearest`);
-  const started = Date.now();
-  const out = resolve(opts.out);
-  await mkdir(out, { recursive: true });
+interface Generated {
+  readonly generation: NeuralReport['generation'];
+  readonly frameBytes: Uint8Array[];
+  readonly dryWiring?: NeuralReport['dryWiring'];
+}
 
-  // 1. the control pack, the control video, the reference frame
-  const t0 = Date.now();
-  const prepared: Prepared = await prepare({
-    seed: opts.seed, out: join(out, 'prepared'), frames: opts.frames, width: opts.width, height: opts.height, fps: opts.fps,
-    ...(opts.stride !== undefined ? { stride: opts.stride } : {}), reuse: opts.reuse, progress: say,
-  });
-  const pack = await readPack(prepared.packDir);
-  const tPrepare = Date.now() - t0;
-
-  // 2. the job: the worker (the real one, or the fake answering with the pack's beauty frames), the runner, one stage
+/** The job: the worker (the real one, or the fake answering with the pack's beauty frames), the runner, one stage. */
+async function viaWorker(opts: NeuralOptions, prepared: Prepared, out: string, say: (line: string) => void): Promise<Generated> {
   let fake: FakeComfy | null = null;
-  let dryWiring: NeuralReport['dryWiring'];
   let url = opts.url;
   if (opts.dry) {
     const beauty = await Promise.all(prepared.indexes.map(async (i) => new Uint8Array(await readFile(join(prepared.packDir, 'beauty', pad(i))))));
@@ -154,9 +155,6 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
     url = fake.url;
     say('dry run: the worker is a fake one in this process; it answers with the pack\'s own beauty frames');
   }
-  const t1 = Date.now();
-  let generation: NeuralReport['generation'];
-  let frameBytes: Uint8Array[];
   try {
     const provider = createLocalGpuProvider({ live: true, dialect: 'comfy', url: url as string });
     const runner = await Runner.open({
@@ -185,12 +183,62 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
     const stageReport = report.stages[0]!;
     const outputs = runner.outputsOf('restyle');
     const names = Object.keys(outputs).sort();
-    frameBytes = await Promise.all(names.map((n) => runner.cache.get(outputs[n]!.sha256)));
-    generation = { status: stageReport.status === 'resumed' ? 'resumed' : 'ran', outputs: frameBytes.length, costUsd: report.totalUsd };
+    const frameBytes = await Promise.all(names.map((n) => runner.cache.get(outputs[n]!.sha256)));
+    return {
+      generation: { status: stageReport.status === 'resumed' ? 'resumed' : 'ran', outputs: frameBytes.length, costUsd: report.totalUsd },
+      frameBytes,
+      ...(fake ? { dryWiring: wiringOf(fake) } : {}), // what the fake worker was sent, read before it is closed
+    };
   } finally {
-    if (fake) dryWiring = wiringOf(fake);
     await fake?.close();
   }
+}
+
+/** The frames of a directory, in the numeric order of their names (the order the gate reads them in). */
+async function framesOnDisk(dir: string): Promise<Uint8Array[]> {
+  const files = await pngFilesOf(dir);
+  return Promise.all(files.map(async (f) => new Uint8Array(await readFile(f))));
+}
+
+export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
+  const say = opts.progress ?? (() => undefined);
+  const out = resolve(opts.out);
+  if (opts.framesDir) {
+    if (opts.dry || opts.url) throw new Error('--frames-dir scores frames that are already on disk and calls no worker: drop --dry and --url');
+    if (resolve(opts.framesDir) === join(out, 'frames')) throw new Error(`--frames-dir may not be <out>/frames, which this command writes: give the directory the frames are in now`);
+    const have = (await pngFilesOf(resolve(opts.framesDir))).length;
+    if (have !== opts.frames) throw new Error(`--frames-dir holds ${have} PNG frames and the request is ${opts.frames}: give --frames ${have} (and the --stride, --size and --seed the frames were made for)`);
+  } else {
+    if (opts.dry && opts.url) throw new Error('--dry answers from a fake worker of its own; drop --url (or drop --dry to use the worker at that address)');
+    if (!opts.dry && !opts.url) throw new Error('--url <worker address> is required (a ComfyUI server, e.g. http://127.0.0.1:8188), or --dry for a run against a fake one, or --frames-dir <dir> for frames already on disk');
+    if (!opts.dry && (opts.frames - 1) % 4 !== 0) throw new Error(`Wan makes 4k + 1 frames (81, 49, 33, ...), not ${opts.frames}; --frames ${Math.round((opts.frames - 1) / 4) * 4 + 1} is the nearest`);
+  }
+  const started = Date.now();
+  await mkdir(out, { recursive: true });
+
+  // 1. the control pack, the control video, the reference frame
+  const t0 = Date.now();
+  const prepared: Prepared = await prepare({
+    seed: opts.seed, out: join(out, 'prepared'), frames: opts.frames, width: opts.width, height: opts.height, fps: opts.fps,
+    ...(opts.stride !== undefined ? { stride: opts.stride } : {}), reuse: opts.reuse, progress: say,
+  });
+  const pack = await readPack(prepared.packDir);
+  const tPrepare = Date.now() - t0;
+
+  // 2. the frames: from the worker, or from disk when they are already there
+  const t1 = Date.now();
+  let generated: Generated;
+  let supplied: NeuralReport['suppliedFrames'];
+  if (opts.framesDir) {
+    const frameBytes = await framesOnDisk(resolve(opts.framesDir));
+    const hashes = frameBytes.map((b) => createHash('sha256').update(b).digest('hex'));
+    supplied = { count: frameBytes.length, sha256: createHash('sha256').update(hashes.join('\n')).digest('hex') };
+    generated = { generation: { status: 'skipped', outputs: frameBytes.length, costUsd: 0 }, frameBytes };
+    say(`${frameBytes.length} frames supplied from disk: the worker is not called`);
+  } else {
+    generated = await viaWorker(opts, prepared, out, say);
+  }
+  const { generation, frameBytes, dryWiring } = generated;
   const tGenerate = Date.now() - t1;
 
   // 3. the frames, in order, and the film
@@ -215,9 +263,8 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
   const ceiling = { worstCorrelation: r3(Math.min(...ownCorr)), medianCorrelation: r3([...ownCorr].sort((a, b) => a - b)[Math.floor(ownCorr.length / 2)]!) };
   const tGate = Date.now() - t3;
 
-  // 5. the contact image: pack beauty | depth control | output, four moments
-  const n = prepared.indexes.length;
-  const moments = [...new Set([0, Math.round((n - 1) / 3), Math.round((2 * (n - 1)) / 3), n - 1])].filter((k) => k < frameBytes.length);
+  // 5. the contact image: pack beauty | depth control | output, four moments (the worst frame among them when the gate failed it)
+  const moments = contactMoments(prepared.indexes.length, clip.frames.map((f) => f.correlation), th.shapeCorrMin).filter((k) => k < frameBytes.length);
   if (moments.length > 0) {
     const controls = await controlFramesOf(prepared, moments);
     const rows = await Promise.all(
@@ -233,15 +280,19 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
   const report: NeuralReport = {
     kind: 'neural-run',
     dry: opts.dry,
-    note: opts.dry
-      ? 'DRY RUN: the worker was a fake one that returned the pack\'s own beauty frames. Everything but the model ran; the gate passes by construction. This says nothing about a model.'
-      : 'LIVE RUN: the frames are what the worker returned.',
+    source: opts.framesDir ? 'disk' : opts.dry ? 'dry' : 'worker',
+    note: opts.framesDir
+      ? 'FRAMES SUPPLIED FROM DISK: the worker was not called by this command. The pack, the control video and the gate are this command\'s; the frames are whatever was handed to it. The request section (steps, cfg, shift, sampler, prompts, model files) holds this command\'s arguments, not a record of what made the frames; the numbers say nothing about how they were made.'
+      : opts.dry
+        ? 'DRY RUN: the worker was a fake one that returned the pack\'s own beauty frames. Everything but the model ran; the gate passes by construction. This says nothing about a model.'
+        : 'LIVE RUN: the frames are what the worker returned.',
     seed: opts.seed,
     request: {
       frames: opts.frames, flightFrames: prepared.indexes, width: opts.width, height: opts.height, fps: opts.fps, steps: opts.steps, cfg: opts.cfg, shift: opts.shift,
       sampler: opts.sampler, scheduler: opts.scheduler, models: opts.models, prompt: opts.prompt, negativePrompt: opts.negative,
     },
     generation,
+    ...(supplied ? { suppliedFrames: supplied } : {}),
     controlPack: { hash: prepared.packHash, controlSha256: prepared.controlSha256, refSha256: prepared.refSha256 },
     wallTimeS: { prepare: seconds(tPrepare), generate: seconds(tGenerate), encode: seconds(tEncode), gate: seconds(tGate), total: seconds(Date.now() - started) },
     gate: {
@@ -257,8 +308,10 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
     ceiling,
     pass: verdict.status === 'PASS',
     ...(dryWiring ? { dryWiring } : {}),
+    contactFlightFrames: moments.map((k) => prepared.indexes[k]!),
     files: {
-      report: 'report.json', contact: 'contact.png', film: 'output.mp4', frames: 'frames/', controlVideo: 'prepared/control.mp4', reference: 'prepared/ref.png', pack: 'prepared/pack/', generationLog: 'gen/generation-log.json',
+      report: 'report.json', contact: 'contact.png', film: 'output.mp4', frames: 'frames/', controlVideo: 'prepared/control.mp4', reference: 'prepared/ref.png', pack: 'prepared/pack/',
+      ...(opts.framesDir ? {} : { generationLog: 'gen/generation-log.json' }),
     },
   };
   // arrays of numbers on one line: the report stays a page, not eighty screens

@@ -50,6 +50,20 @@ export function greyToRgba(grey: Uint8Array, width: number, height: number): Rgb
   return { width, height, data };
 }
 
+/**
+ * Which clip positions the contact image shows: the first frame, a third in, the last, and the worst frame when it is under the bar
+ * (two thirds in otherwise), so a failing run shows where it failed. Ascending, without repeats.
+ */
+export function contactMoments(count: number, correlations: readonly number[], bar: number): number[] {
+  if (count < 1) return [];
+  const last = count - 1;
+  const key = (c: number): number => (Number.isNaN(c) ? Number.NEGATIVE_INFINITY : c);
+  let worst = -1;
+  for (let k = 0; k < Math.min(count, correlations.length); k += 1) if (worst < 0 || key(correlations[k]!) < key(correlations[worst]!)) worst = k;
+  const failing = worst >= 0 && !(correlations[worst]! >= bar);
+  return [...new Set([0, Math.round(last / 3), failing ? worst : Math.round((2 * last) / 3), last])].sort((a, b) => a - b);
+}
+
 /** Lays `rows` of pictures on a dark ground, every picture resized to `cellWidth` wide (the first picture's aspect), `gap` pixels apart. */
 export function contactSheet(rows: readonly (readonly Rgba[])[], cellWidth: number, gap = 4): Rgba {
   const first = rows[0]?.[0];

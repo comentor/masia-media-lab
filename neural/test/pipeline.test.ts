@@ -257,6 +257,59 @@ describe.skipIf(!ready)('a real pack, the dry run, and the shape gate on control
     });
   });
 
+  describe('frames already on disk: the worker is not called', () => {
+    let disk: NeuralReport;
+    const call = async (argv: string[]): Promise<{ code: number; out: string; err: string }> => {
+      const out: string[] = [];
+      const err: string[] = [];
+      const code = await main(argv, (l) => out.push(l), (l) => err.push(l));
+      return { code, out: out.join('\n'), err: err.join('\n') };
+    };
+
+    beforeAll(async () => {
+      // the frames the dry run wrote, handed to a second run whose pack is the first one's, kept
+      await cp(join(work, 'dry', 'prepared'), join(work, 'disk', 'prepared'), { recursive: true });
+      disk = await runNeural({ ...options(join(work, 'disk')), dry: false, framesDir: join(work, 'dry', 'frames'), reuse: true });
+      await cp(join(work, 'dry', 'prepared'), join(work, 'disk-mirrored', 'prepared'), { recursive: true });
+    }, 300_000);
+
+    it('scores them as the run that made them did, and the report says the worker was not called and does not say where the frames were', async () => {
+      expect(disk.source).toBe('disk');
+      expect(disk.dry).toBe(false);
+      expect(disk.note).toMatch(/FRAMES SUPPLIED FROM DISK/);
+      expect(disk.note).toMatch(/worker was not called/);
+      expect(disk.generation).toEqual({ status: 'skipped', outputs: FRAMES, costUsd: 0 });
+      expect(disk.gate.correlations).toEqual(run.gate.correlations);
+      expect(disk.ceiling).toEqual(run.ceiling);
+      expect(disk.pass).toBe(true);
+      expect(disk.dryWiring).toBeUndefined();
+      expect(disk.files['generationLog']).toBeUndefined();
+      expect(await readdir(join(work, 'disk'))).not.toContain('gen'); // no runner, no cache, no log: nothing was submitted
+      const hashes = (await Promise.all(first.indexes.map((_, k) => rel(work, 'dry', 'frames', pad(k))))).map((b) => sha(b));
+      expect(disk.suppliedFrames).toEqual({ count: FRAMES, sha256: sha(Buffer.from(hashes.join('\n'))) });
+      const text = await readFile(join(work, 'disk', 'report.json'), 'utf8');
+      expect(text).not.toContain('mml-neural-'); // the temporary directory the frames were in
+      expect(JSON.parse(text)).toEqual(JSON.parse(JSON.stringify(disk)));
+      for (const file of ['output.mp4', 'contact.png']) expect((await stat(join(work, 'disk', file))).size).toBeGreaterThan(1000);
+      expect((await readdir(join(work, 'disk', 'frames'))).length).toBe(FRAMES);
+    });
+
+    it('exits 1 for frames that lost the shapes, and 0 for frames that kept them, from the command line', async () => {
+      const bad = await call(['--frames-dir', join(work, 'mirrored', 'frames'), '--out', join(work, 'disk-mirrored'), '--frames', String(FRAMES), '--reuse']);
+      expect(bad.code).toBe(1);
+      expect(bad.out).toMatch(/^FAIL /);
+      expect(bad.out).toContain('frames supplied from disk, worker not called');
+      const report = JSON.parse(await readFile(join(work, 'disk-mirrored', 'report.json'), 'utf8')) as NeuralReport;
+      expect(report.source).toBe('disk');
+      expect(report.pass).toBe(false);
+      expect(report.gate.failedFrames!).toBeGreaterThan(0);
+      expect(report.contactFlightFrames).toContain(report.gate.worstFrame); // the contact image shows the frame the gate scored worst
+      const good = await call(['--frames-dir', join(work, 'dry', 'frames'), '--out', join(work, 'disk'), '--frames', String(FRAMES), '--reuse']);
+      expect(good.code).toBe(0);
+      expect(good.out).toMatch(/^PASS /);
+    });
+  });
+
   describe('the shape gate on controls made from the pack\'s own frames (one machine\'s readings are in the README)', () => {
     const verdict = (name: string) => gateShape(clips.get(name)!);
     const worst = (name: string) => Math.min(...correlations(name));

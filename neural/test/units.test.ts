@@ -3,7 +3,7 @@
  * becomes a control frame, the graph and the request that fills it, the contact sheet and the command line's refusals. The pieces
  * that do (the pack, the film, the live-run wiring) are in pipeline.test.ts.
  */
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -11,7 +11,7 @@ import { DEPTH_CODE_NONE, decodeDepth } from '@masia-media-lab/city/pack';
 import { fillWorkflow, type Artifact, type Json, type Rgba } from '@masia-media-lab/gen';
 import { main, USAGE, withoutLeadingDashes } from '../src/cli.ts';
 import { mirrored, shifted } from '../src/clips.ts';
-import { contactSheet, greyToRgba, resizeArea } from '../src/contact.ts';
+import { contactMoments, contactSheet, greyToRgba, resizeArea } from '../src/contact.ts';
 import { CONTROL_FLOOR, controlFrame } from '../src/control.ts';
 import { controlClips, describeReading, main as controlsMain } from '../src/controls.ts';
 import { FLIGHT_FRAMES, pickFrames } from '../src/prepare.ts';
@@ -164,6 +164,31 @@ describe('the graph and the request that fills it', () => {
   });
 });
 
+describe('which moments the contact image shows', () => {
+  const flat = (n: number, v: number): number[] => Array.from({ length: n }, () => v);
+
+  it('shows the first frame, a third in, two thirds in and the last when every frame passed', () => {
+    expect(contactMoments(81, flat(81, 0.8), 0.65)).toEqual([0, 27, 53, 80]);
+    expect(contactMoments(5, flat(5, 0.8), 0.65)).toEqual([0, 1, 3, 4]);
+  });
+
+  it('swaps two thirds in for the worst frame when that frame is under the bar, and for nothing when it is not', () => {
+    const corr = flat(81, 0.8);
+    corr[52] = 0.115;
+    expect(contactMoments(81, corr, 0.65)).toEqual([0, 27, 52, 80]);
+    corr[52] = 0.7; // the worst frame is above the bar: nothing failed
+    expect(contactMoments(81, corr, 0.65)).toEqual([0, 27, 53, 80]);
+  });
+
+  it('counts a frame with no number as the worst, and does not repeat a moment', () => {
+    const corr = flat(81, 0.8);
+    corr[0] = Number.NaN;
+    expect(contactMoments(81, corr, 0.65)).toEqual([0, 27, 80]);
+    expect(contactMoments(1, [0.2], 0.65)).toEqual([0]);
+    expect(contactMoments(0, [], 0.65)).toEqual([]);
+  });
+});
+
 describe('the command line', () => {
   const tmp: string[] = [];
   const outDir = async (): Promise<string> => {
@@ -204,6 +229,29 @@ describe('the command line', () => {
     expect(noWorker.code).toBe(2);
     expect(noWorker.err).toContain('--url');
     expect(noWorker.err).toContain('--dry');
+  });
+
+  it('refuses frames from disk together with a worker or a fake one, with a frame count that is not the directory\'s, and with its own output folder', async () => {
+    const dir = await outDir();
+    const frames = await outDir();
+    await Promise.all(['a.png', 'b.png'].map((n) => writeFile(join(frames, n), new Uint8Array([1]))));
+    const dry = await call(['--out', dir, '--frames-dir', frames, '--dry']);
+    expect(dry.code).toBe(2);
+    expect(dry.err).toContain('calls no worker');
+    const url = await call(['--out', dir, '--frames-dir', frames, '--url', 'http://127.0.0.1:1']);
+    expect(url.code).toBe(2);
+    expect(url.err).toContain('calls no worker');
+    const count = await call(['--out', dir, '--frames-dir', frames, '--frames', '5']);
+    expect(count.code).toBe(2);
+    expect(count.err).toContain('holds 2 PNG frames and the request is 5');
+    const mine = await call(['--out', frames, '--frames-dir', join(frames, 'frames'), '--frames', '2']);
+    expect(mine.code).toBe(2);
+    expect(mine.err).toContain('may not be <out>/frames');
+  });
+
+  it('says in its usage that frames already on disk need no worker', () => {
+    expect(USAGE).toContain('--frames-dir <dir>');
+    expect(USAGE).toContain('frames already on disk');
   });
 
   it('exits 2 for a worker and a fake worker at once, for a frame count Wan cannot make, and for words where a number belongs', async () => {

@@ -1,6 +1,7 @@
 /**
  * `pnpm neural:run -- --url http://127.0.0.1:8188 --seed 1 --out <dir>`: prepare, restyle through a ComfyUI worker, score, report.
  * `pnpm neural:run -- --dry --out <dir>` does the same against a fake worker in this process (what CI runs).
+ * `pnpm neural:run -- --frames-dir <dir> --reuse --out <dir>` scores frames that are already on disk and calls no worker.
  *
  * Exit code: 0 the shapes held, 1 the gate failed, 2 the command was used wrongly or the run broke before there was a verdict.
  */
@@ -11,6 +12,7 @@ import { runNeural, type NeuralReport } from './run.ts';
 import { MODEL_FILES, NEGATIVE_PROMPT, PROMPT, SAMPLING } from './workflow.ts';
 
 export const USAGE = `neural:run -- --url <worker> --out <dir> [options]
+neural:run -- --frames-dir <dir> --out <dir> [options]      (frames already on disk: no worker)
 
 A flight of the city becomes a depth control video; a local video model (Wan 2.2 Fun Control 5B in ComfyUI) restyles it; the shape gate
 scores whether the output kept the geometry. Writes <out>/report.json, contact.png, output.mp4, frames/, prepared/ (pack, control.mp4, ref.png)
@@ -18,6 +20,8 @@ and gen/ (cache, state, generation log: a repeated run with the same request doe
 
   --url <address>        the ComfyUI server, e.g. http://127.0.0.1:8188 (or --dry)
   --dry                  no worker: a fake ComfyUI in this process answers with the pack's own beauty frames. Wiring, not a model.
+  --frames-dir <dir>     no worker: score the PNG frames in <dir> (as many as --frames, in name order) against the pack; the report says the worker was
+                         not called. Give the same --seed, --frames, --stride and --size the frames were made for, and --reuse to keep a pack already in <out>/prepared.
   --out <dir>            where everything goes (required)
   --seed <n>             the city's seed and the sampler's seed (default 1)
   --frames <n>           frames in the clip, 4k + 1 for Wan (default 81)
@@ -57,7 +61,7 @@ export async function main(argv: readonly string[], out: (line: string) => void 
     ({ values } = parseArgs({
       args: withoutLeadingDashes(argv),
       options: {
-        url: { type: 'string' }, dry: { type: 'boolean' }, out: { type: 'string' }, seed: { type: 'string' }, frames: { type: 'string' }, size: { type: 'string' },
+        url: { type: 'string' }, dry: { type: 'boolean' }, 'frames-dir': { type: 'string' }, out: { type: 'string' }, seed: { type: 'string' }, frames: { type: 'string' }, size: { type: 'string' },
         fps: { type: 'string' }, stride: { type: 'string' }, steps: { type: 'string' }, cfg: { type: 'string' }, shift: { type: 'string' }, prompt: { type: 'string' },
         negative: { type: 'string' }, unet: { type: 'string' }, clip: { type: 'string' }, vae: { type: 'string' }, 'min-correlation': { type: 'string' },
         'timeout-min': { type: 'string' }, reuse: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
@@ -79,6 +83,7 @@ export async function main(argv: readonly string[], out: (line: string) => void 
     const report: NeuralReport = await runNeural({
       out: values.out,
       ...(values.url ? { url: values.url } : {}),
+      ...(values['frames-dir'] ? { framesDir: values['frames-dir'] } : {}),
       dry: Boolean(values.dry),
       seed: num('seed', values.seed, 1),
       frames: num('frames', values.frames, 81),
@@ -101,8 +106,11 @@ export async function main(argv: readonly string[], out: (line: string) => void 
     });
     out(`${report.pass ? 'PASS' : 'FAIL'}  ${report.gate.measured}`);
     out(`ceiling (the pack's own beauty frames, same gate): worst ${report.ceiling.worstCorrelation}, median ${report.ceiling.medianCorrelation}`);
-    out(`wall time ${report.wallTimeS.total} s (generate ${report.wallTimeS.generate} s); report: ${report.files['report']}, contact image: ${report.files['contact']}, in ${values.out}`);
+    out(
+      `${report.source === 'disk' ? 'frames supplied from disk, worker not called' : `generate ${report.wallTimeS.generate} s`}; wall time ${report.wallTimeS.total} s; report: ${report.files['report']}, contact image: ${report.files['contact']}, in ${values.out}`,
+    );
     if (report.dry) out('dry run: a pass here is the wiring, not a model.');
+    if (report.source === 'disk') out('frames from disk: this says how these frames score, not how they were made.');
     return report.pass ? 0 : 1;
   } catch (error) {
     err(error instanceof UsageError ? `${error.message}\n\n${USAGE}` : `neural: ${(error as Error).message}`);
