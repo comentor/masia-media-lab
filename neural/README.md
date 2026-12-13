@@ -76,7 +76,7 @@ What a run leaves in `--out`:
 | Path | What |
 |---|---|
 | `report.json` | the run's numbers (below) |
-| `contact.png` | four moments of the clip, one row each: the pack's beauty frame, the depth control the model was given, the model's output. The moments are the first frame, a third in, the last, and the worst-scoring frame when the gate failed one (two thirds in otherwise); `report.json` lists their flight frames |
+| `contact.png` | the moments of the clip, one row each: the pack's beauty frame, the control the model was given, the model's output. The moments are the first frame, a third in, the last, and two thirds in; when the gate failed a frame, the worst-scoring frame replaces the two-thirds one and the frame that passed nearest the middle of the clip is added (five rows), so a failing row has a passing one to be read against; `report.json` lists their flight frames |
 | `output.mp4` | the model's frames as H.264 (crf 12) at `--fps` |
 | `frames/f0000.png` ... | the model's frames, in order, as the worker returned them (or as `--frames-dir` supplied them) |
 | `prepared/` | `pack/` (the control pack of the chosen flight frames, kept as ground truth), `control.mp4`, `ref.png`, `prepared.json`; with `--init` also `init.mp4`; with `--windows` the three files are in `window-<j>/` |
@@ -264,7 +264,7 @@ pixels, not their exact place.
 **The bar is tight, and a live run can fall under it for that reason alone.** The pack's own frames, the pictures the geometry came from, clear it by
 only 0.042 over the whole clip (0.692 against 0.65, at flight frame 63, in a dip of 0.69 to 0.74 around frames 58 to 85). A faithful restyle that
 also moves a thin strut by a pixel or draws a halo can fall under it and still be right. The report therefore prints the pack's own reading beside the
-result (`packOwn`: the same gate on the pack's own beauty frames; it is where a faithful restyle lands, not a ceiling, and a copy of the control scores higher), every frame's score and which frame was worst, so a live run can be read, and the
+result (`packOwn`: the same gate on the pack's own beauty frames; it is where a faithful restyle lands, not a ceiling, and a copy of the control scores higher; the report lists it for every frame, beside the run's own), every frame's score and which frame was worst, so a live run can be read, and the
 bar moved with `--min-correlation` with the evidence in hand and not by feel. The last frames of the flight (the whole city on dark sky)
 read 0.76 to 0.93 even for a mirrored city or another seed's, so only the earlier part of a clip (up to about flight
 frame 120) can fail a wrong picture. Those are the two limits of this gate. The live runs below were not decided by the first (their worst frames are far under the bar), and they show
@@ -276,7 +276,7 @@ the second: the far view at the end of a clip scores 0.86 to 0.94, which says li
 flight frames they are, size, fps, steps, cfg, shift, sampler, scheduler, the three model file names, the prompt and the negative prompt),
 `source` (`worker`, `dry` or `disk`), `generation` (`ran`, `resumed` or `skipped`, outputs, cost), `suppliedFrames` (`--frames-dir` only: how many frames and a hash of their hashes), `controlPack` (the pack's content hash and the sha256 of the control video and the
 reference), `wallTimeS` (prepare, generate, encode, gate, total), `gate` (status, the bar, the sentence the gate prints, worst, median,
-worst frame, failed frames, every frame's correlation, and the three readings that are not judged: `temporal`, `strength` and `bodies`, each per frame in clip order, see [the gates README](../gates/README.md#the-shape-gate-did-the-model-keep-the-geometry)), `packOwn` (the worst and median correlation of the pack's own beauty frames under the same gate), `pass`, `contactFlightFrames` (the flight frames of `contact.png`'s rows) and, in a dry run only, `dryWiring`: what the fake worker
+worst frame, failed frames, every frame's correlation, and the three readings that are not judged: `temporal`, `strength` and `bodies`, each per frame in clip order, see [the gates README](../gates/README.md#the-shape-gate-did-the-model-keep-the-geometry)), `packOwn` (the worst and median correlation of the pack's own beauty frames under the same gate, and its correlation on every frame in clip order, so a frame of the run can be read against the same frame of the pack), `pass`, `contactFlightFrames` (the flight frames of `contact.png`'s rows, four or, when a frame failed and another passed, five) and, in a dry run only, `dryWiring`: what the fake worker
 received (the uploads by name, the graph's node classes and the values in its loaders and sampler). The worker's address is not in it.
 
 ## The live runs
@@ -304,8 +304,8 @@ smoke and soft forms (the full text is in each report's `request`). Run 1's mode
 died; the others are the report's `generate` time, which also holds the uploads, the polling and the fetch of 81 frames. The reports as written:
 [run 1](media/live-run-report.json), [2](media/live-run-2-report.json), [3](media/live-run-3-report.json),
 [4](media/live-run-4-report.json), [5](media/live-run-5-report.json), [6](media/live-run-6-report.json),
-[7](media/live-run-7-report.json), [8](media/live-run-8-report.json), [9](media/live-run-9-report.json). Runs 1 to 8 were written before `ceiling` was renamed
-`packOwn` and carry the old key; runs 2 to 5 predate the edge-strength and bodies readings, which runs 6 to 9 have. The report of run 1 is the scoring of copied frames (`"source": "disk"`); the others say `"source": "worker"`.
+[7](media/live-run-7-report.json), [8](media/live-run-8-report.json), [9](media/live-run-9-report.json). Runs 2 to 8 were written before `ceiling` was renamed
+`packOwn` and carry the old key; run 9's `packOwn` holds the worst and the median, and run 1's, written again, also the pack's score on every frame. Runs 2 to 5 predate the edge-strength and bodies readings, which run 1's rewritten report and runs 6 to 9 have. The report of run 1 is the scoring of copied frames (`"source": "disk"`); the others say `"source": "worker"`.
 
 **What the table says.** The prompt did not move the failure: run 2 changed only the prompt and went from 17 frames under the bar to 27, with the worst frame
 at the same place, and run 3 added steps and cfg and read the same (30). On one seed, a difference of a few frames between runs 1 to 3 is not evidence of anything,
@@ -320,14 +320,14 @@ handed back as a picture score 0.876 at worst and 0.964 median ([the controls](#
 middle of the flight, which the control video fills with white lines (the contact image shows it). The temporal diagnostic says it is not timing: 8 of the 81 frames
 read best against a neighbouring pack frame, and none of the 17 under the bar would reach 0.65 against one (run 4: 15 and none).
 
-![The four moments of run 5: the pack's frame, the edge control the model was given, the model's frame, at flight frames 0, 60, 119 and 179](media/live-run-5-contact.jpg)
+![The five moments of run 5: the pack's frame, the edge control the model was given, the model's frame, at flight frames 0, 60, 90, 119 and 179](media/live-run-5-contact.jpg)
 
-Rows are flight frames 0, 60, 119 (the worst-scoring frame) and 179; columns are the pack's frame, the control the model was given and the model's frame.
+Rows are flight frames 0, 60, 90 (the frame that passed nearest the middle of the clip), 119 (the worst-scoring frame) and 179; columns are the pack's frame, the control the model was given and the model's frame.
 One reading by the author. Row 1: the big close sphere comes back a black disc with the orange opening kept; its control is an outline round a black interior
 (the pack's facets turn by only 3 to 7 degrees, under the default `--crease`), so the model had nothing to hold inside it
 (`--facet-px` draws them). Row 2: the control is the outline of many spheres, a disc and a strut; the model puts a rounded blob
-at each, with the disc and the strut in place. Row 3, the worst frame: the control is a tangle of white lines, the rings of spheres and the lattice
-of struts, and the model returns a dark smear with a pale sphere in the middle. Row 4: the far view reads right, a sphere of blue dots; the pack's two beams of green light are not drawn.
+at each, with the disc and the strut in place. Row 3, frame 90, a frame that passed (0.731, the pack's own 0.758 there): the ring of spheres, the strut and the big sphere are where the pack has them, in nearly its colours, so on this frame the gate and the eye agree. Row 4, the worst frame: the control is a tangle of white lines, the rings of spheres and the lattice
+of struts, and the model returns a dark smear with a pale sphere in the middle. Row 5: the far view reads right, a sphere of blue dots; the pack's two beams of green light are not drawn.
 
 **Starting from the render (runs 6 to 9).** `--init beauty --denoise x` hands the sampler the pack's own beauty frames, encoded, as its starting latent and
 noises them only part of the way, so the model does not have to make the layout from noise; the control and the reference are wired as before. Run 6 is run 4
@@ -346,11 +346,13 @@ round trip through the VAE alone, would say, and had not been made as this was w
 
 ### Run 1 in detail
 
-![The four moments of run 1: the pack's frame, the depth control, the model's frame, at flight frames 0, 60, 119 and 179](media/live-run-contact.jpg)
+![The five moments of run 1: the pack's frame, the depth control, the model's frame, at flight frames 0, 60, 90, 119 and 179](media/live-run-contact.jpg)
 
-Rows are flight frames 0, 60, 119 (the worst-scoring frame) and 179; columns are the pack's frame, the depth control the model was given
-and the model's frame. [`media/live-run-report.json`](media/live-run-report.json) is the `report.json` of the scoring, as written (its
-`request` section holds the command's arguments, see `--frames-dir` above).
+Rows are flight frames 0, 60, 90 (the frame that passed nearest the middle of the clip), 119 (the worst-scoring frame) and 179; columns are the pack's frame, the depth control the model was given
+and the model's frame. [`media/live-run-report.json`](media/live-run-report.json) is the `report.json` of the scoring (its
+`request` section holds the command's arguments, see `--frames-dir` above). The scoring was made again, from the same 81 frames (the report's hash of them is the one it had), with the
+code of this repository when the contact image gained its fifth row; every gate number is the one the first scoring printed, and the report now also holds the
+readings that were added after it (`temporal`, `strength`, `bodies`) and the pack's score on every frame.
 
 ```
 FAIL  81 frames; edge correlation worst 0.115 (frame 119), median 0.743, best 0.899; 17 below 0.65
@@ -360,7 +362,7 @@ the pack's own beauty frames, read by the same gate: worst 0.692, median 0.778
 The second line is worded as the command now prints it; run 1 printed it as `ceiling (the pack's own beauty frames, same gate)`.
 
 The command was `pnpm neural:run -- --url http://127.0.0.1:8188 --seed 1 --out <dir>`; the client was killed after the submit (below), and the frames the
-worker had written were scored with `--frames-dir`. Scoring them with the pack kept took 57 s. The request: seed 1, 81 of the 180 flight frames (every
+worker had written were scored with `--frames-dir`. Scoring them with the pack kept took 57 s the first time, 101 s the second. The request: seed 1, 81 of the 180 flight frames (every
 second or third), 1280x704, 16 fps, 20 steps, cfg 3.5, shift 8, `euler` / `simple`, the default prompts of `src/workflow.ts`.
 
 **The curve, in words** (flight frame: the model's correlation; the pack's own frames read 0.69 to 0.79 on every frame up to 98 and
@@ -374,9 +376,11 @@ back at 0.71 by frame 67. Frames 67 to 98 read 0.67 to 0.81. Frames 101 to 128, 
 **What the eye sees on the contact image.** Row 1 (frame 0) is close to the reference frame, which is the pack's beauty frame 0: the model
 returns it with a mean difference of 7.7 of 255 per colour sample, and 30 % of the samples differ by more than 8. It is not a copy, and it says little
 about whether the control was followed. Row 2 (frame 60) is a flight between spheres: the model has painted cream, rounded blobs where
-the pack has coloured spheres, and the big disc and strut of the pack have merged into one pale mass. Row 3 (frame 119, the worst): the
+the pack has coloured spheres, and the big disc and strut of the pack have merged into one pale mass. Row 3 (frame 90, a frame that passed, 0.802 against the pack's own 0.758 there): the
+ring of spheres, the strut and the big sphere are where the pack has them, and the model has painted the spheres cream where the pack has blue and teal and left the big sphere pale, so a
+frame the gate passes still lost the colours. Row 4 (frame 119, the worst): the
 pack has rings of blue spheres on a lattice of struts; the model has one pale mass in the middle and another at the left edge, no rings,
-and the struts have become thin streaks. Row 4 (frame 179), the whole cluster far away: it reads right, a sphere of dots with a green
+and the struts have become thin streaks. Row 5 (frame 179), the whole cluster far away: it reads right, a sphere of dots with a green
 glow at the top (the pack's two beams of light are not drawn as beams). The stretches where the gate drops are the stretches where the
 model replaced the spheres in the middle of the flight; the far view at the end is where it scores 0.86 to 0.90. This is one reading of
 one contact image by the author.
