@@ -3,7 +3,7 @@
  * a click puts the playhead) and on the frame the bake renders for that beat (`frameAt`, where a click in exact-frame mode
  * goes). If the flight changes, the markers move with it.
  */
-import { rungIndexAt, type FlightPath, type Rung, type RungId } from './flight';
+import { rungIndexAt, type FlightLaw, type FlightPath, type Rung, type RungId } from './flight';
 
 export interface Marker {
   readonly id: RungId;
@@ -31,9 +31,9 @@ export function frameAtTime(path: FlightPath, t: number): number {
   return Math.min(path.frames - 1, Math.max(0, Math.round(t * path.variant.fps)));
 }
 
-/** Fractional rung index of an eye-to-target distance: where ln d sits between the rungs' ln D, as the flight lays them out. */
-export function rungAtDistance(rungs: readonly Rung[], distance: number): number {
-  return rungIndexAt(rungs.map((r) => Math.log(r.distance)), Math.log(distance));
+/** Fractional rung index of an eye-to-target distance: where ln d sits between the rungs' ln D, as the flight (of this law) lays them out. */
+export function rungAtDistance(rungs: readonly Rung[], distance: number, law: FlightLaw = 'film'): number {
+  return rungIndexAt(rungs.map((r) => Math.log(r.distance)), Math.log(distance), law);
 }
 
 /** The rung nearest to a fractional rung index. */

@@ -1,0 +1,69 @@
+{
+  "kind": "neural-run",
+  "dry": false,
+  "source": "worker",
+  "note": "LIVE RUN: the frames are what the worker returned.",
+  "seed": 1,
+  "request": {
+    "frames": 81,
+    "flightFrames": [0, 2, 4, 7, 9, 11, 13, 16, 18, 20, 22, 25, 27, 29, 31, 34, 36, 38, 40, 43, 45, 47, 49, 51, 54, 56, 58, 60, 63, 65, 67, 69, 72, 74, 76, 78, 81, 83, 85, 87, 90, 92, 94, 96, 98, 101, 103, 105, 107, 110, 112, 114, 116, 119, 121, 123, 125, 128, 130, 132, 134, 136, 139, 141, 143, 145, 148, 150, 152, 154, 157, 159, 161, 163, 166, 168, 170, 172, 175, 177, 179],
+    "width": 1280,
+    "height": 704,
+    "fps": 16,
+    "steps": 20,
+    "cfg": 3.5,
+    "shift": 8,
+    "sampler": "euler",
+    "scheduler": "simple",
+    "models": {
+      "unet": "wan2.2_fun_control_5B_bf16.safetensors",
+      "clip": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+      "vae": "wan2.2_vae.safetensors"
+    },
+    "prompt": "A slow flight through a cluster of faceted low-poly spheres in dark space. Every sphere is a crisp geodesic ball tiled with flat triangular panels in blue, teal, grey and white, with sharp clean edges; thin straight dark struts connect them; one sphere has a glowing orange opening. Clean 3D render, hard edges, solid shapes, consistent geometry, deep navy background.",
+    "negativePrompt": "blobs, melted shapes, clouds, smoke, fog, cotton, soft blurry forms, white smears, buildings, people, text, watermark, flicker, jitter, deformed shapes, low quality"
+  },
+  "generation": {
+    "status": "ran",
+    "outputs": 81,
+    "costUsd": 0
+  },
+  "controlPack": {
+    "hash": "afe8d6efe92fc8569cca2646478ece65d6bdaf68ccef1244a2f73a682cc433a5",
+    "controlSha256": "895a28d70f8ec04db4f2a3d2308554452041592d2110d6d276790e3088e37b71",
+    "refSha256": "b374125430556262868db1e55badcb3256e1292a362759f580ada39999cb6a46"
+  },
+  "wallTimeS": {
+    "prepare": 0.071,
+    "generate": 401.019,
+    "encode": 9.913,
+    "gate": 42.578,
+    "total": 454.365
+  },
+  "gate": {
+    "status": "FAIL",
+    "minCorrelation": 0.65,
+    "measured": "81 frames; edge correlation worst 0.092 (frame 119), median 0.686, best 0.757; 27 below 0.65",
+    "worstCorrelation": 0.0919,
+    "worstFrame": 119,
+    "medianCorrelation": 0.6864,
+    "failedFrames": 27,
+    "correlations": [0.717, 0.72, 0.701, 0.717, 0.715, 0.711, 0.679, 0.716, 0.713, 0.704, 0.639, 0.669, 0.686, 0.596, 0.623, 0.593, 0.661, 0.658, 0.648, 0.662, 0.678, 0.675, 0.679, 0.685, 0.692, 0.653, 0.557, 0.238, 0.532, 0.426, 0.654, 0.689, 0.74, 0.737, 0.74, 0.748, 0.757, 0.754, 0.739, 0.736, 0.74, 0.695, 0.683, 0.602, 0.682, 0.393, 0.444, 0.435, 0.563, 0.352, 0.377, 0.332, 0.454, 0.092, 0.148, 0.16, 0.302, 0.325, 0.554, 0.608, 0.617, 0.646, 0.713, 0.734, 0.73, 0.736, 0.726, 0.72, 0.708, 0.726, 0.726, 0.726, 0.721, 0.726, 0.723, 0.721, 0.717, 0.729, 0.726, 0.733, 0.734]
+  },
+  "ceiling": {
+    "worstCorrelation": 0.692,
+    "medianCorrelation": 0.778
+  },
+  "pass": false,
+  "contactFlightFrames": [0, 60, 119, 179],
+  "files": {
+    "report": "report.json",
+    "contact": "contact.png",
+    "film": "output.mp4",
+    "frames": "frames/",
+    "controlVideo": "prepared/control.mp4",
+    "reference": "prepared/ref.png",
+    "pack": "prepared/pack/",
+    "generationLog": "gen/generation-log.json"
+  }
+}

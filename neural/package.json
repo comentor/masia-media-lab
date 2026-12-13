@@ -1,0 +1,29 @@
+{
+  "name": "@masia-media-lab/neural",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "description": "The first model to consume the control pack: a control video (depth or edges) from a flight, ComfyUI workflows for a local video model, and one command that runs it and scores whether the shapes held.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.6"
+  },
+  "scripts": {
+    "neural": "node --experimental-strip-types src/cli.ts",
+    "controls": "node --experimental-strip-types src/controls.ts",
+    "pass": "node --experimental-strip-types src/pass-cli.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@masia-media-lab/city": "workspace:*",
+    "@masia-media-lab/gates": "workspace:*",
+    "@masia-media-lab/gen": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "playwright": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

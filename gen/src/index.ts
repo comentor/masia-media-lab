@@ -32,7 +32,8 @@ export {
   type StageStatus,
 } from './runner.ts';
 export { createReplicateProvider, outputUrls, type ReplicateOptions } from './providers/replicate.ts';
-export { createLocalGpuProvider, fillWorkflow, type LocalGpuOptions } from './providers/localGpu.ts';
+export { createLocalGpuProvider, fillWorkflow, mediaExtension, type LocalGpuOptions } from './providers/localGpu.ts';
+export { startFakeComfy, type FakeComfy, type FakeComfyOptions, type FakeComfyPrompt, type FakeComfyUpload } from './providers/fake-comfy.ts';
 export { FakeProvider, dryRunProvider, type FakeOptions, type FakeStep } from './providers/fake.ts';
 export { decodePng, encodePng, splitPngStream, type Rgba } from './png.ts';
 export { framesOfClip, isFakeClip, packFakeClip, unpackFakeClip, type FrameOptions } from './frames.ts';

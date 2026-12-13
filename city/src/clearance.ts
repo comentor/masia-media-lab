@@ -5,8 +5,9 @@
  * gate pads); both are read straight back out of the instance matrices the generator wrote.
  */
 import type { City, Instances } from './city';
+import type { Tube } from './detour';
 import type { FlightPath } from './flight';
-import { K0_R, SKIN_R } from './params';
+import { K0_R, MEMBRANE_R, SKIN_R } from './params';
 import type { Vec3 } from './vec3';
 
 /** The eye keeps at least this far from every surface, metres. */
@@ -65,9 +66,32 @@ export function clearanceAt(o: Obstacles, p: Vec3): number {
   return best;
 }
 
-/** Smallest clearance along the flight, sampled every `stride` frames (and on the last one). */
+/**
+ * Smallest clearance along the flight, sampled every `stride` frames (and on the last one). Everything lies inside the
+ * membrane, so an eye `d` from the centre is at least `d - MEMBRANE_R` from it all: a frame that cannot beat the smallest so far
+ * is not measured (the answer is the same, the 100,000 homes are not walked for the frames out in space).
+ */
 export function pathClearance(o: Obstacles, path: FlightPath, stride = 1): number {
   let best = Infinity;
-  for (let i = 0; i < path.frames; i += stride) best = Math.min(best, clearanceAt(o, path.cameraAt(path.frameTime(i)).position));
-  return Math.min(best, clearanceAt(o, path.cameraAt(path.frameTime(path.frames - 1)).position));
+  const measure = (i: number): void => {
+    const p = path.cameraAt(path.frameTime(i)).position;
+    if (Math.hypot(p[0], p[1], p[2]) - MEMBRANE_R < best) best = Math.min(best, clearanceAt(o, p));
+  };
+  for (let i = 0; i < path.frames; i += stride) measure(i);
+  measure(path.frames - 1);
+  return best;
+}
+
+/** The avenues as tubes (axis from one end to the other, and the radius), for the flight's detours. */
+export function avenueTubes(city: City): Tube[] {
+  const part = city.parts.avenues;
+  const tubes: Tube[] = [];
+  for (let i = 0; i < part.count; i += 1) {
+    const x = col(part.matrices, i * 16, 0);
+    const y = col(part.matrices, i * 16, 1);
+    const p = col(part.matrices, i * 16, 3);
+    const half: Vec3 = [y[0] / 2, y[1] / 2, y[2] / 2];
+    tubes.push({ a: [p[0] - half[0], p[1] - half[1], p[2] - half[2]], b: [p[0] + half[0], p[1] + half[1], p[2] + half[2]], r: Math.hypot(...x) });
+  }
+  return tubes;
 }

@@ -1,6 +1,7 @@
-// Deterministic headless render of the miniature flight: Playwright (chromium) + a virtual page clock -> PNG frames -> ffmpeg.
+// Deterministic headless render of the city flight: Playwright (chromium) + a virtual page clock -> PNG frames -> ffmpeg.
 //
-//   node src/render.mjs                    6 s at 30 fps, 1280x720, software GL (SwiftShader), into out/
+//   node src/render.mjs                    the zoom-out, 40 s at 30 fps, 1280x720, software GL (SwiftShader), into out/
+//   node src/render.mjs --flight mini      another flight by name: zoomout (the default), short (22.5 s) or mini (6 s)
 //   node src/render.mjs --gpu              use the machine's GPU instead (faster; pixels may differ from the software run)
 //   node src/render.mjs --frames 30        only the first 30 frames (a quick look)
 //   node src/render.mjs --size 640x360     smaller frames
@@ -8,7 +9,7 @@
 //   node src/render.mjs --check            render the beat frames twice in fresh browsers, second time in reverse order, and compare
 //   node src/render.mjs --seed 7           another city
 //
-// Outputs in out/ (not committed): frames/f0000.png ..., city-mini.mp4, contact.png, beats.json, diag.json.
+// Outputs in out/ (not committed): frames/f0000.png ..., city-<flight>.mp4, contact.png, beats.json, diag.json.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -28,6 +29,8 @@ const opt = (name, fallback) => {
 };
 
 const seed = Number(opt('seed', '1'));
+/** The flight by name; left out, the page plays the default one. */
+const flight = opt('flight');
 const [width, height] = opt('size', '1280x720').split('x').map(Number);
 const limit = opt('frames') === undefined ? Infinity : Number(opt('frames'));
 const only = opt('only') === undefined ? null : opt('only').split(',').map(Number);
@@ -57,7 +60,7 @@ async function session(code) {
   await page.clock.pauseAt(60_000);
   await page.setContent(`<!doctype html><html><body style="margin:0;background:#000"><canvas id="c" width="${width}" height="${height}"></canvas></body></html>`);
   await page.addScriptTag({ content: code });
-  const info = await page.evaluate((cfg) => window.__mml.init(cfg), { seed, width, height });
+  const info = await page.evaluate((cfg) => window.__mml.init(cfg), { seed, width, height, flight });
   let clock = 0;
   const frame = async (i, fps) => {
     const want = Math.round((i * 1000) / fps);
@@ -104,7 +107,7 @@ async function main() {
   const renderHash = sha(perFrame.map((f) => f.sha256).join('\n'));
   const wall = (Date.now() - started) / 1000;
 
-  writeFileSync(join(out, 'beats.json'), JSON.stringify({ fps: info.fps, frames: info.frames, cruiseLnPerS: info.cruise, beatLnPerS: info.beatSpeed, rungs: info.rungs, beats: info.beats }, null, 2));
+  writeFileSync(join(out, 'beats.json'), JSON.stringify({ flight: info.flight, fps: info.fps, frames: info.frames, cruiseLnPerS: info.cruise, beatLnPerS: info.beatSpeed, rungs: info.rungs, beats: info.beats }, null, 2));
   writeFileSync(join(out, 'diag.json'), JSON.stringify({
     seed: info.seed, geometryHash: info.geometryHash, renderHash, gl: info.gl, size: [width, height], frames: n, wallSeconds: Number(wall.toFixed(1)),
     counts: info.counts, clockSteppedByHarness: perFrame.every((f) => f.clockMs - (perFrame[0]?.clockMs ?? 0) === Math.round((f.frame * 1000) / info.fps) - Math.round(((perFrame[0]?.frame ?? 0) * 1000) / info.fps)), perFrame,
@@ -114,12 +117,15 @@ async function main() {
   if (!only && n === info.frames) {
     // The video: constant 30 fps, 4:2:0, one encoder thread and bit-exact flags, so the same frames give the same file.
     run(ffmpeg, ['-v', 'error', '-y', '-framerate', String(info.fps), '-i', join(framesDir, 'f%04d.png'), '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', '-pix_fmt', 'yuv420p', '-threads', '1',
-      '-fflags', '+bitexact', '-flags:v', '+bitexact', '-map_metadata', '-1', '-movflags', '+faststart', join(out, 'city-mini.mp4')]);
-    // Contact sheet: the first frame of each beat window, 2x2.
-    const picks = info.beats.slice(0, 4).map((b) => b.frameAt);
+      '-fflags', '+bitexact', '-flags:v', '+bitexact', '-map_metadata', '-1', '-movflags', '+faststart', join(out, `city-${info.flight}.mp4`)]);
+    // Contact sheet: the middle frame of each beat, in a grid three wide (two for four beats or fewer).
+    const picks = [...new Set(info.beats.map((b) => b.frameAt))];
+    const cols = picks.length <= 4 ? 2 : 3;
+    const at = (n, size) => (n === 0 ? '0' : Array(n).fill(size).join('+')); // xstack positions are sums of the tile size
+    const layout = picks.map((_, k) => `${at(k % cols, 'w0')}_${at(Math.floor(k / cols), 'h0')}`).join('|');
     const inputs = picks.flatMap((i) => ['-i', join(framesDir, `f${String(i).padStart(4, '0')}.png`)]);
-    run(ffmpeg, ['-v', 'error', '-y', ...inputs, '-filter_complex', `${picks.map((_, k) => `[${k}:v]scale=640:-2[s${k}]`).join(';')};[s0][s1][s2][s3]xstack=inputs=4:layout=0_0|w0_0|0_h0|w0_h0`, '-frames:v', '1', '-map_metadata', '-1', join(out, 'contact.png')]);
-    console.log(`wrote ${join('out', 'city-mini.mp4')}, contact.png, beats.json, diag.json`);
+    run(ffmpeg, ['-v', 'error', '-y', ...inputs, '-filter_complex', `${picks.map((_, k) => `[${k}:v]scale=640:-2[s${k}]`).join(';')};${picks.map((_, k) => `[s${k}]`).join('')}xstack=inputs=${picks.length}:layout=${layout}`, '-frames:v', '1', '-map_metadata', '-1', join(out, 'contact.png')]);
+    console.log(`wrote ${join('out', `city-${info.flight}.mp4`)}, contact.png, beats.json, diag.json`);
   }
 }
 

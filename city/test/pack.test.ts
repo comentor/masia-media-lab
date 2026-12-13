@@ -14,25 +14,26 @@ import { cityRungs } from '../src/rungs';
  * camera maths round-trips. No browser, no GL, no files — `control-pack.test.ts` is where the pixels are judged.
  */
 
-/** The two extremes the flight actually asks for: the first frame's near plane and the last frame's far plane. */
+/** The two extremes the flight actually asks for: the first frame's near plane and the last frame's far plane (the 40 s zoom-out ends 450 km out). */
 const path = flightPath(cityRungs(buildCity(1)));
 const NEAR_FIRST = path.cameraAt(0).near;
 const FAR_LAST = path.cameraAt(path.frameTime(path.frames - 1)).far;
 
 describe('depth: logarithmic, 16 bits, with 0 kept for "nothing here"', () => {
-  it('spans five orders of magnitude at a constant fraction of z', () => {
+  it('spans six orders of magnitude at a constant fraction of z', () => {
     expect(NEAR_FIRST).toBeCloseTo(0.3, 6);
-    expect(FAR_LAST).toBeGreaterThan(150_000);
+    expect(FAR_LAST).toBeGreaterThan(1_000_000);
     const step = depthRelativeStep(NEAR_FIRST, FAR_LAST);
     // One code is a fixed fraction of z, so a millimetre matters at 40 m and a metre matters at 50 km.
-    expect(step).toBeLessThan(2.1e-4);
+    expect(step).toBeLessThan(2.4e-4);
     expect(step * 41.5).toBeLessThan(0.01); // under a centimetre on the first beat
-    expect(step * 50_000).toBeLessThan(11); // under eleven metres on the whole city
+    expect(step * 50_000).toBeLessThan(12); // under twelve metres on the whole city
+    expect(step * 457_000).toBeLessThan(110); // and about a hundred on the last view, the city small in space
   });
 
   it('round-trips every decade of the flight to within one code', () => {
     const step = depthRelativeStep(NEAR_FIRST, FAR_LAST);
-    for (const z of [0.3, 1, 10, 41.5, 300, 850, 8300, 50_000, 151_748]) {
+    for (const z of [0.3, 1, 10, 41.5, 300, 850, 8300, 50_000, 151_748, 457_000]) {
       const code = encodeDepth(z, NEAR_FIRST, FAR_LAST);
       expect(code).toBeGreaterThanOrEqual(DEPTH_CODE_MIN);
       expect(code).toBeLessThanOrEqual(DEPTH_CODE_MAX);

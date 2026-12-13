@@ -11,6 +11,7 @@ packages:
   - "sphere"
   - "comic-flip"
   - "papyrus"
+  - "neural"
   - "site"
   - "examples/*"
 onlyBuiltDependencies:

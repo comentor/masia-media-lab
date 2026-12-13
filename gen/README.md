@@ -2,7 +2,7 @@
 
 The film's generation scripts shared one design: named stages, a dollar cap (`--max-usd`), a JSON log of every call and
 evidence sheets. This package rebuilds that design as a small tested library (new code, not the original scripts),
-with a content-addressed cache and keyed, resumable stages. 168 tests cover it and need no network, API key or GPU.
+with a content-addressed cache and keyed, resumable stages. 174 tests cover it and need no network, API key or GPU.
 The offline demo is the whole idea in one run (abridged output; it also writes a PNG evidence sheet per take):
 
 ```
@@ -19,15 +19,17 @@ $ pnpm --filter @masia-media-lab/gen demo
 Run it yourself (Node 22 or newer, from the repo root):
 
 ```
-pnpm --filter @masia-media-lab/gen test        # 168 tests, fake provider, no network
+pnpm --filter @masia-media-lab/gen test        # 174 tests, fake provider, no network
 pnpm --filter @masia-media-lab/gen typecheck
 pnpm --filter @masia-media-lab/gen demo        # writes gen-demo/: generation-log.json, state.json, evidence sheets
 pnpm --filter @masia-media-lab/gen cli plan --source-fps 24 --frames 25 --target-fps 24 --duration 10 --rate 0.1
 ```
 
 The demo prices jobs with the real price table and fakes only the output (frames are synthetic landscapes). The
-two adapters have never been run live from this repo; they are tested against a fake `fetch`. Every dollar figure
-below comes from the film's own run logs, not from this package.
+hosted-model adapter (`replicate`) has never been run live from this repo; it is tested against a fake `fetch`. The local
+worker's `comfy` dialect has: [`neural/`](../neural/) ran a ComfyUI through it in several runs (below); every run after the first went through
+to the 81 frames. The local `jobs` dialect has not. Every dollar figure below comes from the film's own run logs, not from
+this package.
 
 ## Why orchestrate generation
 
@@ -92,6 +94,22 @@ polled, and the output is downloaded without the token. It is live only with `li
 `REPLICATE_API_TOKEN` in the environment. `providers/localGpu.ts` talks to a worker at `LOCAL_GPU_URL` in one of two
 dialects: `jobs` (multipart `POST /jobs`, poll, fetch; what a RIFE service implements) or `comfy` (a ComfyUI-style queue
 with a `{{placeholder}}` workflow; cancel interrupts and clears the queue so the card is freed).
+
+The `comfy` dialect has these properties, each pinned by `test/comfy-http.test.ts` against `startFakeComfy`
+(`src/providers/fake-comfy.ts`), a ComfyUI-shaped worker on a real local port that checks what it is sent:
+
+- Inputs go up through `POST /upload/image` as `<sha16><ext>`, the extension from the bytes (PNG, JPEG, WebP, GIF, MP4) or else from the
+  artifact's name, so a video stays an `.mp4` and the worker's loader node lists it. The stored name replaces `"{{key}}"` in the graph.
+- A graph's placeholders are filled as whole values (a seed stays a number); one that was never given a value is an error, not a string.
+- Every image an output node saved is fetched, in numeric order (`f2` before `f10`), one output per frame. A history entry that
+  says it completed but names no file is a failed job, not an empty success.
+- Cancel is `POST /interrupt` plus clearing the queue; the worker's address is read from `LOCAL_GPU_URL` only when `live`.
+
+The fake worker is the author's reading of ComfyUI's HTTP API. A live ComfyUI has answered this dialect in several runs, from the
+[`neural/`](../neural/) chapter, which is the first caller written for one. On the first run it accepted the uploads and the graph and
+ran the job to `success`, and the client was killed before the frames came back. On every later run the client ran to the end: upload,
+submit, poll, all 81 frames fetched over `/view` in frame order, no hand copying. One machine, one ComfyUI whose version was not
+recorded, the 5B graph (the 14B one has not been queued); see [the live runs](../neural/README.md#the-live-runs).
 
 ## Anchor frames and the shape score
 

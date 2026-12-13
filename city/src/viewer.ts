@@ -2,14 +2,14 @@
  * Browser entry of the viewer. The city, the flight and the scene are the bake's (`buildStage` in frame.ts); the viewer adds a
  * renderer for the screen and three ways to look:
  *   free    orbit, zoom and pan with mouse or touch (OrbitControls), on requestAnimationFrame
- *   flight  the camera from `flightPath` at t: play, pause, scrub, a marker per beat
+ *   flight  the camera from `flightPath` at t: play (in real time, at the flight's own length), pause, scrub, a marker per beat
  *   exact   frame i drawn by the bake's own `renderFrame`, on a renderer made by the bake's `frameTarget` (fixed size, pixel
  *           ratio 1), with the sha256 of the PNG; on the same GL in the same browser build it is the hash the bake writes for frame i
  * Free and flight mode read the clock to move; an exact frame is a function of its index alone, as in the bake.
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { clipPlanes, FOV_DEG, type FlightCamera } from './flight';
+import { clipPlanes, DEFAULT_FLIGHT, FOV_DEG, viewerFlight, type FlightCamera, type FlightVariant } from './flight';
 import { applyTone, buildStage, drawFrame, frameTarget, glRendererName, renderFrame, type FrameTarget, type Stage } from './frame';
 import { frameAtTime, rungAtDistance, rungName, timelineMarkers, type Marker } from './timeline';
 import { add, mul, type Vec3 } from './vec3';
@@ -19,9 +19,12 @@ const MODES: readonly Mode[] = ['free', 'flight', 'exact'];
 /** Exact-frame sizes, the bake's default first. */
 const SIZES: Readonly<Record<string, readonly [number, number]>> = { '1280x720': [1280, 720], '640x360': [640, 360] };
 const DEFAULT_SIZE = '1280x720';
-/** Free mode keeps the eye between about a home's width and twice the last rung (the flight spans 57 m to 51 km). */
+/**
+ * Free mode keeps the eye between about a home's width and a half again of the last rung (the zoom-out spans 57 m to 460 km, the
+ * miniature 57 m to 51 km); it never gets less than 110 km room.
+ */
 const MIN_DISTANCE_M = 25;
-const MAX_DISTANCE_M = 110_000;
+const MIN_MAX_DISTANCE_M = 110_000;
 /** ...and what it looks at inside the aurora's reach. */
 const MAX_TARGET_RADIUS_M = 20_000;
 const UP: Vec3 = [0, 1, 0];
@@ -50,6 +53,10 @@ const params = new URLSearchParams(location.search);
 const seedParam = Number(params.get('seed'));
 const seed = params.has('seed') && Number.isInteger(seedParam) ? seedParam : 1;
 let size = Object.hasOwn(SIZES, params.get('size') ?? '') ? (params.get('size') as string) : DEFAULT_SIZE;
+/** The flight by name (?flight=mini); see `viewerFlight`. */
+const flight: FlightVariant = viewerFlight(params.get('flight'));
+
+const maxDistance = (): number => Math.max(MIN_MAX_DISTANCE_M, (stage.path.rungs.at(-1)?.distance ?? 0) * 1.5);
 
 let stage: Stage;
 let markers: Marker[];
@@ -111,11 +118,11 @@ function ensureLive(): THREE.WebGLRenderer {
   applyTone(live);
   live.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   liveGl = glRendererName(live);
-  orbitCam = new THREE.PerspectiveCamera(FOV_DEG, 1, 0.3, MAX_DISTANCE_M * 4);
+  orbitCam = new THREE.PerspectiveCamera(FOV_DEG, 1, 0.3, maxDistance() * 4);
   controls = new OrbitControls(orbitCam, liveCanvas);
   Object.assign(controls, {
     enableDamping: true, dampingFactor: 0.08, zoomSpeed: 3, enabled: false,
-    minDistance: MIN_DISTANCE_M, maxDistance: MAX_DISTANCE_M, maxTargetRadius: MAX_TARGET_RADIUS_M,
+    minDistance: MIN_DISTANCE_M, maxDistance: maxDistance(), maxTargetRadius: MAX_TARGET_RADIUS_M,
   });
   resize();
   return live;
@@ -137,7 +144,7 @@ function orbitSample(): FlightCamera {
   const p = orbitCam.position;
   const q = controls.target;
   const distance = p.distanceTo(q);
-  return { position: [p.x, p.y, p.z], target: [q.x, q.y, q.z], up: UP, fovDeg: FOV_DEG, ...clipPlanes(distance), distance, rung: rungAtDistance(stage.path.rungs, distance) };
+  return { position: [p.x, p.y, p.z], target: [q.x, q.y, q.z], up: UP, fovDeg: FOV_DEG, ...clipPlanes(distance), distance, rung: rungAtDistance(stage.path.rungs, distance, stage.path.variant.law) };
 }
 
 function placeOrbit(cam: { position: Vec3; target: Vec3 }): void {
@@ -387,6 +394,7 @@ function writeUrl(): void {
   if (mode !== 'flight') q.set('mode', mode);
   if (mode === 'exact') q.set('frame', String(frame));
   if (size !== DEFAULT_SIZE) q.set('size', size);
+  if (flight !== DEFAULT_FLIGHT) q.set('flight', flight.id);
   const s = q.toString();
   history.replaceState(null, '', s ? `?${s}` : location.pathname);
 }
@@ -448,7 +456,7 @@ function wire(): void {
 }
 
 function start(): void {
-  stage = buildStage(seed);
+  stage = buildStage(seed, flight);
   markers = timelineMarkers(stage.path);
   el('h-seed').textContent = String(seed);
   el('h-hash').textContent = stage.city.hash;

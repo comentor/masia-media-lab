@@ -11,6 +11,7 @@
     "dev": "pnpm --filter @masia-media-lab/editor dev",
     "film": "pnpm --filter @masia-media-lab/export film",
     "site": "pnpm --filter @masia-media-lab/site build",
+    "neural:run": "node --experimental-strip-types neural/src/cli.ts",
     "build": "pnpm --filter ./spec --filter ./tools run build",
     "test": "pnpm -r --if-present test",
     "typecheck": "pnpm -r --if-present typecheck",

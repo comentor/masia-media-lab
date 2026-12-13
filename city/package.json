@@ -14,7 +14,9 @@
     "./hash": "./src/hash.ts",
     "./rng": "./src/rng.ts",
     "./vec3": "./src/vec3.ts",
-    "./gl-flags": "./src/gl-flags.mjs"
+    "./gl-flags": "./src/gl-flags.mjs",
+    "./control": "./src/control.ts",
+    "./pack": "./src/pack.ts"
   },
   "scripts": {
     "test": "vitest run",
@@ -23,7 +25,8 @@
     "build:viewer": "node src/viewer-build.mjs",
     "render": "node src/render.mjs",
     "render:check": "node src/render.mjs --check",
-    "control": "node --experimental-strip-types src/control.ts"
+    "control": "node --experimental-strip-types src/control.ts",
+    "measure": "node src/measure.mjs"
   },
   "dependencies": {
     "three": "^0.185.1"

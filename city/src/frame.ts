@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { buildCity, type City } from './city';
-import { flightPath, MINI_FLIGHT, type FlightCamera, type FlightPath, type FlightVariant } from './flight';
+import { DEFAULT_FLIGHT, type FlightCamera, type FlightPath, type FlightVariant } from './flight';
 import { planRungs, type RungPlan } from './rungs';
 import { buildScene, TONE, type CityScene } from './scene';
 
@@ -17,12 +17,11 @@ export interface Stage {
   readonly view: CityScene;
 }
 
-/** The stage of a seed. `variant` is the flight's timing (default: the miniature's, which is what the bake draws). */
-export function buildStage(seed: number, variant: FlightVariant = MINI_FLIGHT): Stage {
+/** The stage of a seed. `variant` is the flight (default: the zoom-out, which is what the bake draws). */
+export function buildStage(seed: number, variant: FlightVariant = DEFAULT_FLIGHT): Stage {
   const city = buildCity(seed);
   const plan = planRungs(city, variant);
-  const path = flightPath(plan.rungs, variant);
-  return { city, plan, path, view: buildScene(city) };
+  return { city, plan, path: plan.path, view: buildScene(city) };
 }
 
 /** The look of every renderer that draws the city: sRGB output, ACES tone mapping at the scene's exposure. */
