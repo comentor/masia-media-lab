@@ -30,6 +30,10 @@ in section 1. Sections 2 and 3 list what in them comes from elsewhere.
    The island miniature that this repository builds (pnpm --filter @masia-media-lab/island demo) uses
    synthetic terrain only, not this data.
 
+   The island viewer (island/viewer) can also show a model derived from this data: a GLB of a window of the
+   film's island, which the page downloads from media.masia.to only when someone picks it. The file is not
+   stored in this repository, and the page shows the attribution above beside it.
+
 3. Pictures and clips made by models
 
    Some of the film's pictures were made by image and video models: the moving clips of scenes 1, 4, 5 and 6,
