@@ -1,5 +1,6 @@
 /**
  * `gates check <video.mp4> [options]`: measure a finished film once, hand the numbers to the gates, print the verdicts.
+ * `gates shape <frames-dir|film.mp4> --pack <dir>` is the other command (shape-cli.ts): a model's output against a control pack.
  *
  * Exit code: 0 every gate passed (a gate that has nothing to judge, such as the seam gate with no second file, is skipped, and
  * does not fail unless --strict; a gate that could not measure what it was given fails), 1 a gate failed, 2 the command or a
@@ -18,6 +19,7 @@ import { diffFrames, gateSeam, type SeamInput } from './gates/seam.ts';
 import { gateSidecar, readSidecar, type RungFact } from './gates/sidecar.ts';
 import { detectMinS, gateSilence } from './gates/silence.ts';
 import { exitCode, formatJson, formatTable, summarize, type Report } from './report.ts';
+import { runShape } from './shape-cli.ts';
 import { DEFAULTS, type Thresholds } from './thresholds.ts';
 import type { GateResult, Loudness, MediaInfo, SilenceInterval, VideoSeries } from './types.ts';
 
@@ -233,7 +235,9 @@ frames), black-frozen, loudness (EBU R128, true peak), silence, seam, flicker, s
   --rules                     print the rule each gate judged by
   -h, --help
 
-Exit code: 0 pass, 1 a gate failed, 2 bad usage or no ffmpeg.`;
+Exit code: 0 pass, 1 a gate failed, 2 bad usage or no ffmpeg.
+
+A ninth gate has its own command: gates shape <frames-dir|film.mp4> --pack <dir> (gates shape --help).`;
 
 class UsageError extends Error {}
 
@@ -254,6 +258,7 @@ function parseHold(raw: string | undefined): Array<readonly [number, number]> {
 }
 
 export async function run(argv: readonly string[], out: (line: string) => void = console.log, err: (line: string) => void = console.error): Promise<number> {
+  if (argv[0] === 'shape') return runShape(argv.slice(1), out, err);
   let parsed;
   try {
     parsed = parseArgs({

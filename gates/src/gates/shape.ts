@@ -1,0 +1,348 @@
+/**
+ * shape: did a video model keep the geometry the control pack knows exactly?
+ *
+ * The city flight is code, so for every frame the pack holds the answer a model has to respect: which pixels are sky, where one
+ * body ends and another begins, where the depth jumps. A model that restyles the frame under depth control may change every
+ * colour and texture; it may not move the shapes. This gate holds an output frame against that answer with no model of its own
+ * (no depth estimator, no segmenter):
+ *
+ *   geometry edges  from the pack: a pixel and its neighbour are different bodies (the id mask), or the depth jumps by more
+ *                   than a share of itself. The sky silhouette is among them: it is where an id meets the sky id.
+ *   output edges    from the frame: the luminance gradient, where it is far enough above the frame's own contrast.
+ *   score           the correlation of the two edge maps once each is blurred by about the tolerance. Zero-mean, so a picture
+ *                   with edges everywhere (noise) or none (a blur, a black frame) scores about 0 however dense the geometry is;
+ *                   smooth in the offset, so a picture slid by a few tolerances scores far below one that is not.
+ *
+ * The first attempt was an edge F1 within a pixel tolerance. Its recall and precision are still reported, to say whether a model
+ * lost the outline or invented one, but they do not decide: in a frame full of small spheres an outline lies near any pixel, and
+ * noise scored 0.92 on the densest frame against 0.97 for the picture itself. A silhouette IoU from an Otsu split of the output
+ * was tried too and dropped: on the pack's own beauty frames it read 0.28 to 0.58, because the aurora is the brightest thing in
+ * a frame and the city under it is dark.
+ *
+ * The clip is judged on its WORST frame, not its mean: a model that holds the shapes for 80 frames and loses them for one has
+ * lost them. Everything here is a pure function over arrays; reading the pack and the frames is `shape-check.ts`.
+ */
+import { DEFAULTS, type Thresholds } from '../thresholds.ts';
+import { median, round } from '../stats.ts';
+import type { GateResult } from '../types.ts';
+
+// -- the pack's side ------------------------------------------------------------------------------------------------------------
+
+export interface TruthInput {
+  readonly width: number;
+  readonly height: number;
+  /** The pack's depth codes: 0 no geometry, 1..65535 log-encoded between `near` and `far`. */
+  readonly depth: Uint16Array;
+  /** The pack's id mask: one id per pixel, `skyId` for nothing solid. */
+  readonly ids: Uint8Array;
+  readonly near: number;
+  readonly far: number;
+  readonly skyId: number;
+}
+
+export interface Truth {
+  readonly width: number;
+  readonly height: number;
+  /** 1 where the geometry has an edge: the pixel and its neighbour are different bodies, or at different depths. */
+  readonly edges: Uint8Array;
+  /** 1 where there is anything solid. */
+  readonly solid: Uint8Array;
+}
+
+const DEPTH_CODES = 65534; // code 1..65535, see city/src/pack.ts
+
+/**
+ * The geometry edges of one pack frame. A pixel and its right or lower neighbour are an edge when their ids differ, or when both
+ * have depth and the depth differs by more than `depthJump` of itself (a log code step is a fixed fraction of z, so the test is
+ * one subtraction on the codes). Both pixels of the pair are marked: the outline is two pixels thick, which the tolerance covers.
+ */
+export function truthOf(input: TruthInput, depthJump: number): Truth {
+  const { width, height, depth, ids, near, far, skyId } = input;
+  const edges = new Uint8Array(width * height);
+  const solid = new Uint8Array(width * height);
+  const jumpCodes = depthJump / (Math.log(far / near) / DEPTH_CODES);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const p = y * width + x;
+      solid[p] = ids[p] === skyId ? 0 : 1;
+      for (const q of [x + 1 < width ? p + 1 : -1, y + 1 < height ? p + width : -1]) {
+        if (q < 0) continue;
+        const apart = ids[p] !== ids[q] || (depth[p]! > 0 && depth[q]! > 0 && Math.abs(depth[p]! - depth[q]!) > jumpCodes);
+        if (apart) {
+          edges[p] = 1;
+          edges[q] = 1;
+        }
+      }
+    }
+  }
+  return { width, height, edges, solid };
+}
+
+// -- the output's side ----------------------------------------------------------------------------------------------------------
+
+/** A 3 x 3 box blur with the edge pixels repeated: enough to keep film grain and one-pixel sparkle from reading as outline. */
+function blur3(src: Uint8Array, width: number, height: number): Float32Array {
+  const tmp = new Float32Array(width * height);
+  const out = new Float32Array(width * height);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const l = y * width + Math.max(0, x - 1);
+      const c = y * width + x;
+      const r = y * width + Math.min(width - 1, x + 1);
+      tmp[c] = (src[l]! + src[c]! + src[r]!) / 3;
+    }
+  }
+  for (let y = 0; y < height; y += 1) {
+    const up = Math.max(0, y - 1) * width;
+    const mid = y * width;
+    const down = Math.min(height - 1, y + 1) * width;
+    for (let x = 0; x < width; x += 1) out[mid + x] = (tmp[up + x]! + tmp[mid + x]! + tmp[down + x]!) / 3;
+  }
+  return out;
+}
+
+/** The gradient magnitude (Sobel, scaled so a clean one-pixel step of N levels reads N / 2) of a luma picture, blurred first. */
+export function gradient(luma: Uint8Array, width: number, height: number): Float32Array {
+  const g = blur3(luma, width, height);
+  const out = new Float32Array(width * height);
+  for (let y = 1; y < height - 1; y += 1) {
+    for (let x = 1; x < width - 1; x += 1) {
+      const p = y * width + x;
+      const gx = (g[p - width + 1]! + 2 * g[p + 1]! + g[p + width + 1]!) - (g[p - width - 1]! + 2 * g[p - 1]! + g[p + width - 1]!);
+      const gy = (g[p + width - 1]! + 2 * g[p + width]! + g[p + width + 1]!) - (g[p - width - 1]! + 2 * g[p - width]! + g[p - width + 1]!);
+      out[p] = Math.hypot(gx, gy) / 8;
+    }
+  }
+  return out;
+}
+
+/** The value `share` of the way up the sorted values (0.99: the level 1 % of them exceed), by a 1024-bucket histogram. */
+function quantile(values: Float32Array, share: number): number {
+  let max = 0;
+  for (const v of values) if (v > max) max = v;
+  if (max === 0) return 0;
+  const buckets = new Uint32Array(1024);
+  for (const v of values) buckets[Math.min(1023, Math.floor((v / max) * 1024))]! += 1;
+  let seen = 0;
+  const want = share * values.length;
+  for (let b = 0; b < 1024; b += 1) {
+    seen += buckets[b]!;
+    if (seen >= want) return ((b + 1) / 1024) * max;
+  }
+  return max;
+}
+
+/**
+ * The luminance edges of an output frame: where the gradient is at least `minStep` levels (so noise in a flat or dark picture is
+ * not outline) and at least `relative` of the frame's own 99th percentile (so a re-graded, brighter or flatter picture is judged
+ * by its own contrast, not by the pack's).
+ */
+export function lumaEdges(luma: Uint8Array, width: number, height: number, minStep: number, relative: number): Uint8Array {
+  const g = gradient(luma, width, height);
+  const level = Math.max(minStep, relative * quantile(g, 0.99));
+  const edges = new Uint8Array(width * height);
+  for (let p = 0; p < edges.length; p += 1) edges[p] = g[p]! >= level ? 1 : 0;
+  return edges;
+}
+
+// -- comparing two outlines -----------------------------------------------------------------------------------------------------
+
+/**
+ * Distance of every pixel to the nearest marked pixel, in thirds of a pixel (a 3-4 chamfer: 3 straight, 4 diagonal, within 8 % of
+ * the true distance), by two sweeps. A picture with nothing marked is "very far" everywhere.
+ */
+export function chamfer(marked: Uint8Array, width: number, height: number): Uint16Array {
+  const far = 0xffff;
+  const d = new Uint16Array(width * height);
+  for (let p = 0; p < d.length; p += 1) d[p] = marked[p] ? 0 : far;
+  const at = (x: number, y: number, step: number, from: number): number => (from === far ? far : Math.min(far, from + step));
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const p = y * width + x;
+      let v = d[p]!;
+      if (x > 0) v = Math.min(v, at(x, y, 3, d[p - 1]!));
+      if (y > 0) {
+        v = Math.min(v, at(x, y, 3, d[p - width]!));
+        if (x > 0) v = Math.min(v, at(x, y, 4, d[p - width - 1]!));
+        if (x + 1 < width) v = Math.min(v, at(x, y, 4, d[p - width + 1]!));
+      }
+      d[p] = v;
+    }
+  }
+  for (let y = height - 1; y >= 0; y -= 1) {
+    for (let x = width - 1; x >= 0; x -= 1) {
+      const p = y * width + x;
+      let v = d[p]!;
+      if (x + 1 < width) v = Math.min(v, at(x, y, 3, d[p + 1]!));
+      if (y + 1 < height) {
+        v = Math.min(v, at(x, y, 3, d[p + width]!));
+        if (x + 1 < width) v = Math.min(v, at(x, y, 4, d[p + width + 1]!));
+        if (x > 0) v = Math.min(v, at(x, y, 4, d[p + width - 1]!));
+      }
+      d[p] = v;
+    }
+  }
+  return d;
+}
+
+export interface EdgeScore {
+  /** Share of the geometry's edge pixels with an output edge within the tolerance. */
+  readonly recall: number;
+  /** Share of the output's edge pixels with a geometry edge within the tolerance. */
+  readonly precision: number;
+  readonly f1: number;
+  readonly truthPixels: number;
+  readonly outputPixels: number;
+}
+
+export function compareEdges(truth: Uint8Array, output: Uint8Array, width: number, height: number, tolPx: number): EdgeScore {
+  const tol = Math.round(tolPx * 3);
+  const toTruth = chamfer(truth, width, height);
+  const toOutput = chamfer(output, width, height);
+  let truthPixels = 0;
+  let recalled = 0;
+  let outputPixels = 0;
+  let precise = 0;
+  for (let p = 0; p < truth.length; p += 1) {
+    if (truth[p]) {
+      truthPixels += 1;
+      if (toOutput[p]! <= tol) recalled += 1;
+    }
+    if (output[p]) {
+      outputPixels += 1;
+      if (toTruth[p]! <= tol) precise += 1;
+    }
+  }
+  const recall = truthPixels > 0 ? recalled / truthPixels : 0;
+  const precision = outputPixels > 0 ? precise / outputPixels : 0;
+  return { recall, precision, f1: recall + precision > 0 ? (2 * recall * precision) / (recall + precision) : 0, truthPixels, outputPixels };
+}
+
+// -- softening and correlating --------------------------------------------------------------------------------------------------
+
+/** A box blur of radius `r` run three times: close to a Gaussian of sigma about 0.8 r + 0.5 pixels, and exact in linear time. */
+export function soften(map: Uint8Array, width: number, height: number, r: number): Float32Array {
+  const a = Float32Array.from(map);
+  const tmp = new Float32Array(a.length);
+  const n = 2 * r + 1;
+  for (let pass = 0; pass < 3; pass += 1) {
+    for (let y = 0; y < height; y += 1) {
+      const row = y * width;
+      let s = 0;
+      for (let k = -r; k <= r; k += 1) s += a[row + Math.min(width - 1, Math.max(0, k))]!;
+      for (let x = 0; x < width; x += 1) {
+        tmp[row + x] = s / n;
+        s += a[row + Math.min(width - 1, x + r + 1)]! - a[row + Math.max(0, x - r)]!;
+      }
+    }
+    for (let x = 0; x < width; x += 1) {
+      let s = 0;
+      for (let k = -r; k <= r; k += 1) s += tmp[Math.min(height - 1, Math.max(0, k)) * width + x]!;
+      for (let y = 0; y < height; y += 1) {
+        a[y * width + x] = s / n;
+        s += tmp[Math.min(height - 1, y + r + 1) * width + x]! - tmp[Math.max(0, y - r) * width + x]!;
+      }
+    }
+  }
+  return a;
+}
+
+/** Pearson correlation of two pictures; 0 when either has no variation at all (nothing to correlate is not agreement). */
+export function correlation(a: Float32Array, b: Float32Array): number {
+  let ma = 0;
+  let mb = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    ma += a[i]!;
+    mb += b[i]!;
+  }
+  ma /= a.length;
+  mb /= b.length;
+  let sab = 0;
+  let saa = 0;
+  let sbb = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    const x = a[i]! - ma;
+    const y = b[i]! - mb;
+    sab += x * y;
+    saa += x * x;
+    sbb += y * y;
+  }
+  return saa > 1e-12 && sbb > 1e-12 ? sab / Math.sqrt(saa * sbb) : 0;
+}
+
+// -- one frame, and the clip ----------------------------------------------------------------------------------------------------
+
+export interface FrameShape {
+  /** The frame's number in the flight (the pack's `written` list), not its place in the clip. */
+  readonly frame: number;
+  /** Correlation of the softened geometry edges with the softened output edges: the number the gate judges. */
+  readonly correlation: number;
+  /** Recall, precision and F1 within the tolerance: diagnostics (lost outline or invented outline), not judged. */
+  readonly edges: EdgeScore;
+}
+
+/** Pixels of the box the edge maps are softened by, and of the tolerance recall and precision use: shares of the width, at least 1. */
+export const softRadius = (width: number, th: Thresholds): number => Math.max(1, Math.round(th.shapeSoftFrac * width));
+export const tolerancePx = (width: number, th: Thresholds): number => Math.max(1, Math.round(th.shapeTolFrac * width));
+
+/** Scores one output frame (its luma) against one pack frame. */
+export function scoreFrame(frame: number, truth: Truth, luma: Uint8Array, th: Thresholds = DEFAULTS): FrameShape {
+  const { width, height } = truth;
+  const out = lumaEdges(luma, width, height, th.shapeMinStep, th.shapeRelativeStep);
+  const r = softRadius(width, th);
+  return {
+    frame,
+    correlation: correlation(soften(truth.edges, width, height, r), soften(out, width, height, r)),
+    edges: compareEdges(truth.edges, out, width, height, tolerancePx(width, th)),
+  };
+}
+
+export interface ShapeInput {
+  readonly frames: readonly FrameShape[];
+  /** What the clip and the pack disagree on before a pixel is compared (frame count, size): a message, or null. */
+  readonly mismatch: string | null;
+}
+
+export function gateShape(input: ShapeInput, th: Thresholds = DEFAULTS): GateResult {
+  const rule =
+    `every frame: the pack's geometry edges correlate with the output's luminance edges at ${th.shapeCorrMin} or more, both softened by ` +
+    `${round(th.shapeSoftFrac * 100, 2)} % of the width (a triple box blur of that radius); the worst frame decides`;
+  if (input.mismatch !== null) {
+    return { id: 'shape', status: 'FAIL', measured: input.mismatch, rule, detail: [input.mismatch], data: { frames: input.frames.length } };
+  }
+  const frames = input.frames;
+  if (frames.length === 0) return { id: 'shape', status: 'FAIL', measured: 'no frames to compare', rule, detail: [], data: { frames: 0 } };
+
+  const corr = frames.map((f) => f.correlation);
+  const bad = frames.filter((f) => !(f.correlation >= th.shapeCorrMin)); // NaN is not a pass
+  const worst = frames.reduce((a, b) => (b.correlation < a.correlation ? b : a));
+  const at = (f: FrameShape): string =>
+    `frame ${f.frame}: correlation ${round(f.correlation, 3)} (edge recall ${round(f.edges.recall, 3)}, precision ${round(f.edges.precision, 3)})`;
+  const detail = bad.length > 0 ? bad.map((f) => `${at(f)} - below ${th.shapeCorrMin}`) : [`worst: ${at(worst)}`];
+
+  return {
+    id: 'shape',
+    status: bad.length === 0 ? 'PASS' : 'FAIL',
+    measured:
+      `${frames.length} frames; edge correlation worst ${round(worst.correlation, 3)} (frame ${worst.frame}), ` +
+      `median ${round(median(corr), 3)}, best ${round(Math.max(...corr), 3)}; ${bad.length} below ${th.shapeCorrMin}`,
+    rule,
+    detail,
+    data: {
+      frames: frames.length,
+      worstCorrelation: round(worst.correlation, 4),
+      worstFrame: worst.frame,
+      medianCorrelation: round(median(corr), 4),
+      failedFrames: bad.length,
+      worstRecall: round(Math.min(...frames.map((f) => f.edges.recall)), 4),
+      worstPrecision: round(Math.min(...frames.map((f) => f.edges.precision)), 4),
+      perFrame: frames.map((f) => ({
+        frame: f.frame,
+        correlation: round(f.correlation, 4),
+        recall: round(f.edges.recall, 4),
+        precision: round(f.edges.precision, 4),
+        f1: round(f.edges.f1, 4),
+      })),
+    },
+  };
+}

@@ -1,4 +1,4 @@
-/** The library surface: the gates as pure functions, the thresholds, and the measuring layer. */
+/** The library surface: the gates as pure functions, the thresholds, the measuring layer, and the shape gate's reading side. */
 export { check, run, GATE_IDS } from './cli.ts';
 export type { CheckOptions, GateId } from './cli.ts';
 export { DEFAULTS } from './thresholds.ts';
@@ -11,5 +11,12 @@ export { gateSilence } from './gates/silence.ts';
 export { gateSeam, diffFrames } from './gates/seam.ts';
 export { gateFlicker, flickerWindows, pops, bandSpectrum, lumaDelta } from './gates/flicker.ts';
 export { gateSidecar, readSidecar } from './gates/sidecar.ts';
+export { gateShape, scoreFrame, truthOf, lumaEdges, soften, correlation, compareEdges, softRadius, tolerancePx } from './gates/shape.ts';
+export type { FrameShape, EdgeScore, Truth, TruthInput, ShapeInput } from './gates/shape.ts';
+export { checkShape, readPack, packTruth, scoreClip, sourceOf, pngFilesOf } from './shape-check.ts';
+export type { Pack, ScoredClip, ShapeSource, ScoreOptions } from './shape-check.ts';
+export { runShape } from './shape-cli.ts';
+export { decodePng, lumaOf } from './png.ts';
+export type { PngPixels } from './png.ts';
 export { formatTable, formatJson, summarize } from './report.ts';
 export type { GateResult, Status, VideoSeries, MediaInfo, Loudness, SilenceInterval, FrameDiff } from './types.ts';

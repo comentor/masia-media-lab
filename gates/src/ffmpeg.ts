@@ -123,3 +123,16 @@ export async function grabPairAt(file: string, width: number, height: number, fp
     after: { width, height, rgb: new Uint8Array(r.stdout.buffer, base + size, size) },
   };
 }
+
+/**
+ * Every frame of a film as 8-bit grey, in order, at the film's own size: for the shape gate, which compares luminance edges and
+ * so has no use for colour. The caller says the size it expects; a film of another size is its caller's mismatch to report.
+ */
+export async function grabLumaFrames(file: string, width: number, height: number): Promise<Uint8Array[]> {
+  const size = width * height;
+  const r = await run(FFMPEG, ['-hide_banner', '-v', 'error', '-nostats', '-i', file, '-map', '0:v:0', '-an', '-f', 'rawvideo', '-pix_fmt', 'gray', '-']);
+  if (r.code !== 0) throw failed(`decoding ${file}`, r);
+  const frames: Uint8Array[] = [];
+  for (let at = 0; at + size <= r.stdout.length; at += size) frames.push(new Uint8Array(r.stdout.buffer, r.stdout.byteOffset + at, size));
+  return frames;
+}

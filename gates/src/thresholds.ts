@@ -94,6 +94,20 @@ export interface Thresholds {
   readonly sidecarFrameMs: number;
   /** A cue shorter than this is reported (an aligner that clamped a word); it does not fail. */
   readonly tinyCueMs: number;
+
+  // shape (a model's frames against the control pack)
+  /** The pack's depth counts as an edge where neighbouring pixels differ by more than this share of the depth. */
+  readonly shapeDepthJump: number;
+  /** The two edge maps are softened by a box of this radius (three passes) before they are correlated, as a share of the picture's width. */
+  readonly shapeSoftFrac: number;
+  /** Recall and precision (diagnostics) call a pack edge and an output edge the same one within this, as a share of the width. */
+  readonly shapeTolFrac: number;
+  /** A luminance step under this many levels is not an output edge, however flat the frame is. */
+  readonly shapeMinStep: number;
+  /** ... and neither is a gradient under this share of the frame's own 99th-percentile gradient. */
+  readonly shapeRelativeStep: number;
+  /** Every frame's edge correlation must reach this. */
+  readonly shapeCorrMin: number;
 }
 
 export const DEFAULTS: Thresholds = Object.freeze({
@@ -147,4 +161,11 @@ export const DEFAULTS: Thresholds = Object.freeze({
 
   sidecarFrameMs: 1000 / 30,
   tinyCueMs: 20,
+
+  shapeDepthJump: 0.25,
+  shapeSoftFrac: 0.003,
+  shapeTolFrac: 0.005,
+  shapeMinStep: 4,
+  shapeRelativeStep: 0.1,
+  shapeCorrMin: 0.65,
 });
