@@ -144,7 +144,7 @@ the highest early frame (flight frames up to 120, where the gate can tell right 
 the two. It is tight on purpose and it is set from controls, not from a model's output: a faithful restyle may well score under it, and the
 report of a live run prints the pack's own readings (the same gate on the beauty frames) beside the model's numbers so the two can be read
 together. `--min-correlation` moves the bar.
-Seventeen live runs have been scored this way, a local Wan 2.2 Fun Control (nine on the 5B, eight on the 14B pair) that failed every one of them, on 11 to 47 of 81 frames:
+Eighteen live runs have been scored this way, a local Wan 2.2 Fun Control (nine on the 5B, nine on the 14B pair) that failed every one of them, on 3 to 47 of 81 frames:
 see [the live runs](../neural/README.md#the-live-runs).
 
 The two pictures at the bottom of the neural chapter's 81-frame table are the pack's own answer handed back and not a restyle: the control video

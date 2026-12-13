@@ -1,0 +1,140 @@
+{
+  "kind": "neural-run",
+  "dry": false,
+  "source": "worker",
+  "note": "LIVE RUN: the frames are what the worker returned.",
+  "seed": 1,
+  "request": {
+    "frames": 81,
+    "flightFrames": [0, 2, 4, 7, 9, 11, 13, 16, 18, 20, 22, 25, 27, 29, 31, 34, 36, 38, 40, 43, 45, 47, 49, 51, 54, 56, 58, 60, 63, 65, 67, 69, 72, 74, 76, 78, 81, 83, 85, 87, 90, 92, 94, 96, 98, 101, 103, 105, 107, 110, 112, 114, 116, 119, 121, 123, 125, 128, 130, 132, 134, 136, 139, 141, 143, 145, 148, 150, 152, 154, 157, 159, 161, 163, 166, 168, 170, 172, 175, 177, 179],
+    "reference": {
+      "asked": "image",
+      "position": null,
+      "flightFrame": null,
+      "external": {
+        "name": "f0000.png",
+        "format": "png",
+        "width": 1280,
+        "height": 704,
+        "sha256": "ef808fbb2b4edfd5193605bcf9d67d004a2d37396c41edb834838e29a1f966d7"
+      }
+    },
+    "control": {
+      "kind": "edges",
+      "creaseDeg": 20,
+      "lodRadiusPx": 6,
+      "facetPx": 0,
+      "depthMap": null,
+      "clipDepth": null,
+      "codec": "h264"
+    },
+    "init": null,
+    "windows": {
+      "count": 1,
+      "framesEach": 81
+    },
+    "width": 1280,
+    "height": 704,
+    "fps": 16,
+    "steps": 4,
+    "cfg": 1,
+    "shift": 8,
+    "sampler": "euler",
+    "scheduler": "simple",
+    "models": {
+      "unet": "wan2.2_fun_control_high_noise_14B_fp8_scaled.safetensors",
+      "unetLow": "wan2.2_fun_control_low_noise_14B_fp8_scaled.safetensors",
+      "clip": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+      "vae": "wan_2.1_vae.safetensors",
+      "loraHigh": "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
+      "loraLow": "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors"
+    },
+    "model": {
+      "name": "14b",
+      "id": "wan2.2-fun-control-14b",
+      "workflow": "wan22-fun-control-14b.json",
+      "twoModels": {
+        "switchStep": 2,
+        "switchSigma": 0.889
+      },
+      "lightning": {
+        "loraHigh": "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
+        "loraLow": "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",
+        "note": "the lightx2v LoRAs are the image-to-video ones (the files are named i2v), not made for Fun Control: whether they work with it is what the run shows"
+      }
+    },
+    "prompt": "Photorealistic footage from a spacecraft camera flying slowly through an enormous orbital structure in space: hundreds of spherical modules of many sizes made of brushed metal, white ceramic panels, gold foil and dark glass, joined by thin steel trusses; one module has a glowing orange hatch. Hard direct sunlight from one side, deep black shadows, true black space, no atmosphere, sharp focus, real materials, fine surface detail. NASA spaceflight photography, IMAX 70mm documentary film.",
+    "negativePrompt": "illustration, painting, cartoon, anime, low-poly, flat shading, video game, cgi, plastic, fog, haze, glow, bloom, nebula, clouds, soft, blurry, text, watermark, flicker, jitter, deformed shapes, low quality"
+  },
+  "generation": {
+    "status": "ran",
+    "outputs": 81,
+    "costUsd": 0
+  },
+  "controlPack": {
+    "hash": "afe8d6efe92fc8569cca2646478ece65d6bdaf68ccef1244a2f73a682cc433a5",
+    "controlSha256": "86695b791770a3d9657d6cfa34c03efdb40d068270dd991d0656254187924eb0",
+    "refSha256": "c33643dd50902c13f102e0e768aa04cfef28fdca1c570715896203773ab2f479"
+  },
+  "wallTimeS": {
+    "prepare": 29.275,
+    "generate": 558.126,
+    "encode": 7.702,
+    "gate": 61.678,
+    "total": 658.423
+  },
+  "gate": {
+    "status": "FAIL",
+    "minCorrelation": 0.65,
+    "measured": "81 frames; edge correlation worst 0.597 (frame 119), median 0.846, best 0.968; 3 below 0.65",
+    "worstCorrelation": 0.597,
+    "worstFrame": 119,
+    "medianCorrelation": 0.846,
+    "failedFrames": 3,
+    "correlations": [0.903, 0.889, 0.888, 0.896, 0.898, 0.896, 0.895, 0.904, 0.904, 0.89, 0.883, 0.869, 0.846, 0.802, 0.824, 0.835, 0.833, 0.823, 0.844, 0.855, 0.851, 0.85, 0.846, 0.847, 0.835, 0.801, 0.78, 0.756, 0.653, 0.659, 0.668, 0.683, 0.689, 0.681, 0.68, 0.683, 0.691, 0.683, 0.689, 0.71, 0.721, 0.704, 0.723, 0.718, 0.746, 0.646, 0.722, 0.736, 0.739, 0.648, 0.771, 0.776, 0.751, 0.597, 0.668, 0.711, 0.692, 0.742, 0.877, 0.934, 0.909, 0.904, 0.944, 0.962, 0.959, 0.96, 0.964, 0.968, 0.961, 0.962, 0.962, 0.966, 0.964, 0.963, 0.96, 0.961, 0.959, 0.963, 0.966, 0.966, 0.966],
+    "temporal": {
+      "radius": 2,
+      "framesBestElsewhere": 6,
+      "failedFramesReachingTheBarElsewhere": 0,
+      "bestOffsets": {
+        "0": 75,
+        "1": 1,
+        "2": 1,
+        "-1": 3,
+        "-2": 1
+      },
+      "bestOffset": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, 0, 0, 0, 0, -1, 0, 0, 2, 1, 0, -1, -2],
+      "bestCorrelation": [0.903, 0.889, 0.888, 0.896, 0.898, 0.896, 0.895, 0.904, 0.904, 0.89, 0.883, 0.869, 0.846, 0.802, 0.824, 0.835, 0.833, 0.823, 0.844, 0.855, 0.851, 0.85, 0.846, 0.847, 0.835, 0.801, 0.78, 0.756, 0.653, 0.659, 0.668, 0.683, 0.689, 0.681, 0.68, 0.683, 0.691, 0.683, 0.689, 0.71, 0.721, 0.704, 0.723, 0.718, 0.746, 0.646, 0.722, 0.736, 0.739, 0.648, 0.771, 0.776, 0.751, 0.597, 0.668, 0.711, 0.692, 0.742, 0.877, 0.934, 0.909, 0.904, 0.944, 0.962, 0.959, 0.96, 0.964, 0.968, 0.961, 0.962, 0.962, 0.966, 0.964, 0.963, 0.96, 0.961, 0.961, 0.966, 0.966, 0.966, 0.966]
+    },
+    "strength": {
+      "medianRatio": 1.362,
+      "lowestRatio": 0.568,
+      "lowestFrame": 119,
+      "ratios": [1.673, 1.564, 1.607, 1.664, 1.698, 1.616, 1.595, 1.66, 1.609, 1.533, 1.567, 1.536, 1.391, 1.168, 1.219, 1.379, 1.331, 1.291, 1.362, 1.454, 1.422, 1.385, 1.393, 1.447, 1.366, 1.185, 1.166, 1.171, 0.85, 0.869, 1.152, 1.241, 1.204, 1.235, 1.256, 1.307, 1.293, 1.269, 1.294, 1.375, 1.289, 1.208, 1.162, 1.244, 1.12, 0.802, 0.952, 1.112, 0.887, 0.622, 0.972, 1.169, 0.805, 0.568, 0.955, 1.42, 0.912, 0.73, 1.061, 1.444, 0.973, 0.877, 1.205, 1.431, 1.317, 1.363, 1.466, 1.539, 1.466, 1.463, 1.486, 1.545, 1.483, 1.472, 1.488, 1.519, 1.504, 1.583, 1.614, 1.597, 1.601]
+    },
+    "bodies": {
+      "minPx": 24,
+      "seen": 3988,
+      "kept": 3986,
+      "countPerFrame": [30, 30, 31, 31, 30, 29, 30, 32, 32, 33, 35, 36, 39, 40, 51, 53, 54, 58, 60, 62, 67, 66, 70, 70, 68, 65, 68, 77, 85, 94, 86, 89, 89, 92, 90, 89, 92, 90, 89, 90, 88, 88, 94, 95, 86, 85, 90, 92, 91, 102, 94, 99, 93, 72, 93, 69, 62, 48, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      "keptPerFrame": [30, 30, 31, 31, 30, 29, 30, 32, 32, 33, 33, 36, 39, 40, 51, 53, 54, 58, 60, 62, 67, 66, 70, 70, 68, 65, 68, 77, 85, 94, 86, 89, 89, 92, 90, 89, 92, 90, 89, 90, 88, 88, 94, 95, 86, 85, 90, 92, 91, 102, 94, 99, 93, 72, 93, 69, 62, 48, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    }
+  },
+  "packOwn": {
+    "worstCorrelation": 0.692,
+    "medianCorrelation": 0.778,
+    "correlations": [0.775, 0.774, 0.776, 0.779, 0.779, 0.783, 0.782, 0.788, 0.79, 0.784, 0.789, 0.78, 0.767, 0.766, 0.772, 0.774, 0.778, 0.77, 0.774, 0.772, 0.773, 0.772, 0.772, 0.773, 0.767, 0.765, 0.743, 0.719, 0.692, 0.695, 0.703, 0.709, 0.715, 0.72, 0.726, 0.73, 0.734, 0.735, 0.739, 0.75, 0.758, 0.768, 0.775, 0.788, 0.777, 0.778, 0.766, 0.777, 0.773, 0.792, 0.821, 0.833, 0.816, 0.811, 0.801, 0.761, 0.757, 0.877, 0.902, 0.919, 0.929, 0.912, 0.851, 0.826, 0.811, 0.804, 0.799, 0.797, 0.795, 0.792, 0.792, 0.79, 0.788, 0.788, 0.789, 0.788, 0.791, 0.791, 0.789, 0.791, 0.792]
+  },
+  "pass": false,
+  "contactFlightFrames": [0, 60, 90, 119, 179],
+  "files": {
+    "report": "report.json",
+    "contact": "contact.png",
+    "film": "output.mp4",
+    "frames": "frames/",
+    "controlVideo": "prepared/control.mp4",
+    "reference": "prepared/ref.png",
+    "pack": "prepared/pack/",
+    "generationLog": "gen/generation-log.json"
+  }
+}
