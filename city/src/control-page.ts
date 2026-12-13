@@ -38,6 +38,8 @@ export interface ControlFrame {
   readonly normals: string;
   readonly ids: string;
   readonly camera: PackCameraFrame;
+  /** Covered pixels whose id came back as something between two ids. Anything that blends makes this non-zero. */
+  readonly idBlend: number;
   readonly drawCalls: number;
   readonly triangles: number;
   readonly clockMs: number;
@@ -83,6 +85,7 @@ function frame(i: number): ControlFrame {
   const cam = path.cameraAt(path.frameTime(i));
   if (cam.fovDeg !== intrinsics.fovYDeg) throw new Error(`control: frame ${i} wants ${cam.fovDeg} deg, the pack's intrinsics say ${intrinsics.fovYDeg}`);
   const bufs = passes.render();
+  let idBlend = 0;
 
   // readPixels hands back the bottom row first; the pack is written top row first, like the beauty PNG.
   for (let y = 0; y < height; y += 1) {
@@ -97,7 +100,12 @@ function frame(i: number): ControlFrame {
         // The pass writes the view-space normal itself; a pixel with no geometry carries the zero vector.
         be(normalBytes, p * 6 + c * 2, covered ? encodeNormalComponent(bufs.normals[s + c] as number) : NORMAL_CODE_ZERO);
       }
-      idBytes[p] = covered ? Math.round(bufs.ids[s] as number) : 0;
+      // The pass writes the id as a whole number and nothing may average two of them: a blend between, say, home (7)
+      // and sky (0) would round to a perfectly ordinary hoop (4), so the legend alone cannot tell. Count it here, at
+      // the one place the raw value is still a float, and let the manifest carry the count.
+      const rawId = bufs.ids[s] as number;
+      if (covered && rawId !== Math.round(rawId)) idBlend += 1;
+      idBytes[p] = covered ? Math.round(rawId) : 0;
     }
   }
 
@@ -111,6 +119,7 @@ function frame(i: number): ControlFrame {
       eye: cam.position, target: cam.target, up: cam.up,
       worldToCamera: [...camera.matrixWorldInverse.elements],
     },
+    idBlend,
     drawCalls: drawn.drawCalls, triangles: drawn.triangles, clockMs: drawn.clockMs,
   };
 }

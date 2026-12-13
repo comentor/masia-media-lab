@@ -112,6 +112,7 @@ async function main(): Promise<void> {
   const cameras: ControlFrame['camera'][] = [];
   const keep = new Map<number, Record<PassFile, Uint8Array>>();
   let clock = 0;
+  let idBlend = 0;
   const started = Date.now();
   let drawMs = 0;
 
@@ -121,6 +122,7 @@ async function main(): Promise<void> {
     const t0 = Date.now();
     const f = await page.evaluate((n) => window.__mmlControl.frame(n), i);
     drawMs += Date.now() - t0;
+    idBlend += f.idBlend;
     const written: Record<PassFile, Uint8Array> = {
       beauty: b64(f.beauty.slice(f.beauty.indexOf(',') + 1)),
       depth: encodeGray16(width, height, b64(f.depth)),
@@ -184,9 +186,11 @@ async function main(): Promise<void> {
       },
       ids: {
         file: '8-bit indexed PNG, drawn with no antialiasing, so one pixel is exactly one id',
+        blendedPixelsMeans: 'pixels whose id came back between two ids, counted before rounding, over every frame written; 0 is the claim',
         meaning: 'the palette INDEX stored for a pixel is the legend id; the palette only decides what a viewer shows',
         legend: ID_LEGEND.map((e) => ({ id: e.id, name: e.name, color: `#${e.color.toString(16).padStart(6, '0')}`, what: e.what })),
         classified: info.classified,
+        blendedPixels: idBlend,
       },
     },
     hero: info.hero,

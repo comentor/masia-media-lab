@@ -227,7 +227,7 @@ fails instead of skipping when `MML_REQUIRE_RENDER` is set, which is how CI runs
 | Depth and ids agree | every pixel with an id has a depth; every pixel without an id has neither depth nor normal |
 | Normals are unit | length within 3 codes of 1 over every pixel with geometry behind it |
 | Normals are the real ones | over the hero sphere, within a facet of the analytic sphere normal; the centre pixel of the facing sphere points at the camera |
-| Ids are a legend, not a picture | every pixel is a value the legend names - antialiasing would show up at once as in-between values |
+| Ids are a legend, not a picture | every pixel is a value the legend names, and `blendedPixels` is 0: no pixel's id came back between two ids. The legend check alone would not catch that, because a blend of home (7) and sky (0) rounds to an ordinary hoop (4) |
 | Ids are registered | the hero body's mask centroid within 1.5 px of where the camera projects its centre (1.09 px at frame 9: the ember cap sits at 1.01 R) |
 
 Measured on this machine, software GL, 1280x720: about 0.98 s per frame, and about 2.0 MB per frame on disk (beauty 0.55 MB,

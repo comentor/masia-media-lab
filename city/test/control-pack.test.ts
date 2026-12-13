@@ -51,7 +51,7 @@ interface Pack {
     hero: { center: Vec3; radius: number };
     files: { path: string; bytes: number; sha256: string }[];
     size: { width: number; height: number };
-    encodings: { ids: { legend: { id: number; name: string }[] } };
+    encodings: { ids: { legend: { id: number; name: string }[]; blendedPixels: number } };
   };
   readonly camera: { intrinsics: PackIntrinsics; frames: PackCameraFrame[] };
 }
@@ -287,7 +287,11 @@ describe.skipIf(!ready)('ids', () => {
     const seen = new Set<number>();
     for (let p = 0; p < s.width * s.height; p += 1) seen.add(s.idAt(p));
     for (const id of seen) expect(ID_LEGEND[id], `id ${id}`).toBeDefined();
-    // Antialiasing would show up as values the legend has no name for; a mask that is only sky would hide that.
+    // The legend check alone is weak here: ten ids packed into 0..9 means a blend of home (7) and sky (0) rounds to a
+    // perfectly ordinary hoop (4). The pack therefore counts, in the page and before any rounding, every covered pixel
+    // whose id came back between two ids, and the claim is that the count is zero.
+    expect(packA.manifest.encodings.ids.blendedPixels).toBe(0);
+    expect(packB.manifest.encodings.ids.blendedPixels).toBe(0);
     expect(seen.size).toBeGreaterThan(4);
     expect(seen.has(ID.sky)).toBe(true);
     expect(seen.has(ID.heart)).toBe(true);
