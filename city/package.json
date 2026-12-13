@@ -9,6 +9,8 @@
     "node": ">=22"
   },
   "exports": {
+    "./control": "./src/control.ts",
+    "./pack": "./src/pack.ts",
     "./world": "./src/world.ts"
   },
   "scripts": {
