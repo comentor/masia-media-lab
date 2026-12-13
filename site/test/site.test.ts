@@ -124,6 +124,13 @@ describe.skipIf(!ready)('site: the index and both viewers under one prefix', () 
     const triangles = /([\d,]+) triangles/.exec(await page.locator('#hud-foot').innerText())?.[1];
     expect(triangles).toBeDefined();
     expect(card).toContain(`${triangles} triangles`);
+
+    // the flight the card describes: a click on Flight and on the seam beat puts the camera at the route's seam frame
+    await page.click('[data-view="flight"]');
+    await page.click('[data-beat="seam"]');
+    const frames = /of (\d+)/.exec(await page.locator('#flight-clock').innerText())?.[1];
+    expect(card).toContain(`${frames} frames of flight`);
+    expect(await page.evaluate(() => document.body.dataset.flightFrame)).toBe('346');
     await expectLinksHome();
     expectClean();
   }, 300_000);

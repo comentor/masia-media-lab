@@ -3,6 +3,8 @@
  * grid cell, in km: x east, y up, z south. North is -z, as in the film island's model, and row 0 of the grid is the north
  * edge. Heights are the world's own values at true scale.
  */
+import { triangleId } from "../src/classes.ts";
+
 export interface TerrainFrame {
   w: number;
   h: number;
@@ -53,23 +55,44 @@ export function writeHeights(positions: Float32Array, normals: Float32Array, hei
 /**
  * Two triangles per grid quad, wound counter-clockwise seen from above, each kept only if one of its corners is land
  * (mask > 0.5). Triangles that are all sea are left out: the viewer's water plane covers them, so nothing there can
- * z-fight with it.
+ * z-fight with it. `emit` gets each kept triangle's three corners, in the order the index lists them.
  */
-export function landIndex(mask: ArrayLike<number>, f: TerrainFrame): Uint32Array {
+function eachLandTriangle(mask: ArrayLike<number>, f: TerrainFrame, emit: (a: number, b: number, c: number) => void): void {
   const { w, h } = f;
   const land = (i: number) => mask[i]! > 0.5;
-  const out: number[] = [];
   for (let y = 0; y + 1 < h; y++) {
     for (let x = 0; x + 1 < w; x++) {
       const a = y * w + x;
       const b = a + 1;
       const c = a + w;
       const d = c + 1;
-      if (land(a) || land(c) || land(b)) out.push(a, c, b);
-      if (land(b) || land(c) || land(d)) out.push(b, c, d);
+      if (land(a) || land(c) || land(b)) emit(a, c, b);
+      if (land(b) || land(c) || land(d)) emit(b, c, d);
     }
   }
+}
+
+/** The land's triangles as one index buffer (see `eachLandTriangle` for which triangles and how they are wound). */
+export function landIndex(mask: ArrayLike<number>, f: TerrainFrame): Uint32Array {
+  const out: number[] = [];
+  eachLandTriangle(mask, f, (a, b, c) => out.push(a, b, c));
   return Uint32Array.from(out);
+}
+
+/**
+ * The same triangles as `landIndex`, in the same order within each piece, split by id: a triangle takes the id of its
+ * corners (`triangleId`: two that agree, else the first). `ids` is one id per grid cell. Every land triangle lands in
+ * exactly one piece, so drawing the pieces draws the terrain.
+ */
+export function landIndexById(mask: ArrayLike<number>, f: TerrainFrame, ids: ArrayLike<number>): Map<number, Uint32Array> {
+  const pieces = new Map<number, number[]>();
+  eachLandTriangle(mask, f, (a, b, c) => {
+    const id = triangleId(ids[a]!, ids[b]!, ids[c]!);
+    const piece = pieces.get(id);
+    if (piece) piece.push(a, b, c);
+    else pieces.set(id, [a, b, c]);
+  });
+  return new Map([...pieces].sort(([p], [q]) => p - q).map(([id, list]) => [id, Uint32Array.from(list)]));
 }
 
 export function buildTerrain(height: ArrayLike<number>, mask: ArrayLike<number>, f: TerrainFrame): TerrainArrays {

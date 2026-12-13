@@ -255,6 +255,9 @@ importers:
 
   island:
     dependencies:
+      '@masia-media-lab/city':
+        specifier: workspace:*
+        version: link:../city
       pngjs:
         specifier: ^7.0.0
         version: 7.0.0
@@ -271,6 +274,9 @@ importers:
       esbuild:
         specifier: 'catalog:'
         version: 0.28.2
+      playwright:
+        specifier: 'catalog:'
+        version: 1.60.0
       three:
         specifier: ^0.185.1
         version: 0.185.1

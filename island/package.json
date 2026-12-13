@@ -14,9 +14,12 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p viewer",
     "demo": "tsx src/demo.ts",
     "dev": "node viewer/build.mjs --serve",
-    "build:viewer": "node viewer/build.mjs"
+    "build:viewer": "node viewer/build.mjs",
+    "control": "node --experimental-strip-types src/control.ts",
+    "forest-figures": "node --experimental-strip-types src/forest-figures.ts"
   },
   "dependencies": {
+    "@masia-media-lab/city": "workspace:*",
     "pngjs": "^7.0.0"
   },
   "devDependencies": {
@@ -24,6 +27,7 @@
     "@types/pngjs": "^6.0.5",
     "@types/three": "^0.185.0",
     "esbuild": "catalog:",
+    "playwright": "catalog:",
     "three": "^0.185.1",
     "tsx": "catalog:",
     "typescript": "catalog:",

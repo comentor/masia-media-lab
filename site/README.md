@@ -18,11 +18,11 @@ pnpm --filter @masia-media-lab/site shots         # remakes the two card picture
 
 ```
 site/dist/
-  index.html, site.css      3.0 KB, 2.6 KB   the index (site/page/)
+  index.html, site.css      3.3 KB, 2.6 KB   the index (site/page/)
   media/city.jpg            123.1 KB         card pictures (site/page/media/)
   media/island.jpg          77.3 KB
-  city/                     583.4 KB         city/dist/viewer/: index.html, viewer.css, viewer.js
-  island/                   657.4 KB         island/dist/viewer/: index.html, viewer.css, main.js, worker.js
+  city/                     583.6 KB         city/dist/viewer/: index.html, viewer.css, viewer.js
+  island/                   676.8 KB         island/dist/viewer/: index.html, viewer.css, main.js, worker.js
 ```
 
 | file | what it does |
@@ -50,7 +50,8 @@ with `serve.mjs`, and opens it in a fresh Chromium on software GL. It opens the 
 every link stays on the site or goes to the repository, then opens each viewer from its card's button and waits until it
 has drawn: the city until its page reports ready, the island until its world is built (the server log shows the web worker
 script was loaded from the prefix). It also reads the numbers the index quotes off the viewers: the city's triangle count,
-the island's triangle count and its p99 before and after the weld.
+the island's triangle count and its p99 before and after the weld, and it plays the card's claim about the flight: a click on
+Flight and on the seam beat puts the island's camera on frame 346, and the frame count the card quotes is the one the page shows.
 
 On every page it fails on any request outside `/masia-media-lab/`, any response of 400 or more (as the browser saw it and
 as the server logged it), and any console error or uncaught exception. Requests outside the prefix are refused, so the
