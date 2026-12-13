@@ -1,0 +1,34 @@
+{
+  "name": "@masia-media-lab/comic-flip",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "description": "A comic page whose panels flip over piece by piece, in a wave of Gosper-island tiles, each panel on its word of the narration. The film used it for scene 10.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./params": "./src/params.ts",
+    "./scene": "./src/scene.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "dev": "node src/viewer-serve.mjs",
+    "frames": "node --experimental-strip-types scripts/frames.ts",
+    "prep": "node scripts/prep-media.mjs"
+  },
+  "dependencies": {
+    "@masia-media-lab/player": "workspace:*",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@masia-media-lab/gen": "workspace:*",
+    "@types/node": "catalog:",
+    "esbuild": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

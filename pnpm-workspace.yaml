@@ -8,6 +8,8 @@ packages:
   - "gates"
   - "island"
   - "city"
+  - "comic-flip"
+  - "papyrus"
   - "site"
   - "examples/*"
 onlyBuiltDependencies:
