@@ -9,6 +9,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { FlightCamera } from "../src/flight.ts";
 import type { VariantName } from "../src/world.ts";
 import type { ViewResult } from "./compute.ts";
+import type { ForestView } from "../src/field.ts";
 import { BG, Miniature, fogFor, lightLevel, makeLights } from "./miniature.ts";
 
 export type Subject = "mini" | "film";
@@ -53,6 +54,7 @@ export class Stage {
   /** the orbit camera as the flight found it; set while the flight has the camera */
   private orbit: Orbit | null = null;
   private overlay = false;
+  private forest: ForestView | null = null;
   private dirty = true;
   private tween: { from: Pose; to: Pose; t0: number; ms: number } | null = null;
 
@@ -119,10 +121,22 @@ export class Stage {
     this.applyLook();
   }
 
+  /** Colour the miniature's ground by forest mode, read the way `view` says; null puts the tint back. */
+  setForest(view: ForestView | null): void {
+    this.forest = view;
+    this.applyLook();
+  }
+
+  /** Land cells per forest mode in what is showing, or null when the forest view is off. */
+  get forestCells(): readonly number[] | null {
+    return this.mini?.forestCells ?? null;
+  }
+
   private applyLook(): void {
     const heat = this.overlay && this.subject === "mini";
     lightLevel(this.lights, heat);
     this.mini?.setOverlay(heat);
+    this.mini?.setForest(this.forest);
     this.dirty = true;
   }
 

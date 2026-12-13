@@ -8,14 +8,19 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { SOFTWARE_GL } from "../../city/src/gl-flags.mjs";
 import { renderReady, whyNoBrowser } from "../../city/test/render-env.ts";
 import { serveSite, type SiteServer } from "../../site/serve.mjs";
+import { FOREST_RGB } from "../src/classes.ts";
+import { type ForestView, forestFill, forestNoise, forestShares } from "../src/field.ts";
 import { type IslandFlight, islandFlight } from "../src/flight.ts";
+import type { VariantName } from "../src/world.ts";
 import { demoWorld, groundOf } from "./fixture.ts";
 
 /**
  * The viewer's Flight mode, in a browser: built the way `build:viewer` builds it, served under a sub-path as GitHub Pages
  * serves it, and opened in a fresh Chromium on software GL. It checks what the page SHOWS against the same route computed here
  * in node from the same world: each beat button, the scrubber and a typed time put the stage's own camera where the route says,
- * play moves the clock and pause holds it, and leaving the flight gives the orbit controls back. It needs a Chromium (no GPU,
+ * play moves the clock and pause holds it, and leaving the flight gives the orbit controls back. The forest view is held to the
+ * same standard: the counts the page prints for each forest mode are the ones the field gives here in node, for the field and for
+ * the latitude bands, at the offsets the link and the slider set, and the legend's swatches are the id mask's colours. It needs a Chromium (no GPU,
  * no network) and skips without one, unless MML_REQUIRE_RENDER is set (CI sets it), in which case it fails: see render-env.ts.
  *
  * The viewer's default weld is "paste", so that is the ground the route here is built from. The route is a pure function of
@@ -36,7 +41,7 @@ const near = (got: string | undefined, want: readonly number[], tol: number): vo
   values.forEach((v, i) => expect(Math.abs(v - want[i]!), `component ${i}: ${v} against ${want[i]}`).toBeLessThanOrEqual(tol));
 };
 
-describe.skipIf(!ready)("viewer: the flight draws the route", () => {
+describe.skipIf(!ready)("viewer: the flight and the forest field in a browser", () => {
   let work: string;
   let site: SiteServer;
   let browser: Browser;
@@ -175,6 +180,76 @@ describe.skipIf(!ready)("viewer: the flight draws the route", () => {
     expect(await dataset("flightT")).toBeUndefined();
     await page.keyboard.press("4");
     expect(await dataset("flightT")).toBeDefined();
+  }, 300_000);
+
+  /** What the field says over the demo's world, counted in node: the land cells in each forest mode, as the page prints them. */
+  const forestCounts = (variant: VariantName, view: ForestView): string => {
+    const world = demoWorld();
+    const { w, h, cellM } = world.opts;
+    const mode = new Uint8Array(w * h);
+    forestFill({ w, h, cellM }, world.mask.data, world.height[variant].data, forestNoise(w, h), view, mode);
+    return forestShares(mode).join(",");
+  };
+
+  it("colours the ground by forest mode from the link, and the page's counts are the field's", async () => {
+    await page.goto(`${site.url}?forest=field&cold=2`);
+    await page.locator('body[data-state="ready"]').waitFor();
+    expect(await dataset("forest")).toBe("field");
+    expect(await dataset("forestCold")).toBe("2.0");
+    expect(await dataset("forestCells")).toBe(forestCounts("paste", { coldKm: 2, bands: false }));
+    expect(await page.locator("#forest").isChecked()).toBe(true);
+    expect(await page.locator("#forest-cold").inputValue()).toBe("2");
+    expect(await page.locator("#forest-cold-out").innerText()).toBe("+2.0 km");
+    // the legend: four modes, each swatch the id mask's colour for the mode, each with its share of the land
+    const swatches = await page.locator("#forest-legend i").evaluateAll((els) => els.map((e) => getComputedStyle(e).backgroundColor));
+    expect(swatches).toEqual(FOREST_RGB.map(([r, g, b]) => `rgb(${r}, ${g}, ${b})`));
+    const counts = (await dataset("forestCells"))!.split(",").map(Number);
+    const total = counts.reduce((a, b) => a + b, 0);
+    const shares = await page.locator("#forest-legend b").allInnerTexts();
+    expect(shares).toEqual(counts.map((n) => `${((100 * n) / total).toFixed(1)} %`));
+    expect(await page.locator("#heat").isChecked()).toBe(false);
+  }, 300_000);
+
+  it("the slider moves the field, the second rule reads latitude bands, and the link keeps both", async () => {
+    const before = await page.locator("#view").screenshot();
+    await page.locator("#forest-cold").evaluate((el) => {
+      (el as HTMLInputElement).value = "-1.5";
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(await dataset("forestCold")).toBe("-1.5");
+    expect(await dataset("forestCells")).toBe(forestCounts("paste", { coldKm: -1.5, bands: false }));
+    expect(page.url()).toContain("cold=-1.5");
+    const slid = await page.locator("#view").screenshot();
+    expect(before.equals(slid)).toBe(false);
+
+    await page.click('[data-forest-rule="bands"]');
+    expect(await dataset("forest")).toBe("bands");
+    expect(await dataset("forestCells")).toBe(forestCounts("paste", { coldKm: -1.5, bands: true }));
+    expect(page.url()).toContain("forest=bands");
+    expect(await page.locator('[data-forest-rule="bands"]').getAttribute("aria-pressed")).toBe("true");
+    const bands = await page.locator("#view").screenshot();
+    expect(slid.equals(bands)).toBe(false);
+
+    // the forest follows the ground showing: the weld changes the heights, and so a few cells
+    await page.click('[data-variant="weld"]');
+    expect(await dataset("forestCells")).toBe(forestCounts("weld", { coldKm: -1.5, bands: true }));
+  }, 300_000);
+
+  it("takes the ground from the seam heat and gives it back, and the key F switches it", async () => {
+    await page.goto(`${site.url}?forest=field`);
+    await page.locator('body[data-state="ready"]').waitFor();
+    expect(await dataset("forestCold")).toBe("0.0");
+    expect(page.url()).not.toContain("cold=");
+    await page.click("#heat");
+    expect(await dataset("forest")).toBeUndefined();
+    expect(await page.locator("#forest").isChecked()).toBe(false);
+    expect(page.url()).not.toContain("forest=");
+    await page.keyboard.press("f");
+    expect(await dataset("forest")).toBe("field");
+    expect(await page.locator("#heat").isChecked()).toBe(false);
+    await page.keyboard.press("f");
+    expect(await dataset("forest")).toBeUndefined();
+    expect(await dataset("forestCells")).toBeUndefined();
   }, 300_000);
 
   it("asked for nothing outside its sub-path and raised no error", () => {

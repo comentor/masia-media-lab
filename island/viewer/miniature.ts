@@ -8,7 +8,8 @@
  */
 import * as THREE from "three";
 import { HYPSO_TOP_M, type Rgb, SEA_RGB, hypsometric, seamHeatRgb } from "../src/colour.ts";
-import { objectName } from "../src/classes.ts";
+import { FOREST_RGB, objectName } from "../src/classes.ts";
+import { type ForestView, forestFill, forestNoise, forestShares } from "../src/field.ts";
 import { WATER_M, type VariantName } from "../src/world.ts";
 import { type TerrainFrame, buildTerrain, gridPoint, heightKm, landIndexById, writeHeights } from "./mesh.ts";
 import type { ViewPayload } from "./payload.ts";
@@ -31,6 +32,8 @@ export const srgbToLinear = (c: number): number => {
   return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
 };
 export const linearColour = (rgb: Rgb): THREE.Color => new THREE.Color(srgbToLinear(rgb[0]), srgbToLinear(rgb[1]), srgbToLinear(rgb[2]));
+/** The forest modes' colours as the vertex colour buffer holds them (linear), in FOREST_MODES order. */
+const FOREST_LINEAR: readonly Rgb[] = FOREST_RGB.map(([r, g, b]) => [srgbToLinear(r), srgbToLinear(g), srgbToLinear(b)] as const);
 
 export interface Lights {
   readonly key: THREE.DirectionalLight;
@@ -93,6 +96,11 @@ export class Miniature {
   private readonly colourCache = new Map<string, Float32Array>();
   private variant: VariantName;
   private overlay = false;
+  private forest: ForestView | null = null;
+  private noise: Float64Array | null = null;
+  private modes: Uint8Array | null = null;
+  private forestBuf: Float32Array | null = null;
+  private shares: number[] | null = null;
 
   /**
    * @param ids one id per grid cell: the terrain is split into one mesh per id, each triangle going to the id of its
@@ -182,6 +190,46 @@ export class Miniature {
     this.applyColours();
   }
 
+  /**
+   * The ground coloured by forest mode, read off the cold field the way `view` says (null: back to the tint). The modes come from
+   * `forestFill`, the function the control pack's ids read them through, and follow the weld variant showing (the field reads the
+   * ground's height). Sea and cells off the coast mask keep the tint.
+   */
+  setForest(view: ForestView | null): void {
+    this.forest = view;
+    if (!view) this.shares = null;
+    this.applyColours();
+  }
+
+  /** Land cells in each forest mode (FOREST_MODES order) for the view showing, or null when the forest view is off. */
+  get forestCells(): readonly number[] | null {
+    return this.shares;
+  }
+
+  /** The vertex colour buffer as drawn (linear RGB, one triple per grid cell), for the tests. */
+  get vertexColours(): Float32Array {
+    return this.colourAttr.array as Float32Array;
+  }
+
+  private forestColours(v: VariantName, view: ForestView): Float32Array {
+    const { heights, mask, w, h } = this.data;
+    this.noise ??= forestNoise(w, h);
+    const modes = (this.modes ??= new Uint8Array(w * h));
+    forestFill(this.frame, mask, heights[v], this.noise, view, modes);
+    this.shares = forestShares(modes);
+    const out = (this.forestBuf ??= new Float32Array(w * h * 3));
+    out.set(this.colours(v, false));
+    for (let i = 0; i < modes.length; i++) {
+      const m = modes[i]!;
+      if (m === 0) continue;
+      const c = FOREST_LINEAR[m - 1]!;
+      out[3 * i] = c[0];
+      out[3 * i + 1] = c[1];
+      out[3 * i + 2] = c[2];
+    }
+    return out;
+  }
+
   /** Vertex colours: the hypsometric tint, or with the overlay the seam heat on the zone and the tint elsewhere. */
   private colours(v: VariantName, heat: boolean): Float32Array {
     const k = `${v}:${heat}`;
@@ -200,7 +248,7 @@ export class Miniature {
   }
 
   private applyColours(): void {
-    (this.colourAttr.array as Float32Array).set(this.colours(this.variant, this.overlay));
+    (this.colourAttr.array as Float32Array).set(this.forest ? this.forestColours(this.variant, this.forest) : this.colours(this.variant, this.overlay));
     this.colourAttr.needsUpdate = true;
   }
 }
