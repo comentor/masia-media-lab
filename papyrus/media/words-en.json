@@ -1,0 +1,438 @@
+{
+ "lang": "en",
+ "source": "https://media.masia.to/landing-video/story/cut-en.2026-11-21c.json",
+ "page": "s-deck.team.story.11",
+ "durMs": 27060,
+ "words": [
+  {
+   "text": "But",
+   "startMs": 150,
+   "endMs": 230
+  },
+  {
+   "text": "there’s",
+   "startMs": 230,
+   "endMs": 530
+  },
+  {
+   "text": "one",
+   "startMs": 530,
+   "endMs": 750
+  },
+  {
+   "text": "tiny",
+   "startMs": 750,
+   "endMs": 1050
+  },
+  {
+   "text": "detail.",
+   "startMs": 1050,
+   "endMs": 1590
+  },
+  {
+   "text": "I",
+   "startMs": 1850,
+   "endMs": 1910
+  },
+  {
+   "text": "need",
+   "startMs": 1910,
+   "endMs": 2070
+  },
+  {
+   "text": "a",
+   "startMs": 2070,
+   "endMs": 2190
+  },
+  {
+   "text": "clear",
+   "startMs": 2190,
+   "endMs": 2350
+  },
+  {
+   "text": "brief.",
+   "startMs": 2350,
+   "endMs": 2790
+  },
+  {
+   "text": "Because",
+   "startMs": 2950,
+   "endMs": 3370
+  },
+  {
+   "text": "yes,",
+   "startMs": 3370,
+   "endMs": 3610
+  },
+  {
+   "text": "I’m",
+   "startMs": 3610,
+   "endMs": 3950
+  },
+  {
+   "text": "a",
+   "startMs": 3950,
+   "endMs": 4070
+  },
+  {
+   "text": "cosmic",
+   "startMs": 4070,
+   "endMs": 4430
+  },
+  {
+   "text": "floof.",
+   "startMs": 4430,
+   "endMs": 4810
+  },
+  {
+   "text": "But",
+   "startMs": 4950,
+   "endMs": 5330
+  },
+  {
+   "text": "I",
+   "startMs": 5330,
+   "endMs": 5450
+  },
+  {
+   "text": "can’t",
+   "startMs": 5450,
+   "endMs": 5730
+  },
+  {
+   "text": "read",
+   "startMs": 5730,
+   "endMs": 5870
+  },
+  {
+   "text": "minds.",
+   "startMs": 5870,
+   "endMs": 6250
+  },
+  {
+   "text": "At",
+   "startMs": 6470,
+   "endMs": 6770
+  },
+  {
+   "text": "least,",
+   "startMs": 6770,
+   "endMs": 6990
+  },
+  {
+   "text": "not",
+   "startMs": 7170,
+   "endMs": 7310
+  },
+  {
+   "text": "since",
+   "startMs": 7310,
+   "endMs": 7530
+  },
+  {
+   "text": "the",
+   "startMs": 7530,
+   "endMs": 7690
+  },
+  {
+   "text": "crash.",
+   "startMs": 7690,
+   "endMs": 8050
+  },
+  {
+   "text": "So",
+   "startMs": 8270,
+   "endMs": 8670
+  },
+  {
+   "text": "be",
+   "startMs": 8670,
+   "endMs": 8890
+  },
+  {
+   "text": "specific",
+   "startMs": 8890,
+   "endMs": 9310
+  },
+  {
+   "text": "about",
+   "startMs": 9310,
+   "endMs": 9630
+  },
+  {
+   "text": "what",
+   "startMs": 9630,
+   "endMs": 9810
+  },
+  {
+   "text": "you",
+   "startMs": 9810,
+   "endMs": 9950
+  },
+  {
+   "text": "want.",
+   "startMs": 9950,
+   "endMs": 10270
+  },
+  {
+   "text": "Tell",
+   "startMs": 10470,
+   "endMs": 10870
+  },
+  {
+   "text": "me",
+   "startMs": 10870,
+   "endMs": 11110
+  },
+  {
+   "text": "“make",
+   "startMs": 11230,
+   "endMs": 11450
+  },
+  {
+   "text": "it",
+   "startMs": 11450,
+   "endMs": 11550
+  },
+  {
+   "text": "pretty,”",
+   "startMs": 11550,
+   "endMs": 11830
+  },
+  {
+   "text": "and",
+   "startMs": 11930,
+   "endMs": 12110
+  },
+  {
+   "text": "I",
+   "startMs": 12110,
+   "endMs": 12270
+  },
+  {
+   "text": "might",
+   "startMs": 12270,
+   "endMs": 12470
+  },
+  {
+   "text": "do",
+   "startMs": 12470,
+   "endMs": 12630
+  },
+  {
+   "text": "exactly",
+   "startMs": 12630,
+   "endMs": 12950
+  },
+  {
+   "text": "that.",
+   "startMs": 12950,
+   "endMs": 13310
+  },
+  {
+   "text": "Or",
+   "startMs": 13550,
+   "endMs": 13830
+  },
+  {
+   "text": "I",
+   "startMs": 13830,
+   "endMs": 14190
+  },
+  {
+   "text": "might",
+   "startMs": 14190,
+   "endMs": 14470
+  },
+  {
+   "text": "accidentally",
+   "startMs": 14470,
+   "endMs": 15050
+  },
+  {
+   "text": "open",
+   "startMs": 15050,
+   "endMs": 15370
+  },
+  {
+   "text": "a",
+   "startMs": 15370,
+   "endMs": 15510
+  },
+  {
+   "text": "portal,",
+   "startMs": 15510,
+   "endMs": 15810
+  },
+  {
+   "text": "summon",
+   "startMs": 16010,
+   "endMs": 16290
+  },
+  {
+   "text": "a",
+   "startMs": 16290,
+   "endMs": 16430
+  },
+  {
+   "text": "raccoon,",
+   "startMs": 16430,
+   "endMs": 16830
+  },
+  {
+   "text": "and",
+   "startMs": 16950,
+   "endMs": 17250
+  },
+  {
+   "text": "press",
+   "startMs": 17250,
+   "endMs": 17490
+  },
+  {
+   "text": "that",
+   "startMs": 17490,
+   "endMs": 17650
+  },
+  {
+   "text": "button",
+   "startMs": 17650,
+   "endMs": 17990
+  },
+  {
+   "text": "nobody",
+   "startMs": 18290,
+   "endMs": 18670
+  },
+  {
+   "text": "was",
+   "startMs": 18670,
+   "endMs": 18870
+  },
+  {
+   "text": "supposed",
+   "startMs": 18870,
+   "endMs": 19130
+  },
+  {
+   "text": "to",
+   "startMs": 19130,
+   "endMs": 19310
+  },
+  {
+   "text": "touch.",
+   "startMs": 19310,
+   "endMs": 19630
+  },
+  {
+   "text": "Next",
+   "startMs": 19870,
+   "endMs": 20250
+  },
+  {
+   "text": "thing",
+   "startMs": 20250,
+   "endMs": 20390
+  },
+  {
+   "text": "I",
+   "startMs": 20390,
+   "endMs": 20550
+  },
+  {
+   "text": "know,",
+   "startMs": 20550,
+   "endMs": 20770
+  },
+  {
+   "text": "I’m",
+   "startMs": 20950,
+   "endMs": 21470
+  },
+  {
+   "text": "flying",
+   "startMs": 21470,
+   "endMs": 21750
+  },
+  {
+   "text": "without",
+   "startMs": 21750,
+   "endMs": 22030
+  },
+  {
+   "text": "the",
+   "startMs": 22030,
+   "endMs": 22190
+  },
+  {
+   "text": "spaceship.",
+   "startMs": 22190,
+   "endMs": 22610
+  },
+  {
+   "text": "Nobody",
+   "startMs": 22970,
+   "endMs": 23370
+  },
+  {
+   "text": "mentioned",
+   "startMs": 23370,
+   "endMs": 23710
+  },
+  {
+   "text": "a",
+   "startMs": 23710,
+   "endMs": 23830
+  },
+  {
+   "text": "raccoon",
+   "startMs": 23830,
+   "endMs": 24090
+  },
+  {
+   "text": "in",
+   "startMs": 24090,
+   "endMs": 24210
+  },
+  {
+   "text": "the",
+   "startMs": 24210,
+   "endMs": 24290
+  },
+  {
+   "text": "brief.",
+   "startMs": 24290,
+   "endMs": 24610
+  },
+  {
+   "text": "But",
+   "startMs": 24770,
+   "endMs": 25130
+  },
+  {
+   "text": "nobody",
+   "startMs": 25130,
+   "endMs": 25490
+  },
+  {
+   "text": "ruled",
+   "startMs": 25490,
+   "endMs": 25790
+  },
+  {
+   "text": "one",
+   "startMs": 25790,
+   "endMs": 25990
+  },
+  {
+   "text": "out",
+   "startMs": 25990,
+   "endMs": 26230
+  },
+  {
+   "text": "either!",
+   "startMs": 26230,
+   "endMs": 26510
+  }
+ ]
+}

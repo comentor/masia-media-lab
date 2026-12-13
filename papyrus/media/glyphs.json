@@ -1,0 +1,7 @@
+{
+ "image": "glyph-atlas",
+ "cell": 96,
+ "cols": 12,
+ "chars": "ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜ0123456789АБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ",
+ "font": "Shantell Sans (SIL Open Font License 1.1), white on black, 3 px border"
+}
