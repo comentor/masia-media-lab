@@ -1,0 +1,302 @@
+/**
+ * The neural chapter end to end on a real control pack: the city is rendered in a headless Chromium at 1280x704 (the size the shape
+ * gate's threshold was measured at), the depth control video and the reference frame are made from it, a dry run sends the job
+ * through gen's ComfyUI dialect to a fake worker in this process, and the gate is held to controls made from the pack's own frames.
+ * No GPU, no ComfyUI, no model: a fake worker answers with the beauty frames, so a pass here is the wiring and the gate's
+ * discrimination, not a model's output. Skips when there is no Chromium or no ffmpeg unless MML_REQUIRE_RENDER is set (CI sets it).
+ *
+ * Five frames of the flight (0, 45, 90, 134, 179) keep it to a minute or two; the frames of the whole-city end of the flight (134,
+ * 179) hold a pack's own geometry no better than a wrong one (see the README), so the controls that must fail are judged on the frames
+ * from the middle of the flight, where the shape gate has something to say, and the clip's verdict is its worst frame.
+ *
+ * NEURAL_READINGS=<file> writes every control's correlations, frame by frame, to that file: the figures the README quotes are those of a run of this file.
+ */
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
+import { cp, mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DEFAULTS, gateShape, readPack, scoreClip, type Pack, type ScoredClip } from '@masia-media-lab/gates';
+import { decodePng } from '@masia-media-lab/gen';
+import { main } from '../src/cli.ts';
+import { FFMPEG } from '../src/control.ts';
+import { controlFramesOf, prepare, type Prepared } from '../src/prepare.ts';
+import { mirroredBeauty, runNeural, type NeuralOptions, type NeuralReport } from '../src/run.ts';
+import { MODEL_FILES, NEGATIVE_PROMPT, PROMPT, SAMPLING } from '../src/workflow.ts';
+import { beautyOf, mirrored, mush, pad, regraded, shifted, writeClip } from './clips.ts';
+import { pipelineReady, whyNoPipeline } from './env.ts';
+
+const ready = pipelineReady(await whyNoPipeline());
+const TH = DEFAULTS.shapeCorrMin;
+const W = 1280;
+const H = 704;
+const FRAMES = 5;
+const MID = [1, 2]; // clip positions of flight frames 45 and 90: the middle of the flight
+
+const sha = (b: Uint8Array | Buffer): string => createHash('sha256').update(b).digest('hex');
+const rel = async (...p: string[]): Promise<Buffer> => readFile(join(...p));
+
+const options = (out: string, seed = 1): NeuralOptions => ({
+  out, dry: true, seed, frames: FRAMES, width: W, height: H, fps: 16, steps: SAMPLING.steps, cfg: SAMPLING.cfg, shift: SAMPLING.shift,
+  sampler: SAMPLING.sampler, scheduler: SAMPLING.scheduler, prompt: PROMPT, negative: NEGATIVE_PROMPT, models: { ...MODEL_FILES }, reuse: false, timeoutMin: 5,
+});
+
+/** Decodes a film to raw grey frames with ffmpeg: what the video says, independent of the code that wrote it. */
+function decodeGrey(file: string): Buffer {
+  const r = spawnSync(FFMPEG, ['-hide_banner', '-v', 'error', '-i', file, '-f', 'rawvideo', '-pix_fmt', 'gray', '-'], { maxBuffer: 1 << 29 });
+  if (r.status !== 0) throw new Error(`ffmpeg could not decode ${file}: ${String(r.stderr)}`);
+  return r.stdout;
+}
+
+describe.skipIf(!ready)('a real pack, the dry run, and the shape gate on controls', () => {
+  let work = '';
+  let run: NeuralReport; // the dry run: seed 1, wiring against the fake worker
+  let again: Prepared; // the same request prepared a second time, elsewhere
+  let other: Prepared; // seed 2
+  let mirroredRun: NeuralReport; // a dry run whose fake worker answered with mirrored frames
+  let first: Prepared;
+  let pack: Pack;
+  const clips = new Map<string, ScoredClip>();
+
+  const score = async (name: string, frames: Parameters<typeof writeClip>[1]): Promise<ScoredClip> => {
+    const dir = await writeClip(join(work, 'controls', name), frames);
+    const clip = await scoreClip({ kind: 'dir', path: dir }, pack);
+    clips.set(name, clip);
+    return clip;
+  };
+  const correlations = (name: string): number[] => clips.get(name)!.frames.map((f) => f.correlation);
+
+  beforeAll(async () => {
+    work = await mkdtemp(join(tmpdir(), 'mml-neural-'));
+    run = await runNeural(options(join(work, 'dry')));
+    first = await prepare({ seed: 1, out: join(work, 'dry', 'prepared'), frames: FRAMES, width: W, height: H, fps: 16, reuse: true });
+    again = await prepare({ seed: 1, out: join(work, 'again'), frames: FRAMES, width: W, height: H, fps: 16 });
+    other = await prepare({ seed: 2, out: join(work, 'other'), frames: FRAMES, width: W, height: H, fps: 16 });
+    // the same pack, a fake worker that mirrors it: no second render, the prepared folder is copied
+    await cp(join(work, 'dry', 'prepared'), join(work, 'mirrored', 'prepared'), { recursive: true });
+    mirroredRun = await runNeural({ ...options(join(work, 'mirrored')), reuse: true, dryFrames: mirroredBeauty });
+
+    pack = await readPack(first.packDir);
+    const own = await beautyOf(first.packDir, first.indexes);
+    const foreign = await beautyOf(other.packDir, other.indexes);
+    await score('own', own);
+    await score('regrade', own.map((f, k) => regraded(f, 100 + k)));
+    await score('other-seed', foreign);
+    await score('shift-6px', own.map((f) => shifted(f, 6)));
+    await score('shift-12px', own.map((f) => shifted(f, 12)));
+    await score('mirror', own.map(mirrored));
+    await score('mush', own.map((f) => mush(f, 12)));
+    const readings = process.env['NEURAL_READINGS'];
+    if (readings) {
+      const lines = [`flight frames ${first.indexes.join(' ')}`, ...[...clips.keys()].map((name) => `${name.padEnd(11)} ${correlations(name).map((c) => c.toFixed(3)).join(' ')}`)];
+      writeFileSync(readings, `${lines.join('\n')}\n`);
+    }
+  }, 900_000);
+
+  afterAll(async () => {
+    if (work) await rm(work, { recursive: true, force: true });
+  });
+
+  describe('what prepare writes', () => {
+    it('is a clip of the five chosen frames at the size asked for, with the pack kept beside the two files', async () => {
+      expect(run.request.flightFrames).toEqual([0, 45, 90, 134, 179]);
+      expect(first.indexes).toEqual([0, 45, 90, 134, 179]);
+      expect(pack.width).toBe(W);
+      expect(pack.height).toBe(H);
+      expect(pack.written).toEqual([0, 45, 90, 134, 179]);
+      for (const kind of ['beauty', 'depth', 'normals', 'ids']) expect((await readdir(join(first.packDir, kind))).length).toBe(FRAMES);
+      for (const file of ['camera.json', 'manifest.json']) expect((await stat(join(first.packDir, file))).size).toBeGreaterThan(0);
+      expect((await stat(first.controlFile)).size).toBeGreaterThan(1000);
+    });
+
+    it('uses the pack\'s first beauty frame, byte for byte, as the reference image', async () => {
+      expect(sha(await rel(first.refFile))).toBe(sha(await rel(first.packDir, 'beauty', pad(0))));
+      expect(first.refSha256).toBe(sha(await rel(first.refFile)));
+    });
+
+    it('writes PNGs that are the same bytes for the same seed, and a different pack for another seed', async () => {
+      expect(again.packHash).toBe(first.packHash);
+      expect(first.packHash).not.toBe('');
+      expect(again.refSha256).toBe(first.refSha256);
+      for (const kind of ['beauty', 'depth', 'normals', 'ids']) {
+        for (const i of first.indexes) expect(sha(await rel(again.packDir, kind, pad(i)))).toBe(sha(await rel(first.packDir, kind, pad(i))));
+      }
+      expect(other.packHash).not.toBe(first.packHash);
+      expect(other.refSha256).not.toBe(first.refSha256);
+    });
+
+    it('writes the control video as the same bytes twice on this ffmpeg (a claim for one build, not for every x264)', async () => {
+      expect(again.controlSha256).toBe(first.controlSha256);
+      expect(sha(await rel(again.controlFile))).toBe(sha(await rel(first.controlFile)));
+      expect(other.controlSha256).not.toBe(first.controlSha256);
+    });
+
+    it('writes a control video whose frames are the depth control frames: five of them, near bright, close to what was encoded', async () => {
+      const decoded = decodeGrey(first.controlFile);
+      expect(decoded.length).toBe(FRAMES * W * H);
+      const wanted = await controlFramesOf(first, [0, 1, 2, 3, 4]);
+      for (let k = 0; k < FRAMES; k += 1) {
+        const got = decoded.subarray(k * W * H, (k + 1) * W * H);
+        let err = 0;
+        let sky = 0;
+        let skyBlack = 0;
+        for (let p = 0; p < W * H; p += 1) {
+          err += Math.abs(got[p]! - wanted[k]![p]!);
+          if (wanted[k]![p] === 0) {
+            sky += 1;
+            if (got[p]! <= 24) skyBlack += 1;
+          }
+        }
+        expect(err / (W * H)).toBeLessThan(3); // mean absolute error, 8-bit levels, after H.264 at crf 10 and the video range
+        if (sky > 0) expect(skyBlack / sky).toBeGreaterThan(0.97); // the sky stays black
+      }
+    });
+  });
+
+  describe('the dry run through the ComfyUI dialect', () => {
+    it('uploads the reference frame as a PNG and the control video as an mp4, and queues one filled graph', async () => {
+      const wiring = run.dryWiring!;
+      expect(wiring.prompts).toBe(1);
+      expect(wiring.uploads).toHaveLength(2);
+      const names = wiring.uploads.map((u) => u.name).sort();
+      expect(names.find((n) => n.endsWith('.png'))).toMatch(/^[0-9a-f]{16}\.png$/);
+      expect(names.find((n) => n.endsWith('.mp4'))).toMatch(/^[0-9a-f]{16}\.mp4$/);
+      expect(wiring.inputs['image']).toMatch(/^[0-9a-f]{16}\.png$/);
+      expect(wiring.inputs['video']).toMatch(/^[0-9a-f]{16}\.mp4$/);
+      expect(wiring.uploads.find((u) => u.name.endsWith('.mp4'))!.bytes).toBe((await stat(first.controlFile)).size);
+      expect(wiring.inputs).toMatchObject({
+        unet: MODEL_FILES.unet, clip: MODEL_FILES.clip, vae: MODEL_FILES.vae, length: FRAMES, seed: 1, steps: 20, cfg: 3.5, shift: 8, sampler: 'euler', scheduler: 'simple', prefix: 'neural/seed1',
+      });
+      expect(Object.values(wiring.nodes).sort()).toEqual([
+        'CLIPLoader', 'CLIPTextEncode', 'CLIPTextEncode', 'GetVideoComponents', 'KSampler', 'LoadImage', 'LoadVideo', 'ModelSamplingSD3', 'SaveImage', 'UNETLoader', 'VAEDecode', 'VAELoader', 'Wan22FunControlToVideo',
+      ]);
+    });
+
+    it('fetches the frames back in clip order: frame k of the output is the pack\'s beauty frame of flight frame indexes[k]', async () => {
+      const files = (await readdir(join(work, 'dry', 'frames'))).sort();
+      expect(files).toEqual(first.indexes.map((_, k) => pad(k)));
+      for (let k = 0; k < FRAMES; k += 1) {
+        expect(sha(await rel(work, 'dry', 'frames', pad(k)))).toBe(sha(await rel(first.packDir, 'beauty', pad(first.indexes[k]!))));
+      }
+    });
+
+    it('writes the film, the contact image and a report with the run\'s numbers', async () => {
+      const film = decodeGrey(join(work, 'dry', 'output.mp4'));
+      expect(film.length).toBe(FRAMES * W * H);
+      const contact = decodePng(new Uint8Array(await rel(work, 'dry', 'contact.png')));
+      expect(contact.width).toBe(3 * 480 + 4 * 4); // beauty | depth control | output, four gaps
+      expect(contact.height).toBe(4 * 264 + 5 * 4); // four moments
+
+      const onDisk = JSON.parse(await readFile(join(work, 'dry', 'report.json'), 'utf8')) as NeuralReport;
+      expect(onDisk).toEqual(JSON.parse(JSON.stringify(run)));
+      expect(run.kind).toBe('neural-run');
+      expect(run.dry).toBe(true);
+      expect(run.note).toMatch(/DRY RUN/);
+      expect(run.seed).toBe(1);
+      expect(run.request).toMatchObject({ frames: FRAMES, width: W, height: H, fps: 16, steps: 20, cfg: 3.5, shift: 8, sampler: 'euler', scheduler: 'simple', models: MODEL_FILES });
+      expect(run.request.prompt).toMatch(/spheres/);
+      expect(run.generation).toMatchObject({ status: 'ran', outputs: FRAMES, costUsd: 0 });
+      expect(run.controlPack).toEqual({ hash: first.packHash, controlSha256: first.controlSha256, refSha256: first.refSha256 });
+      for (const t of Object.values(run.wallTimeS)) expect(t).toBeGreaterThan(0);
+      expect(run.gate.correlations).toHaveLength(FRAMES);
+      expect(run.gate.minCorrelation).toBe(TH);
+      expect(JSON.stringify(run)).not.toMatch(/127\.0\.0\.1|localhost/); // the worker's address is not in the report
+    });
+
+    it('passes the gate, and reads exactly the ceiling: the output is the pack\'s own beauty', () => {
+      expect(run.gate.status).toBe('PASS');
+      expect(run.pass).toBe(true);
+      expect(run.gate.failedFrames).toBe(0);
+      expect(Math.abs(run.gate.worstCorrelation! - run.ceiling.worstCorrelation)).toBeLessThan(0.001); // the gate rounds to 4 places, the ceiling to 3
+      expect(Math.abs(run.gate.medianCorrelation! - run.ceiling.medianCorrelation)).toBeLessThan(0.001);
+    });
+
+    it('scores the film the same as the frames it was made from, within what H.264 at crf 12 changes', async () => {
+      const film = await scoreClip({ kind: 'film', path: join(work, 'dry', 'output.mp4') }, pack);
+      expect(film.mismatch).toBeNull();
+      const frames = clips.get('own')!.frames;
+      for (let k = 0; k < FRAMES; k += 1) expect(Math.abs(film.frames[k]!.correlation - frames[k]!.correlation)).toBeLessThan(0.1);
+      expect(gateShape(film).status).toBe('PASS');
+    });
+
+    it('asks the worker nothing the second time: the same request is a cache hit, and the report still holds the verdict', async () => {
+      const second = await runNeural({ ...options(join(work, 'dry')), reuse: true });
+      expect(second.generation.status).toBe('resumed');
+      expect(second.generation.costUsd).toBe(0);
+      expect(second.dryWiring!.prompts).toBe(0);
+      expect(second.dryWiring!.uploads).toHaveLength(0);
+      expect(second.pass).toBe(true);
+      expect(second.gate.correlations).toEqual(run.gate.correlations);
+      const log = JSON.parse(await readFile(join(work, 'dry', 'gen', 'generation-log.json'), 'utf8')) as { entries?: unknown[] };
+      expect(JSON.stringify(log)).toContain('restyle-seed1');
+    });
+
+    it('fails the gate when the worker answers with the pack mirrored, and says so in the report', () => {
+      expect(mirroredRun.pass).toBe(false);
+      expect(mirroredRun.gate.status).toBe('FAIL');
+      expect(mirroredRun.gate.worstCorrelation!).toBeLessThan(TH);
+      expect(mirroredRun.gate.failedFrames!).toBeGreaterThan(0);
+      expect(mirroredRun.ceiling).toEqual(run.ceiling);
+    });
+  });
+
+  describe('the command: exit codes follow the gate', () => {
+    const call = async (argv: string[]): Promise<{ code: number; out: string; err: string }> => {
+      const out: string[] = [];
+      const err: string[] = [];
+      const code = await main(argv, (l) => out.push(l), (l) => err.push(l));
+      return { code, out: out.join('\n'), err: err.join('\n') };
+    };
+
+    it('exits 0 and prints PASS for the dry run, and 1 and FAIL when the bar is set above what any frame can reach', async () => {
+      const dir = join(work, 'dry');
+      const pass = await call(['--', '--dry', '--out', dir, '--frames', String(FRAMES), '--reuse']);
+      expect(pass.code).toBe(0);
+      expect(pass.out).toMatch(/^PASS /);
+      expect(pass.out).toContain('dry run: a pass here is the wiring, not a model');
+      const fail = await call(['--dry', '--out', dir, '--frames', String(FRAMES), '--reuse', '--min-correlation=0.99']);
+      expect(fail.code).toBe(1);
+      expect(fail.out).toMatch(/^FAIL /);
+    });
+  });
+
+  describe('the shape gate on controls made from the pack\'s own frames (one machine\'s readings are in the README)', () => {
+    const verdict = (name: string) => gateShape(clips.get(name)!);
+    const worst = (name: string) => Math.min(...correlations(name));
+    const midMax = (name: string) => Math.max(...MID.map((k) => correlations(name)[k]!));
+
+    it('passes the pack\'s own beauty frames and the same frames regraded (inverted, dimmed, grain): a restyle that keeps the geometry passes', () => {
+      expect(verdict('own').status).toBe('PASS');
+      expect(verdict('regrade').status).toBe('PASS');
+      expect(worst('own')).toBeGreaterThan(TH + 0.02);
+      expect(worst('regrade')).toBeGreaterThan(TH + 0.02);
+    });
+
+    it('fails a different seed\'s frames: the right kind of picture, the wrong geometry', () => {
+      expect(verdict('other-seed').status).toBe('FAIL');
+      expect(midMax('other-seed')).toBeLessThan(TH - 0.3);
+    });
+
+    it('fails the geometry shifted by 12 pixels and the geometry mirrored', () => {
+      expect(verdict('shift-12px').status).toBe('FAIL');
+      expect(verdict('mirror').status).toBe('FAIL');
+      expect(midMax('shift-12px')).toBeLessThan(TH); // every frame from the middle of the flight fails on its own
+      expect(midMax('mirror')).toBeLessThan(TH - 0.3);
+    });
+
+    it('fails frames blurred to mush', () => {
+      expect(verdict('mush').status).toBe('FAIL');
+      expect(midMax('mush')).toBeLessThan(TH - 0.4);
+    });
+
+    it('reads a shift of 6 pixels below the unshifted frames and above the 12 pixel one, mid-flight: the score falls with the offset', () => {
+      for (const k of MID) {
+        const [own, s6, s12] = [correlations('own')[k]!, correlations('shift-6px')[k]!, correlations('shift-12px')[k]!];
+        expect(own).toBeGreaterThan(s6);
+        expect(s6).toBeGreaterThan(s12);
+      }
+    });
+  });
+});

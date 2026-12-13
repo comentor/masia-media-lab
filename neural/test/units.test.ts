@@ -1,0 +1,224 @@
+/**
+ * The parts of the neural chapter that need no browser and no ffmpeg: which flight frames a clip is made of, how a depth frame
+ * becomes a control frame, the graph and the request that fills it, the contact sheet and the command line's refusals. The pieces
+ * that do (the pack, the film, the live-run wiring) are in pipeline.test.ts.
+ */
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { DEPTH_CODE_NONE, decodeDepth } from '@masia-media-lab/city/pack';
+import { fillWorkflow, type Artifact, type Json } from '@masia-media-lab/gen';
+import { main, USAGE, withoutLeadingDashes } from '../src/cli.ts';
+import { contactSheet, greyToRgba, resizeArea } from '../src/contact.ts';
+import { CONTROL_FLOOR, controlFrame } from '../src/control.ts';
+import { FLIGHT_FRAMES, pickFrames } from '../src/prepare.ts';
+import { loadWorkflow, MODEL_FILES, NEGATIVE_PROMPT, PROMPT, restyleRequest, SAMPLING, type RestyleSpec } from '../src/workflow.ts';
+
+describe('which flight frames a clip is made of', () => {
+  it('spreads 81 frames over the whole flight: first frame 0, last frame 179, strictly increasing', () => {
+    const picked = pickFrames(81);
+    expect(picked).toHaveLength(81);
+    expect(picked[0]).toBe(0);
+    expect(picked[80]).toBe(FLIGHT_FRAMES - 1);
+    expect(picked.every((v, i) => i === 0 || v > picked[i - 1]!)).toBe(true);
+    const steps = picked.slice(1).map((v, i) => v - picked[i]!);
+    expect(Math.max(...steps) - Math.min(...steps)).toBeLessThanOrEqual(1); // evenly: every step is 2 or 3
+  });
+
+  it('is stable for the five-frame clip the tests use, and for one frame', () => {
+    expect(pickFrames(5)).toEqual([0, 45, 90, 134, 179]);
+    expect(pickFrames(1)).toEqual([0]);
+  });
+
+  it('takes every stride-th frame from the start when asked', () => {
+    expect(pickFrames(5, FLIGHT_FRAMES, 2)).toEqual([0, 2, 4, 6, 8]);
+    expect(pickFrames(81, FLIGHT_FRAMES, 2).at(-1)).toBe(160);
+  });
+
+  it('refuses what the flight cannot give', () => {
+    expect(() => pickFrames(0)).toThrow(/at least one frame/);
+    expect(() => pickFrames(2.5)).toThrow(/at least one frame/);
+    expect(() => pickFrames(181)).toThrow(/cannot be made of distinct/);
+    expect(() => pickFrames(81, FLIGHT_FRAMES, 3)).toThrow(/run past/);
+    expect(() => pickFrames(5, FLIGHT_FRAMES, 0)).toThrow(/stride/);
+  });
+});
+
+describe('a depth frame becomes a control frame: near is bright, far is dim, no geometry is black', () => {
+  const NEAR = 1;
+  const FAR = 1000;
+  const code = (z: number): number => 1 + Math.round((Math.log(z / NEAR) / Math.log(FAR / NEAR)) * 65534);
+
+  it('reads the codes as the pack defines them (the helper above is the encoder)', () => {
+    expect(decodeDepth(code(37), NEAR, FAR)).toBeCloseTo(37, 0);
+    expect(DEPTH_CODE_NONE).toBe(0);
+  });
+
+  it('puts the nearest solid pixel at 255, the farthest at the floor, the sky at 0, and keeps the order between', () => {
+    const depth = Uint16Array.from([code(2), code(10), code(100), code(800), 0, 0]);
+    const out = controlFrame(depth, NEAR, FAR);
+    expect(out[0]).toBe(255);
+    expect(out[3]).toBe(CONTROL_FLOOR);
+    expect(out[4]).toBe(0);
+    expect(out[5]).toBe(0);
+    expect(out[0]!).toBeGreaterThan(out[1]!);
+    expect(out[1]!).toBeGreaterThan(out[2]!);
+    expect(out[2]!).toBeGreaterThan(out[3]!);
+    expect(out[3]!).toBeGreaterThan(0); // the farthest thing is still above the sky
+  });
+
+  it('maps inverse depth, not depth: a near step moves the value more than the same step far away', () => {
+    const depth = Uint16Array.from([code(2), code(4), code(500), code(502), code(900)]);
+    const out = controlFrame(depth, NEAR, FAR);
+    expect(out[0]! - out[1]!).toBeGreaterThan(out[2]! - out[3]!);
+  });
+
+  it('is black for a frame with no geometry at all and white for a frame of one depth', () => {
+    expect([...controlFrame(new Uint16Array(16), NEAR, FAR)].every((v) => v === 0)).toBe(true);
+    const flat = controlFrame(new Uint16Array(16).fill(code(30)), NEAR, FAR);
+    expect([...flat].every((v) => v === 255)).toBe(true);
+  });
+
+  it('does not depend on how the camera was set: the same picture of the same shapes gives the same control frame', () => {
+    const depth = Uint16Array.from([code(3), code(30), code(300), 0]);
+    const wider = Uint16Array.from([code(3 * 2), code(30 * 2), code(300 * 2), 0]); // everything twice as far
+    const [one, two] = [controlFrame(depth, NEAR, FAR), controlFrame(wider, NEAR, FAR)];
+    for (let i = 0; i < one.length; i += 1) expect(Math.abs(one[i]! - two[i]!)).toBeLessThanOrEqual(1); // the codes round, the values may differ by one step
+  });
+});
+
+describe('the contact sheet', () => {
+  const swatch = (v: number, w = 64, h = 32) => greyToRgba(new Uint8Array(w * h).fill(v), w, h);
+
+  it('lays rows of pictures on a ground, the cell size from the first picture', () => {
+    const sheet = contactSheet([[swatch(10), swatch(120), swatch(250)], [swatch(30), swatch(60), swatch(90)]], 32, 2);
+    expect(sheet.width).toBe(3 * 32 + 4 * 2);
+    expect(sheet.height).toBe(2 * 16 + 3 * 2);
+    expect(sheet.data[(2 * sheet.width + 2) * 4]).toBe(10); // the first cell's top-left pixel
+    expect(sheet.data[(2 * sheet.width + 2 + 32 + 2 + 32 + 2) * 4]).toBe(250); // the third
+    expect(sheet.data[3]).toBe(255); // opaque everywhere
+  });
+
+  it('resizes by area: a half-and-half stripe averages to the middle', () => {
+    const data = new Uint8Array(4 * 4 * 4);
+    for (let y = 0; y < 4; y += 1) for (let x = 0; x < 4; x += 1) data.set(x < 2 ? [0, 0, 0, 255] : [200, 200, 200, 255], (y * 4 + x) * 4);
+    const small = resizeArea({ width: 4, height: 4, data }, 1, 1);
+    expect(small.data[0]).toBe(100);
+  });
+
+  it('refuses an empty sheet', () => {
+    expect(() => contactSheet([], 32)).toThrow(/at least one picture/);
+  });
+});
+
+describe('the graph and the request that fills it', () => {
+  const spec: RestyleSpec = {
+    seed: 7, width: 1280, height: 704, frames: 81, fps: 16, steps: SAMPLING.steps, cfg: SAMPLING.cfg, shift: SAMPLING.shift,
+    sampler: SAMPLING.sampler, scheduler: SAMPLING.scheduler, prompt: PROMPT, negative: NEGATIVE_PROMPT, models: { ...MODEL_FILES },
+  };
+  const artifact = (name: string): Artifact => ({ name, sha256: 'ab'.repeat(32), bytes: 1 }) as unknown as Artifact;
+
+  it('has every placeholder supplied by the request, and the request supplies nothing the graph ignores', async () => {
+    const workflow = await loadWorkflow();
+    const request = restyleRequest(spec, workflow, artifact('ref.png'), artifact('control.mp4'));
+    const named = new Set([...JSON.stringify(workflow).matchAll(/"\{\{(\w+)\}\}"/g)].map((m) => m[1]!));
+    const supplied = new Set([...Object.keys(request.params ?? {}).filter((k) => k !== 'workflow'), ...Object.keys(request.inputs ?? {}), 'prompt', 'seed']);
+    expect([...named].filter((k) => !supplied.has(k))).toEqual([]);
+    expect([...supplied].filter((k) => !named.has(k))).toEqual([]);
+  });
+
+  it('fills to a graph with no placeholder left, numbers as numbers and the two uploads by the names the worker gave them', async () => {
+    const workflow = await loadWorkflow();
+    const request = restyleRequest(spec, workflow, artifact('ref.png'), artifact('control.mp4'));
+    const values: Record<string, Json> = { prompt: request.prompt ?? '', seed: request.seed ?? 0, ref_image: 'aaaa.png', control_video: 'bbbb.mp4' };
+    for (const [k, v] of Object.entries(request.params ?? {})) if (k !== 'workflow') values[k] = v as Json;
+    const filled = fillWorkflow(workflow, values) as Record<string, { class_type: string; inputs: Record<string, unknown> }>;
+    expect(JSON.stringify(filled)).not.toContain('{{');
+    const byClass = (c: string) => Object.values(filled).find((n) => n.class_type === c)!.inputs;
+    expect(byClass('KSampler')).toMatchObject({ seed: 7, steps: 20, cfg: 3.5, sampler_name: 'euler', scheduler: 'simple', denoise: 1 });
+    expect(byClass('ModelSamplingSD3')['shift']).toBe(8);
+    expect(byClass('Wan22FunControlToVideo')).toMatchObject({ width: 1280, height: 704, length: 81, batch_size: 1 });
+    expect(byClass('LoadImage')['image']).toBe('aaaa.png');
+    expect(byClass('LoadVideo')['file']).toBe('bbbb.mp4');
+    expect(byClass('UNETLoader')['unet_name']).toBe('wan2.2_fun_control_5b_bf16.safetensors');
+    expect(byClass('CLIPLoader')).toMatchObject({ clip_name: 'umt5_xxl_fp8_e4m3fn_scaled.safetensors', type: 'wan' });
+    expect(byClass('VAELoader')['vae_name']).toBe('wan2.2_vae.safetensors');
+  });
+
+  it('keeps the subject in the prompt: spheres, not buildings', () => {
+    expect(PROMPT).toMatch(/sphere/i);
+    expect(PROMPT).not.toMatch(/building|skyscraper|street/i);
+    expect(NEGATIVE_PROMPT).toMatch(/building/);
+  });
+
+  it('is one request per seed and carries the two inputs', async () => {
+    const workflow = await loadWorkflow();
+    const request = restyleRequest(spec, workflow, artifact('ref.png'), artifact('control.mp4'));
+    expect(request.id).toBe('restyle-seed7');
+    expect(request.provider).toBe('local-gpu');
+    expect(request.kind).toBe('video');
+    expect(Object.keys(request.inputs ?? {}).sort()).toEqual(['control_video', 'ref_image']);
+  });
+});
+
+describe('the command line', () => {
+  const tmp: string[] = [];
+  const outDir = async (): Promise<string> => {
+    const dir = await mkdtemp(join(tmpdir(), 'neural-cli-'));
+    tmp.push(dir);
+    return dir;
+  };
+  afterAll(async () => {
+    await Promise.all(tmp.map((d) => rm(d, { recursive: true, force: true })));
+  });
+  const call = async (argv: string[]) => {
+    const lines: string[] = [];
+    const errs: string[] = [];
+    const code = await main(argv, (l) => lines.push(l), (l) => errs.push(l));
+    return { code, out: lines.join('\n'), err: errs.join('\n') };
+  };
+
+  it('drops the `--` pnpm puts first', () => {
+    expect(withoutLeadingDashes(['--', '--dry'])).toEqual(['--dry']);
+    expect(withoutLeadingDashes(['--dry'])).toEqual(['--dry']);
+  });
+
+  it('prints the usage and exits 0 for --help, with the one command the README gives', async () => {
+    const r = await call(['--help']);
+    expect(r.code).toBe(0);
+    expect(r.out).toBe(USAGE);
+    expect(USAGE).toContain('--url');
+    expect(USAGE).toContain('--dry');
+    expect(USAGE).toContain(MODEL_FILES.unet);
+  });
+
+  it('exits 2 and says what is missing', async () => {
+    const noOut = await call(['--dry']);
+    expect(noOut.code).toBe(2);
+    expect(noOut.err).toContain('--out <dir> is required');
+    const dir = await outDir();
+    const noWorker = await call(['--out', dir]);
+    expect(noWorker.code).toBe(2);
+    expect(noWorker.err).toContain('--url');
+    expect(noWorker.err).toContain('--dry');
+  });
+
+  it('exits 2 for a worker and a fake worker at once, for a frame count Wan cannot make, and for words where a number belongs', async () => {
+    const dir = await outDir();
+    const both = await call(['--out', dir, '--dry', '--url', 'http://127.0.0.1:1']);
+    expect(both.code).toBe(2);
+    expect(both.err).toContain('drop --url');
+    const odd = await call(['--out', dir, '--url', 'http://127.0.0.1:1', '--frames', '80']);
+    expect(odd.code).toBe(2);
+    expect(odd.err).toContain('4k + 1');
+    const nan = await call(['--out', dir, '--dry', '--seed', 'one']);
+    expect(nan.code).toBe(2);
+    expect(nan.err).toContain('--seed wants a number');
+    const size = await call(['--out', dir, '--dry', '--size', '1280']);
+    expect(size.code).toBe(2);
+    expect(size.err).toContain('WxH');
+    const unknown = await call(['--out', dir, '--bogus']);
+    expect(unknown.code).toBe(2);
+  });
+});

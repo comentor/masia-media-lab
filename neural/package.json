@@ -1,0 +1,27 @@
+{
+  "name": "@masia-media-lab/neural",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "description": "The first model to consume the control pack: a depth control video from a flight, a ComfyUI workflow for a local video model, and one command that runs it and scores whether the shapes held.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "neural": "node --experimental-strip-types src/cli.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@masia-media-lab/city": "workspace:*",
+    "@masia-media-lab/gates": "workspace:*",
+    "@masia-media-lab/gen": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "playwright": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
