@@ -7,6 +7,7 @@
  * Drawing is asynchronous only when a clip frame has to be decoded; a procedural film draws in the same tick.
  */
 import { FilmPlayer } from '@masia-media-lab/player';
+import { loadCityWorld } from '@masia-media-lab/player/city';
 import type { FilmSpec } from '@masia-media-lab/spec';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { withStills } from '../src/footage';
@@ -39,6 +40,8 @@ export function Stage({ spec, tMs, onReady }: { spec: FilmSpec; tMs: number; onR
         canvas,
         scale: Math.min(1, MAX_PREVIEW_WIDTH / spec.size.w),
         captions: 'sentence',
+        // fetched only when the film has a city layer
+        city: loadCityWorld,
       });
     create(spec)
       .then(async (first) => {

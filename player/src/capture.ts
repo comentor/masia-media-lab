@@ -1,4 +1,5 @@
 import { totalReads } from './guard.ts';
+import { loadCityWorld } from './city.ts';
 import { loadSpec } from './load.ts';
 import { FilmPlayer } from './player.ts';
 
@@ -35,7 +36,7 @@ const api: CaptureApi = {
   async load(opts) {
     const { spec } = await loadSpec(opts.specUrl);
     player?.dispose();
-    player = await FilmPlayer.create({ spec, specUrl: new URL(opts.specUrl, location.href).href, scale: opts.scale, lang: opts.lang, captions: opts.captions ?? 'off', masia: opts.masia });
+    player = await FilmPlayer.create({ spec, specUrl: new URL(opts.specUrl, location.href).href, scale: opts.scale, lang: opts.lang, captions: opts.captions ?? 'off', masia: opts.masia, city: loadCityWorld });
     return {
       totalMs: player.totalMs,
       width: player.surface.width,

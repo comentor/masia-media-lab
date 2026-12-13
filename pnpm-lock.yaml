@@ -241,6 +241,9 @@ importers:
         specifier: ^1.0.0
         version: 1.66.7
     devDependencies:
+      '@masia-media-lab/city':
+        specifier: workspace:*
+        version: link:../city
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.8

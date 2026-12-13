@@ -9,7 +9,8 @@
     ".": "./src/index.ts",
     "./engine": "./src/engine.ts",
     "./node": "./src/node/static.ts",
-    "./capture": "./src/capture.ts"
+    "./capture": "./src/capture.ts",
+    "./city": "./src/city.ts"
   },
   "scripts": {
     "dev": "vite",
@@ -22,6 +23,7 @@
     "mediabunny": "^1.0.0"
   },
   "devDependencies": {
+    "@masia-media-lab/city": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
