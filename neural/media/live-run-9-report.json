@@ -1,0 +1,120 @@
+{
+  "kind": "neural-run",
+  "dry": false,
+  "source": "worker",
+  "note": "LIVE RUN: the frames are what the worker returned.",
+  "seed": 1,
+  "request": {
+    "frames": 81,
+    "flightFrames": [0, 2, 4, 7, 9, 11, 13, 16, 18, 20, 22, 25, 27, 29, 31, 34, 36, 38, 40, 43, 45, 47, 49, 51, 54, 56, 58, 60, 63, 65, 67, 69, 72, 74, 76, 78, 81, 83, 85, 87, 90, 92, 94, 96, 98, 101, 103, 105, 107, 110, 112, 114, 116, 119, 121, 123, 125, 128, 130, 132, 134, 136, 139, 141, 143, 145, 148, 150, 152, 154, 157, 159, 161, 163, 166, 168, 170, 172, 175, 177, 179],
+    "reference": {
+      "asked": "mid",
+      "position": 36,
+      "flightFrame": 81
+    },
+    "control": {
+      "kind": "edges",
+      "creaseDeg": 20,
+      "lodRadiusPx": 6,
+      "facetPx": 0,
+      "depthMap": null,
+      "clipDepth": null,
+      "codec": "h264"
+    },
+    "init": {
+      "source": "beauty",
+      "denoise": 0.12,
+      "startSigma": 0.522
+    },
+    "windows": {
+      "count": 1,
+      "framesEach": 81
+    },
+    "width": 1280,
+    "height": 704,
+    "fps": 16,
+    "steps": 20,
+    "cfg": 3.5,
+    "shift": 8,
+    "sampler": "euler",
+    "scheduler": "simple",
+    "models": {
+      "unet": "wan2.2_fun_control_5B_bf16.safetensors",
+      "clip": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+      "vae": "wan2.2_vae.safetensors"
+    },
+    "prompt": "A slow flight through a cluster of faceted low-poly spheres in dark space. Every sphere is a crisp geodesic ball tiled with flat triangular panels in blue, teal, grey and white, with sharp clean edges; thin straight dark struts connect them; one sphere has a glowing orange opening. Clean 3D render, hard edges, solid shapes, consistent geometry, deep navy background.",
+    "negativePrompt": "blobs, melted shapes, clouds, smoke, fog, cotton, soft blurry forms, white smears, buildings, people, text, watermark, flicker, jitter, deformed shapes, low quality"
+  },
+  "generation": {
+    "status": "ran",
+    "outputs": 81,
+    "costUsd": 0
+  },
+  "controlPack": {
+    "hash": "afe8d6efe92fc8569cca2646478ece65d6bdaf68ccef1244a2f73a682cc433a5",
+    "controlSha256": "86695b791770a3d9657d6cfa34c03efdb40d068270dd991d0656254187924eb0",
+    "refSha256": "1318b0c8b005e1d813fbc1136c8246d3004eb686c468174be6776d9b3a32be1d",
+    "initSha256": "f5548ffc74ef1473c43a239b7de2825aa02aae764e9f61199566b753d3984a2a"
+  },
+  "wallTimeS": {
+    "prepare": 24.361,
+    "generate": 297.086,
+    "encode": 9.723,
+    "gate": 83.321,
+    "total": 416.628
+  },
+  "gate": {
+    "status": "FAIL",
+    "minCorrelation": 0.65,
+    "measured": "81 frames; edge correlation worst 0.453 (frame 119), median 0.749, best 0.89; 13 below 0.65",
+    "worstCorrelation": 0.4533,
+    "worstFrame": 119,
+    "medianCorrelation": 0.7488,
+    "failedFrames": 13,
+    "correlations": [0.754, 0.759, 0.76, 0.767, 0.77, 0.774, 0.769, 0.779, 0.783, 0.779, 0.762, 0.747, 0.749, 0.714, 0.74, 0.739, 0.755, 0.736, 0.741, 0.754, 0.755, 0.758, 0.752, 0.751, 0.737, 0.718, 0.666, 0.509, 0.614, 0.551, 0.661, 0.681, 0.707, 0.712, 0.719, 0.727, 0.737, 0.732, 0.729, 0.737, 0.743, 0.734, 0.702, 0.671, 0.731, 0.582, 0.61, 0.594, 0.693, 0.577, 0.647, 0.628, 0.735, 0.453, 0.533, 0.491, 0.628, 0.691, 0.802, 0.834, 0.89, 0.874, 0.844, 0.816, 0.81, 0.805, 0.8, 0.797, 0.791, 0.79, 0.788, 0.788, 0.783, 0.781, 0.781, 0.783, 0.779, 0.786, 0.785, 0.789, 0.787],
+    "temporal": {
+      "radius": 2,
+      "framesBestElsewhere": 8,
+      "failedFramesReachingTheBarElsewhere": 0,
+      "bestOffsets": {
+        "0": 73,
+        "1": 1,
+        "-1": 4,
+        "-2": 3
+      },
+      "bestOffset": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, 0, 0, 0, -1, -2, 0, -1, 1, 0, -1, -2, -2],
+      "bestCorrelation": [0.754, 0.759, 0.76, 0.767, 0.77, 0.774, 0.769, 0.779, 0.783, 0.779, 0.762, 0.747, 0.749, 0.714, 0.74, 0.739, 0.755, 0.736, 0.741, 0.754, 0.755, 0.758, 0.752, 0.751, 0.737, 0.718, 0.666, 0.509, 0.614, 0.551, 0.661, 0.681, 0.707, 0.712, 0.719, 0.727, 0.737, 0.732, 0.729, 0.737, 0.743, 0.734, 0.702, 0.671, 0.731, 0.582, 0.61, 0.594, 0.693, 0.577, 0.647, 0.628, 0.735, 0.453, 0.533, 0.491, 0.628, 0.691, 0.802, 0.834, 0.89, 0.874, 0.844, 0.816, 0.81, 0.805, 0.8, 0.797, 0.791, 0.79, 0.788, 0.788, 0.784, 0.781, 0.781, 0.783, 0.78, 0.786, 0.786, 0.79, 0.787]
+    },
+    "strength": {
+      "medianRatio": 0.876,
+      "lowestRatio": 0.604,
+      "lowestFrame": 119,
+      "ratios": [0.855, 0.876, 0.898, 0.9, 0.902, 0.905, 0.912, 0.902, 0.906, 0.899, 0.872, 0.818, 0.838, 0.744, 0.813, 0.778, 0.868, 0.819, 0.879, 0.892, 0.919, 0.914, 0.915, 0.893, 0.908, 0.82, 0.813, 0.639, 0.806, 0.656, 0.824, 0.827, 0.907, 0.895, 0.9, 0.9, 0.976, 0.935, 0.913, 0.874, 0.943, 0.88, 0.858, 0.728, 0.882, 0.607, 0.764, 0.646, 0.778, 0.636, 0.773, 0.664, 0.794, 0.604, 0.759, 0.656, 0.804, 0.683, 0.774, 0.71, 0.807, 0.694, 0.791, 0.819, 0.848, 0.875, 0.899, 0.892, 0.889, 0.899, 0.903, 0.902, 0.891, 0.901, 0.904, 0.905, 0.895, 0.917, 0.918, 0.929, 0.921]
+    },
+    "bodies": {
+      "minPx": 24,
+      "seen": 3988,
+      "kept": 3986,
+      "countPerFrame": [30, 30, 31, 31, 30, 29, 30, 32, 32, 33, 35, 36, 39, 40, 51, 53, 54, 58, 60, 62, 67, 66, 70, 70, 68, 65, 68, 77, 85, 94, 86, 89, 89, 92, 90, 89, 92, 90, 89, 90, 88, 88, 94, 95, 86, 85, 90, 92, 91, 102, 94, 99, 93, 72, 93, 69, 62, 48, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      "keptPerFrame": [30, 30, 31, 31, 30, 29, 30, 32, 32, 33, 35, 36, 39, 40, 51, 53, 54, 58, 60, 62, 67, 66, 70, 70, 68, 65, 67, 77, 85, 94, 86, 89, 89, 92, 90, 89, 92, 90, 89, 90, 88, 88, 94, 95, 86, 85, 90, 92, 91, 102, 94, 98, 93, 72, 93, 69, 62, 48, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    }
+  },
+  "packOwn": {
+    "worstCorrelation": 0.692,
+    "medianCorrelation": 0.778
+  },
+  "pass": false,
+  "contactFlightFrames": [0, 60, 119, 179],
+  "files": {
+    "report": "report.json",
+    "contact": "contact.png",
+    "film": "output.mp4",
+    "frames": "frames/",
+    "controlVideo": "prepared/control.mp4",
+    "reference": "prepared/ref.png",
+    "initVideo": "prepared/init.mp4",
+    "pack": "prepared/pack/",
+    "generationLog": "gen/generation-log.json"
+  }
+}

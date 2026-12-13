@@ -1,10 +1,13 @@
 # neural: a model that is handed the control pack, and a gate that checks it kept the shapes
 
-> **Status: run once, on one local model, and the shape gate failed it.** A Wan 2.2 Fun Control 5B model in ComfyUI was given the depth
-> of a city flight and the first frame, made 81 frames, and 17 of them fall under the bar (worst 0.115 at flight frame 119; the pack's own
-> frames read 0.692 at worst). Where the gate drops is where the contact image shows the model painting blobs over the spheres. The
-> numbers, the picture and what the run did and did not prove are in [First live run](#first-live-run). Everything else here (the control
-> video, the workflow, the wiring through [`gen`](../gen/)'s local provider, the shape gate in
+> **Status: run nine times on one local model, and the shape gate failed every run.** A Wan 2.2 Fun Control 5B model in ComfyUI was given the
+> depth (or the edges) of a city flight and a reference frame, five times from noise and four times starting from the render itself, and made 81
+> frames. Between 13 and 47 of them fall under the bar, the worst always at flight frame 119 (0.09 to 0.45; the pack's own frames read 0.692 at
+> worst). Where the gate drops is where the contact image shows the model painting blobs or smearing the struts. A new prompt, 30 steps with cfg 5, and a
+> reference frame from the middle of the clip did not help; drawing the geometry's edges as the control instead of its depth read best from noise
+> (17 under, median 0.82), and starting the sampler from the render (`--init beauty`) took the depth control from 47 frames under to 19 and, with the
+> edges and a start close to the render, to 13. The numbers, the pictures and what the runs did and did not prove are in [The live runs](#the-live-runs).
+> Everything else here (the control video, the workflow, the wiring through [`gen`](../gen/)'s local provider, the shape gate in
 > [`gates`](../gates/README.md#the-shape-gate-did-the-model-keep-the-geometry)) was also tested without a model, against a fake worker and
 > against controls made from the pack's own frames.
 
@@ -58,12 +61,14 @@ the worker was not called and that its request section holds the command's argum
 same `--seed`, `--frames`, `--stride`, `--from`, `--window`, `--windows` and `--size` the frames were made for; `--reuse` keeps a pack already in `<out>/prepared`.
 
 A dry run of the full 81-frame clip took 164 s on the machine this was written on (software GL, one run): 101 s rendering the pack and
-making the control video, 7 s encoding, 43 s in the gate, the rest the fake worker; `control.mp4` came to 7.5 MB. A live run adds the
-model's time to that: 359 s on the live run below, on a 16 GB consumer GPU.
+making the control video, 7 s encoding, 43 s in the gate (about 60 s since the readings that are not judged were added), the rest the fake worker; `control.mp4` came to 7.5 MB. A live run adds the
+model's time to that: 268 to 427 s on the live runs below, on a 16 GB consumer GPU.
 
 `pnpm --filter @masia-media-lab/neural controls --out <dir>` is the other command: it renders the pack for a seed and for the next seed,
-makes the controls below from the pack's own frames (itself, regraded, the other seed, shifted, mirrored, blurred) at the clip's full
-length, scores each with the gate and prints every control's lowest, median and highest frame against the bar. It needs no worker. Run it
+makes the controls below from the pack's own frames (itself, regraded, the other seed, shifted, mirrored, blurred) and two that hand the pack's
+answer back (the control video decoded, the geometry's edges drawn) at the clip's full length, scores each with the gate and prints every
+control's lowest, median and highest frame against the bar, with the two readings the gate does not judge (the edge strength along the geometry,
+the bodies kept). It needs no worker. Run it
 to see what a bar means, and again beside a live run to put the model's frames next to them.
 
 What a run leaves in `--out`:
@@ -81,7 +86,7 @@ What a run leaves in `--out`:
 through `POST /upload/image`, which stores any file in the server's input folder, as `<sha16>.png` and `<sha16>.mp4` (the extension comes
 from the bytes, so the video stays a video), and writes the stored names into the graph's `LoadImage` and `LoadVideo`. The saved frames are
 fetched back over `/view`; the copies ComfyUI wrote to its own output folder (under `neural/`) stay there. The upload, the names and the two loaders
-were accepted by a real ComfyUI on the live run below. The fetch over `/view` has still not been run against one.
+were accepted by a real ComfyUI on the live runs below, and from the second run on the client fetched the 81 frames back over `/view` itself.
 
 **What the worker needs.** A ComfyUI with the `Wan22FunControlToVideo`, `LoadVideo` and `GetVideoComponents` nodes (the one on the live run had
 them; its version was not recorded, so which release is the first to have them is not known here), and these files in its models folders:
@@ -93,13 +98,14 @@ worker needs the pair `wan2.2_fun_control_high_noise_14B_fp8_scaled.safetensors`
 
 ## Experiment knobs
 
-Two live runs have failed the gate, both with their worst frame at flight frame 119, and the second changed only the prompt: the prompt is not the
-lever. The knobs below change what is handed to the model, one thing at a time: the reference frame, the control, how the control is drawn
+Every live run has failed the gate with its worst frame at flight frame 119; the second changed only the prompt, the third the steps and cfg
+as well: those are not the lever ([the runs](#the-live-runs)). The knobs below change what is handed to the model, one thing at a time: the reference frame, the control, how the control is drawn
 and stored, the sampler, where the clip starts and how it is cut, and where the sampler starts. The defaults are what the live runs
 used, except the negative prompt, which gained four phrases. Every knob is a flag, is recorded in `report.json` under `request`, is keyed in `prepared.json` (so `--reuse` makes again only the files
-a changed knob touches, and keeps the rendered pack), and has a test on the dry path. **None of them has been run against a model.** The "why"
+a changed knob touches, and keeps the rendered pack), and has a test on the dry path. **A knob has been run against a model only if a row of [the live runs](#the-live-runs) says so**; as this was
+written those are `--ref-frame mid`, `--control edges`, the steps, cfg and shift, and `--init beauty --denoise` (5B only). The "why"
 column is the reasoning that suggested the knob, taken from the model's published description and from reading the control, not a result
-of this repository's.
+of this repository's. The result is in the paragraphs after the table.
 
 | Flag | What it changes | Why it might help | `report.json` |
 |---|---|---|---|
@@ -110,7 +116,7 @@ of this repository's.
 | `--control depth\|edges\|depth-edges\|edges-over-depth` | what the control video draws: the depth (default), the outline of every body and the creases of its facets, the larger of the two, or the depth with the edges drawn dark over it | the model was trained on edge, line and depth controls; the depth of a sphere is a smooth disc with no edge in it, and a thin strut is a few grey levels. The edges are the gate's own geometry edges (an id changes between neighbours, depth jumps by a quarter of itself, the sky silhouette) plus creases | `request.control` |
 | `--crease <deg>`, `--lod <px>`, `--facet-px <px>` | for the edge controls: the angle at which a surface turning is a crease (default 20); the screen radius under which a body is drawn as a filled dot, not outlined (default 6; 0 = no dots); and the facet width from which a smaller turn is a crease too (default 0 = off): a body of screen radius R (the radius of the disc of its area) whose neighbouring facets turn by t radians has facets about R x t wide, and a turn above half a degree (under that it is smooth shading) is drawn where R x t reaches the width asked for | a body of a few pixels has no outline to draw. The close sphere at the start of the flight is tiled with facets that turn by 3.5 degrees (median) to 7 (largest) against their neighbours, so at 20 degrees none is drawn and its control is an outline round a black disc. `--facet-px 12` draws them there (at flight frame 0, 22 % of the sphere's pixels become lines; at 20 none do) and, in the dense middle of the flight, on the mid-size spheres whose facets reach 12 px, where a frame's lines go from 18 % of its pixels to 26 % (flight frame 60, the pack's own normals, one machine). A far sphere, whose facets are a pixel or two wide, gets none. Not run against a model | `request.control` |
 | `--depth-map minmax\|frame\|clip` | how the depth becomes grey. `minmax` (default): one frame's nearest and farthest pixel are the ends of an inverse-depth scale. `frame`: the same per frame, clamped to the 1st and 99th percentile and gamma 0.6. `clip`: one logarithmic scale for the whole clip (its 1st and 99th percentile), so a grey level means one distance | the per-frame scale pumps where the nearest surface jumps; `clip` removes the pumping and puts the far field under the floor, so a frame can come out nearly black | `request.control.depthMap`, `clipDepth` |
-| `--control-codec h264\|lossless` | how `control.mp4` is compressed: crf 10, 4:2:0 (default), or x264 crf 0 in 4:4:4 (several times larger) | 8-bit 4:2:0 H.264 crushes small, low-contrast spheres | `request.control.codec` |
+| `--control-codec h264\|lossless` | how `control.mp4` is compressed: crf 10, 4:2:0 (default), or x264 crf 0 in 4:4:4 (a larger file on a clip with noise or fine detail; on the five-frame test clip, which is smooth, a smaller one: 0.41 MB against 0.55 MB) | 8-bit 4:2:0 H.264 crushes small, low-contrast spheres | `request.control.codec` |
 | `--from <frame>`, `--stride <n>`, `--window a..b` | where the clip starts and how far apart its frames are. `--window a..b` is the stretch from a to b at the stride (1 unless given), and sets the frame count itself | a clip of the stretch where the first run failed (flight frames 101 to 128) is 28 flight frames, not the whole flight | `request.flightFrames` |
 | `--windows <n>` | the clip is n windows of `--frames` frames that share their boundary frame, each its own job with its own control video and reference (default: the middle of the window), the same seed. The clip is the windows joined without the first frame of every window after the first, 1 + n x (frames - 1) frames | the model makes a few seconds well and a whole flight badly; a window's reference is a frame from inside it | `request.windows`, `windows[]` |
 | `--model 5b\|14b` | which graph. `5b` (default): one Fun Control 5B model, one `KSampler`, 1280x704. `14b`: the Fun Control 14B pair, 832x480, the graph of ComfyUI's own Wan 2.2 14B Fun Control template: a high-noise model denoises the first half of the steps and leaves its noise in, a low-noise model continues from there to the end, and the 2.1 VAE decodes. `--unet` is then the high-noise file, `--unet-low` the low-noise one; every other knob works as it does on the 5B | the 5B fails at the same dense frames in every run; a larger model is the next lever, and the 14B pair is what the published Fun Control weights come in | `request.model`, `request.models` |
@@ -129,8 +135,8 @@ never judged. On the 81-frame pack with the beauty frames each one place late, 7
 
 **What is verified, and what is not.** The flags are parsed and refused when they contradict each other; the pack is kept and only the files a knob touches are
 made again; the control frames, the windows' arithmetic, the request and the graph are unit tested; and the dry run exercises every flag through the
-ComfyUI dialect against the fake worker, which checks every link and loaded file of the graph it is sent. Nothing says a model does better with any of them, and
-the `--init` graph (three more core nodes: `LoadVideo`, `GetVideoComponents`, `VAEEncode`) has not been queued against a real ComfyUI. The edge control draws what the gate
+ComfyUI dialect against the fake worker, which checks every link and loaded file of the graph it is sent. Beyond what [the runs](#the-live-runs) show, nothing says a model does better with any of them. The
+`--init` graph (three more core nodes: `LoadVideo`, `GetVideoComponents`, `VAEEncode`) was accepted by a real ComfyUI and ran to success in runs 6 to 9 on the 5B; on the 14B pair it has not been queued. The edge control draws what the gate
 measures, so a model that follows it is being asked to draw the gate's own answer: a pass with `--control edges` is a weaker claim than one with the depth.
 
 ## The control video
@@ -202,10 +208,10 @@ and by this chapter's dry run against `startFakeComfy`, a ComfyUI-shaped worker 
 (a link to a missing node, no output node, a loader naming a file nobody uploaded, an unfilled placeholder). That worker is the author's
 reading of ComfyUI's HTTP API.
 
-A real ComfyUI has now answered the first half of that reading. On the live run it accepted the uploads under the names the provider
-gave them, accepted the graph as queued from this repository and ran it to `success` with 81 frames out. It also found what the fake
-worker cannot know, the files in a worker's model folders: the UNET file's name was spelled with a lower-case b, and the worker matches
-names exactly (fixed, `5B`). The second half, fetching the 81 frames over `/view`, did not happen: see [First live run](#first-live-run).
+A real ComfyUI has answered that reading, nine times. It accepted the uploads under the names the provider gave them, accepted the graph as
+queued from this repository and ran it to `success` with 81 frames out, and from the second run on the client fetched the 81 frames over `/view`
+in frame order. The first run also found what the fake worker cannot know, the files in a worker's model folders: the UNET file's name was spelled
+with a lower-case b, and the worker matches names exactly (fixed, `5B`). See [the live runs](#the-live-runs).
 
 The job runs under the same cost cap, cache and generation log as every other `gen` job: the cap is $0 (the card is ours, a priced job is
 refused), the request is keyed by the graph, the prompt, the seed and the hashes of the two inputs, and `gen/generation-log.json` records it.
@@ -243,6 +249,12 @@ frames up to 120, 54 of the 81):
 | the other seed's frames | -0.053 (94) | 0.142 | 0.930 | 57 of 81 | -0.053, 0.207, 54 of 54 |
 | mirrored | -0.132 (43) | -0.018 | 0.855 | 56 of 81 | -0.132, 0.104, 54 of 54 |
 | blurred to mush | -0.004 (94) | 0.005 | 0.155 | 81 of 81 | -0.004, 0.155, 54 of 54 |
+| the control video itself, decoded | 0.727 (56) | 0.820 | 0.989 | 0 of 81 | 0.727, 0.836, 0 of 54 |
+| the geometry's edges, drawn white on black | 0.876 (125) | 0.964 | 0.973 | 0 of 81 | 0.924, 0.973, 0 of 54 |
+
+The last two are not restyles: they are the pack's answer handed back, the depth control video as ffmpeg decodes it and the gate's own geometry
+edges drawn as a picture. Both pass, higher than the pack's own frames. A model that copied its control to its output would pass this gate; it
+cannot tell a restyle from a copy (see [the limits](../gates/README.md#the-shape-gate-did-the-model-keep-the-geometry)), so read a run's contact image beside its numbers.
 
 The bar sits between 0.697, the lowest frame of any control that keeps the shapes, and 0.579, the highest early frame of any control that
 moves them by 12 px or more. A shift of 6 px (under half a percent of the width) is about the gate's resolution: it falls under the bar from about flight frame 58 to
@@ -251,12 +263,12 @@ pixels, not their exact place.
 
 **The bar is tight, and a live run can fall under it for that reason alone.** The pack's own frames, the pictures the geometry came from, clear it by
 only 0.042 over the whole clip (0.692 against 0.65, at flight frame 63, in a dip of 0.69 to 0.74 around frames 58 to 85). A faithful restyle that
-also moves a thin strut by a pixel or draws a halo can fall under it and still be right. The report therefore prints the ceiling beside the
-result (the same gate on the pack's own beauty frames), every frame's score and which frame was worst, so a live run can be read, and the
+also moves a thin strut by a pixel or draws a halo can fall under it and still be right. The report therefore prints the pack's own reading beside the
+result (`packOwn`: the same gate on the pack's own beauty frames; it is where a faithful restyle lands, not a ceiling, and a copy of the control scores higher), every frame's score and which frame was worst, so a live run can be read, and the
 bar moved with `--min-correlation` with the evidence in hand and not by feel. The last frames of the flight (the whole city on dark sky)
 read 0.76 to 0.93 even for a mirrored city or another seed's, so only the earlier part of a clip (up to about flight
-frame 120) can fail a wrong picture. Those are the two limits of this gate. The live run below was not decided by the first (its worst frames are far under the bar), and it shows
-the second: the far view at the end of its clip scored 0.86 to 0.90, which says little.
+frame 120) can fail a wrong picture. Those are the two limits of this gate. The live runs below were not decided by the first (their worst frames are far under the bar), and they show
+the second: the far view at the end of a clip scores 0.86 to 0.94, which says little.
 
 ## What the report holds
 
@@ -264,34 +276,92 @@ the second: the far view at the end of its clip scored 0.86 to 0.90, which says 
 flight frames they are, size, fps, steps, cfg, shift, sampler, scheduler, the three model file names, the prompt and the negative prompt),
 `source` (`worker`, `dry` or `disk`), `generation` (`ran`, `resumed` or `skipped`, outputs, cost), `suppliedFrames` (`--frames-dir` only: how many frames and a hash of their hashes), `controlPack` (the pack's content hash and the sha256 of the control video and the
 reference), `wallTimeS` (prepare, generate, encode, gate, total), `gate` (status, the bar, the sentence the gate prints, worst, median,
-worst frame, failed frames, every frame's correlation), `ceiling`, `pass`, `contactFlightFrames` (the flight frames of `contact.png`'s rows) and, in a dry run only, `dryWiring`: what the fake worker
+worst frame, failed frames, every frame's correlation, and the three readings that are not judged: `temporal`, `strength` and `bodies`, each per frame in clip order, see [the gates README](../gates/README.md#the-shape-gate-did-the-model-keep-the-geometry)), `packOwn` (the worst and median correlation of the pack's own beauty frames under the same gate), `pass`, `contactFlightFrames` (the flight frames of `contact.png`'s rows) and, in a dry run only, `dryWiring`: what the fake worker
 received (the uploads by name, the graph's node classes and the values in its loaders and sampler). The worker's address is not in it.
 
-## First live run
+## The live runs
 
-**It ran, and the shape gate failed it: 17 of 81 frames are under the bar of 0.65.** One run, one seed, one machine with a 16 GB consumer
-GPU. This is a result about this model, this control and this one run; it is not a verdict on depth-controlled video models.
+Nine runs, one seed (1), 81 of the 180 flight frames, 1280x704, 16 fps, on one machine with a 16 GB consumer GPU; the ComfyUI version was
+not recorded. The model is `wan2.2_fun_control_5B_bf16.safetensors`. Each run is a result about this model, this control and one seed; none is a verdict on
+depth- or edge-controlled video models. Runs 2 to 9 went through `pnpm neural:run` against the live worker (upload, queue, poll, fetch,
+encode, gate); run 1's client was killed before the fetch and its frames were scored with `--frames-dir` (below).
 
-```
-FAIL  81 frames; edge correlation worst 0.115 (frame 119), median 0.743, best 0.899; 17 below 0.65
-ceiling (the pack's own beauty frames, same gate): worst 0.692, median 0.778
-```
+| Run | What it changed | Under 0.65 (of 81) | Worst (flight frame) | Median | Best | Model time |
+|---|---|---|---|---|---|---|
+| 1 | the prompts of `src/workflow.ts`, depth control, the first frame as the reference | 17 | 0.115 (119) | 0.743 | 0.899 | 359 s |
+| 2 | run 1 with a new prompt and negative prompt | 27 | 0.092 (119) | 0.686 | 0.757 | 401 s |
+| 3 | run 2 with 30 steps and cfg 5 | 30 | 0.110 (119) | 0.672 | 0.759 | 427 s |
+| 4 | run 2 with `--ref-frame mid` | 47 | 0.090 (119) | 0.608 | 0.793 | 268 s |
+| 5 | run 4 with `--control edges` | 17 | 0.234 (119) | 0.822 | 0.941 | 270 s |
+| 6 | run 4 starting from the beauty frames: `--init beauty --denoise 0.25`, shift 8 (starts at sigma 0.727) | 19 | 0.256 (119) | 0.735 | 0.861 | 360 s |
+| 7 | run 4 with `--init beauty --denoise 0.45 --shift 3` (starts at sigma 0.711) | 19 | 0.266 (119) | 0.734 | 0.861 | 299 s |
+| 8 | run 5 (edges) with `--init beauty --denoise 0.25`, shift 8 | 16 | 0.303 (119) | 0.746 | 0.883 | 282 s |
+| 9 | run 8 with `--denoise 0.12` (starts at sigma 0.522) | 13 | 0.453 (119) | 0.749 | 0.890 | 297 s |
 
-| | |
-|---|---|
-| Command | `pnpm neural:run -- --url http://127.0.0.1:8188 --seed 1 --out <dir>`; the client was killed after the submit (below), and the frames the worker had written were scored with `--frames-dir` |
-| Machine and ComfyUI | one machine, a 16 GB consumer GPU; `wan2.2_fun_control_5B_bf16.safetensors` (the model files above); the ComfyUI version was not recorded |
-| Request | seed 1, 81 of the 180 flight frames (every second or third), 1280x704, 16 fps, 20 steps, cfg 3.5, shift 8, `euler` / `simple`, the default prompts of `src/workflow.ts` |
-| Wall time | the model: 359 s, from the timestamps in ComfyUI's job history. The client's own timings died with it. Scoring the frames afterwards, with the pack kept: 57 s |
-| Gate | worst 0.115 at flight frame 119, median 0.743, best 0.899, 17 of 81 frames under 0.65 |
-| Ceiling | the pack's own beauty frames on the same clip: worst 0.692, median 0.778, all 81 above the bar |
-| Verdict | FAIL |
+The pack's own frames read 0.692 at worst, 0.778 median, none under the bar. Run 1's prompt is the painterly default of `src/workflow.ts` (its negative prompt has since gained four phrases); runs 2
+to 9 asked for faceted low-poly spheres with flat triangular panels, hard edges and a navy background, with a negative prompt against blobs,
+smoke and soft forms (the full text is in each report's `request`). Run 1's model time is from the timestamps in ComfyUI's job history, because its client
+died; the others are the report's `generate` time, which also holds the uploads, the polling and the fetch of 81 frames. The reports as written:
+[run 1](media/live-run-report.json), [2](media/live-run-2-report.json), [3](media/live-run-3-report.json),
+[4](media/live-run-4-report.json), [5](media/live-run-5-report.json), [6](media/live-run-6-report.json),
+[7](media/live-run-7-report.json), [8](media/live-run-8-report.json), [9](media/live-run-9-report.json). Runs 1 to 8 were written before `ceiling` was renamed
+`packOwn` and carry the old key; runs 2 to 5 predate the edge-strength and bodies readings, which runs 6 to 9 have. The report of run 1 is the scoring of copied frames (`"source": "disk"`); the others say `"source": "worker"`.
 
-![The four moments of the live run: the pack's frame, the depth control, the model's frame, at flight frames 0, 60, 119 and 179](media/live-run-contact.jpg)
+**What the table says.** The prompt did not move the failure: run 2 changed only the prompt and went from 17 frames under the bar to 27, with the worst frame
+at the same place, and run 3 added steps and cfg and read the same (30). On one seed, a difference of a few frames between runs 1 to 3 is not evidence of anything,
+and a change that moved the failure would have to move the worst frame, which stayed at flight frame 119 in all nine runs. The reference from the middle of the
+clip made it worse: in run 4 every frame from 0 to 69 is under the bar (32 frames), then 96 and 101 to 130. One reading, not tested here: the model
+starts from a picture of flight frame 81 and the first control frames ask for something else. Changing the control to the geometry's edges (run 5, the same
+reference) left 17 frames under the bar but changed everything else: the worst frame rose to 0.234, the median to 0.822, the best to 0.941, and the frames
+under the bar are 60 to 69 (5 frames), 96, 101 to 105, 110 to 114 and 119 to 128 (5), where run 4 had 47. From frame 139 to the end it reads 0.91 to 0.94.
+
+Two cautions on run 5. The edge control draws what the gate measures, so a model that follows it is being asked to draw the gate's own answer; the geometry's edges
+handed back as a picture score 0.876 at worst and 0.964 median ([the controls](#the-shape-gate)), and run 5's median is below that. And its failures are the dense
+middle of the flight, which the control video fills with white lines (the contact image shows it). The temporal diagnostic says it is not timing: 8 of the 81 frames
+read best against a neighbouring pack frame, and none of the 17 under the bar would reach 0.65 against one (run 4: 15 and none).
+
+![The four moments of run 5: the pack's frame, the edge control the model was given, the model's frame, at flight frames 0, 60, 119 and 179](media/live-run-5-contact.jpg)
+
+Rows are flight frames 0, 60, 119 (the worst-scoring frame) and 179; columns are the pack's frame, the control the model was given and the model's frame.
+One reading by the author. Row 1: the big close sphere comes back a black disc with the orange opening kept; its control is an outline round a black interior
+(the pack's facets turn by only 3 to 7 degrees, under the default `--crease`), so the model had nothing to hold inside it
+(`--facet-px` draws them). Row 2: the control is the outline of many spheres, a disc and a strut; the model puts a rounded blob
+at each, with the disc and the strut in place. Row 3, the worst frame: the control is a tangle of white lines, the rings of spheres and the lattice
+of struts, and the model returns a dark smear with a pale sphere in the middle. Row 4: the far view reads right, a sphere of blue dots; the pack's two beams of green light are not drawn.
+
+**Starting from the render (runs 6 to 9).** `--init beauty --denoise x` hands the sampler the pack's own beauty frames, encoded, as its starting latent and
+noises them only part of the way, so the model does not have to make the layout from noise; the control and the reference are wired as before. Run 6 is run 4
+with that start (0.25 at shift 8, from sigma 0.727): 19 frames under the bar where run 4 had 47, the worst frame 0.256 where it was 0.090, the median 0.735 where it
+was 0.608. The first 69 frames, which run 4 lost to a reference that no longer matched the control, are back; what is left are the stretches run 5 failed in, 58 to 67
+(5 frames), 96, and 101 to 128 (13). Run 7 changed the share and the shift together (0.45 at shift 3, sigma 0.711, nearly the same place on the noise scale) and read the
+same: 19 under, the same frames, median 0.734. With the edges as the control (run 8) it left 16 under against run 5's 17; the worst frame rose from 0.234 to 0.303, and the
+median fell from 0.822 to 0.746 and the best from 0.941 to 0.883, which fits a start from the render pulling the frames toward the render's own reading (median 0.778)
+and away from the control's lines. Run 9 started closer to the render still (0.12, sigma 0.522) and read 13 under, the worst 0.453, the median 0.749; the frames under the bar are
+60 to 65 (3), 101 to 105 (3), 110 to 114 (3) and 119 to 125 (4). In run 9's contact image the near view and the far view are the render, frame 60 has its spheres with softened
+edges, and frame 119, the worst, keeps the big sphere and the rings but the lattice of struts is smeared into a blue web. The edge-strength diagnostic agrees (median ratio
+0.757 in run 6 and 0.876 in run 9, lowest 0.48 and 0.60), the bodies of 24 pixels or more are all kept (3986 of 3988; 3985 in run 7), and in none of the four would a failing
+frame reach the bar against a neighbouring pack frame. One reading, not tested here: what is lost is smaller than a body, the one-pixel struts, which the 5B's VAE (a
+higher compression than the 2.1 one, by its published description) cannot carry, so a pass through it smears them whatever the sampler does. A run at `--denoise 0.02`, about a
+round trip through the VAE alone, would say, and had not been made as this was written. None of the four passes the gate.
+
+### Run 1 in detail
+
+![The four moments of run 1: the pack's frame, the depth control, the model's frame, at flight frames 0, 60, 119 and 179](media/live-run-contact.jpg)
 
 Rows are flight frames 0, 60, 119 (the worst-scoring frame) and 179; columns are the pack's frame, the depth control the model was given
 and the model's frame. [`media/live-run-report.json`](media/live-run-report.json) is the `report.json` of the scoring, as written (its
 `request` section holds the command's arguments, see `--frames-dir` above).
+
+```
+FAIL  81 frames; edge correlation worst 0.115 (frame 119), median 0.743, best 0.899; 17 below 0.65
+the pack's own beauty frames, read by the same gate: worst 0.692, median 0.778
+```
+
+The second line is worded as the command now prints it; run 1 printed it as `ceiling (the pack's own beauty frames, same gate)`.
+
+The command was `pnpm neural:run -- --url http://127.0.0.1:8188 --seed 1 --out <dir>`; the client was killed after the submit (below), and the frames the
+worker had written were scored with `--frames-dir`. Scoring them with the pack kept took 57 s. The request: seed 1, 81 of the 180 flight frames (every
+second or third), 1280x704, 16 fps, 20 steps, cfg 3.5, shift 8, `euler` / `simple`, the default prompts of `src/workflow.ts`.
 
 **The curve, in words** (flight frame: the model's correlation; the pack's own frames read 0.69 to 0.79 on every frame up to 98 and
 0.76 to 0.88 from 101 to 128). Frames 0 to 58 sit between 0.65 and 0.78, the pack's own band, with one frame under the bar, frame 29,
@@ -301,7 +371,8 @@ back at 0.71 by frame 67. Frames 67 to 98 read 0.67 to 0.81. Frames 101 to 128, 
 130 and 132, and from frame 139 to the last frame every frame reads 0.86 to 0.90. The three stretches under the bar are 29, 60 to 65 and
 101 to 128: 1 + 3 + 13 = 17 frames.
 
-**What the eye sees on the contact image.** Row 1 (frame 0) is the reference frame, which the model returns as given, so it says nothing
+**What the eye sees on the contact image.** Row 1 (frame 0) is close to the reference frame, which is the pack's beauty frame 0: the model
+returns it with a mean difference of 7.7 of 255 per colour sample, and 30 % of the samples differ by more than 8. It is not a copy, and it says little
 about whether the control was followed. Row 2 (frame 60) is a flight between spheres: the model has painted cream, rounded blobs where
 the pack has coloured spheres, and the big disc and strut of the pack have merged into one pale mass. Row 3 (frame 119, the worst): the
 pack has rings of blue spheres on a lattice of struts; the model has one pale mass in the middle and another at the left edge, no rings,
@@ -310,33 +381,36 @@ glow at the top (the pack's two beams of light are not drawn as beams). The stre
 model replaced the spheres in the middle of the flight; the far view at the end is where it scores 0.86 to 0.90. This is one reading of
 one contact image by the author.
 
-**The failing result is the point of the gate.** The gate was built to say where a model's frames leave the geometry, without a model
-in the loop and without anyone watching a film, and on this run it did: it located the failure in the stretches where the eye sees the
-spheres replaced, and it scored the clean stretches high. That is one run read against one picture, not a validation of the
-gate.
+**What the gate did on this run.** It located the failure in the stretches where the eye sees the spheres replaced, and it scored the clean stretches high.
+That is one run read against one picture, not a validation of the gate.
 
-**What a real worker has now proven, and what it has not.**
+**Run 1's client was killed.** The client process was killed by the machine for low memory right after it submitted the job, while the worker was running.
+This repository holds no measurement of the client's memory use; the person who ran it took the cause to be the machine's memory pressure and not the client, and
+nothing here shows otherwise. The 81 frames were copied by hand from the worker's output folder and scored with the same `scoreClip` and `gateShape` (first with a throwaway
+script, then with `--frames-dir`, which gave the same numbers). The next four runs went through the same client to the end.
 
-- Proven, once: the upload (`POST /upload/image`, a `.png` and an `.mp4` stored under the names the provider gave them), the
+### What a real worker has proven, and what it has not
+
+- Proven, in every run: the upload (`POST /upload/image`, a `.png` and an `.mp4` stored under the names the provider gave them), the
   `LoadVideo` and `GetVideoComponents` nodes on a control video from this repository, the graph as queued by this repository, a run to
   `success`, and 81 PNGs out in the worker's output folder.
-- **Not proven: fetching those frames back over `/view`.** The client process was killed by the machine for low memory right after it
-  submitted the job, while the worker was running. This repository holds no measurement of the client's memory use; the person who ran it took the cause to be the
-  machine's memory pressure and not the client, and nothing here shows otherwise. The 81 frames were copied by hand from the worker's
-  output folder and scored with the same `scoreClip` and `gateShape` (first with a throwaway script, then with `--frames-dir`, which
-  gave the same numbers). `gen` writes a job's handle to `state.json` before it polls, and the run's state still held it, so running the
-  same command again into the same `--out` should ask the worker for that job and fetch its frames; it has not been tried.
+- Proven, in runs 2 to 9: the client's own fetch of the 81 frames over `/view`, in frame order, and the encode and the gate after it, with
+  nothing copied by hand.
+- Proven, in runs 6 to 9: the `--init` graph's three more nodes (`LoadVideo` and `GetVideoComponents` on a third upload, `init.mp4`, and `VAEEncode`), as queued by this repository.
+- Not proven: any knob that no row above used (the depth maps, the codec, the other controls, the sampler, `--frames 121 --fps 24`, `--windows`,
+  `--facet-px`, the 14B pair), another seed, another machine, and anything about a ComfyUI version.
 
-**The two limits found before the run.** The bar of 0.65 is tight: the pack's own frames clear it by 0.042, so a model that
-kept the shapes but redrew edges could have fallen under it too, and the report's ceiling and per-frame scores are what to read next
-to a verdict. On this run the margin is not what decided it: the worst frame is 0.115 and 13 frames in a row sit under 0.61, far from
-a 0.04 question; the tight bar did not decide this run. The second limit is in it: the gate is blind on the late frames, where the whole city on dark sky reads
-0.86 to 0.90 whatever the model drew, so a pass on a clip's last third says little; the failures here are all in the first 128 flight frames.
+**The two limits found before the first run.** The bar of 0.65 is tight: the pack's own frames clear it by 0.042, so a model that
+kept the shapes but redrew edges could have fallen under it too, and the report's `packOwn` reading and per-frame scores are what to read next
+to a verdict. On these runs the margin is not what decided it: the worst frame is 0.09 to 0.45 and a stretch of frames sits under 0.61, far from
+a 0.04 question; the tight bar did not decide any of them. The second limit is in them: the gate is blind on the late frames, where the whole city on dark sky reads
+0.86 to 0.90 whatever the model drew (0.91 to 0.94 on run 5), so a pass on a clip's last third says little; the failures here are all in the first 136 flight frames.
 
-**What would change the result is not known.** Nobody has tried another seed, another prompt, more steps, a different control
-(the per-frame normalisation of the depth could pump, see above; the floor of 32), another model, or the control video at a different
-speed. The first stretch of the clip scores in the pack's own band, and the far view at the end reads right by eye, but the gate can say little
-about either (frame 0 is the reference itself, and the late frames are blind). What failed is the middle of the flight, among the spheres.
+**What would change the result is not known.** Nobody has tried another seed, another model, a clip cut to the stretch that fails
+(`--window 101..128`), windows, the other depth maps, the combined controls (`depth-edges`, `edges-over-depth`), the sampler of ComfyUI's template, or the control
+video at a different speed. The gate speaks for the first stretch of the clip: frames 0 to 58 of run 1 score in the pack's own band, a pass that can be
+failed, except frame 0, which is the reference. It cannot speak for the far view at the end, where a wrong picture scores 0.76 to 0.93.
+What failed is the middle of the flight, among the spheres.
 
 ## What is not verified
 
@@ -346,15 +420,15 @@ about either (frame 0 is the reference itself, and the late frames are blind). W
   against the fake worker (the wiring, the two samplers' steps and noise, the files named, the LoRAs, the start from the beauty frames); no real ComfyUI has queued it as this
   was written. `--lightning` uses the image-to-video LoRAs, which were not made for Fun Control. The start from the beauty frames at a step (the 14B's way of a denoise)
   rests on `KSamplerAdvanced` noising the encoded frames to the sigma of its start step, which is the author's understanding of ComfyUI and has not been checked against one.
-- **One seed, one machine.** Five runs, all seed 1. A repeat may differ: the worker's output is not deterministic by contract, and no run
+- **One seed, one machine.** Nine runs, all seed 1. A repeat may differ: the worker's output is not deterministic by contract, and no run
   was repeated with the same settings.
 - The bar (0.65) is set from controls, and the pack's own frames clear it by 0.042 at their worst. A faithful model could fall under it
-  on edge style alone; this run's model did not need that margin to fail.
-- The report from `--frames-dir` is the gate's reading of hand-copied frames. Its `request` section is the command's arguments, which on this
-  run were the defaults the live command used, not a record read back from the worker.
+  on edge style alone; no run so far needed that margin to fail.
+- The report from `--frames-dir` is the gate's reading of hand-copied frames. Its `request` section is the command's arguments, which on run 1
+  were the defaults the live command used, not a record read back from the worker.
 - The tests that render the pack and encode the film need a Chromium and an ffmpeg with libx264. They skip on a machine without
   them, and fail instead of skipping when `MML_REQUIRE_RENDER` is set (which CI does on Ubuntu). The Windows CI job installs no Chromium, so they
-  skip there; nothing in this chapter has run on CI yet.
+  skip there.
 - The numbers in the controls tables are one machine's readings: the five-frame table from one run of `test/pipeline.test.ts`
   (`NEURAL_READINGS=<file>` writes them; repeated runs gave the same figures), the 81-frame table from one run of `controls`. The tests
   assert bounds, not the figures. The control video's byte stability is a claim for one ffmpeg build. The bar was measured at 1280 wide only.
@@ -367,5 +441,5 @@ about either (frame 0 is the reference itself, and the late frames are blind). W
 graph's placeholders against the request, the contact sheet and which moments it shows, the controls' makers, the command lines' refusals, `--frames-dir`'s refusals; needs nothing) and `test/pipeline.test.ts`
 (a real pack at 1280x704 from Chromium, the dry run through the ComfyUI dialect against the fake worker, exit codes, the gate on
 controls, and frames supplied from disk scored against a kept pack with no worker; a minute and a half on the machine above). `src/` holds `control.ts` (depth to control video), `prepare.ts` (pack, control, reference), `workflow.ts`
-(graph, prompts, request), `run.ts` (the whole pass), `contact.ts` (the contact image), `clips.ts` and `controls.ts` (the controls, and the
+(the two graphs, prompts, request), `run.ts` (the whole pass), `contact.ts` (the contact image), `clips.ts` and `controls.ts` (the controls, and the
 command that measures them) and `cli.ts`.

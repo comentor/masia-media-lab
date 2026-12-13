@@ -237,12 +237,13 @@ depth bound comes from the facet's sagitta, the normal bound from the facet's co
 Measured once on a 12-core laptop, software GL, 1280x720: about 0.98 s per frame, and about 2.0 MB per frame on disk (beauty 0.55 MB,
 depth 0.23 MB, normals 0.95 MB, ids 0.03 MB at frame 9).
 
-One local model has consumed this pack once: [`neural/`](../neural/README.md) turns a flight's depth into a control video for Wan 2.2
-Fun Control 5B in ComfyUI, ships the workflow and one command for the pass, and scores the model's frames against this pack with
-[`gates shape`](../gates/README.md#the-shape-gate-did-the-model-keep-the-geometry). The gate failed that run: 17 of 81 frames under the
-bar, the worst in the middle of the flight where the model painted blobs over the spheres, while the pack's own frames all clear it.
-One run, one seed, one machine; the frames were copied from the worker by hand, because fetching them back did not complete. The
-numbers, the contact image and what is unproven are in [the live run](../neural/README.md#first-live-run).
+One local model has consumed this pack: [`neural/`](../neural/README.md) turns a flight's depth (or its edges) into a control video for
+Wan 2.2 Fun Control 5B in ComfyUI, ships the workflow and one command for the pass, and scores the model's frames against this pack with
+[`gates shape`](../gates/README.md#the-shape-gate-did-the-model-keep-the-geometry). The gate failed every run: between 13 and 47 of 81
+frames under the bar, the worst in the middle of the flight where the model painted blobs over the spheres, while the pack's own frames
+all clear it. One seed, one machine. The first run's frames were copied from the worker by hand, because its client was killed before
+fetching them; the later runs fetched them through the client. The numbers, the contact image and what is unproven are in
+[the live runs](../neural/README.md#the-live-runs).
 
 ## In a film
 

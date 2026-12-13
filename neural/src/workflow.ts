@@ -12,8 +12,8 @@
  *   KSampler       seed, steps, cfg, euler / simple, denoise 1
  *   VAEDecode -> SaveImage   a PNG per frame, which the provider fetches in order
  *
- * A live ComfyUI accepted this graph once and ran it to success (neural/README.md, "First live run"); the request is tested against
- * the fake worker in gen.
+ * A live ComfyUI accepted this graph and ran it to success in every live run, and from the second run on the client fetched every
+ * frame back (neural/README.md, "The live runs"); the request is also tested against the fake worker in gen.
  *
  * With `--init beauty --denoise x` the sampler starts from the window's beauty frames instead of an empty latent and denoises only
  * the share x of the way (`withBeautyInit`): the same graph with three more nodes of ComfyUI's core and a third uploaded file.

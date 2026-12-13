@@ -1,6 +1,6 @@
 # gates
 
-Evaluation chapter of masia-media-lab. `gates check film.mp4` measures a finished video with ffmpeg and judges it by eight gates. On the published 4:28 cut (1080p60, 16 109 frames) it takes about 95 s on a shared dev machine and passes 8 of 8. Each gate is a pure function over a measured series; 152 tests cover them (the eight, and the shape gate below) on ffmpeg-generated fixtures and need nothing but ffmpeg (no keys, no GPU, no network).
+Evaluation chapter of masia-media-lab. `gates check film.mp4` measures a finished video with ffmpeg and judges it by eight gates. On the published 4:28 cut (1080p60, 16 109 frames) it takes about 95 s on a shared dev machine and passes 8 of 8. Each gate is a pure function over a measured series; 165 tests cover them (the eight, and the shape gate below) on ffmpeg-generated fixtures and need nothing but ffmpeg (no keys, no GPU, no network).
 
 ## Why gates
 
@@ -67,7 +67,7 @@ frames of the flight, with their depth and ids) as well as the clip, and it has 
 and frame i of the clip answers the pack's i-th written frame.
 
 ```sh
-pnpm gates shape <frames-dir | film.mp4> --pack <control pack dir> [--min-correlation 0.65] [--soft 0.003] [--json] [-v] [--rules]
+pnpm gates shape <frames-dir | film.mp4> --pack <control pack dir> [--min-correlation 0.65] [--soft 0.003] [--temporal <n>] [--strength] [--bodies <px>] [--json] [-v] [--rules]
 ```
 
 Exit 0 the shapes held, 1 they did not, 2 bad usage; a clip whose frame count or size differs from the pack's is a failure that says so, not an error.
@@ -87,6 +87,42 @@ for the picture itself). A silhouette IoU from an Otsu split of the output read 
 the aurora is the brightest thing in a frame, so it could not tell a model's faithful frame from a wrong one. Recall and precision
 within 0.5 % of the width stay in `-v` as diagnostics: lost outline against invented outline.
 
+**Three readings that are not judged.** Each is off until asked for, none changes pass or fail, and each is in the `--json` of a frame next
+to the number that is. They exist to say what the correlation cannot, and they were measured against it: none is better, so none judges.
+
+- `--temporal <n>` reads every output frame against the pack frames up to n places before and after its own, and says how many frames
+  correlate best with another frame's geometry and how many of the failed frames would reach the bar there (the numbers are in `data.temporal`
+  and in each frame's `bestOffset`). It separates a model that drew the right shapes at the wrong time from one that drew the wrong shapes:
+  on the 81-frame pack with the beauty frames each one place late, 70 of the 81 frames read best one place on and all 47 failed ones reach the
+  bar there. It forgives nothing: the verdict is still the frame's own number.
+- `--strength` is the mean gradient magnitude along the geometry's edge pixels in the output, divided by the same in the pack's own render of
+  the frame (so 1 is as hard as the render, and the pack's beauty frames, the only thing here that opens them, are read). A model that keeps
+  the layout and paints every sphere as a soft blob should read low.
+- `--bodies <px>` cuts the pack frame into bodies (a connected set of pixels with one id and no depth jump inside it; the pack's ids are
+  classes, not instances, so a body is as near to an instance as the pack gets) and, for those at least px across, gives the share of each
+  body's outline that has an output edge within the tolerance: how many bodies keep half their outline or more, and the median and the
+  worst. It is recall only. It names the frame where one big sphere went missing, which the pooled correlation hides.
+
+One machine's readings of all of them, on the 81-frame pack the live runs use (1280x704, bodies of 24 px or more, 3988 of them over the clip),
+for the controls of the neural chapter (`controls --out <dir>`):
+
+| Control | worst frame correlation (median) | edge strength, median (lowest frame) | bodies kept |
+|---|---|---|---|
+| the pack's own beauty frames | 0.692 (0.778) | 1.000 (1.000) | 3988 of 3988 |
+| inverted, dimmed, with grain | 0.697 (0.764) | 0.600 (0.599) | 3987 of 3988 |
+| shifted 6 px | 0.557 (0.689) | 0.548 (0.458) | 3988 of 3988 |
+| shifted 12 px | 0.357 (0.523) | 0.465 (0.356) | 3980 of 3988 |
+| shifted 24 px | 0.058 (0.334) | 0.439 (0.304) | 3939 of 3988 |
+| mirrored | -0.132 (-0.018) | 0.400 (0.211) | 3478 of 3988 (fewest in a frame: 27 %) |
+| blurred to mush | -0.004 (0.005) | 0.054 (0.027) | 54 of 3988 |
+
+What the table says is why they are readings. The strength is a ratio of contrast and not of place: a regrade that the correlation passes
+(0.697) reads 0.600 and a 6 px slip that it fails reads 0.548, so a restyle with its own contrast cannot be told from a misplaced picture, and
+noise, which has gradient everywhere, reads high. The bodies recall is blind to a slip of 24 px (98.8 % of the bodies keep their outline,
+because in a field of small spheres an outline lies near any pixel: the reason the edge F1 does not judge either) and finds only the blur and,
+partly, the mirror. Each is useful at the extreme and no better than the correlation anywhere else. Neither moves the bar, and neither is a
+reason to fail a clip.
+
 **Controls, no model.** The test file `neural/test/pipeline.test.ts` renders a real pack (seeds 1 and 2, 1280x704, flight frames
 0, 45, 90, 134 and 179) and builds the controls from the pack's own beauty frames. The correlations below are one machine's readings
 of one run (software GL, the Chromium Playwright installs); the tests assert bounds around them, not the figures.
@@ -101,12 +137,19 @@ of one run (software GL, the Chromium Playwright installs); the tests assert bou
 | mirrored | -0.110 | -0.123 | -0.015 | 0.855 | 0.756 | FAIL |
 | blurred to mush (12 px box, three passes) | 0.119 | 0.071 | 0.008 | 0.000 | 0.000 | FAIL |
 
-The threshold sits between the lowest reading of the pack's own frames and a regrade (0.738) and the highest reading of the 12 px shift
-in the middle of the flight (0.566). It is tight on purpose and it is set from controls, not from a model's output: a faithful restyle
-may well score under it, and the report of a live run prints the pack's own ceiling (the same gate on the beauty frames) beside the
-model's numbers so the two can be read together. `--min-correlation` moves the bar.
-One live run has been scored this way, a local Wan 2.2 Fun Control that failed it on 17 of 81 frames: see
-[the first live run](../neural/README.md#first-live-run).
+The five frames above are what the tests assert on. A live run is judged on 81 frames, and over those (the table in
+[the neural README](../neural/README.md#the-shape-gate)) the pack's own beauty frames read 0.692 at worst (flight frame 63) and the regrade
+0.697, against a bar of 0.65: the margin of a picture that is the geometry is 0.042, not the 0.1 the five frames suggest. On the other side
+the highest early frame (flight frames up to 120, where the gate can tell right from wrong) of a 12 px shift reads 0.579. The bar sits between
+the two. It is tight on purpose and it is set from controls, not from a model's output: a faithful restyle may well score under it, and the
+report of a live run prints the pack's own readings (the same gate on the beauty frames) beside the model's numbers so the two can be read
+together. `--min-correlation` moves the bar.
+Nine live runs have been scored this way, a local Wan 2.2 Fun Control that failed every one of them, on 13 to 47 of 81 frames:
+see [the live runs](../neural/README.md#the-live-runs).
+
+The two pictures at the bottom of the neural chapter's 81-frame table are the pack's own answer handed back and not a restyle: the control video
+as ffmpeg decodes it, and the geometry's edges drawn white on black. They read 0.727 and 0.876 at worst (median 0.820 and 0.964), both above the
+pack's own beauty frames (0.692), and both pass; see the limits below.
 
 **Limits that the table shows.**
 
@@ -117,8 +160,29 @@ One live run has been scored this way, a local Wan 2.2 Fun Control that failed i
 - The threshold was measured at 1280 px wide. At 640 the pack's own frames read 0.56 to 0.69 in the middle of the flight (a reading from
   setting the threshold, not in the tests), because the softening radius drops to 2 px and the edges are thinner: use the default only at
   1280 or measure again (`--soft`, `--min-correlation`).
+- The judged number has no tolerance in time. Frame k of the clip answers pack frame k and no other, so a model that draws the right
+  shapes one frame early or late fails, and reads like one that drew the wrong shapes. `--temporal` (below) tells the two apart; it does not
+  forgive the first.
+- A picture that already is the pack's answer passes. The control video itself, decoded, and the geometry's edges drawn white on black are
+  the two such pictures (the neural `controls` command scores both: the table below), and they read as high as the pack's own beauty frames.
+  A model that handed its control back unchanged would pass, and the gate cannot tell a restyle from a copy of what it was given: it is not
+  a measure of what the model added. Read a run's contact image beside its numbers.
+- Precision is measured against the geometry's edges only. An edge in the output that the geometry does not have (a texture, the lines of a
+  window, a halo, the shading inside a sphere) is counted as invented outline, and a restyle that adds real detail loses correlation for
+  it, though it kept every shape. The gate rewards a picture that is as plain as the geometry; the lower the bar is moved for that, the less a
+  pass means.
 - A model that keeps every edge in place but draws a different picture inside them passes; this gate says nothing about the look.
 - Reading a film instead of the PNG frames adds the codec: the dry run's mp4 (H.264, crf 12) reads within 0.1 of its source frames.
+
+**Published relatives.** Checking a controlled generation against the condition it was given is the usual way to evaluate one, and this
+gate belongs to that family. Evaluations of conditional image and video generation commonly report *condition consistency*: an estimator is
+run over the output to recover the condition (an edge map, a depth map, a pose), and the recovered condition is scored against the one that was
+handed in, by an edge F1 or a depth error. They pair it with a CLIP-based frame and prompt consistency (does each frame match the prompt, and do
+neighbouring frames match each other), for what a condition does not say. Here the output is compared with the exact geometry, which is code
+(the pack's ids and depth), and not with a condition re-estimated from the output, so no estimator's error is in the loop: a frame that fails
+failed against the truth, not against another model's opinion of the picture. What this gives up is everything such a pair reads about the
+look: whether the frame is the prompt, and whether the clip is coherent in time apart from where its edges are. The edge F1 these evaluations
+use is here too (`-v`: recall and precision within 0.5 % of the width) and does not judge, for the reason under "Why that measure".
 
 ## What it does not do
 

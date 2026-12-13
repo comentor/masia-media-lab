@@ -26,8 +26,10 @@ pnpm --filter @masia-media-lab/gen cli plan --source-fps 24 --frames 25 --target
 ```
 
 The demo prices jobs with the real price table and fakes only the output (frames are synthetic landscapes). The
-two adapters have never been run live from this repo; they are tested against a fake `fetch`. Every dollar figure
-below comes from the film's own run logs, not from this package.
+hosted-model adapter (`replicate`) has never been run live from this repo; it is tested against a fake `fetch`. The local
+worker's `comfy` dialect has: [`neural/`](../neural/) ran a ComfyUI through it in several runs (below); every run after the first went through
+to the 81 frames. The local `jobs` dialect has not. Every dollar figure below comes from the film's own run logs, not from
+this package.
 
 ## Why orchestrate generation
 
@@ -103,10 +105,11 @@ The `comfy` dialect has these properties, each pinned by `test/comfy-http.test.t
   says it completed but names no file is a failed job, not an empty success.
 - Cancel is `POST /interrupt` plus clearing the queue; the worker's address is read from `LOCAL_GPU_URL` only when `live`.
 
-The fake worker is the author's reading of ComfyUI's HTTP API. A live ComfyUI has answered this dialect once, from the
-[`neural/`](../neural/) chapter, which is the first caller written for one: it accepted the uploads and the graph and ran the job to
-`success`. The client was killed before the 81 frames came back, so the fetch over `/view` has only run against the fake worker; see
-[the live run](../neural/README.md#first-live-run).
+The fake worker is the author's reading of ComfyUI's HTTP API. A live ComfyUI has answered this dialect in several runs, from the
+[`neural/`](../neural/) chapter, which is the first caller written for one. On the first run it accepted the uploads and the graph and
+ran the job to `success`, and the client was killed before the frames came back. On every later run the client ran to the end: upload,
+submit, poll, all 81 frames fetched over `/view` in frame order, no hand copying. One machine, one ComfyUI whose version was not
+recorded, the 5B graph (the 14B one has not been queued); see [the live runs](../neural/README.md#the-live-runs).
 
 ## Anchor frames and the shape score
 
