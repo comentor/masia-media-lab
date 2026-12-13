@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { run } from '../src/cli.ts';
-import { correlation, gateShape, lumaEdges, scoreFrame, soften, truthOf, type FrameShape } from '../src/gates/shape.ts';
+import { apartTest, correlation, gateShape, lumaEdges, scoreFrame, soften, truthOf, type FrameShape } from '../src/gates/shape.ts';
 import { checkShape, readPack } from '../src/shape-check.ts';
 import { DEFAULTS } from '../src/thresholds.ts';
 import { blurred, FAR, grayPng, H, mirrored, NEAR, noise, regraded, scene, shifted, W, writePack } from './shape-scene.ts';
@@ -44,6 +44,21 @@ describe('the geometry edges of a pack frame', () => {
     const { edges } = truthOf({ width: w, height: h, depth, ids, near: NEAR, far: FAR, skyId: 0 }, 0.25);
     expect([at(edges, 3, 2), at(edges, 4, 2)]).toEqual([1, 1]);
     expect([at(edges, 1, 2), at(edges, 2, 2)]).toEqual([0, 0]);
+  });
+
+  it('is told by one test of two neighbouring pixels, which a reader of the pack can use to tell one body from the next', () => {
+    const s = scene(4);
+    const input = { width: W, height: H, depth: s.depth, ids: s.ids, near: NEAR, far: FAR, skyId: 0 };
+    const apart = apartTest(input, DEFAULTS.shapeDepthJump);
+    const marked = new Uint8Array(W * H);
+    for (let y = 0; y < H; y += 1) {
+      for (let x = 0; x < W; x += 1) {
+        const p = y * W + x;
+        for (const q of [x + 1 < W ? p + 1 : -1, y + 1 < H ? p + W : -1]) if (q >= 0 && apart(p, q)) marked[p] = marked[q] = 1;
+      }
+    }
+    expect(marked).toEqual(truthOf(input, DEFAULTS.shapeDepthJump).edges);
+    expect(marked.some((v) => v === 1)).toBe(true);
   });
 });
 
@@ -151,7 +166,7 @@ describe('the temporal diagnostic: the same shapes at another frame', () => {
     const early = scoreFrame(1, tb, a.luma, DEFAULTS, [{ offset: -2, truth: tc }, { offset: -1, truth: ta }, { offset: 1, truth: tc }]);
     expect(early.correlation).toBeLessThan(TH);
     expect(early.temporal!.bestOffset).toBe(-1);
-    expect(early.temporal!.bestCorrelation).toBeGreaterThan(0.9);
+    expect(early.temporal!.bestCorrelation).toBeGreaterThan(TH + 0.1); // the scene read against its own truth
   });
 
   it('prefers the frame\'s own pack frame, then the nearer one, when two read the same', () => {
@@ -224,7 +239,7 @@ describe('reading a pack and a clip from disk', () => {
     expect(plain.data.temporal).toBeUndefined();
     const perFrame = read.data.perFrame as Array<{ bestOffset: number; bestCorrelation: number }>;
     expect(perFrame.map((f) => f.bestOffset)).toEqual([0, -1, -1]);
-    expect(perFrame.every((f) => f.bestCorrelation > 0.9)).toBe(true);
+    expect(perFrame.every((f) => f.bestCorrelation > TH + 0.1)).toBe(true);
     expect((read.data.temporal as { failedFramesReachingTheBarElsewhere: number }).failedFramesReachingTheBarElsewhere).toBe(2);
     await expect(checkShape(join(dir, 'late'), join(dir, 'pack'), { temporalRadius: 1.5 })).rejects.toThrow(/whole number/);
   });

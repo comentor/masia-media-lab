@@ -52,23 +52,32 @@ export interface Truth {
 const DEPTH_CODES = 65534; // code 1..65535, see city/src/pack.ts
 
 /**
+ * Whether two neighbouring pixels (their indexes) are different bodies or at different depths: the test every geometry edge is made
+ * of, and what tells one body from the next to a reader of the pack (the neural chapter's control video uses it to find small bodies).
+ */
+export function apartTest(input: Pick<TruthInput, 'depth' | 'ids' | 'near' | 'far'>, depthJump: number): (p: number, q: number) => boolean {
+  const { depth, ids, near, far } = input;
+  const jumpCodes = depthJump / (Math.log(far / near) / DEPTH_CODES);
+  return (p, q) => ids[p] !== ids[q] || (depth[p]! > 0 && depth[q]! > 0 && Math.abs(depth[p]! - depth[q]!) > jumpCodes);
+}
+
+/**
  * The geometry edges of one pack frame. A pixel and its right or lower neighbour are an edge when their ids differ, or when both
  * have depth and the depth differs by more than `depthJump` of itself (a log code step is a fixed fraction of z, so the test is
  * one subtraction on the codes). Both pixels of the pair are marked: the outline is two pixels thick, which the tolerance covers.
  */
 export function truthOf(input: TruthInput, depthJump: number): Truth {
-  const { width, height, depth, ids, near, far, skyId } = input;
+  const { width, height, ids, skyId } = input;
   const edges = new Uint8Array(width * height);
   const solid = new Uint8Array(width * height);
-  const jumpCodes = depthJump / (Math.log(far / near) / DEPTH_CODES);
+  const apartPixels = apartTest(input, depthJump);
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
       const p = y * width + x;
       solid[p] = ids[p] === skyId ? 0 : 1;
       for (const q of [x + 1 < width ? p + 1 : -1, y + 1 < height ? p + width : -1]) {
         if (q < 0) continue;
-        const apart = ids[p] !== ids[q] || (depth[p]! > 0 && depth[q]! > 0 && Math.abs(depth[p]! - depth[q]!) > jumpCodes);
-        if (apart) {
+        if (apartPixels(p, q)) {
           edges[p] = 1;
           edges[q] = 1;
         }
