@@ -1,0 +1,58 @@
+name: Pages
+
+# The index page and the two 3D viewers (site/README.md), built by `pnpm site` and published by GitHub Pages at
+# https://comentor.github.io/masia-media-lab/. Every push to main, or started by hand. The build job can only read the
+# repository; only the deploy job may write to Pages, and it runs no code from the repository. Nothing needs a secret.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+# one deployment at a time; a newer push waits for the running one instead of cancelling it half-way
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the site
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # both viewers' build:viewer, then the index (site/page/) and the two viewer folders into site/dist/. Every path
+      # in it is relative, so the site needs no base path to live under /masia-media-lab/.
+      - run: pnpm site
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site/dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write # to deploy to Pages
+      id-token: write # to prove to Pages that the deployment comes from this workflow run
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      # reads the repository's Pages settings, so it runs here, in the one job with the pages permission; if Pages is not
+      # enabled for the repository it stops with a message that says so
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
