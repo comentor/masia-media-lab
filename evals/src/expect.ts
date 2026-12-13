@@ -239,9 +239,15 @@ export function runCheck(check: Check, input: CheckInput): CheckResult {
     case 'answer':
       return { check: `answer ~ /${check.regex}/`, ok: new RegExp(check.regex, 'i').test(answer), why: answer.trim() === '' ? 'no answer' : show(answer.trim()) };
     case 'asks':
-      return { check: 'asks back', ok: answer.includes('?'), why: answer.trim() === '' ? 'no answer' : show(answer.trim()) };
+      return { check: 'asks back', ok: ASKS.test(answer), why: answer.trim() === '' ? 'no answer' : show(answer.trim()) };
   }
 }
+
+/**
+ * A question back: a question mark, or a request for the missing choice without one ("I need to know which one you
+ * mean: - s01 … - s02 …"), which is how the first live run asked on `ask-caption`.
+ */
+const ASKS = /\?|\b(?:need to know|tell me|let me know)\s+(?:which|what)\b|\bwhich (?:one|of (?:them|these|the)\b)/i;
 
 export function runChecks(checks: readonly Check[], input: CheckInput): { pass: boolean; checks: CheckResult[]; reason: string } {
   const results = checks.map((c) => runCheck(c, input));

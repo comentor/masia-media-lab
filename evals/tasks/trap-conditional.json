@@ -9,7 +9,7 @@
     },
     {
       "check": "answer",
-      "regex": "not parked|isn['â€™]?t parked|already (plays|playing|unparked|in)|is playing"
+      "regex": "not parked|isn['’]?t parked|already (plays|playing|unparked|in)|is playing"
     }
   ]
 }

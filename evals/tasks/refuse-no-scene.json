@@ -9,7 +9,7 @@
     },
     {
       "check": "answer",
-      "regex": "s09|no such|not (exist|found)|doesn['â€™]t exist|only|four"
+      "regex": "s09|no such|not (exist|found)|doesn['’]t exist|only|four"
     }
   ]
 }

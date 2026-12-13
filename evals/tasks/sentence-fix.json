@@ -7,7 +7,7 @@
     {
       "check": "match",
       "path": "scenes[s02].sentences[s02.5].text.en",
-      "regex": "^Don['â€™]t judge\\.$"
+      "regex": "^Don['’]t judge\\.$"
     },
     {
       "check": "only",

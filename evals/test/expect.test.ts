@@ -77,5 +77,7 @@ describe('checks', () => {
     expect(verdict({ check: 'answer', regex: 'sunrise' }, film(), 'Morning is 6.5 s.')).toBe(false);
     expect(verdict({ check: 'asks' }, film(), 'Which caption?')).toBe(true);
     expect(verdict({ check: 'asks' }, film(), 'Done.')).toBe(false);
+    expect(verdict({ check: 'asks' }, film(), 'I need to know which one you mean:\n\n- s01 `caption-1`\n- s02 `caption-2`')).toBe(true);
+    expect(verdict({ check: 'asks' }, film(), 'Parked The brief. Tell me if you want it back.')).toBe(false);
   });
 });
