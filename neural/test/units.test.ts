@@ -727,6 +727,24 @@ describe('the command line', () => {
     expect(USAGE).toContain('frames already on disk');
   });
 
+  it('exits 2 for a fraction where a whole number belongs, and for a size the conditioning node does not step by', async () => {
+    const dir = await outDir();
+    for (const [args, word] of [
+      [['--seed', '1.5'], '--seed is a whole number, 0 or more'],
+      [['--seed=-1'], '--seed is a whole number, 0 or more'],
+      [['--frames', '4.5'], '--frames is a whole number, 1 or more'],
+      [['--steps', '20.5'], '--steps is a whole number, 1 or more'],
+      [['--fps', '0'], '--fps is a whole number, 1 or more'],
+      [['--size', '1000x700'], '--size is two multiples of 16'],
+      [['--size', '8x480'], '--size is two multiples of 16, 16 or more'],
+      [['--size', '0x0'], '--size is two multiples of 16, 16 or more'],
+    ] as const) {
+      const bad = await call(['--out', dir, '--dry', ...args]);
+      expect(bad.code, args.join(' ')).toBe(2);
+      expect(bad.err, args.join(' ')).toContain(word);
+    }
+  });
+
   it('exits 2 for a worker and a fake worker at once, for a frame count Wan cannot make, and for words where a number belongs', async () => {
     const dir = await outDir();
     const both = await call(['--out', dir, '--dry', '--url', 'http://127.0.0.1:1']);

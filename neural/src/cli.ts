@@ -51,8 +51,8 @@ and gen/ (cache, state, generation log: a repeated run with the same request doe
                            clip    one scale for the whole clip (its 1st and 99th percentile, logarithmic): a grey level means one distance
   --control-codec <c>    how control.mp4 is compressed: h264 (default, crf 10, 4:2:0) or lossless (x264 crf 0, 4:4:4: exact, and a different size, not always a larger one)
   --init <what>          start the sampler from the window's beauty frames instead of an empty latent: beauty (needs --denoise). The frames go up as a
-                         third file, init.mp4, and are encoded by the VAE (LoadVideo, GetVideoComponents, VAEEncode): standard ComfyUI nodes, not yet run
-                         against a live ComfyUI. The control and the reference stay wired as before.
+                         third file, init.mp4, and are encoded by the VAE (LoadVideo, GetVideoComponents, VAEEncode): standard ComfyUI nodes, run live on the 5B (runs 6 to 9 of
+                         neural/README.md), not yet on the 14B. The control and the reference stay wired as before.
   --denoise <x>          with --init: the share of the way the sampler denoises, above 0 and under 1. The start is at sigma = shift x / (1 + (shift - 1) x):
                          shift 8 and x 0.25 begin near 0.73, shift 3 and x 0.45 near 0.71. With --model 14b the samplers have no denoise: they start at
                          step steps - round(steps x) (20 steps and 0.25: step 15), and under about a half only the low-noise model works.
@@ -130,6 +130,7 @@ export async function main(argv: readonly string[], out: (line: string) => void 
     if (!values.out) throw new UsageError('--out <dir> is required');
     const size = values.size ? /^(\d+)x(\d+)$/.exec(values.size) : null;
     if (values.size && !size) throw new UsageError(`--size wants WxH, got '${values.size}'`);
+    if (size && !(Number(size[1]) >= 16 && Number(size[2]) >= 16 && Number(size[1]) % 16 === 0 && Number(size[2]) % 16 === 0)) throw new UsageError(`--size is two multiples of 16, 16 or more (the conditioning node's own step and minimum), got '${values.size}'`);
     if (values.control !== undefined && !isControlKind(values.control)) throw new UsageError(`--control is one of ${CONTROL_KINDS.join(', ')}, got '${values.control}'`);
     if (values['depth-map'] !== undefined && !isDepthMap(values['depth-map'])) throw new UsageError(`--depth-map is one of ${DEPTH_MAPS.join(', ')}, got '${values['depth-map']}'`);
     if (values['control-codec'] !== undefined && !isControlCodec(values['control-codec'])) throw new UsageError(`--control-codec is one of ${CONTROL_CODECS.join(', ')}, got '${values['control-codec']}'`);
@@ -164,19 +165,19 @@ export async function main(argv: readonly string[], out: (line: string) => void 
       if (!(a < b) || b > 179) throw new UsageError(`--window a..b wants two flight frames with a under b, both from 0 to 179, got '${values.window}'`);
       stretch = { from: a, stride: step, frames: Math.floor((b - a) / step) + 1 };
     }
-    const each = num('frames', values.frames, 81);
+    const each = whole('frames', values.frames, 81, 1);
     const report: NeuralReport = await runNeural({
       out: values.out,
       ...(values.url ? { url: values.url } : {}),
       ...(values['frames-dir'] ? { framesDir: values['frames-dir'] } : {}),
       dry: Boolean(values.dry),
-      seed: num('seed', values.seed, 1),
+      seed: whole('seed', values.seed, 1, 0),
       frames: stretch ? stretch.frames : each + ((windows ?? 1) - 1) * (each - 1),
       width: size ? Number(size[1]) : profile.size.width,
       height: size ? Number(size[2]) : profile.size.height,
       ...(model !== '5b' ? { model } : {}),
       ...(lightning ? { lightning } : {}),
-      fps: num('fps', values.fps, 16),
+      fps: whole('fps', values.fps, 16, 1),
       ...(stretch ? { stride: stretch.stride, from: stretch.from } : { ...(stride !== undefined ? { stride } : {}), ...(from !== undefined ? { from } : {}) }),
       ...(windows !== undefined ? { windows } : {}),
       ...(values['ref-frame'] !== undefined ? { refFrame: values['ref-frame'] } : {}),
@@ -186,7 +187,7 @@ export async function main(argv: readonly string[], out: (line: string) => void 
       ...(values.init === 'beauty' ? { init: 'beauty' as const } : {}),
       ...(values.denoise !== undefined ? { denoise: num('denoise', values.denoise, 1) } : {}),
       ...(crease !== undefined || lod !== undefined || facet !== undefined ? { edges: { ...(crease !== undefined ? { creaseDeg: crease } : {}), ...(lod !== undefined ? { lodRadiusPx: lod } : {}), ...(facet !== undefined ? { facetPx: facet } : {}) } } : {}),
-      steps: num('steps', values.steps, sampling.steps),
+      steps: whole('steps', values.steps, sampling.steps, 1),
       cfg: num('cfg', values.cfg, sampling.cfg),
       shift: num('shift', values.shift, sampling.shift),
       sampler: name('sampler', values.sampler, sampling.sampler),
