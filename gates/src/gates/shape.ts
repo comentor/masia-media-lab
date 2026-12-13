@@ -406,6 +406,53 @@ export function bodyRecall(bodies: Bodies, outputEdges: Uint8Array, minPx: numbe
   };
 }
 
+// -- the sky: a diagnostic of colour, which the correlation cannot see --------------------------------------------------------------
+
+/**
+ * The pixels the pack marks as sky that keep `r` pixels clear of every other id (a box of side 2r + 1 round the pixel holds nothing
+ * but sky; the picture's border is not an id). Clear of the bodies so that a softened edge, an anti-aliased rim or a thin strut does
+ * not count as sky, only the open ground between them.
+ */
+export function clearSky(ids: Uint8Array, width: number, height: number, skyId: number, r: number): Uint8Array {
+  const along = new Uint8Array(width * height);
+  const row = new Int32Array(width + 1);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) row[x + 1] = row[x]! + (ids[y * width + x] === skyId ? 0 : 1);
+    for (let x = 0; x < width; x += 1) along[y * width + x] = row[Math.min(width, x + r + 1)]! - row[Math.max(0, x - r)]! === 0 ? 1 : 0;
+  }
+  const clear = new Uint8Array(width * height);
+  const col = new Int32Array(height + 1);
+  for (let x = 0; x < width; x += 1) {
+    for (let y = 0; y < height; y += 1) col[y + 1] = col[y]! + (along[y * width + x] ? 0 : 1);
+    for (let y = 0; y < height; y += 1) clear[y * width + x] = col[Math.min(height, y + r + 1)]! - col[Math.max(0, y - r)]! === 0 ? 1 : 0;
+  }
+  return clear;
+}
+
+/**
+ * Never judged. Of the pixels the pack marks as sky (kept clear of every other id, see `clearSky`), how many are lit in the output: brighter
+ * than a luma constant. The correlation reads edges and no colour, so it cannot fail a sky that turned from black to blue, or grey.
+ * `share` is null when no pixel is left (the frame is solid to its edges). Two limits: at a constant of 30 a dark navy sky reads as
+ * unlit, so this cannot tell navy from black; and the pack's own render is no reference for a black sky, because the aurora and the
+ * stars light the sky it draws late in the flight.
+ */
+export interface SkyReading {
+  readonly pixels: number;
+  readonly lit: number;
+  readonly share: number | null;
+}
+
+export function skyReading(luma: Uint8Array, clear: Uint8Array, over: number): SkyReading {
+  let pixels = 0;
+  let lit = 0;
+  for (let p = 0; p < clear.length; p += 1) {
+    if (!clear[p]) continue;
+    pixels += 1;
+    if (luma[p]! > over) lit += 1;
+  }
+  return { pixels, lit, share: pixels > 0 ? lit / pixels : null };
+}
+
 // -- one frame, and the clip ----------------------------------------------------------------------------------------------------
 
 /** A pack frame next to the one a frame answers, `offset` places away in the clip (-1 is the one before, 2 the second after). */
@@ -440,12 +487,16 @@ export interface FrameShape {
   readonly strength?: EdgeStrength;
   /** Only when the pack's bodies were given: see BodyRecall. Not judged. */
   readonly bodies?: BodyRecall;
+  /** Only when the pack's clear sky was given: see SkyReading. Not judged. */
+  readonly sky?: SkyReading;
 }
 
 /** What a frame is read against besides its own geometry edges: the diagnostics that are not the gate's number. */
 export interface FrameExtras {
   readonly strength?: { readonly packLuma: Uint8Array };
   readonly bodies?: { readonly bodies: Bodies; readonly minPx: number };
+  /** The pack frame's clear sky (see `clearSky`), one 0 or 1 per pixel. */
+  readonly sky?: { readonly clear: Uint8Array };
 }
 
 /** Pixels of the box the edge maps are softened by, and of the tolerance recall and precision use: shares of the width, at least 1. */
@@ -476,6 +527,7 @@ export function scoreFrame(frame: number, truth: Truth, luma: Uint8Array, th: Th
     frame, correlation: own, edges: compareEdges(truth.edges, out, width, height, tolerancePx(width, th)),
     ...(extras.strength ? { strength: edgeStrength(luma, extras.strength.packLuma, truth.edges, width, height) } : {}),
     ...(extras.bodies ? { bodies: bodyRecall(extras.bodies.bodies, out, extras.bodies.minPx, tolerancePx(width, th)) } : {}),
+    ...(extras.sky ? { sky: skyReading(luma, extras.sky.clear, th.shapeSkyLuma) } : {}),
   };
   if (neighbours.length === 0) return result;
   const byOffset = [{ offset: 0, correlation: own }, ...neighbours.map((n) => ({ offset: n.offset, correlation: correlation(softTruth(n.truth, r), softOut) }))].sort((a, b) => a.offset - b.offset);
@@ -539,6 +591,20 @@ export function gateShape(input: ShapeInput, th: Thresholds = DEFAULTS): GateRes
     );
   }
 
+  const skied = frames.filter((f) => f.sky !== undefined && f.sky.share !== null);
+  const skyShares = skied.map((f) => f.sky!.share!);
+  const skyWorst = skied.length > 0 ? skied.reduce((a, b) => (b.sky!.share! > a.sky!.share! ? b : a)) : undefined;
+  const skyOver = skied.filter((f) => f.sky!.share! > th.shapeSkyShare);
+  const skyRead = frames.some((f) => f.sky !== undefined);
+  if (skyRead) {
+    detail.push(
+      skyWorst
+        ? `sky, not judged: of the pixels the pack marks as sky (kept ${round(th.shapeTolFrac * 100, 2)} % of the width clear of any other id) ${round(median(skyShares), 3)} are brighter than ${th.shapeSkyLuma} in the output at the median frame and ${round(skyWorst.sky!.share!, 3)} at the frame with the most (${skyWorst.frame}); ` +
+            `${skyOver.length} of ${skied.length} frames have more than ${th.shapeSkyShare} of them lit. A dark navy sky reads as unlit at that constant, and the pack's own render is no reference for a black sky (stars and an aurora light it late in the flight)`
+        : 'sky, not judged: no frame of the pack has a pixel of sky clear of its bodies',
+    );
+  }
+
   return {
     id: 'shape',
     status: bad.length === 0 ? 'PASS' : 'FAIL',
@@ -564,6 +630,7 @@ export function gateShape(input: ShapeInput, th: Thresholds = DEFAULTS): GateRes
         ...(f.temporal ? { bestOffset: f.temporal.bestOffset, bestCorrelation: round(f.temporal.bestCorrelation, 4) } : {}),
         ...(f.strength ? { strengthRatio: round(f.strength.ratio, 4) } : {}),
         ...(f.bodies ? { bodies: f.bodies.count, bodiesKept: f.bodies.kept, bodiesWorstRecall: f.bodies.worstRecall === null ? null : round(f.bodies.worstRecall, 4) } : {}),
+        ...(f.sky ? { skyShare: f.sky.share === null ? null : round(f.sky.share, 4) } : {}),
       })),
       ...(lowest
         ? {
@@ -581,6 +648,19 @@ export function gateShape(input: ShapeInput, th: Thresholds = DEFAULTS): GateRes
               seen: bodiesSeen,
               kept: bodiesKept,
               ...(fewest ? { fewestKeptFrame: fewest.frame, fewestKeptOf: fewest.bodies!.count, fewestKept: fewest.bodies!.kept } : {}),
+            },
+          }
+        : {}),
+      ...(skyRead
+        ? {
+            sky: {
+              lumaOver: th.shapeSkyLuma,
+              overShare: th.shapeSkyShare,
+              framesRead: skied.length,
+              medianShare: skyWorst ? round(median(skyShares), 4) : null,
+              worstShare: skyWorst ? round(skyWorst.sky!.share!, 4) : null,
+              worstFrame: skyWorst ? skyWorst.frame : null,
+              framesOver: skyOver.length,
             },
           }
         : {}),

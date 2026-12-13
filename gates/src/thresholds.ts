@@ -108,6 +108,10 @@ export interface Thresholds {
   readonly shapeRelativeStep: number;
   /** Every frame's edge correlation must reach this. */
   readonly shapeCorrMin: number;
+  /** The sky diagnostic (never judged): an output pixel where the pack has sky is lit when its luma is above this. */
+  readonly shapeSkyLuma: number;
+  /** ... and a frame counts as one with a lit sky when more than this share of its sky pixels is lit. */
+  readonly shapeSkyShare: number;
 }
 
 export const DEFAULTS: Thresholds = Object.freeze({
@@ -168,4 +172,6 @@ export const DEFAULTS: Thresholds = Object.freeze({
   shapeMinStep: 4,
   shapeRelativeStep: 0.1,
   shapeCorrMin: 0.65,
+  shapeSkyLuma: 30,
+  shapeSkyShare: 0.1,
 });

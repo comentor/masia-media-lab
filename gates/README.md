@@ -1,6 +1,6 @@
 # gates
 
-Evaluation chapter of masia-media-lab. `gates check film.mp4` measures a finished video with ffmpeg and judges it by eight gates. On the published 4:28 cut (1080p60, 16 109 frames) it takes about 95 s on a shared dev machine and passes 8 of 8. Each gate is a pure function over a measured series; 165 tests cover them (the eight, and the shape gate below) on ffmpeg-generated fixtures and need nothing but ffmpeg (no keys, no GPU, no network).
+Evaluation chapter of masia-media-lab. `gates check film.mp4` measures a finished video with ffmpeg and judges it by eight gates. On the published 4:28 cut (1080p60, 16 109 frames) it takes about 95 s on a shared dev machine and passes 8 of 8. Each gate is a pure function over a measured series; 171 tests cover them (the eight, and the shape gate below) on ffmpeg-generated fixtures and need nothing but ffmpeg (no keys, no GPU, no network).
 
 ## Why gates
 
@@ -67,7 +67,7 @@ frames of the flight, with their depth and ids) as well as the clip, and it has 
 and frame i of the clip answers the pack's i-th written frame.
 
 ```sh
-pnpm gates shape <frames-dir | film.mp4> --pack <control pack dir> [--min-correlation 0.65] [--soft 0.003] [--temporal <n>] [--strength] [--bodies <px>] [--json] [-v] [--rules]
+pnpm gates shape <frames-dir | film.mp4> --pack <control pack dir> [--min-correlation 0.65] [--soft 0.003] [--temporal <n>] [--strength] [--bodies <px>] [--sky] [--json] [-v] [--rules]
 ```
 
 Exit 0 the shapes held, 1 they did not, 2 bad usage; a clip whose frame count or size differs from the pack's is a failure that says so, not an error.
@@ -87,7 +87,7 @@ for the picture itself). A silhouette IoU from an Otsu split of the output read 
 the aurora is the brightest thing in a frame, so it could not tell a model's faithful frame from a wrong one. Recall and precision
 within 0.5 % of the width stay in `-v` as diagnostics: lost outline against invented outline.
 
-**Three readings that are not judged.** Each is off until asked for, none changes pass or fail, and each is in the `--json` of a frame next
+**Four readings that are not judged.** Each is off until asked for, none changes pass or fail, and each is in the `--json` of a frame next
 to the number that is. They exist to say what the correlation cannot, and they were measured against it: none is better, so none judges.
 
 - `--temporal <n>` reads every output frame against the pack frames up to n places before and after its own, and says how many frames
@@ -102,6 +102,13 @@ to the number that is. They exist to say what the correlation cannot, and they w
   classes, not instances, so a body is as near to an instance as the pack gets) and, for those at least px across, gives the share of each
   body's outline that has an output edge within the tolerance: how many bodies keep half their outline or more, and the median and the
   worst. It is recall only. It names the frame where one big sphere went missing, which the pooled correlation hides.
+- `--sky` reads colour, which the correlation does not. Of the pixels the pack marks as sky (the legend's `sky`, nothing solid), kept clear of every other id
+  by 0.5 % of the width (6 px at 1280, so that a softened or anti-aliased edge and a thin strut do not count, only the open ground between them), it gives the
+  share that is lit in the output: a luma over 30 (`shapeSkyLuma`). It reports that share at the median frame and at the worst one, and how many frames have
+  more than a tenth of their sky lit (`shapeSkyShare`; `data.sky`, and `skyShare` in each frame). A sky that turned from black to blue is not something the
+  correlation can fail, and this is the reading that sees it (the neural chapter's run 18). Two limits, and no calibration: at a luma of 30 a dark
+  navy sky reads as unlit, so it cannot tell navy from black, and the pack's own render is no reference for a black sky, because its aurora and stars
+  light the sky late in the flight. It reads the pack's ids and the output only, not the pack's beauty frames.
 
 One machine's readings of all of them, on the 81-frame pack the live runs use (1280x704, bodies of 24 px or more, 3988 of them over the clip),
 for the controls of the neural chapter (`controls --out <dir>`):

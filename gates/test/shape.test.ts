@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { run } from '../src/cli.ts';
-import { apartTest, bodiesOf, bodyRecall, correlation, edgeStrength, gateShape, lumaEdges, scoreFrame, soften, truthOf, type FrameShape } from '../src/gates/shape.ts';
+import { apartTest, bodiesOf, bodyRecall, clearSky, correlation, edgeStrength, gateShape, lumaEdges, scoreFrame, skyReading, soften, truthOf, type FrameShape } from '../src/gates/shape.ts';
 import { checkShape, readPack } from '../src/shape-check.ts';
 import { DEFAULTS } from '../src/thresholds.ts';
 import { blurred, FAR, grayPng, H, mirrored, NEAR, noise, regraded, scene, shifted, W, writePack } from './shape-scene.ts';
@@ -308,6 +308,73 @@ describe('two diagnostics that are not judged: how hard the edges are, and which
   });
 });
 
+describe('the sky diagnostic: is the sky still sky (a colour reading, never judged)', () => {
+  const s = scene(51);
+  const clear = clearSky(s.ids, W, H, 0, 3);
+  const withSky = (value: number): Uint8Array => Uint8Array.from(s.luma, (v, i) => (s.ids[i] === 0 ? value : v));
+  const nSky = clear.reduce((n, v) => n + v, 0);
+
+  it('keeps the pixels a box of the radius round which holds nothing but sky, and the picture\'s border is not a body', () => {
+    const brute = new Uint8Array(W * H);
+    for (let y = 0; y < H; y += 1) {
+      for (let x = 0; x < W; x += 1) {
+        let only = 1;
+        for (let dy = -2; dy <= 2 && only; dy += 1) for (let dx = -2; dx <= 2; dx += 1) if (y + dy >= 0 && y + dy < H && x + dx >= 0 && x + dx < W && s.ids[(y + dy) * W + x + dx] !== 0) { only = 0; break; }
+        brute[y * W + x] = only;
+      }
+    }
+    expect(clearSky(s.ids, W, H, 0, 2)).toEqual(brute);
+    expect(clear.reduce((n, v) => n + v, 0)).toBeLessThan(s.ids.filter((id) => id === 0).length); // a wider box keeps fewer
+    expect(nSky).toBeGreaterThan(W * H * 0.05);
+    const bare = new Uint8Array(W * H); // all sky: the border does not shrink it
+    expect(clearSky(bare, W, H, 0, 3).every((v) => v === 1)).toBe(true);
+    expect(clearSky(new Uint8Array(W * H).fill(4), W, H, 0, 3).every((v) => v === 0)).toBe(true);
+  });
+
+  it('reads a black sky as none lit, a lit sky as all, one half lit as that half, and a frame with no sky as null', () => {
+    expect(skyReading(withSky(0), clear, 30)).toEqual({ pixels: nSky, lit: 0, share: 0 });
+    expect(skyReading(withSky(200), clear, 30)).toEqual({ pixels: nSky, lit: nSky, share: 1 });
+    const right = Uint8Array.from(s.luma, (v, i) => (s.ids[i] === 0 && i % W >= W / 2 ? 200 : v));
+    const inRight = clear.reduce((n, v, i) => n + (v && i % W >= W / 2 ? 1 : 0), 0);
+    expect(skyReading(right, clear, 30)).toEqual({ pixels: nSky, lit: inRight, share: inRight / nSky });
+    expect(skyReading(withSky(0), new Uint8Array(W * H), 30)).toEqual({ pixels: 0, lit: 0, share: null });
+  });
+
+  it('draws the line at the constant, and says in the code what it cannot tell: a navy sky from a black one, and the pack\'s render as a reference', () => {
+    expect(skyReading(withSky(30), clear, 30).share).toBe(0); // brighter than, not as bright as
+    expect(skyReading(withSky(31), clear, 30).share).toBe(1);
+    expect(skyReading(withSky(25), clear, 30).share).toBe(0); // dark navy reads as unlit, like black
+    expect(skyReading(withSky(80), clear, 30).share).toBe(1); // a render whose sky has stars or an aurora in it reads as lit: it is no reference for a black sky
+  });
+
+  it('is told by the gate in words and in the JSON, and never changes pass or fail', () => {
+    const truth = truthOfScene(s);
+    const extras = { sky: { clear } };
+    const lit = withSky(120);
+    const frames = [scoreFrame(0, truth, s.luma, DEFAULTS, [], extras), scoreFrame(20, truth, lit, DEFAULTS, [], extras)];
+    const plain = [scoreFrame(0, truth, s.luma), scoreFrame(20, truth, lit)];
+    const r = gateShape({ frames, mismatch: null });
+    const p = gateShape({ frames: plain, mismatch: null });
+    expect(r.status).toBe(p.status);
+    expect(r.measured).toBe(p.measured);
+    expect(r.detail.join('\n')).toMatch(/sky, not judged: of the pixels the pack marks as sky \(kept 0\.5 % of the width clear of any other id\) 0\.5 are brighter than 30 in the output at the median frame and 1 at the frame with the most \(20\); 1 of 2 frames have more than 0\.1 of them lit\. A dark navy sky reads as unlit at that constant, and the pack's own render is no reference/);
+    expect(r.data.sky).toEqual({ lumaOver: 30, overShare: 0.1, framesRead: 2, medianShare: 0.5, worstShare: 1, worstFrame: 20, framesOver: 1 });
+    expect((r.data.perFrame as Array<{ skyShare?: number }>).map((row) => row.skyShare)).toEqual([0, 1]);
+    expect(p.data.sky).toBeUndefined();
+    expect(p.detail.join('\n')).not.toMatch(/sky, not judged/);
+    expect((p.data.perFrame as Array<{ skyShare?: number }>)[0]!.skyShare).toBeUndefined();
+  });
+
+  it('says so when no frame has a pixel of sky to read, and does not make a share of it', () => {
+    const truth = truthOfScene(s);
+    const none = { sky: { clear: new Uint8Array(W * H) } };
+    const r = gateShape({ frames: [scoreFrame(0, truth, s.luma, DEFAULTS, [], none)], mismatch: null });
+    expect(r.detail.join('\n')).toMatch(/sky, not judged: no frame of the pack has a pixel of sky clear of its bodies/);
+    expect(r.data.sky).toMatchObject({ framesRead: 0, medianShare: null, worstShare: null, worstFrame: null, framesOver: 0 });
+    expect((r.data.perFrame as Array<{ skyShare?: number | null }>)[0]!.skyShare).toBeNull();
+  });
+});
+
 describe('reading a pack and a clip from disk', () => {
   let dir: string;
   const flight = [0, 20, 40];
@@ -323,6 +390,8 @@ describe('reading a pack and a clip from disk', () => {
       return d;
     };
     await clip('good', scenes.map((s, i) => regraded(s.luma, i)));
+    await clip('own', scenes.map((s) => s.luma));
+    await clip('litsky', scenes.map((s) => Uint8Array.from(s.luma, (v, i) => (s.ids[i] === 0 ? 100 : v)))); // the same shapes, the black sky gone grey
     await clip('mirrored', scenes.map((s, i) => (i === 1 ? mirrored(s.luma) : s.luma)));
     await clip('short', scenes.slice(0, 2).map((s) => s.luma));
     await clip('late', [scenes[0]!, scenes[0]!, scenes[1]!].map((s) => s.luma)); // frames 1 and 2 draw the pack frame before their own
@@ -381,6 +450,21 @@ describe('reading a pack and a clip from disk', () => {
     await expect(checkShape(join(dir, 'mirrored'), join(dir, 'bare'), { edgeStrength: true })).rejects.toThrow(/no beauty frame f0000\.png/);
   });
 
+  it('reads the sky when asked, and judges the clip the same either way', async () => {
+    const plain = await checkShape(join(dir, 'litsky'), join(dir, 'pack'));
+    const read = await checkShape(join(dir, 'litsky'), join(dir, 'pack'), { sky: true });
+    expect(read.status).toBe(plain.status);
+    expect(read.measured).toBe(plain.measured);
+    expect(plain.data.sky).toBeUndefined();
+    expect(read.data.sky).toMatchObject({ framesRead: 3, medianShare: 1, worstShare: 1, framesOver: 3 });
+    const dark = await checkShape(join(dir, 'own'), join(dir, 'pack'), { sky: true });
+    expect(dark.data.sky).toMatchObject({ framesRead: 3, medianShare: 0, framesOver: 0 });
+    // with the bodies as well, the pack's frame is read once for both and the readings are the same
+    const both = await checkShape(join(dir, 'litsky'), join(dir, 'pack'), { sky: true, bodiesPx: 20 });
+    expect(both.data.sky).toEqual(read.data.sky);
+    expect(both.data.bodies).toBeDefined();
+  });
+
   it('fails a clip with a different number of frames than the pack, and says so', async () => {
     const r = await checkShape(join(dir, 'short'), join(dir, 'pack'));
     expect(r.status).toBe('FAIL');
@@ -436,6 +520,10 @@ describe('reading a pack and a clip from disk', () => {
     const diag = JSON.parse(lines[lines.length - 1]!) as { gates: Array<{ data: { strength: { lowestFrame: number }; bodies: { minPx: number } } }> };
     expect(diag.gates[0]!.data.strength.lowestFrame).toBe(20);
     expect(diag.gates[0]!.data.bodies.minPx).toBe(20);
+    lines.length = 0;
+    await go(['shape', join(dir, 'litsky'), '--pack', join(dir, 'pack'), '--sky', '--json']); // the exit code is the shape gate's, not the sky's
+    const sky = JSON.parse(lines[lines.length - 1]!) as { gates: Array<{ data: { sky: { framesOver: number; lumaOver: number } } }> };
+    expect([sky.gates[0]!.data.sky.framesOver, sky.gates[0]!.data.sky.lumaOver]).toEqual([3, 30]);
     expect(await go(['shape', join(dir, 'good'), '--pack', join(dir, 'pack'), '--bodies', '-1'])).toBe(2);
     expect(await go(['shape', join(dir, 'good'), '--pack', join(dir, 'pack'), '--bodies', 'big'])).toBe(2);
   });

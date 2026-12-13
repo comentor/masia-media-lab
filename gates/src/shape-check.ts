@@ -9,7 +9,7 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { grabLumaFrames, probe, ToolError } from './ffmpeg.ts';
-import { bodiesOf, gateShape, scoreFrame, truthOf, type FrameExtras, type FrameShape, type Neighbour, type Truth, type TruthInput } from './gates/shape.ts';
+import { bodiesOf, clearSky, gateShape, scoreFrame, tolerancePx, truthOf, type FrameExtras, type FrameShape, type Neighbour, type Truth, type TruthInput } from './gates/shape.ts';
 import { decodePng, lumaOf } from './png.ts';
 import { DEFAULTS, type Thresholds } from './thresholds.ts';
 import type { GateResult } from './types.ts';
@@ -126,6 +126,11 @@ export interface ScoreOptions {
    * each body's outline the output keeps. Judges nothing.
    */
   readonly bodiesPx?: number;
+  /**
+   * The sky diagnostic: of the pixels the pack marks as sky (kept clear of every other id by the gate's tolerance), the share that is lit in the
+   * output. Judges nothing: the correlation reads edges and cannot fail a sky that turned from black to blue.
+   */
+  readonly sky?: boolean;
 }
 
 /** The pack's truths of the frames around the one being scored, each read once while it is still needed (frames are scored in order). */
@@ -166,13 +171,15 @@ export async function scoreClip(source: ShapeSource, pack: Pack, opts: ScoreOpti
   if (!Number.isFinite(bodiesPx) || bodiesPx < 0) throw new RangeError(`the smallest body is a number of pixels across, 0 or more, got ${bodiesPx}`);
   const extrasAt = async (i: number): Promise<FrameExtras> => {
     const frame = pack.written[i]!;
+    const input = bodiesPx > 0 || opts.sky ? await packInput(pack, frame) : undefined; // read once for both
     return {
       ...(opts.edgeStrength ? { strength: { packLuma: await packLuma(pack, frame) } } : {}),
-      ...(bodiesPx > 0 ? { bodies: { bodies: bodiesOf(await packInput(pack, frame), th.shapeDepthJump), minPx: bodiesPx } } : {}),
+      ...(input && bodiesPx > 0 ? { bodies: { bodies: bodiesOf(input, th.shapeDepthJump), minPx: bodiesPx } } : {}),
+      ...(input && opts.sky ? { sky: { clear: clearSky(input.ids, input.width, input.height, input.skyId, tolerancePx(input.width, th)) } } : {}),
     };
   };
   const scoreAt = async (i: number, luma: Uint8Array): Promise<FrameShape> =>
-    scoreFrame(pack.written[i]!, await truths.at(i), luma, th, radius > 0 ? await truths.neighbours(i) : [], opts.edgeStrength || bodiesPx > 0 ? await extrasAt(i) : {});
+    scoreFrame(pack.written[i]!, await truths.at(i), luma, th, radius > 0 ? await truths.neighbours(i) : [], opts.edgeStrength || bodiesPx > 0 || opts.sky ? await extrasAt(i) : {});
 
   if (source.kind === 'dir') {
     const files = await pngFilesOf(source.path);

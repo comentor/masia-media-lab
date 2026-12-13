@@ -28,6 +28,8 @@ same size. The worst frame decides.
                               along the geometry's, as a share of the render's (1 is as hard)
   --bodies <px>               diagnostic, never judged: for the pack's bodies at least this many pixels across, say how many keep half
                               their outline or more in the output (default 0: off)
+  --sky                       diagnostic, never judged: of the pixels the pack marks as sky (clear of its bodies), say how many are lit in the
+                              output (luma over ${DEFAULTS.shapeSkyLuma}): the correlation reads edges and no colour, so it cannot fail a black sky gone blue
   --json                      print the verdict as JSON, with every frame's numbers
   -v, --verbose               print the worst frame even when the gate passes
   --rules                     print the rule the gate judged by
@@ -57,6 +59,7 @@ export async function runShape(argv: readonly string[], out: (line: string) => v
         temporal: { type: 'string' },
         strength: { type: 'boolean' },
         bodies: { type: 'string' },
+        sky: { type: 'boolean' },
         json: { type: 'boolean' },
         verbose: { type: 'boolean', short: 'v' },
         rules: { type: 'boolean' },
@@ -88,7 +91,7 @@ export async function runShape(argv: readonly string[], out: (line: string) => v
     const bodiesPx = number('bodies', values.bodies) ?? 0;
     if (bodiesPx < 0 || bodiesPx > 1000) throw new UsageError(`--bodies wants a number of pixels from 0 to 1000, got '${values.bodies}'`);
     const pack = await readPack(values.pack);
-    const clip = await scoreClip(await sourceOf(path), pack, { thresholds, temporalRadius, edgeStrength: Boolean(values.strength), bodiesPx, progress: values.json ? undefined : (line) => err(`... ${line}`) });
+    const clip = await scoreClip(await sourceOf(path), pack, { thresholds, temporalRadius, edgeStrength: Boolean(values.strength), bodiesPx, sky: Boolean(values.sky), progress: values.json ? undefined : (line) => err(`... ${line}`) });
     const report = summarize(basename(path), [gateShape(clip, thresholds)], false);
     if (values.json) out(formatJson(report, { facts: { file: basename(path), pack: `${pack.width}x${pack.height}, ${pack.written.length} frames` } }));
     else out(formatTable(report, `gates shape ${basename(path)}  (pack ${pack.width}x${pack.height}, ${pack.written.length} frames)`, { verbose: Boolean(values.verbose), rules: Boolean(values.rules) }));
