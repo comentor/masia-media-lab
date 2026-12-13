@@ -1,6 +1,6 @@
 # gates
 
-Evaluation chapter of masia-media-lab. `gates check film.mp4` measures a finished video with ffmpeg and judges it by eight gates. On the published 4:28 cut (1080p60, 16 109 frames) it takes about 95 s on a shared dev machine and passes 8 of 8. Each gate is a pure function over a measured series; 171 tests cover them (the eight, and the shape gate below) on ffmpeg-generated fixtures and need nothing but ffmpeg (no keys, no GPU, no network).
+Evaluation chapter of masia-media-lab. `gates check film.mp4` measures a finished video with ffmpeg and judges it by eight gates. On the published 4:28 cut (1080p60, 16 109 frames) it takes about 95 s on a shared dev machine and passes 8 of 8. Each gate is a pure function over a measured series; 182 tests cover them (the eight, and the shape gate below) on ffmpeg-generated fixtures and need nothing but ffmpeg (no keys, no GPU, no network).
 
 ## Why gates
 
@@ -12,7 +12,7 @@ The film has twelve scenes from different engines: a 2D comic harness, a page of
 
 ```sh
 pnpm install
-pnpm --filter @masia-media-lab/gates test                  # 152 tests, about 10 s
+pnpm --filter @masia-media-lab/gates test                  # 182 tests, about 10 s
 cd gates
 base=https://media.masia.to/landing-video/story
 for f in 1080p.mp4 720p.mp4 540p.mp4 json; do curl -sSfO "$base/cut-en.2026-11-21c.$f"; done   # 410 MB
@@ -67,7 +67,7 @@ frames of the flight, with their depth and ids) as well as the clip, and it has 
 and frame i of the clip answers the pack's i-th written frame.
 
 ```sh
-pnpm gates shape <frames-dir | film.mp4> --pack <control pack dir> [--min-correlation 0.65] [--soft 0.003] [--temporal <n>] [--strength] [--bodies <px>] [--sky] [--json] [-v] [--rules]
+pnpm gates shape <frames-dir | film.mp4> --pack <control pack dir> [--min-correlation 0.65] [--soft 0.003] [--temporal <n>] [--strength] [--bodies <px>] [--sky] [--own] [--own-margin 0.1] [--json] [-v] [--rules]
 ```
 
 Exit 0 the shapes held, 1 they did not, 2 bad usage; a clip whose frame count or size differs from the pack's is a failure that says so, not an error.
@@ -77,7 +77,7 @@ lower neighbour, or the depth jumps by more than a quarter of itself (both pixel
 those. The output frame's edges are the luminance edges (a 3x3 blur, a Sobel step at least 4 levels and 10 % of the frame's 99th
 percentile, so a dim frame and a bright one are read alike). Both edge maps are softened by a box of 0.3 % of the width (4 px at 1280)
 three times over and the frame's score is their Pearson correlation. The worst frame of the clip decides, against `shapeCorrMin`
-(0.65, `src/thresholds.ts`).
+(0.65, `src/thresholds.ts`); with `--own`, each frame against the lower of that and the pack's own reading of it less 0.1 (below).
 
 **Why that measure.** The correlation is zero-mean, so a frame of noise (edges everywhere) and a frame blurred to mush (edges nowhere)
 both score about nothing, whatever the geometry's density is; and it is smooth in the offset, so a picture slid by a dozen pixels of
@@ -158,6 +158,52 @@ The two pictures at the bottom of the neural chapter's 81-frame table are the pa
 as ffmpeg decodes it, and the geometry's edges drawn white on black. They read 0.727 and 0.876 at worst (median 0.820 and 0.964), both above the
 pack's own beauty frames (0.692), and both pass; see the limits below.
 
+**The bar against the pack's own reading (`--own`, `--own-margin`).** A bar of 0.65 on every frame asks more of a smaller picture than the pack's own render gives. At 832x480 the pack's own beauty frames read 0.609 at worst (flight frame 63), and 10 of 81 frames, all between flight frames 60 and 81, read under 0.65; the regrade control reads 18 frames under it. At 1280x704 the worst is 0.692 (flight frame 63) and none is under. With `--own` the gate reads the pack's beauty frames as well, by the same measure, and judges frame k at
+
+    min(0.65, own_k - 0.10)
+
+where own_k is the pack's own reading of frame k: a frame the pack's own render reads at 0.75 or more is judged at 0.65, as before, and one it reads at 0.61 at 0.51. `data.failedFrames` stays the count under 0.65, so the number of a run stays comparable with the earlier ones; `data.failedFramesRelative` is the count under each frame's own bar, and the status and the exit code follow it. `-v` names the bar and the reading of every failing frame. `--json` has `own` and `bar` on every frame, and `own: { margin, framesRead, framesRelaxed }` in `data` (`framesRelaxed` is the number of frames judged below 0.65). A frame whose own reading is not a number is judged at 0.65. `--own` is off unless asked for: it reads the pack's beauty frames as well, so it takes longer, and a pack without them, or with another number of them than the clip has frames, is an error and not a verdict. `--own-margin <n>` sets the 0.10 and implies `--own`; it is a number from 0 to 1, and 0 judges a frame at the lower of 0.65 and what the pack's own picture reads.
+
+**Why 0.10, and what it costs.** The 0.10 is a choice inside a window that two controls give, not a measurement. A faithful picture must pass: the regrade (the pack's frames inverted, dimmed, with grain) reads under the pack's own by 0.050 at most at 1280 and 0.067 at 832, so the margin must be more than that. A misplaced one must fail: the 6 px slip reads under the pack's own by 0.145 at most at 1280 (0.290 at 832), and at a margin of 0.145 or more no frame of it would fail at 1280. 0.10 is between 0.067 and 0.145. The evidence is one pack (seed 1) at two widths, and controls made from its own render; the other seed's pack was not read for it. (The deficits are the pack's own reading less the clip's, worst over the frames of the clip: `perFrame` in `--json` has both.)
+
+The controls of the neural chapter (`pnpm --filter @masia-media-lab/neural controls --out <dir>`, and with `--size 832x480`), 81 frames each, counted under 0.65 and under the rule:
+
+| Control | 1280x704: under 0.65 | under the rule | 832x480: under 0.65 | under the rule |
+|---|---|---|---|---|
+| the pack's own beauty frames | 0 | 0 | 10 | 0 |
+| the same, inverted, dimmed, with grain | 0 | 0 | 18 | 0 |
+| the other seed's frames | 57 | 57 | 57 | 57 |
+| shifted 6 px | 19 | 19 | 58 | 58 |
+| shifted 12 px | 57 | 57 | 79 | 79 |
+| shifted 24 px | 59 | 59 | 81 | 81 |
+| mirrored | 56 | 56 | 58 | 57 |
+| blurred to mush (12 px box, three passes) | 81 | 81 | 81 | 81 |
+
+The rule takes nothing from a picture that has lost the geometry: the other seed, the three shifts and the mush fail as many frames under it as under 0.65, and the mirror one frame fewer at 832 (58 and 57) and as many at 1280 (56). The 6 px slip fails 58 of 81 frames at 832 and 19 at 1280 under both (a slip of less than 6 px was not measured). What the rule changes is where the pack's own render reads low: at 832 the pack's own frames and the regrade fail 10 and 18 frames under 0.65 and none under the rule. At 832 the pack's own render reads under 0.75 on 68 of 81 frames, so the bar is under 0.65 on most of the clip; at 1280 on 13.
+
+Frame 63 is the pack's own worst frame at both widths (0.609 at 832, 0.692 at 1280); its edge recall is 0.990 and 0.995 and its precision 0.752 and 0.784. With the softening radius at 3 and at 4 (`--soft 0.0036`, `--soft 0.0048`; the default is 2 at 832) the pack's own worst frame at 832 reads 0.606 (flight frame 65) and 0.600 (flight frame 65), against 0.609.
+
+On the live runs the rule changes the count, and for every run that failed under 0.65 it leaves the run failed. The frames of 81 under 0.65 and under the rule, each of runs 10 to 21 (the 14B pair) read again from its saved frames with `gates shape <frames> --pack <pack> --own`; every frame's reading is in [`neural/media/live-runs-own-rule.json`](../neural/media/live-runs-own-rule.json), and each count under 0.65 is the one in the run's saved report:
+
+| Run | Model | Size | Under 0.65 | Under the rule |
+|---|---|---|---|---|
+| 10 | 14B | 832x480 | 34 | 21 |
+| 11 | 14B | 832x480 | 39 | 14 |
+| 12 | 14B | 832x480 | 34 | 23 |
+| 13 | 14B | 1280x704 | 11 | 8 |
+| 14 | 14B | 832x480 | 16 | 8 |
+| 15 | 14B | 832x480 | 42 | 10 |
+| 16 | 14B | 832x480 | 29 | 5 |
+| 17 | 14B | 832x480 | 23 | 6 |
+| 18 | 14B | 1280x704 | 3 | 3 |
+| 19 | 14B | 1280x704 | 10 | 5 |
+| 20 | 14B | 1280x704 | 0 | 0 |
+| 21 | 14B | 1280x704 | 0 | 0 |
+
+Runs 1 to 9 (the 5B, 1280x704) are not recalculated here: their counts under 0.65 are in their saved reports, and their counts under the rule are not given.
+
+Runs 20 and 21 pass under both. Of the other 10 none passes under the rule: the runs at 832 lose 8 to 32 frames, those at 1280 lose 0 to 5, and run 18, the nearest of them to a pass, keeps three frames under their bars (flight frames 101, 110, 119, whose own readings are 0.778, 0.792, 0.811, so their bars stay at 0.65).
+
 **Limits that the table shows.**
 
 - The last frames of the flight (the whole city, a cluster of spheres on dark sky) cannot tell the pack's geometry from another seed's or
@@ -166,7 +212,7 @@ pack's own beauty frames (0.692), and both pass; see the limits below.
   middle of the flight carry the discrimination; a clip of only the whole-city end would pass wrong geometry.
 - The threshold was measured at 1280 px wide. At 640 the pack's own frames read 0.56 to 0.69 in the middle of the flight (a reading from
   setting the threshold, not in the tests), because the softening radius drops to 2 px and the edges are thinner: use the default only at
-  1280 or measure again (`--soft`, `--min-correlation`).
+  1280 or measure again (`--soft`, `--min-correlation`). `--own` (above) moves the bar with the pack's own reading; it was measured at 832 and 1280, not at 640.
 - The judged number has no tolerance in time. Frame k of the clip answers pack frame k and no other, so a model that draws the right
   shapes one frame early or late fails, and reads like one that drew the wrong shapes. `--temporal` (below) tells the two apart; it does not
   forgive the first.
