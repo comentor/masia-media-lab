@@ -4,6 +4,7 @@
  * is the same whenever and in whatever order it is asked for. The drawing itself is `frame.ts`, which the viewer's exact-frame
  * mode calls too.
  */
+import type * as THREE from 'three';
 import type { City } from './city';
 import type { FlightPath } from './flight';
 import { buildStage, frameTarget, glRendererName, renderFrame, type FrameTarget, type RenderedFrame, type Stage } from './frame';
@@ -63,6 +64,6 @@ export interface PageInternals {
   readonly path: FlightPath;
 }
 
-const internals = (): PageInternals => ({ renderer, scene: view.scene, camera: view.camera, city, path });
+const internals = (): PageInternals => ({ renderer: target.renderer, scene: stage.view.scene, camera: stage.view.camera, city: stage.city, path: stage.path });
 
 (window as unknown as { __mml: { init: typeof init; frame: typeof frame; internals: typeof internals } }).__mml = { init, frame, internals };
