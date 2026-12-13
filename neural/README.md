@@ -300,7 +300,7 @@ encode, gate); run 1's client was killed before the fetch and its frames were sc
 
 The pack's own frames read 0.692 at worst, 0.778 median, none under the bar. Run 1's prompt is the painterly default of `src/workflow.ts` (its negative prompt has since gained four phrases); runs 2
 to 9 asked for faceted low-poly spheres with flat triangular panels, hard edges and a navy background, with a negative prompt against blobs,
-smoke and soft forms (the full text is in each report's `request`). Run 1's model time is from the timestamps in ComfyUI's job history, because its client
+smoke and soft forms (the full text is in each report's `request`). Run 1's model time is from the timestamps in ComfyUI's job history ([as the worker returned it](media/live-run-1-comfy-history.json)), because its client
 died; the others are the report's `generate` time, which also holds the uploads, the polling and the fetch of 81 frames. The reports as written:
 [run 1](media/live-run-report.json), [2](media/live-run-2-report.json), [3](media/live-run-3-report.json),
 [4](media/live-run-4-report.json), [5](media/live-run-5-report.json), [6](media/live-run-6-report.json),
