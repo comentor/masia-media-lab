@@ -104,7 +104,7 @@ On the machine that wrote this (software canvas, one Chromium, one ffmpeg), PNG 
 | `render` the same 1 s excerpt twice | identical mp4 SHA-256 |
 | `hash` the same instant twice, and in a fresh browser | identical frame hash (the test suite asserts both) |
 | `still` of lore-short at 26.6 s | 1280x720 PNG, 128 KB (ffmpeg recompresses the browser's 240 KB) |
-| `render` of `examples/city-flight` (a 3D `city` layer), 1280x720p30, all 360 frames | 147.1 s (2.4 frames/s), 28.96 MB, 19,309 kbit/s (software GL; one run; 140.6 s, 2.6 frames/s and 29.59 MB before the city's flight law changed) |
+| `render` of `examples/city-flight` (a 3D `city` layer), 1280x720p30, all 360 frames | 140.6 s (2.6 frames/s), 29.59 MB, 19,726 kbit/s (software GL; one run) |
 
 ## How the 268-second film was exported
 
