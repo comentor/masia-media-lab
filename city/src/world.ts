@@ -6,9 +6,8 @@
  *
  * Nothing here knows the film packages. The shapes below are what the player's port asks for, matched by structure.
  */
-import type { BufferGeometry, InstancedMesh, Material, Object3D } from 'three';
 import { MINI_FLIGHT, type FlightVariant } from './flight';
-import { buildStage, drawAt, frameTarget, type FrameTarget, type Stage } from './frame';
+import { buildStage, disposeStage, drawAt, frameTarget, type FrameTarget, type Stage } from './frame';
 
 /** The miniature's flight, which a bare film layer reproduces: the table of the film spec's `city` generator has the same defaults. */
 export { MINI_FLIGHT };
@@ -55,24 +54,6 @@ const KEEP_STAGES = 3;
 const stages = new Map<string, Stage>();
 
 const stageKey = (f: CityFlight): string => [f.seed, f.flightS, f.holdS, f.gronoS, f.nodeS, f.finalS].join('/');
-
-/**
- * Release what a stage put on the GPU: geometries, materials, and the per-instance buffers of every instanced mesh (the matrices
- * and colours of all the spheres, which `geometry.dispose()` does not free). The renderer outlives the stage, so they would stay.
- *
- * A shot does not tell when it is done with its stage, so an evicted stage may still be held by a shot that draws again. That
- * works: three.js uploads a disposed geometry, instance buffer and program again at the next draw. The export package has a test
- * for it: a film of four flights (one more than `KEEP_STAGES`) disposes its first stage while it loads and draws it afterwards,
- * and its frames are equal to those of a film of that flight alone.
- */
-function disposeStage(stage: Stage): void {
-  stage.view.scene.traverse((o) => {
-    const { geometry, material } = o as Object3D & { geometry?: BufferGeometry; material?: Material | Material[] };
-    if ((o as Partial<InstancedMesh>).isInstancedMesh) (o as InstancedMesh).dispose();
-    geometry?.dispose();
-    for (const m of Array.isArray(material) ? material : material ? [material] : []) m.dispose();
-  });
-}
 
 function stageOf(f: CityFlight): Stage {
   const key = stageKey(f);

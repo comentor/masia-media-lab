@@ -7,6 +7,7 @@
 //   node src/render.mjs --only 0,60,120   only these frames (no video); handy for a look at a beat
 //   node src/render.mjs --check            render the beat frames twice in fresh browsers, second time in reverse order, and compare
 //   node src/render.mjs --seed 7           another city
+//   node src/render.mjs --look vacuum      the beauty frames lit by one Sun, nothing else (default: the film's look); see README, "Looks"
 //
 // Outputs in out/ (not committed): frames/f0000.png ..., city-mini.mp4, contact.png, beats.json, diag.json.
 import { spawnSync } from 'node:child_process';
@@ -17,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
 import { GPU_GL, SOFTWARE_GL } from './gl-flags.mjs';
+import { DEFAULT_LOOK, parseLook } from './look.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
@@ -28,6 +30,7 @@ const opt = (name, fallback) => {
 };
 
 const seed = Number(opt('seed', '1'));
+const look = parseLook(opt('look', DEFAULT_LOOK));
 const [width, height] = opt('size', '1280x720').split('x').map(Number);
 const limit = opt('frames') === undefined ? Infinity : Number(opt('frames'));
 const only = opt('only') === undefined ? null : opt('only').split(',').map(Number);
@@ -57,7 +60,7 @@ async function session(code) {
   await page.clock.pauseAt(60_000);
   await page.setContent(`<!doctype html><html><body style="margin:0;background:#000"><canvas id="c" width="${width}" height="${height}"></canvas></body></html>`);
   await page.addScriptTag({ content: code });
-  const info = await page.evaluate((cfg) => window.__mml.init(cfg), { seed, width, height });
+  const info = await page.evaluate((cfg) => window.__mml.init(cfg), { seed, width, height, look });
   let clock = 0;
   const frame = async (i, fps) => {
     const want = Math.round((i * 1000) / fps);
@@ -90,6 +93,7 @@ async function main() {
   const { info } = s;
   const list = only ?? Array.from({ length: Math.min(info.frames, limit) }, (_, i) => i);
   const n = list.length;
+  if (look !== DEFAULT_LOOK) console.log(`look: ${look}`);
   console.log(`city seed ${info.seed}: hash ${info.geometryHash}, ${info.counts.nodes} nodes, ${info.counts.gronos} gronos, ${info.counts.spheres} spheres, ${info.triangles} triangles, GL ${info.gl}`);
   console.log(`flight ${info.seconds} s at ${info.fps} fps = ${info.frames} frames; rendering ${n}`);
   const perFrame = [];
@@ -106,7 +110,7 @@ async function main() {
 
   writeFileSync(join(out, 'beats.json'), JSON.stringify({ fps: info.fps, frames: info.frames, cruiseLnPerS: info.cruise, beatLnPerS: info.beatSpeed, rungs: info.rungs, beats: info.beats }, null, 2));
   writeFileSync(join(out, 'diag.json'), JSON.stringify({
-    seed: info.seed, geometryHash: info.geometryHash, renderHash, gl: info.gl, size: [width, height], frames: n, wallSeconds: Number(wall.toFixed(1)),
+    seed: info.seed, ...(look === DEFAULT_LOOK ? {} : { look }), geometryHash: info.geometryHash, renderHash, gl: info.gl, size: [width, height], frames: n, wallSeconds: Number(wall.toFixed(1)),
     counts: info.counts, clockSteppedByHarness: perFrame.every((f) => f.clockMs - (perFrame[0]?.clockMs ?? 0) === Math.round((f.frame * 1000) / info.fps) - Math.round(((perFrame[0]?.frame ?? 0) * 1000) / info.fps)), perFrame,
   }, null, 2));
   console.log(`render hash ${renderHash}  (${wall.toFixed(0)} s)`);

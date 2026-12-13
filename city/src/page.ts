@@ -6,12 +6,15 @@
  */
 import type * as THREE from 'three';
 import type { City } from './city';
-import type { FlightPath } from './flight';
+import { MINI_FLIGHT, type FlightPath } from './flight';
 import { buildStage, frameTarget, glRendererName, renderFrame, type FrameTarget, type RenderedFrame, type Stage } from './frame';
+import { DEFAULT_LOOK, type Look } from './look.mjs';
 
-export interface RenderConfig { readonly seed: number; readonly width: number; readonly height: number }
+/** `look` is how beauty is lit (default: the film's); the geometry passes of the control pack do not depend on it. */
+export interface RenderConfig { readonly seed: number; readonly width: number; readonly height: number; readonly look?: Look }
 
 export interface PageInfo {
+  readonly look: Look;
   readonly seed: number;
   readonly geometryHash: string;
   readonly counts: City['counts'];
@@ -37,12 +40,13 @@ let stage: Stage;
 let target: FrameTarget;
 
 function init(cfg: RenderConfig): PageInfo {
-  target = frameTarget(document.getElementById('c') as HTMLCanvasElement, cfg.width, cfg.height);
+  const look = cfg.look ?? DEFAULT_LOOK;
+  target = frameTarget(document.getElementById('c') as HTMLCanvasElement, cfg.width, cfg.height, look);
   const gl = glRendererName(target.renderer);
-  stage = buildStage(cfg.seed);
+  stage = buildStage(cfg.seed, MINI_FLIGHT, look);
   const { city, plan, path, view } = stage;
   return {
-    seed: cfg.seed, geometryHash: city.hash, counts: city.counts, fps: path.variant.fps, frames: path.frames, seconds: path.variant.seconds,
+    look, seed: cfg.seed, geometryHash: city.hash, counts: city.counts, fps: path.variant.fps, frames: path.frames, seconds: path.variant.seconds,
     cruise: path.cruise, beatSpeed: path.beatSpeed, rungs: path.rungs.map((r) => ({ id: r.id, distance: r.distance })), beats: path.beats,
     triangles: view.stats.triangles, swingDeg: plan.swingDeg, clearanceM: plan.clearanceM, gl,
   };
