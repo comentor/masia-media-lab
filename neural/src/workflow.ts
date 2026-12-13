@@ -15,6 +15,9 @@
  * A live ComfyUI accepted this graph and ran it to success in every live run, and from the second run on the client fetched every
  * frame back (neural/README.md, "The live runs"); the request is also tested against the fake worker in gen.
  *
+ * With `--ref-frame none` the graph is the same without its reference (`withoutReference`): `ref_image` is an optional input of the
+ * conditioning node, so it is left unconnected and the LoadImage is dropped; the templates are not changed, the variant is made from them.
+ *
  * With `--init beauty --denoise x` the sampler starts from the window's beauty frames instead of an empty latent and denoises only
  * the share x of the way (`withBeautyInit`): the same graph with three more nodes of ComfyUI's core and a third uploaded file.
  *
@@ -227,9 +230,27 @@ export function withLightning(workflow: Json): Json {
   return graph as unknown as Json;
 }
 
-/** The graph a request sends: the template, with the LoRAs when asked, and started from the beauty frames when `init` is given. Pure. */
-export function restyleGraph(spec: Pick<RestyleSpec, 'lightning' | 'steps'>, workflow: Json, init?: { readonly denoise: number }): Json {
-  const graph = spec.lightning ? withLightning(workflow) : workflow;
+/**
+ * The same graph with no reference image: the conditioning node's `ref_image` is left unconnected (it is an optional input of
+ * `Wan22FunControlToVideo`, in the node definitions of a live ComfyUI) and the LoadImage that fed it is dropped, so no picture is
+ * uploaded and the look comes from the prompt and the control alone. Pure: the graph it is given is not changed.
+ */
+export function withoutReference(workflow: Json): Json {
+  const graph = structuredClone(workflow) as unknown as Graph;
+  const conditioning = Object.values(graph).filter((n) => n.class_type === 'Wan22FunControlToVideo');
+  const node = conditioning[0];
+  if (conditioning.length !== 1 || !node) throw new Error('--ref-frame none: the graph has no single Wan22FunControlToVideo to take the reference away from');
+  const loader = linkedNode(node.inputs['ref_image'] ?? null);
+  if (loader === null || graph[loader]?.class_type !== 'LoadImage') throw new Error('--ref-frame none: the conditioning node of the graph takes its reference from something other than a LoadImage');
+  delete node.inputs['ref_image'];
+  dropUnused(graph); // the LoadImage is read by nothing now
+  return graph as unknown as Json;
+}
+
+/** The graph a request sends: the template, without its reference when `noReference`, with the LoRAs when asked, and started from the beauty frames when `init` is given. Pure. */
+export function restyleGraph(spec: Pick<RestyleSpec, 'lightning' | 'steps' | 'noReference'>, workflow: Json, init?: { readonly denoise: number }): Json {
+  const bare = spec.noReference ? withoutReference(workflow) : workflow;
+  const graph = spec.lightning ? withLightning(bare) : bare;
   return init ? withBeautyInit(graph, { steps: spec.steps, denoise: init.denoise }) : graph;
 }
 
@@ -258,6 +279,8 @@ export interface RestyleSpec {
   readonly model?: ModelName;
   /** 14B only: the 4-step LoRAs on both models (`models.loraHigh` and `models.loraLow` name them). */
   readonly lightning?: boolean;
+  /** No reference image: the graph leaves `ref_image` unconnected (`withoutReference`) and the request carries no picture for it. */
+  readonly noReference?: boolean;
 }
 
 /** Start from the beauty frames: the window's beauty video, and the share of the denoising done on it. */
@@ -270,9 +293,11 @@ export interface RestyleInit {
  * The request the runner sends: the template, every value it names, and the two input artifacts (uploaded by the provider). `window`
  * is the number of the window when the clip is made in several jobs: it is in the job's id and in the prefix of its output files, so one
  * window's frames are never mistaken for another's; `spec.frames` is then that window's length. `init`: start from the window's beauty
- * video (a third upload) and denoise that share of the way.
+ * video (a third upload) and denoise that share of the way. `ref` is null exactly when `spec.noReference`: the graph has no reference
+ * and nothing is uploaded for it.
  */
-export function restyleRequest(spec: RestyleSpec, workflow: Json, ref: Artifact, control: Artifact, window?: number, init?: RestyleInit): GenRequest {
+export function restyleRequest(spec: RestyleSpec, workflow: Json, ref: Artifact | null, control: Artifact, window?: number, init?: RestyleInit): GenRequest {
+  if ((ref === null) !== (spec.noReference === true)) throw new Error(ref === null ? 'no reference picture was given for a graph that has a reference: set noReference' : 'a reference picture was given for a graph that has none (noReference)');
   const suffix = window === undefined ? '' : `-w${window}`;
   const model = spec.model ?? '5b';
   const pair = model === '14b';
@@ -305,6 +330,6 @@ export function restyleRequest(spec: RestyleSpec, workflow: Json, ref: Artifact,
       filename_prefix: `neural/seed${spec.seed}${suffix}`,
       ...(init && !pair ? { denoise: init.denoise } : {}), // the 14B graph starts at a step it was built with, not at a denoise it is given
     },
-    inputs: { ref_image: ref, control_video: control, ...(init ? { init_video: init.video } : {}) },
+    inputs: { ...(ref ? { ref_image: ref } : {}), control_video: control, ...(init ? { init_video: init.video } : {}) },
   };
 }

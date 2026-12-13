@@ -8,16 +8,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { DEPTH_CODE_NONE, decodeDepth, encodeNormalComponent } from '@masia-media-lab/city/pack';
-import { fillWorkflow, type Artifact, type Json, type Rgba } from '@masia-media-lab/gen';
+import { encodePng, fillWorkflow, type Artifact, type Json, type Rgba } from '@masia-media-lab/gen';
 import { main, USAGE, withoutLeadingDashes } from '../src/cli.ts';
 import { edgeRender, mirrored, shifted } from '../src/clips.ts';
 import { contactMoments, contactSheet, greyToRgba, resizeArea } from '../src/contact.ts';
 import { clipDepthOf, combineEdges, CONTROL_CODECS, CONTROL_FLOOR, CONTROL_KINDS, controlFrame, controlFrameClamped, controlFrameClip, DEPTH_MAPS, depthGrey, edgeFrame, geometryEdges, isControlCodec, isControlKind, isDepthMap } from '../src/control.ts';
 import { controlClips, describeReading, main as controlsMain } from '../src/controls.ts';
 import { FLIGHT_FRAMES, pickFrames, planWindows, refPosition, windowOfPlace } from '../src/prepare.ts';
+import { coverBox, imageInfo } from '../src/reference.ts';
 import { joinWindows } from '../src/run.ts';
 import {
-  initStartStep, LIGHTNING_FILES, LIGHTNING_SAMPLING, loadWorkflow, MODEL_FILES, MODEL_FILES_14B, NEGATIVE_PROMPT, PROFILES, PROMPT, restyleGraph, restyleRequest, SAMPLING, startSigma, switchStep, withBeautyInit, withLightning,
+  initStartStep, LIGHTNING_FILES, LIGHTNING_SAMPLING, loadWorkflow, MODEL_FILES, MODEL_FILES_14B, NEGATIVE_PROMPT, PROFILES, PROMPT, restyleGraph, restyleRequest, SAMPLING, startSigma, switchStep, withBeautyInit, withLightning, withoutReference,
   type RestyleSpec,
 } from '../src/workflow.ts';
 
@@ -438,6 +439,88 @@ describe('the graph and the request that fills it', () => {
     expect(request.params).not.toHaveProperty('denoise'); // the plain graph denoises all the way and says so in the template
   });
 
+  describe('with no reference image (--ref-frame none)', () => {
+    type Graph = Record<string, { class_type: string; inputs: Record<string, unknown> }>;
+    const control = artifact('control.mp4');
+    const bare: RestyleSpec = { ...spec, noReference: true };
+    const names = (graph: Json): Set<string> => new Set([...JSON.stringify(graph).matchAll(/"\{\{(\w+)\}\}"/g)].map((m) => m[1]!));
+    const linksResolve = (graph: Graph): string[] =>
+      Object.entries(graph).flatMap(([id, n]) => Object.values(n.inputs).flatMap((v) => (Array.isArray(v) && typeof v[0] === 'string' && !(v[0] in graph) ? [`${id} -> ${v[0]}`] : [])));
+
+    it('leaves ref_image of the conditioning node unconnected and drops the loader of it, in both graphs, and changes nothing else', async () => {
+      for (const model of ['5b', '14b'] as const) {
+        const workflow = await loadWorkflow(model);
+        const before = JSON.stringify(workflow);
+        const graph = withoutReference(workflow) as unknown as Graph;
+        const plain = workflow as unknown as Graph;
+        expect(JSON.stringify(workflow)).toBe(before); // the graph it was given is not changed
+        expect(Object.values(graph).some((n) => n.class_type === 'LoadImage')).toBe(false);
+        expect(Object.keys(graph)).toEqual(Object.keys(plain).filter((id) => plain[id]!.class_type !== 'LoadImage'));
+        const { ref_image: gone, ...kept } = plain['8']!.inputs;
+        expect(gone).toEqual(['5', 0]);
+        expect(graph['8']!.inputs).toEqual(kept);
+        expect(graph['8']!.inputs).toMatchObject({ control_video: ['7', 0], positive: ['2', 0], negative: ['3', 0], vae: ['4', 0] });
+        for (const id of Object.keys(graph)) if (id !== '8') expect(graph[id], `${model} node ${id}`).toEqual(plain[id]);
+        expect(linksResolve(graph)).toEqual([]);
+        expect(names(graph as unknown as Json).has('ref_image')).toBe(false);
+      }
+    });
+
+    it('is the template itself, not a copy of it, when there is a reference: the default graph is what it was', async () => {
+      for (const model of ['5b', '14b'] as const) {
+        const workflow = await loadWorkflow(model);
+        expect(restyleGraph({ lightning: false, steps: 20 }, workflow)).toBe(workflow);
+        expect(restyleGraph({ lightning: false, steps: 20, noReference: false }, workflow)).toBe(workflow);
+        expect(restyleGraph({ lightning: false, steps: 20, noReference: true }, workflow)).not.toBe(workflow);
+      }
+    });
+
+    it('carries the control video alone (and the beauty video with --init), and supplies every placeholder the graph names and nothing it ignores', async () => {
+      const workflow = await loadWorkflow();
+      const plain = restyleRequest(bare, workflow, null, control);
+      expect(Object.keys(plain.inputs ?? {})).toEqual(['control_video']);
+      const withInit = restyleRequest(bare, workflow, null, control, undefined, { video: artifact('init.mp4'), denoise: 0.25 });
+      expect(Object.keys(withInit.inputs ?? {}).sort()).toEqual(['control_video', 'init_video']);
+      for (const request of [plain, withInit]) {
+        const supplied = new Set([...Object.keys(request.params ?? {}).filter((k) => k !== 'workflow'), ...Object.keys(request.inputs ?? {}), 'prompt', 'seed']);
+        const named = names(request.params!['workflow'] as Json);
+        expect([...named].filter((k) => !supplied.has(k))).toEqual([]);
+        expect([...supplied].filter((k) => !named.has(k))).toEqual([]);
+      }
+      // filled the way the provider fills it, with no name for a reference: nothing is left unfilled and nothing asks for one
+      const values: Record<string, Json> = { prompt: plain.prompt ?? '', seed: plain.seed ?? 0, control_video: 'bbbb.mp4' };
+      for (const [k, v] of Object.entries(plain.params ?? {})) if (k !== 'workflow') values[k] = v as Json;
+      const filled = fillWorkflow(plain.params!['workflow'] as Json, values) as Graph;
+      expect(JSON.stringify(filled)).not.toContain('{{');
+      expect(Object.values(filled).some((n) => n.class_type === 'LoadImage')).toBe(false);
+    });
+
+    it('works with the 14B pair, its LoRAs and a start from the beauty frames, whichever model the start leaves out', async () => {
+      const workflow = await loadWorkflow('14b');
+      const spec14: RestyleSpec = { ...bare, model: '14b', width: 832, height: 480, models: { ...MODEL_FILES_14B, loraHigh: LIGHTNING_FILES.high, loraLow: LIGHTNING_FILES.low } };
+      for (const lightning of [false, true]) {
+        for (const denoise of [undefined, 0.75, 0.25]) {
+          const request = restyleRequest({ ...spec14, lightning }, workflow, null, control, undefined, denoise === undefined ? undefined : { video: artifact('init.mp4'), denoise });
+          const graph = request.params!['workflow'] as unknown as Graph;
+          const label = `lightning ${lightning}, denoise ${String(denoise)}`;
+          expect(Object.values(graph).some((n) => n.class_type === 'LoadImage'), label).toBe(false);
+          expect(Object.values(graph).filter((n) => n.class_type === 'Wan22FunControlToVideo')[0]!.inputs, label).not.toHaveProperty('ref_image');
+          expect(linksResolve(graph), label).toEqual([]);
+          expect(Object.keys(request.inputs ?? {}), label).not.toContain('ref_image');
+        }
+      }
+    });
+
+    it('refuses a request whose picture and graph disagree, and a graph it cannot take a reference away from', async () => {
+      const workflow = await loadWorkflow();
+      expect(() => restyleRequest(spec, workflow, null, control)).toThrow(/no reference picture was given for a graph that has a reference/);
+      expect(() => restyleRequest(bare, workflow, artifact('ref.png'), control)).toThrow(/a reference picture was given for a graph that has none/);
+      expect(() => withoutReference({ '1': { class_type: 'CLIPLoader', inputs: {} } } as unknown as Json)).toThrow(/no single Wan22FunControlToVideo/);
+      expect(() => withoutReference({ '1': { class_type: 'LoadVideo', inputs: {} }, '2': { class_type: 'Wan22FunControlToVideo', inputs: { ref_image: ['1', 0] } } } as unknown as Json)).toThrow(/other than a LoadImage/);
+      expect(() => withoutReference({ '2': { class_type: 'Wan22FunControlToVideo', inputs: {} } } as unknown as Json)).toThrow(/other than a LoadImage/);
+    });
+  });
+
   describe('started from the beauty frames (--init beauty)', () => {
     type Graph = Record<string, { class_type: string; inputs: Record<string, unknown> }>;
 
@@ -615,6 +698,48 @@ describe('the graph and the request that fills it', () => {
   });
 });
 
+describe('a picture from outside as the reference image (--ref-image)', () => {
+  /** A JPEG's header and nothing else: SOI, a JFIF segment, a table, a frame header of the marker given, a scan. */
+  const jpeg = (width: number, height: number, frame = 0xc0): Uint8Array =>
+    Uint8Array.from([
+      0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, ...Array<number>(14).fill(0),
+      0xff, 0xc4, 0x00, 0x05, 0x00, 0x00, 0x00, // a Huffman table before the frame header, whose marker is not one
+      0xff, frame, 0x00, 0x11, 0x08, height >> 8, height & 255, width >> 8, width & 255, 0x03, ...Array<number>(9).fill(0),
+      0xff, 0xda, 0x00, 0x02,
+    ]);
+  const png = (width: number, height: number): Uint8Array => encodePng({ width, height, data: new Uint8Array(width * height * 4) });
+
+  it('reads the format and the size of a PNG and of a JPEG from the header, whichever kind of JPEG', () => {
+    expect(imageInfo(png(37, 11))).toEqual({ format: 'png', width: 37, height: 11 });
+    expect(imageInfo(jpeg(4000, 3000))).toEqual({ format: 'jpeg', width: 4000, height: 3000 });
+    expect(imageInfo(jpeg(1920, 1080, 0xc2))).toEqual({ format: 'jpeg', width: 1920, height: 1080 }); // progressive
+    expect(imageInfo(jpeg(300, 4464, 0xc1))).toEqual({ format: 'jpeg', width: 300, height: 4464 }); // both bytes of a size are read
+  });
+
+  it('refuses what is not a PNG or a JPEG, and a header that stops short', () => {
+    const gif = new TextEncoder().encode('GIF89a\u0001\u0000\u0001\u0000');
+    const text = new TextEncoder().encode('a picture of a city, I promise, in more than twenty-four bytes');
+    for (const [name, bytes] of [['a GIF', gif], ['text', text], ['nothing', new Uint8Array(0)], ['a cut PNG', png(8, 8).subarray(0, 20)], ['a cut JPEG', jpeg(8, 8).subarray(0, 30)], ['a JPEG with no frame header', Uint8Array.from([0xff, 0xd8, 0xff, 0xda, 0x00, 0x02, 0, 0])], ['a JPEG of no size', jpeg(0, 8)]] as const) {
+      expect(() => imageInfo(bytes), name).toThrow(/--ref-image is a PNG or a JPEG file/);
+    }
+  });
+
+  it('covers the picture and cuts it to size from the middle, never stretching it', () => {
+    expect(coverBox(1920, 1080, 1280, 704)).toEqual({ scaledWidth: 1280, scaledHeight: 720, cropX: 0, cropY: 8 }); // the width decides
+    expect(coverBox(1000, 2000, 832, 480)).toEqual({ scaledWidth: 832, scaledHeight: 1664, cropX: 0, cropY: 592 }); // a tall one: the top and bottom go
+    expect(coverBox(100, 50, 832, 480)).toEqual({ scaledWidth: 960, scaledHeight: 480, cropX: 64, cropY: 0 }); // a small wide one is made larger, and the sides go
+    expect(coverBox(1280, 704, 1280, 704)).toEqual({ scaledWidth: 1280, scaledHeight: 704, cropX: 0, cropY: 0 });
+    for (const [w, h] of [[3001, 1999], [17, 900], [1280, 705], [641, 353]] as const) {
+      const box = coverBox(w, h, 1280, 704);
+      expect(box.scaledWidth).toBeGreaterThanOrEqual(1280);
+      expect(box.scaledHeight).toBeGreaterThanOrEqual(704);
+      expect(box.cropX + 1280).toBeLessThanOrEqual(box.scaledWidth);
+      expect(box.cropY + 704).toBeLessThanOrEqual(box.scaledHeight);
+      expect(Math.abs(box.scaledWidth / box.scaledHeight - w / h) / (w / h)).toBeLessThan(0.01); // the proportions are the picture's
+    }
+  });
+});
+
 describe('which moments the contact image shows', () => {
   const flat = (n: number, v: number): number[] => Array.from({ length: n }, () => v);
 
@@ -743,6 +868,28 @@ describe('the command line', () => {
       expect(bad.code, args.join(' ')).toBe(2);
       expect(bad.err, args.join(' ')).toContain(word);
     }
+  });
+
+  it('exits 2 for a reference picture and a reference frame at once, for a picture that is not one, and for one that is not there', async () => {
+    const dir = await outDir();
+    const notes = join(dir, 'notes.txt');
+    await writeFile(notes, 'not a picture, only words, and more than twenty-four bytes of them');
+    const both = await call(['--out', dir, '--dry', '--ref-image', notes, '--ref-frame', 'none']);
+    expect(both.code).toBe(2);
+    expect(both.err).toContain('--ref-image and --ref-frame both say what the reference image is');
+    const empty = await call(['--out', dir, '--dry', '--ref-image=']);
+    expect([empty.code, empty.err]).toEqual([2, expect.stringContaining('--ref-image wants a PNG or JPEG file')]);
+    const text = await call(['--out', dir, '--dry', '--ref-image', notes]);
+    expect([text.code, text.err]).toEqual([2, expect.stringContaining('--ref-image is a PNG or a JPEG file')]);
+    const missing = await call(['--out', dir, '--dry', '--ref-image', join(dir, 'nowhere.png')]);
+    expect([missing.code, missing.err]).toEqual([2, expect.stringContaining('--ref-image: cannot read the file')]);
+    const wrong = await call(['--out', dir, '--dry', '--ref-frame', 'middle']);
+    expect([wrong.code, wrong.err]).toEqual([2, expect.stringContaining('first, mid, k<n> (a place in the clip), a flight frame number or none')]);
+  });
+
+  it('says in its usage what no reference and a reference picture are', () => {
+    expect(USAGE).toMatch(/--ref-frame <which>[\s\S]*none: no reference image at all/);
+    expect(USAGE).toMatch(/--ref-image <file>[\s\S]*PNG or JPEG[\s\S]*cut to size from the middle[\s\S]*every window's reference/);
   });
 
   it('exits 2 for a worker and a fake worker at once, for a frame count Wan cannot make, and for words where a number belongs', async () => {

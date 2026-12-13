@@ -16,7 +16,7 @@ export const USAGE = `neural:run -- --url <worker> --out <dir> [options]
 neural:run -- --frames-dir <dir> --out <dir> [options]      (frames already on disk: no worker)
 
 A flight of the city becomes a control video; a local video model (Wan 2.2 Fun Control in ComfyUI, the 5B or the 14B pair) restyles it; the shape gate
-scores whether the output kept the geometry. Writes <out>/report.json, contact.png, output.mp4, frames/, prepared/ (pack, control.mp4, ref.png)
+scores whether the output kept the geometry. Writes <out>/report.json, contact.png, output.mp4, frames/, prepared/ (pack, control.mp4, ref.png unless there is none)
 and gen/ (cache, state, generation log: a repeated run with the same request does not call the worker again).
 
   --url <address>        the ComfyUI server, e.g. http://127.0.0.1:8188 (or --dry)
@@ -36,6 +36,11 @@ and gen/ (cache, state, generation log: a repeated run with the same request doe
                          frames; with --window, the window's frames are cut into n (they must divide). Every window has its own control video and reference.
   --ref-frame <which>    the frame of a window that is the model's reference image: first (default; mid with --windows), mid (45 % through the window),
                          k<n> (the n-th frame of it, from 0) or a flight frame number the clip holds (not with --windows). The reference is an appearance donor.
+                         none: no reference image at all: the graph leaves the conditioning node's optional ref_image unconnected and uploads no picture,
+                         so the look comes from the prompt and the control alone (both models, with --windows too).
+  --ref-image <file>     a PNG or JPEG from outside as the reference image, in place of a frame of the pack (not with --ref-frame): scaled to cover the
+                         picture and cut to size from the middle (not stretched), then used as ref.png. With --windows it is every window's reference.
+                         The report names it by its base name, format, own size and the sha256 of the file, not by its path.
   --control <kind>       what the control video shows (default depth):
                            depth             the depth, near bright (the chosen first control)
                            edges             white lines on black: the outline of every body (id boundary or depth jump: the edges the gate holds the
@@ -113,7 +118,7 @@ export async function main(argv: readonly string[], out: (line: string) => void 
       args: withoutLeadingDashes(argv),
       options: {
         url: { type: 'string' }, dry: { type: 'boolean' }, 'frames-dir': { type: 'string' }, out: { type: 'string' }, seed: { type: 'string' }, frames: { type: 'string' }, size: { type: 'string' },
-        fps: { type: 'string' }, stride: { type: 'string' }, 'ref-frame': { type: 'string' }, from: { type: 'string' }, window: { type: 'string' }, windows: { type: 'string' }, control: { type: 'string' }, 'facet-px': { type: 'string' }, model: { type: 'string' }, lightning: { type: 'boolean' }, 'unet-low': { type: 'string' }, 'lora-high': { type: 'string' }, 'lora-low': { type: 'string' }, crease: { type: 'string' }, lod: { type: 'string' }, 'depth-map': { type: 'string' }, 'control-codec': { type: 'string' }, init: { type: 'string' }, denoise: { type: 'string' }, steps: { type: 'string' }, cfg: { type: 'string' }, shift: { type: 'string' }, sampler: { type: 'string' }, scheduler: { type: 'string' }, prompt: { type: 'string' },
+        fps: { type: 'string' }, stride: { type: 'string' }, 'ref-frame': { type: 'string' }, 'ref-image': { type: 'string' }, from: { type: 'string' }, window: { type: 'string' }, windows: { type: 'string' }, control: { type: 'string' }, 'facet-px': { type: 'string' }, model: { type: 'string' }, lightning: { type: 'boolean' }, 'unet-low': { type: 'string' }, 'lora-high': { type: 'string' }, 'lora-low': { type: 'string' }, crease: { type: 'string' }, lod: { type: 'string' }, 'depth-map': { type: 'string' }, 'control-codec': { type: 'string' }, init: { type: 'string' }, denoise: { type: 'string' }, steps: { type: 'string' }, cfg: { type: 'string' }, shift: { type: 'string' }, sampler: { type: 'string' }, scheduler: { type: 'string' }, prompt: { type: 'string' },
         negative: { type: 'string' }, unet: { type: 'string' }, clip: { type: 'string' }, vae: { type: 'string' }, 'min-correlation': { type: 'string' },
         'timeout-min': { type: 'string' }, reuse: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
       },
@@ -134,6 +139,8 @@ export async function main(argv: readonly string[], out: (line: string) => void 
     if (values.control !== undefined && !isControlKind(values.control)) throw new UsageError(`--control is one of ${CONTROL_KINDS.join(', ')}, got '${values.control}'`);
     if (values['depth-map'] !== undefined && !isDepthMap(values['depth-map'])) throw new UsageError(`--depth-map is one of ${DEPTH_MAPS.join(', ')}, got '${values['depth-map']}'`);
     if (values['control-codec'] !== undefined && !isControlCodec(values['control-codec'])) throw new UsageError(`--control-codec is one of ${CONTROL_CODECS.join(', ')}, got '${values['control-codec']}'`);
+    if (values['ref-image'] !== undefined && values['ref-frame'] !== undefined) throw new UsageError('--ref-image and --ref-frame both say what the reference image is: give one (--ref-frame none is no reference at all)');
+    if (values['ref-image'] === '') throw new UsageError('--ref-image wants a PNG or JPEG file');
     const model = values.model ?? '5b';
     if (!isModel(model)) throw new UsageError(`--model is one of ${MODELS.join(', ')}, got '${model}'`);
     const profile = PROFILES[model];
@@ -181,6 +188,7 @@ export async function main(argv: readonly string[], out: (line: string) => void 
       ...(stretch ? { stride: stretch.stride, from: stretch.from } : { ...(stride !== undefined ? { stride } : {}), ...(from !== undefined ? { from } : {}) }),
       ...(windows !== undefined ? { windows } : {}),
       ...(values['ref-frame'] !== undefined ? { refFrame: values['ref-frame'] } : {}),
+      ...(values['ref-image'] !== undefined ? { refImage: values['ref-image'] } : {}),
       ...(values.control !== undefined ? { control: values.control } : {}),
       ...(values['depth-map'] !== undefined ? { depthMap: values['depth-map'] } : {}),
       ...(values['control-codec'] !== undefined ? { codec: values['control-codec'] } : {}),
@@ -220,7 +228,7 @@ export async function main(argv: readonly string[], out: (line: string) => void 
       out(`edge strength and bodies, not judged: along the geometry's edges the output's gradient is ${strength.medianRatio} of the pack render's (median; lowest ${strength.lowestRatio} at clip frame ${strength.lowestFrame}); ${bodies.kept} of ${bodies.seen} bodies of ${bodies.minPx} px or more keep half their outline or more`);
     }
     for (const w of report.windows ?? []) {
-      out(`window ${w.index + 1}: clip frames ${w.clipFrames[0]}-${w.clipFrames[1]} (flight ${w.flightFrames[0]}-${w.flightFrames[1]}), reference flight frame ${w.reference.flightFrame}; worst ${w.gate.worstCorrelation} (clip frame ${w.gate.worstFrame}), median ${w.gate.medianCorrelation}, ${w.gate.failedFrames} below ${report.gate.minCorrelation}`);
+      out(`window ${w.index + 1}: clip frames ${w.clipFrames[0]}-${w.clipFrames[1]} (flight ${w.flightFrames[0]}-${w.flightFrames[1]}), ${w.reference.flightFrame === null ? (report.request.reference.asked === 'none' ? 'no reference' : 'reference picture from outside') : `reference flight frame ${w.reference.flightFrame}`}; worst ${w.gate.worstCorrelation} (clip frame ${w.gate.worstFrame}), median ${w.gate.medianCorrelation}, ${w.gate.failedFrames} below ${report.gate.minCorrelation}`);
     }
     if (report.dry) out('dry run: a pass here is the wiring, not a model.');
     if (report.source === 'disk') out('frames from disk: this says how these frames score, not how they were made.');

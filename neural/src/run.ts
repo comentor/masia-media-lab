@@ -1,5 +1,5 @@
 /**
- * The whole pass, in order: prepare (a control pack, the depth control video, the reference frame), submit through gen's local
+ * The whole pass, in order: prepare (a control pack, the depth control video, the reference image: a frame of the pack, a picture from outside, or none), submit through gen's local
  * provider (ComfyUI dialect) with the cost cap, the cache and the generation log working as they do for every other job, fetch the
  * frames, encode them, score them with the shape gate, write a report and a contact image.
  *
@@ -23,6 +23,7 @@ import { scoreClip, readPack, gateShape, pngFilesOf, DEFAULTS, type FrameShape, 
 import { createLocalGpuProvider, decodePng, encodePng, Runner, sha256, startFakeComfy, type FakeComfy, type Stage } from '@masia-media-lab/gen';
 import { contactMoments, contactSheet, greyToRgba, sheetPng } from './contact.ts';
 import { controlFramesOf, planWindows, prepare, type Prepared } from './prepare.ts';
+import type { ExternalImage } from './reference.ts';
 import { encodeFramesToMp4, type ControlCodec, type ControlKind, type DepthMap, type EdgeOptions } from './control.ts';
 import { LIGHTNING_NOTE, PROFILES, loadWorkflow, restyleGraph, restyleRequest, startSigma, switchStep, initStartStep, NODE, type ModelFiles, type ModelName, type RestyleSpec } from './workflow.ts';
 
@@ -41,8 +42,10 @@ export interface NeuralOptions extends RestyleSpec {
    * 1 + windows * (a window's frames - 1); the windows' frames are joined without the first frame of every window but the first.
    */
   readonly windows?: number;
-  /** Which frame of the clip is the reference image: `first` (default), `mid`, `k<n>` or a flight frame number (prepare.ts `refPosition`). */
+  /** Which frame of the clip is the reference image: `first` (default), `mid`, `k<n>` or a flight frame number (prepare.ts `refPosition`); or `none`: the graph has no reference image. */
   readonly refFrame?: string;
+  /** A PNG or JPEG from outside the pack as the reference image of every window, fitted to the size (reference.ts). Not with `refFrame`. */
+  readonly refImage?: string;
   /** What the control video shows (default: the depth); `edges` sets how the controls that draw edges draw them. */
   readonly control?: ControlKind;
   readonly edges?: Partial<EdgeOptions>;
@@ -70,10 +73,12 @@ export interface NeuralWindowReport {
   readonly index: number;
   readonly clipFrames: readonly [number, number];
   readonly flightFrames: readonly [number, number];
-  readonly reference: { readonly position: number; readonly flightFrame: number };
+  /** The window's reference frame; null for both when the reference is no frame of the pack (none, or a picture from outside). */
+  readonly reference: { readonly position: number | null; readonly flightFrame: number | null };
   readonly clipDepth: { readonly near: number; readonly far: number } | null;
   readonly controlSha256: string;
-  readonly refSha256: string;
+  /** The hash of the window's reference image as the model was given it; null with no reference. */
+  readonly refSha256: string | null;
   /** The hash of the window's beauty video (`--init` only). */
   readonly initSha256?: string;
   readonly generation: { readonly status: 'ran' | 'resumed' | 'skipped'; readonly frames: number; readonly wallTimeS: number | null };
@@ -90,8 +95,12 @@ export interface NeuralReport {
   readonly request: {
     readonly frames: number;
     readonly flightFrames: readonly number[];
-    /** The reference image: what was asked for, and the frame it came to (its place in the clip, and its number in the flight). */
-    readonly reference: { readonly asked: string; readonly position: number; readonly flightFrame: number };
+    /**
+     * The reference image: what was asked for (`first`, `mid`, `k<n>`, a flight frame number, `none` for no reference image, or `image` for a picture from
+     * outside), and the frame it came to (its place in the clip, and its number in the flight; null for `none` and `image`). `external` is the picture from
+     * outside, by its base name, format, own size and the hash of the file as it was given (the model was given it fitted to the size: `controlPack.refSha256`).
+     */
+    readonly reference: { readonly asked: string; readonly position: number | null; readonly flightFrame: number | null; readonly external?: ExternalImage };
     /**
      * What the control video shows; for the controls that draw edges, the crease angle, the size under which a body is a dot and the facet width from which a small turn is a crease (else null);
      * for the controls that draw the depth, how it becomes grey (else null), and for `clip` the two depths in metres its scale ends at (else
@@ -139,7 +148,8 @@ export interface NeuralReport {
   readonly generation: { readonly status: 'ran' | 'resumed' | 'skipped'; readonly outputs: number; readonly costUsd: number };
   /** Frames supplied from disk only: how many, and the sha256 of their sha256s in order (what was scored, without saying where it was). */
   readonly suppliedFrames?: { readonly count: number; readonly sha256: string };
-  readonly controlPack: { readonly hash: string; readonly controlSha256: string; readonly refSha256: string; readonly initSha256?: string };
+  /** `refSha256` is the hash of the reference image the model was given (null with no reference). */
+  readonly controlPack: { readonly hash: string; readonly controlSha256: string; readonly refSha256: string | null; readonly initSha256?: string };
   readonly wallTimeS: { readonly prepare: number; readonly generate: number; readonly encode: number; readonly gate: number; readonly total: number };
   readonly gate: {
     readonly status: GateResult['status'];
@@ -242,6 +252,7 @@ function wiringOf(fake: FakeComfy): NonNullable<NeuralReport['dryWiring']> {
       clip: byClass('CLIPLoader')?.['clip_name'],
       vae: byClass('VAELoader')?.['vae_name'],
       image: byClass('LoadImage')?.['image'],
+      referenceWired: Array.isArray(byClass('Wan22FunControlToVideo')?.['ref_image']),
       video: byClass('LoadVideo')?.['file'],
       length: byClass('Wan22FunControlToVideo')?.['length'],
       seed: first?.['seed'] ?? first?.['noise_seed'],
@@ -327,7 +338,7 @@ async function viaWorker(opts: NeuralOptions, prepared: Prepared, out: string, s
     // the stage, its key and the request are what they were before windows existed, so a state already on disk still matches.
     const stages: Stage[] = prepared.windows.map((w): Stage => {
       const frames = w.indexes.length;
-      const spec: RestyleSpec = { ...opts, frames };
+      const spec: RestyleSpec = { ...opts, frames, ...(w.refFile === null ? { noReference: true } : {}) };
       return {
         id: count === 1 ? 'restyle' : `restyle-w${w.index}`,
         params: {
@@ -338,7 +349,7 @@ async function viaWorker(opts: NeuralOptions, prepared: Prepared, out: string, s
         },
         async run(ctx) {
           const t = Date.now();
-          const ref = await ctx.put('ref.png', new Uint8Array(await readFile(w.refFile)));
+          const ref = w.refFile === null ? null : await ctx.put('ref.png', new Uint8Array(await readFile(w.refFile)));
           const control = await ctx.put('control.mp4', new Uint8Array(await readFile(w.controlFile)));
           const initVideo = w.initFile && initDenoise !== undefined ? await ctx.put('init.mp4', new Uint8Array(await readFile(w.initFile))) : null;
           say(`submitting${count > 1 ? ` window ${w.index + 1} of ${count}` : ''}: ${frames} frames, ${opts.steps} steps, seed ${opts.seed}${opts.dry ? ' (fake worker)' : ''}`);
@@ -464,7 +475,7 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
   const prepared: Prepared = await prepare({
     seed: opts.seed, out: join(out, 'prepared'), frames: opts.frames, width: opts.width, height: opts.height, fps: opts.fps,
     ...(opts.stride !== undefined ? { stride: opts.stride } : {}), ...(opts.from !== undefined ? { from: opts.from } : {}), ...(opts.windows !== undefined ? { windows: opts.windows } : {}),
-    ...(opts.refFrame !== undefined ? { refFrame: opts.refFrame } : {}),
+    ...(opts.refFrame !== undefined ? { refFrame: opts.refFrame } : {}), ...(opts.refImage !== undefined ? { refImage: opts.refImage } : {}),
     ...(opts.control !== undefined ? { control: opts.control } : {}), ...(opts.edges !== undefined ? { edges: opts.edges } : {}),
     ...(opts.depthMap !== undefined ? { depthMap: opts.depthMap } : {}), ...(opts.codec !== undefined ? { codec: opts.codec } : {}),
     ...(opts.init === 'beauty' ? { init: true } : {}), reuse: opts.reuse, progress: say,
@@ -555,7 +566,10 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
     seed: opts.seed,
     request: {
       frames: opts.frames, flightFrames: prepared.indexes,
-      reference: { asked: opts.refFrame ?? (prepared.windows.length > 1 ? 'mid' : 'first'), position: prepared.refPosition, flightFrame: prepared.refFlightFrame },
+      reference: {
+        asked: prepared.reference.kind === 'image' ? 'image' : (opts.refFrame ?? (prepared.windows.length > 1 ? 'mid' : 'first')), position: prepared.refPosition, flightFrame: prepared.refFlightFrame,
+        ...(prepared.reference.external ? { external: prepared.reference.external } : {}),
+      },
       control: {
         kind: prepared.control, creaseDeg: prepared.edges?.creaseDeg ?? null, lodRadiusPx: prepared.edges?.lodRadiusPx ?? null, facetPx: prepared.edges ? (prepared.edges.facetPx ?? 0) : null,
         depthMap: prepared.depthMap, clipDepth: prepared.clipDepth, codec: prepared.codec,
@@ -594,7 +608,8 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
     ...(dryWiring ? { dryWiring } : {}),
     contactFlightFrames: moments.map((k) => prepared.indexes[k]!),
     files: {
-      report: 'report.json', contact: 'contact.png', film: 'output.mp4', frames: 'frames/', ...(prepared.windows.length === 1 ? { controlVideo: 'prepared/control.mp4', reference: 'prepared/ref.png' } : { controlVideo: 'prepared/window-<j>/control.mp4', reference: 'prepared/window-<j>/ref.png' }),
+      report: 'report.json', contact: 'contact.png', film: 'output.mp4', frames: 'frames/', ...(prepared.windows.length === 1 ? { controlVideo: 'prepared/control.mp4' } : { controlVideo: 'prepared/window-<j>/control.mp4' }),
+      ...(prepared.refFile === null ? {} : { reference: prepared.windows.length === 1 ? 'prepared/ref.png' : 'prepared/window-<j>/ref.png' }),
       ...(prepared.init ? { initVideo: prepared.windows.length === 1 ? 'prepared/init.mp4' : 'prepared/window-<j>/init.mp4' } : {}), pack: 'prepared/pack/',
       ...(opts.framesDir ? {} : { generationLog: 'gen/generation-log.json' }),
     },

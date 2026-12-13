@@ -16,10 +16,10 @@ import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEFAULTS, gateShape, packTruth, readPack, scoreClip, type Pack, type ScoredClip } from '@masia-media-lab/gates';
-import { decodePng } from '@masia-media-lab/gen';
+import { decodePng, encodePng } from '@masia-media-lab/gen';
 import { main } from '../src/cli.ts';
 import { FFMPEG } from '../src/control.ts';
 import { controlFramesOf, prepare, type Prepared } from '../src/prepare.ts';
@@ -109,8 +109,8 @@ describe.skipIf(!ready)('a real pack, the dry run, and the shape gate on control
     });
 
     it('uses the pack\'s first beauty frame, byte for byte, as the reference image', async () => {
-      expect(sha(await rel(first.refFile))).toBe(sha(await rel(first.packDir, 'beauty', pad(0))));
-      expect(first.refSha256).toBe(sha(await rel(first.refFile)));
+      expect(sha(await rel(first.refFile!))).toBe(sha(await rel(first.packDir, 'beauty', pad(0))));
+      expect(first.refSha256).toBe(sha(await rel(first.refFile!)));
     });
 
     it('writes PNGs that are the same bytes for the same seed, and a different pack for another seed', async () => {
@@ -364,7 +364,7 @@ describe.skipIf(!ready)('a real pack, the dry run, and the shape gate on control
       const changed = await prepare({ ...asked, refFrame: 'k1' });
       expect([changed.reused, changed.packReused]).toEqual([false, true]);
       expect(changed.refFlightFrame).toBe(45);
-      expect(sha(await rel(changed.refFile))).toBe(sha(await rel(first.packDir, 'beauty', pad(45))));
+      expect(sha(await rel(changed.refFile!))).toBe(sha(await rel(first.packDir, 'beauty', pad(45))));
       expect(JSON.parse(await readFile(join(dir, 'prepared.json'), 'utf8')).mapping).toEqual({ floor: 32, fps: 16, ref: 1, control: 'depth', depthMap: 'minmax', codec: 'h264' });
     });
 
@@ -387,6 +387,197 @@ describe.skipIf(!ready)('a real pack, the dry run, and the shape gate on control
       await writeFile(join(dir, 'pack', 'notes.txt'), 'mine');
       await expect(prepare({ seed: 1, out: dir, frames: FRAMES, width: W, height: H, fps: 16 })).rejects.toThrow(/holds no control pack/);
       expect(await readFile(join(dir, 'pack', 'notes.txt'), 'utf8')).toBe('mine');
+    });
+  });
+
+  describe('no reference image and a picture from outside (--ref-frame none, --ref-image)', () => {
+    const SRC_W = W;
+    const SRC_H = 2 * H; // twice the picture's height: a cut from the middle shows the top half's colour above the bottom half's
+    const TOP = [200, 40, 40];
+    const BOTTOM = [40, 60, 200];
+    let sources = '';
+    let pngFile = '';
+    let jpgFile = '';
+    let none: NeuralReport;
+    let noneWindows: NeuralReport;
+    let photo: NeuralReport;
+    let photoWindows: NeuralReport;
+    let none14: NeuralReport;
+    let photo14: NeuralReport;
+    const dir = (name: string): string => join(work, name);
+    const copyPrepared = async (name: string): Promise<string> => {
+      await cp(join(work, 'dry', 'prepared'), join(dir(name), 'prepared'), { recursive: true });
+      return dir(name);
+    };
+    const reportOf = async (name: string): Promise<NeuralReport> => JSON.parse(await readFile(join(dir(name), 'report.json'), 'utf8')) as NeuralReport;
+    /** The pixel of an 8-bit PNG at (x, y). */
+    const pixel = (png: Buffer, x: number, y: number): number[] => {
+      const img = decodePng(new Uint8Array(png));
+      return [...img.data.subarray((y * img.width + x) * 4, (y * img.width + x) * 4 + 3)];
+    };
+    const near = (got: number[], want: number[], tolerance: number): void => {
+      for (let c = 0; c < 3; c += 1) expect(Math.abs(got[c]! - want[c]!), `channel ${c} of ${got} against ${want}`).toBeLessThanOrEqual(tolerance);
+    };
+
+    beforeAll(async () => {
+      sources = join(work, 'picture-sources');
+      await mkdir(sources, { recursive: true });
+      const data = new Uint8Array(SRC_W * SRC_H * 4);
+      for (let y = 0; y < SRC_H; y += 1) {
+        for (let x = 0; x < SRC_W; x += 1) data.set([...(y < H ? TOP : BOTTOM), 255], (y * SRC_W + x) * 4);
+      }
+      pngFile = join(sources, 'sky.png');
+      jpgFile = join(sources, 'sky.jpg');
+      await writeFile(pngFile, encodePng({ width: SRC_W, height: SRC_H, data }));
+      const made = spawnSync(FFMPEG, ['-hide_banner', '-v', 'error', '-y', '-i', pngFile, '-q:v', '2', jpgFile]);
+      if (made.status !== 0) throw new Error(`ffmpeg could not make the JPEG: ${String(made.stderr)}`);
+
+      // no reference: through the command, so the flag is the one read; then with two windows
+      const cmd = await copyPrepared('norefcmd');
+      expect(await main(['--dry', '--out', cmd, '--frames', String(FRAMES), '--reuse', '--ref-frame', 'none'], () => undefined, () => undefined)).toBe(0);
+      none = await reportOf('norefcmd');
+      noneWindows = await runNeural({ ...options(await copyPrepared('norefwin')), refFrame: 'none', windows: 2, reuse: true });
+      // a picture: a PNG alone, a JPEG with two windows
+      photo = await runNeural({ ...options(await copyPrepared('photo')), refImage: pngFile, reuse: true });
+      photoWindows = await runNeural({ ...options(await copyPrepared('photowin')), refImage: jpgFile, windows: 2, reuse: true });
+      // the 14B pair: the lightning graph started from the beauty frames with no reference (the high-noise model is left out), and a picture through the command
+      none14 = await runNeural({
+        ...options(await copyPrepared('noref14')), model: '14b', lightning: true, steps: 4, cfg: 1, init: 'beauty', denoise: 0.25, refFrame: 'none', reuse: true,
+        models: { ...MODEL_FILES_14B, loraHigh: LIGHTNING_FILES.high, loraLow: LIGHTNING_FILES.low },
+      });
+      const cmd14 = await copyPrepared('photo14');
+      expect(await main(['--dry', '--model', '14b', '--size', `${W}x${H}`, '--out', cmd14, '--frames', String(FRAMES), '--reuse', '--ref-image', jpgFile], () => undefined, () => undefined)).toBe(0);
+      photo14 = await reportOf('photo14');
+    }, 900_000);
+
+    it('with --ref-frame none leaves the reference out of the graph and uploads the control video alone, and the gate reads the frames as ever', async () => {
+      expect(none.request.reference).toEqual({ asked: 'none', position: null, flightFrame: null });
+      expect(none.controlPack).toEqual({ hash: first.packHash, controlSha256: first.controlSha256, refSha256: null });
+      expect(none.dryWiring!.uploads).toHaveLength(1);
+      expect(none.dryWiring!.uploads[0]!.name).toMatch(/\.mp4$/);
+      expect(Object.values(none.dryWiring!.nodes)).not.toContain('LoadImage');
+      expect(none.dryWiring!.inputs).toMatchObject({ referenceWired: false, video: expect.any(String) });
+      expect(none.dryWiring!.inputs['image']).toBeUndefined();
+      expect(none.pass).toBe(true);
+      expect(none.gate.correlations).toHaveLength(FRAMES);
+      // the default run is as it was: a reference, uploaded, and wired
+      expect(run.dryWiring!.uploads).toHaveLength(2);
+      expect(Object.values(run.dryWiring!.nodes)).toContain('LoadImage');
+      expect(run.dryWiring!.inputs['referenceWired']).toBe(true);
+    });
+
+    it('writes no ref.png and names none in the report\'s files, and the frames the pack gave are as before', async () => {
+      await expect(stat(join(dir('norefcmd'), 'prepared', 'ref.png'))).rejects.toThrow();
+      expect(none.files['reference']).toBeUndefined();
+      expect(none.files['controlVideo']).toBe('prepared/control.mp4');
+      expect(run.files['reference']).toBe('prepared/ref.png');
+      expect(sha(await rel(dir('norefcmd'), 'prepared', 'control.mp4'))).toBe(first.controlSha256);
+      const written = JSON.parse(await readFile(join(dir('norefcmd'), 'prepared', 'prepared.json'), 'utf8')) as { mapping: unknown; refSha256: unknown };
+      expect(written.refSha256).toBeNull();
+      expect(written.mapping).toEqual({ floor: 32, fps: 16, ref: 0, reference: { kind: 'none' }, control: 'depth', depthMap: 'minmax', codec: 'h264' });
+    });
+
+    it('makes no reference for either window of a clip in windows, and the second job asks for nothing either', async () => {
+      expect(noneWindows.request.reference).toEqual({ asked: 'none', position: null, flightFrame: null });
+      expect(noneWindows.windows!.map((w) => [w.reference, w.refSha256])).toEqual([[{ position: null, flightFrame: null }, null], [{ position: null, flightFrame: null }, null]]);
+      expect(noneWindows.dryWiring!.prompts).toBe(2);
+      expect(noneWindows.dryWiring!.uploads).toHaveLength(2); // a control video each
+      for (const j of [0, 1]) await expect(stat(join(dir('norefwin'), 'prepared', `window-${j}`, 'ref.png'))).rejects.toThrow();
+      expect(noneWindows.pass).toBe(true);
+    });
+
+    it('keys prepared.json on it: the same request keeps every file, a frame brings the file back, and the pack is not rendered again', async () => {
+      const prep = join(await copyPrepared('norefkey'), 'prepared');
+      const asked = { seed: 1, out: prep, frames: FRAMES, width: W, height: H, fps: 16, reuse: true };
+      const made = await prepare({ ...asked, refFrame: 'none' });
+      expect([made.reused, made.packReused, made.refFile, made.refSha256, made.refPosition, made.refFlightFrame]).toEqual([false, true, null, null, null, null]);
+      expect(made.reference).toEqual({ kind: 'none', external: null });
+      const kept = await prepare({ ...asked, refFrame: 'none' });
+      expect([kept.reused, kept.packReused, kept.refSha256]).toEqual([true, true, null]);
+      const back = await prepare(asked);
+      expect([back.reused, back.packReused, back.refSha256]).toEqual([false, true, first.refSha256]);
+      expect(sha(await rel(prep, 'ref.png'))).toBe(sha(await rel(first.packDir, 'beauty', pad(0))));
+      expect(back.reference).toEqual({ kind: 'frame', external: null });
+    });
+
+    it('with --ref-image gives the model the picture cut to size from the middle, and records the file by name, size and hash, not by where it was', async () => {
+      const ref = await rel(dir('photo'), 'prepared', 'ref.png');
+      const img = decodePng(new Uint8Array(ref));
+      expect([img.width, img.height]).toEqual([W, H]);
+      near(pixel(ref, 640, 10), TOP, 2); // the cut starts a quarter of the way into the picture: the top of the cut is still the top colour
+      near(pixel(ref, 640, H / 2 - 2), TOP, 2);
+      near(pixel(ref, 640, H / 2 + 2), BOTTOM, 2);
+      near(pixel(ref, 5, H - 5), BOTTOM, 2);
+      expect(photo.request.reference).toEqual({ asked: 'image', position: null, flightFrame: null, external: { name: 'sky.png', format: 'png', width: SRC_W, height: SRC_H, sha256: sha(await readFile(pngFile)) } });
+      expect(photo.controlPack.refSha256).toBe(sha(ref)); // what the model was given
+      expect(photo.controlPack.refSha256).not.toBe(first.refSha256);
+      expect(photo.controlPack.controlSha256).toBe(first.controlSha256);
+      expect(photo.controlPack.hash).toBe(first.packHash);
+      expect(photo.dryWiring!.inputs).toMatchObject({ image: `${sha(ref).slice(0, 16)}.png`, referenceWired: true });
+      expect(photo.dryWiring!.uploads).toHaveLength(2);
+      expect(photo.files['reference']).toBe('prepared/ref.png');
+      expect(photo.pass).toBe(true);
+      const text = JSON.stringify(photo);
+      expect(text).not.toContain(basename(work));
+      expect(text).not.toContain(basename(sources));
+    });
+
+    it('takes a JPEG, and with --windows makes the same picture the reference of every window', async () => {
+      expect(photoWindows.request.reference).toMatchObject({ asked: 'image', position: null, flightFrame: null, external: { name: 'sky.jpg', format: 'jpeg', width: SRC_W, height: SRC_H, sha256: sha(await readFile(jpgFile)) } });
+      const [r0, r1] = [await rel(dir('photowin'), 'prepared', 'window-0', 'ref.png'), await rel(dir('photowin'), 'prepared', 'window-1', 'ref.png')];
+      expect(sha(r0)).toBe(sha(r1));
+      expect(photoWindows.windows!.map((w) => [w.reference, w.refSha256])).toEqual([[{ position: null, flightFrame: null }, sha(r0)], [{ position: null, flightFrame: null }, sha(r0)]]);
+      expect(photoWindows.controlPack.refSha256).toBe(sha(r0));
+      near(pixel(r0, 640, 100), TOP, 14); // a JPEG's colours are a few levels off
+      near(pixel(r0, 640, H - 100), BOTTOM, 14);
+      expect(photoWindows.dryWiring!.prompts).toBe(2);
+      expect(photoWindows.dryWiring!.uploads).toHaveLength(4);
+      expect(new Set(photoWindows.dryWiring!.uploads.map((u) => u.name)).size).toBe(3); // the same picture, twice, under one name
+      expect(photoWindows.pass).toBe(true);
+    });
+
+    it('works with the 14B pair: no reference in the lightning graph started from the beauty frames, and a picture through the command', async () => {
+      expect(none14.request.reference).toEqual({ asked: 'none', position: null, flightFrame: null });
+      expect(none14.request.init).toMatchObject({ startStep: 3, highNoiseModelSkipped: true });
+      expect(none14.dryWiring!.inputs).toMatchObject({ referenceWired: false, loras: [LIGHTNING_FILES.low] });
+      expect(Object.values(none14.dryWiring!.nodes)).not.toContain('LoadImage');
+      expect(none14.dryWiring!.uploads).toHaveLength(2); // the control video and the beauty video
+      expect(none14.pass).toBe(true);
+      const ref = await rel(dir('photo14'), 'prepared', 'ref.png');
+      expect(photo14.request.model.name).toBe('14b');
+      expect(photo14.request.reference).toMatchObject({ asked: 'image', external: { name: 'sky.jpg', format: 'jpeg' } });
+      expect(photo14.dryWiring!.inputs).toMatchObject({ image: `${sha(ref).slice(0, 16)}.png`, referenceWired: true });
+      expect(photo14.pass).toBe(true);
+    });
+
+    it('keys prepared.json on the picture: the same one keeps every file whatever its name, another makes the file again, and a frame brings the frame back', async () => {
+      const prep = join(dir('photo'), 'prepared');
+      const asked = { seed: 1, out: prep, frames: FRAMES, width: W, height: H, fps: 16, reuse: true };
+      const same = await prepare({ ...asked, refImage: pngFile });
+      expect([same.reused, same.packReused, same.refSha256]).toEqual([true, true, photo.controlPack.refSha256]);
+      const copy = join(sources, 'renamed.png');
+      await cp(pngFile, copy);
+      const renamed = await prepare({ ...asked, refImage: copy });
+      expect([renamed.reused, renamed.reference.external?.name]).toEqual([true, 'renamed.png']);
+      const other = join(sources, 'other.png');
+      await writeFile(other, encodePng({ width: 64, height: 36, data: Uint8Array.from({ length: 64 * 36 * 4 }, (_, i) => (i % 4 === 3 ? 255 : (i * 7) % 256)) }));
+      const changed = await prepare({ ...asked, refImage: other });
+      expect([changed.reused, changed.packReused]).toEqual([false, true]);
+      expect(changed.refSha256).not.toBe(photo.controlPack.refSha256);
+      expect(changed.reference.external).toMatchObject({ name: 'other.png', width: 64, height: 36 });
+      expect(decodePng(new Uint8Array(await rel(prep, 'ref.png')))).toMatchObject({ width: W, height: H }); // a small picture is made larger, not left small
+      const back = await prepare(asked);
+      expect([back.reused, back.packReused, back.refSha256]).toEqual([false, true, first.refSha256]);
+    });
+
+    it('refuses a picture and a frame at once, a file that is not a picture and one that is not there, before anything is rendered', async () => {
+      const asked = { seed: 3, out: join(work, 'refused', 'prepared'), frames: FRAMES, width: W, height: H, fps: 16 };
+      await expect(prepare({ ...asked, refImage: pngFile, refFrame: 'k1' })).rejects.toThrow(/both say what the reference image is/);
+      const text = join(sources, 'notes.txt');
+      await writeFile(text, 'not a picture, but more than twenty-four bytes of words');
+      await expect(prepare({ ...asked, refImage: text })).rejects.toThrow(/--ref-image is a PNG or a JPEG file/);
+      await expect(prepare({ ...asked, refImage: join(sources, 'nowhere.jpg') })).rejects.toThrow(/cannot read the file/);
+      await expect(stat(join(work, 'refused', 'prepared'))).rejects.toThrow(); // no pack was rendered for any of them
     });
   });
 
