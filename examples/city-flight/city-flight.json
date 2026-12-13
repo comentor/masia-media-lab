@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "title": "One flight through a city",
+  "fps": 30,
+  "size": { "w": 1280, "h": 720 },
+  "languages": ["en"],
+  "scenes": [
+    {
+      "id": "s01",
+      "title": "One home",
+      "durMs": 5000,
+      "pauseMs": 0,
+      "parked": false,
+      "sentences": [],
+      "layers": [
+        {
+          "id": "world", "kind": "procedural", "generator": "city", "startMs": 0, "endMs": 5000, "z": 9, "opacity": 1,
+          "params": { "seed": 1, "flightS": 12 }
+        },
+        {
+          "id": "caption-1", "kind": "text", "startMs": 500, "endMs": 4500, "z": 0, "opacity": 1,
+          "text": { "value": { "en": "One seed grows one city. The camera starts on a single home." }, "style": "caption" }
+        }
+      ],
+      "camera": { "keys": [ { "tMs": 0, "x": 0, "y": 0, "zoom": 1 }, { "tMs": 5000, "x": 0, "y": 0, "zoom": 1 } ] },
+      "transitionIn": { "kind": "cut", "ms": 0 },
+      "shelf": []
+    },
+    {
+      "id": "s02",
+      "title": "The whole city",
+      "durMs": 7000,
+      "pauseMs": 0,
+      "parked": false,
+      "sentences": [],
+      "layers": [
+        {
+          "id": "world", "kind": "procedural", "generator": "city", "startMs": 0, "endMs": 7000, "z": 9, "opacity": 1,
+          "params": { "seed": 1, "flightS": 12, "timeOffsetMs": 5000 }
+        },
+        {
+          "id": "caption-2", "kind": "text", "startMs": 1000, "endMs": 6000, "z": 0, "opacity": 1,
+          "text": { "value": { "en": "The second scene takes the flight up at second 5, so the cut hides nothing." }, "style": "caption" }
+        }
+      ],
+      "camera": { "keys": [ { "tMs": 0, "x": 0, "y": 0, "zoom": 1 }, { "tMs": 7000, "x": 0, "y": 0, "zoom": 1 } ] },
+      "transitionIn": { "kind": "cut", "ms": 0 },
+      "shelf": []
+    }
+  ],
+  "draft": { "version": 0 }
+}

@@ -1,0 +1,21 @@
+{
+  "name": "@masia-media-lab/example-city-flight",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "description": "A 12 s film of one flight through a seeded 3D city, cut in two scenes that carry the flight on without a seam.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@masia-media-lab/spec": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
