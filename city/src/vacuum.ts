@@ -9,8 +9,9 @@
  * with the Sun and four materials. `scene.ts` builds it; the README says what it does not do (no bounce light, no real
  * penumbra, no shadows from one body onto another).
  */
+import { MEMBRANE_R } from './params';
 import { rngFor } from './rng';
-import { norm, type Vec3 } from './vec3';
+import { add, mul, norm, type Vec3 } from './vec3';
 
 // -- the Sun ----------------------------------------------------------------------------------------------------------
 
@@ -35,6 +36,54 @@ export const SUN_RADIANCE = 1.0;
 
 /** The vacuum look's exposure into the ACES curve (the default look's is 1.85, for a dim key, rim and fill). */
 export const VACUUM_EXPOSURE = 1.0;
+
+// -- the shadow of one body on another -----------------------------------------------------------------------------------
+
+/** The shadow map is a square of this many texels on a side. */
+export const SHADOW_MAP_SIZE = 4096;
+/**
+ * Half the side of what the map covers, in eye-to-target distances: the map is aimed at the point the camera looks at and covers
+ * the square around it that the frame is about. A bigger square would spend texels on bodies too far from the eye to show a shadow.
+ */
+export const SHADOW_REACH = 3;
+/** The map never covers more than the city (its outer shell is the membrane's radius). */
+export const SHADOW_REACH_MAX = MEMBRANE_R;
+/** How far toward the Sun, in reaches beyond the square, a body still throws its shadow into it. */
+export const SHADOW_SUNWARD = 3;
+/** How far a receiver is pushed out along its normal before it is compared with the map, in texels. */
+export const SHADOW_NORMAL_BIAS_TEXELS = 1.5;
+
+export interface ShadowFit {
+  /** The point the map is aimed at. */
+  readonly centre: Vec3;
+  /** Half the side of the covered square, metres. */
+  readonly reach: number;
+  /** From the centre back along the Sun to the shadow camera, metres. */
+  readonly lightDistance: number;
+  readonly near: number;
+  readonly far: number;
+  /** Metres per texel across the map. */
+  readonly texel: number;
+  readonly normalBias: number;
+  /** Where the shadow camera stands: the centre, back along the Sun. */
+  readonly position: Vec3;
+}
+
+/**
+ * Where to aim the one shadow map of a frame: a function of the camera's target and its distance from it, and of nothing else, so
+ * a frame is the same pixels however it was reached. The Sun's direction does not change (a directional light has no place);
+ * only the box that its shadow map covers follows the view.
+ */
+export function shadowFit(target: Vec3, distance: number, sun: Vec3 = SUN_DIR): ShadowFit {
+  const reach = Math.min(SHADOW_REACH * distance, SHADOW_REACH_MAX);
+  const lightDistance = reach * (1 + SHADOW_SUNWARD);
+  const texel = (2 * reach) / SHADOW_MAP_SIZE;
+  return {
+    centre: target, reach, lightDistance, near: 1, far: lightDistance + reach, texel,
+    normalBias: SHADOW_NORMAL_BIAS_TEXELS * texel,
+    position: add(target, mul(sun, lightDistance)),
+  };
+}
 
 // -- the four surfaces ------------------------------------------------------------------------------------------------
 

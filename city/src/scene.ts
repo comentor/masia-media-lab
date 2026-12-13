@@ -17,7 +17,9 @@ import type { FlightCamera } from './flight';
 import { DEFAULT_LOOK, type Look } from './look.mjs';
 import { NOT_SOLID } from './pack';
 import { K0_R, MEMBRANE_R, RENDER } from './params';
-import { INSTANCED_PARTS, panelTone, SINGLE_SURFACE, SUN_DIR, SUN_RADIANCE, SURFACES, VACUUM_EXPOSURE, type InstancedPart } from './vacuum';
+import {
+  INSTANCED_PARTS, panelTone, SHADOW_MAP_SIZE, shadowFit, SINGLE_SURFACE, SUN_DIR, SUN_RADIANCE, SURFACES, VACUUM_EXPOSURE, type InstancedPart,
+} from './vacuum';
 import { vacuumInstances, vacuumMaterial } from './vacuum-material';
 
 /** The ember is a glowing cap on the Masia sphere, facing the first camera and a little down. */
@@ -162,6 +164,7 @@ export function buildScene(city: City, look: Look = DEFAULT_LOOK): CityScene {
   const scene = new THREE.Scene();
   const uniforms = { time: { value: 0 } };
   const followers: THREE.Object3D[] = [];
+  let sun: THREE.DirectionalLight | null = null;
   const instances: Record<string, number> = {};
   let triangles = 0;
   const count = (g: THREE.BufferGeometry): number => (g.index ? g.index.count : (g.getAttribute('position') as THREE.BufferAttribute).count) / 3;
@@ -169,10 +172,14 @@ export function buildScene(city: City, look: Look = DEFAULT_LOOK): CityScene {
   // lights ---------------------------------------------------------------------------------------------------------------------
   if (vacuum) {
     // One light, white, parallel rays from a fixed direction in the world. A child of the scene, never of the camera.
-    const sun = new THREE.DirectionalLight(0xffffff, SUN_RADIANCE * Math.PI);
+    sun = new THREE.DirectionalLight(0xffffff, SUN_RADIANCE * Math.PI);
     sun.name = 'sun';
     sun.position.set(...SUN_DIR).multiplyScalar(1000);
-    scene.add(sun);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
+    sun.shadow.bias = 0;
+    sun.shadow.radius = 1;
+    scene.add(sun, sun.target);
   } else {
     const key = new THREE.DirectionalLight(0xfff0dc, RENDER.key * Math.PI);
     key.position.set(...RENDER.keyDir).multiplyScalar(1000);
@@ -301,6 +308,9 @@ export function buildScene(city: City, look: Look = DEFAULT_LOOK): CityScene {
   scene.add(tagged(hero), tagged(ember));
   triangles += count(hero.geometry) + count(ember.geometry);
 
+  // Every solid casts and receives the Sun's shadow; the sky, stars, aurora and membrane (hidden) do not take part.
+  if (vacuum) for (const o of scene.children) if (o instanceof THREE.Mesh && !NOT_SOLID.includes(o.name)) { o.castShadow = true; o.receiveShadow = true; }
+
   // camera ----------------------------------------------------------------------------------------------------------------------------------
   const camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.3, 40000);
   const update = (cam: FlightCamera, t: number): void => {
@@ -313,6 +323,17 @@ export function buildScene(city: City, look: Look = DEFAULT_LOOK): CityScene {
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     uniforms.time.value = t;
+    if (sun) {
+      // The Sun's direction never changes; only the box its shadow map covers follows the view (a directional light has no place).
+      const fit = shadowFit(cam.target, cam.distance);
+      sun.target.position.set(...fit.centre);
+      sun.position.set(...fit.position);
+      const box = sun.shadow.camera;
+      box.left = -fit.reach; box.right = fit.reach; box.top = fit.reach; box.bottom = -fit.reach;
+      box.near = fit.near; box.far = fit.far;
+      box.updateProjectionMatrix();
+      sun.shadow.normalBias = fit.normalBias;
+    }
     for (const f of followers) {
       f.position.copy(camera.position);
       f.scale.setScalar(cam.far * 0.45);

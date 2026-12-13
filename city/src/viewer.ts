@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clipPlanes, FOV_DEG, MINI_FLIGHT, type FlightCamera } from './flight';
-import { applyTone, buildStage, disposeStage, drawFrame, frameTarget, glRendererName, renderFrame, restyle, type FrameTarget, type Stage } from './frame';
+import { applyLook, buildStage, disposeStage, drawFrame, frameTarget, glRendererName, renderFrame, restyle, type FrameTarget, type Stage } from './frame';
 import { DEFAULT_LOOK, isLook, LOOKS, type Look } from './look.mjs';
 import { frameAtTime, rungAtDistance, rungName, timelineMarkers, type Marker } from './timeline';
 import { add, mul, type Vec3 } from './vec3';
@@ -114,7 +114,7 @@ function frameRate(): string {
 function ensureLive(): THREE.WebGLRenderer {
   if (live) return live;
   live = new THREE.WebGLRenderer({ canvas: liveCanvas, antialias: true, powerPreference: 'high-performance' });
-  applyTone(live, look);
+  applyLook(live, look);
   live.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   liveGl = glRendererName(live);
   orbitCam = new THREE.PerspectiveCamera(FOV_DEG, 1, 0.3, MAX_DISTANCE_M * 4);
@@ -396,7 +396,7 @@ function setLook(next: Look): void {
   const old = stage;
   stage = restyle(stage, look);
   disposeStage(old);
-  if (live) applyTone(live, look);
+  if (live) applyLook(live, look);
   if (mode === 'exact') showExact(frame, true); // a new renderer of the new look (exactTarget), and the hash of that frame
   else writeUrl();
 }

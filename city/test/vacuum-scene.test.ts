@@ -6,7 +6,9 @@ import { ID_OF_OBJECT, NOT_SOLID } from '../src/pack';
 import { classify } from '../src/passes';
 import { cityRungs } from '../src/rungs';
 import { buildScene, TONE, toneOf, VACUUM_TONE, type CityScene } from '../src/scene';
-import { assignSurfaces, SINGLE_SURFACE, SUN_DIR, SUN_RADIANCE, SURFACE_IDS, SURFACES, VACUUM_EXPOSURE } from '../src/vacuum';
+import {
+  assignSurfaces, SHADOW_MAP_SIZE, shadowFit, SINGLE_SURFACE, SUN_DIR, SUN_RADIANCE, SURFACE_IDS, SURFACES, VACUUM_EXPOSURE,
+} from '../src/vacuum';
 import { SURFACE_ATTRIBUTE } from '../src/vacuum-material';
 
 let city: City;
@@ -43,23 +45,49 @@ describe('vacuum scene: one light, the Sun, and nothing else', () => {
     const sun = lights(vac)[0] as THREE.DirectionalLight;
     expect(sun.color.getHex()).toBe(0xffffff);
     expect(sun.intensity).toBeCloseTo(SUN_RADIANCE * Math.PI, 12);
-    const toSun = sun.position.clone().normalize();
+    const toSun = sun.position.clone().sub(sun.target.position).normalize();
     expect(toSun.toArray()).toEqual([...SUN_DIR].map((c) => expect.closeTo(c, 12)));
-    expect(sun.target.position.toArray()).toEqual([0, 0, 0]);
   });
 
-  it('is fixed in the world: a child of the scene, not of the camera, and no frame of the flight moves it', () => {
+  it('is fixed in the world: a child of the scene, not of the camera, and no frame of the flight turns it', () => {
     const sun = lights(vac)[0] as THREE.DirectionalLight;
     expect(sun.parent).toBe(vac.scene);
     expect(vac.camera.children).toHaveLength(0);
     expect(vac.followers).not.toContain(sun);
-    const before = sun.position.toArray();
     const path = flightPath(cityRungs(city), MINI_FLIGHT);
     for (const t of [0, 1.7, 3.3, 5.9]) {
       vac.update(path.cameraAt(t), t);
-      expect(sun.position.toArray(), `t = ${t}`).toEqual(before);
+      // A directional light has no place, only a direction: what follows the view is where its shadow map stands, along that direction.
+      const toSun = sun.position.clone().sub(sun.target.position).normalize();
+      expect(toSun.toArray(), `t = ${t}`).toEqual([...SUN_DIR].map((c) => expect.closeTo(c, 9)));
       expect(sun.parent).toBe(vac.scene);
     }
+  });
+
+  it('casts a shadow: the Sun does, every solid casts and receives it, and the box it covers follows the view', () => {
+    const sun = lights(vac)[0] as THREE.DirectionalLight;
+    expect(sun.castShadow).toBe(true);
+    expect(sun.shadow.mapSize.toArray()).toEqual([SHADOW_MAP_SIZE, SHADOW_MAP_SIZE]);
+    for (const [name, mesh] of meshes(vac)) {
+      if (NOT_SOLID.includes(name)) continue;
+      expect(mesh.castShadow, name).toBe(true);
+      expect(mesh.receiveShadow, name).toBe(true);
+    }
+    const path = flightPath(cityRungs(city), MINI_FLIGHT);
+    for (const t of [0, 2, 5.9]) {
+      const cam = path.cameraAt(t);
+      vac.update(cam, t);
+      const fit = shadowFit(cam.target, cam.distance);
+      expect(sun.target.position.toArray(), `t = ${t}`).toEqual([...fit.centre]);
+      expect(sun.shadow.camera.right, `t = ${t}`).toBe(fit.reach);
+      expect(sun.shadow.camera.far, `t = ${t}`).toBe(fit.far);
+      expect(sun.shadow.normalBias, `t = ${t}`).toBe(fit.normalBias);
+    }
+  });
+
+  it('the default look has no shadow at all', () => {
+    for (const l of lights(day)) expect(l.castShadow, l.type).toBe(false);
+    for (const [name, mesh] of meshes(day)) { expect(mesh.castShadow, name).toBe(false); expect(mesh.receiveShadow, name).toBe(false); }
   });
 
   it('draws no sky, no stars, no aurora and no membrane, which are exactly the layers the pack calls not solid', () => {

@@ -15,7 +15,8 @@ import { controlReady, whyNoControl } from './control-env';
  *   - the look touches the beauty pass and nothing else: depth, normals, ids and the camera are the same bytes under both;
  *   - the default look's manifest is the one it always was (no `look` key), the vacuum's says what it is;
  *   - the vacuum look is reproducible, byte for byte, like the default one;
- *   - what it draws is lit by one fixed Sun: the sky is black (bar bodies thinner than a pixel) and a surface turned away from the Sun is black.
+ *   - what it draws is lit by one fixed Sun: the sky is black (bar bodies thinner than a pixel), a surface turned away from it is black,
+ *     and a surface turned toward it is black where another body stands in the way.
  *
  * Skips without Chromium, fails instead of skipping when MML_REQUIRE_RENDER is set: see control-env.ts.
  */
@@ -94,46 +95,71 @@ function sunInView(cam: PackCameraFrame): [number, number, number] {
   return [0, 1, 2].map((r) => (m[r] as number) * SUN_DIR[0] + (m[4 + r] as number) * SUN_DIR[1] + (m[8 + r] as number) * SUN_DIR[2]) as [number, number, number];
 }
 
-describe.skipIf(!ready)('the vacuum frame is lit by one Sun and by nothing else', () => {
-  it.each(FRAMES)('frame %i: the sky is black, and so is a surface turned away from the Sun', (i) => {
-    const beauty = decodePng(frameFile(vac.dir, 'beauty', i));
-    const ids = decodePng(frameFile(vac.dir, 'ids', i));
-    const normals = decodePng(frameFile(vac.dir, 'normals', i));
-    const cam = vac.camera.frames.find((f) => f.frame === i) as PackCameraFrame;
-    const sun = sunInView(cam);
-    const { width, height, channels } = beauty;
-    expect([beauty.width, beauty.height]).toEqual([WIDTH, HEIGHT]);
-    const rgb = (p: number): number[] => [0, 1, 2].map((c) => beauty.samples[p * channels + c] as number);
-    const facing = (p: number): number =>
-      [0, 1, 2].reduce((s, c) => s + decodeNormalComponent(normals.samples[p * 3 + c] as number) * (sun[c] as number), 0);
+interface Survey {
+  /** Pixels whose whole 3x3 neighbourhood the ids call sky, and how many of them are not black. */
+  readonly sky: number; readonly skyLit: number;
+  /** Pixels whose whole neighbourhood is a surface turned well away from the Sun (n.s <= -0.6), and how many are not black. */
+  readonly night: number; readonly nightLit: number;
+  /** Pixels of a surface turned toward the Sun (n.s > 0.6) and the brightest channel among them. */
+  readonly lit: number; readonly brightest: number;
+  /** Pixels whose whole neighbourhood is a surface turned toward the Sun (n.s > 0.3) and that are exactly black: in another body's shadow. */
+  readonly shadowed: number;
+}
 
-    let sky = 0;
-    let skyLit = 0;
-    let night = 0;
-    let nightLit = 0;
-    let lit = 0;
-    let brightest = 0;
-    for (let y = 1; y < height - 1; y += 1) {
-      for (let x = 1; x < width - 1; x += 1) {
-        const p = y * width + x;
-        // The ids are not anti-aliased and the beauty is, so an edge pixel can hold the colour of a body its id does not name.
-        // Judge only pixels whose whole 3x3 neighbourhood is of one kind.
-        let allSky = true;
-        let allAway = true;
-        for (let dy = -1; dy <= 1; dy += 1) {
-          for (let dx = -1; dx <= 1; dx += 1) {
-            const q = p + dy * width + dx;
-            if (ids.samples[q] !== ID.sky) { allSky = false; if (facing(q) > -0.6) allAway = false; }
-          }
+const surveyed = new Map<number, Survey>();
+function survey(i: number): Survey {
+  const known = surveyed.get(i);
+  if (known) return known;
+  const beauty = decodePng(frameFile(vac.dir, 'beauty', i));
+  const ids = decodePng(frameFile(vac.dir, 'ids', i));
+  const normals = decodePng(frameFile(vac.dir, 'normals', i));
+  const cam = vac.camera.frames.find((f) => f.frame === i) as PackCameraFrame;
+  const sun = sunInView(cam);
+  const { width, height, channels } = beauty;
+  expect([beauty.width, beauty.height]).toEqual([WIDTH, HEIGHT]);
+  const black = (p: number): boolean => [0, 1, 2].every((c) => beauty.samples[p * channels + c] === 0);
+  const facing = (p: number): number =>
+    [0, 1, 2].reduce((s, c) => s + decodeNormalComponent(normals.samples[p * 3 + c] as number) * (sun[c] as number), 0);
+
+  let sky = 0, skyLit = 0, night = 0, nightLit = 0, lit = 0, brightest = 0, shadowed = 0;
+  for (let y = 1; y < height - 1; y += 1) {
+    for (let x = 1; x < width - 1; x += 1) {
+      const p = y * width + x;
+      // The ids are not anti-aliased and the beauty is, so an edge pixel can hold the colour of a body its id does not name.
+      // Judge only pixels whose whole 3x3 neighbourhood is of one kind.
+      let allSky = true;
+      let allAway = true;
+      let allToward = true;
+      for (let dy = -1; dy <= 1; dy += 1) {
+        for (let dx = -1; dx <= 1; dx += 1) {
+          const q = p + dy * width + dx;
+          if (ids.samples[q] === ID.sky) { allToward = false; continue; }
+          allSky = false;
+          const f = facing(q);
+          if (f > -0.6) allAway = false;
+          if (f <= 0.3) allToward = false;
         }
-        const colour = rgb(p);
-        // What is left over in the sky is bodies thinner than a pixel (a strut a few metres wide at 3 km): the ids sample the pixel's
-        // centre and miss them, the anti-aliased beauty does not. A sky gradient or a field of stars would show in nearly every pixel.
-        if (allSky) { sky += 1; if (colour.some((v) => v !== 0)) skyLit += 1; }
-        else if (allAway && ids.samples[p] !== ID.sky) { night += 1; if (colour.some((v) => v !== 0)) nightLit += 1; }
-        if (ids.samples[p] !== ID.sky && facing(p) > 0.6) { lit += 1; brightest = Math.max(brightest, ...colour); }
+      }
+      const dark = black(p);
+      // What is left over in the sky is bodies thinner than a pixel (a strut a few metres wide at 3 km): the ids sample the pixel's
+      // centre and miss them, the anti-aliased beauty does not. A sky gradient or a field of stars would show in nearly every pixel.
+      if (allSky) { sky += 1; if (!dark) skyLit += 1; }
+      else if (allAway && ids.samples[p] !== ID.sky) { night += 1; if (!dark) nightLit += 1; }
+      else if (allToward && dark) shadowed += 1;
+      if (ids.samples[p] !== ID.sky && facing(p) > 0.6) {
+        lit += 1;
+        for (let c = 0; c < 3; c += 1) brightest = Math.max(brightest, beauty.samples[p * channels + c] as number);
       }
     }
+  }
+  const found = { sky, skyLit, night, nightLit, lit, brightest, shadowed };
+  surveyed.set(i, found);
+  return found;
+}
+
+describe.skipIf(!ready)('the vacuum frame is lit by one Sun and by nothing else', () => {
+  it.each(FRAMES)('frame %i: the sky is black, and so is a surface turned away from the Sun', (i) => {
+    const { sky, skyLit, night, nightLit, lit, brightest } = survey(i);
     expect(sky).toBeGreaterThan(1000);
     expect(night).toBeGreaterThan(50);
     expect(lit).toBeGreaterThan(50);
@@ -142,5 +168,11 @@ describe.skipIf(!ready)('the vacuum frame is lit by one Sun and by nothing else'
     expect(nightLit / night).toBeLessThan(0.25);
     // ... and the side facing the Sun is lit: it is a light, not a black frame
     expect(brightest).toBeGreaterThan(120);
+  });
+
+  it('a surface turned toward the Sun can be black all the same: in the shadow of another body', () => {
+    // Nothing else makes a lit-facing surface exactly 0: there is no ambient light, no emissive material and no environment.
+    const counts = FRAMES.map((i) => survey(i).shadowed);
+    expect(counts.reduce((a, b) => a + b, 0), `black pixels facing the Sun, per frame: ${counts.join(', ')}`).toBeGreaterThan(50);
   });
 });

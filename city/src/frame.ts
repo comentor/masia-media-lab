@@ -54,12 +54,14 @@ export function disposeStage(stage: Stage): void {
   });
 }
 
-/** The look of every renderer that draws the city: sRGB output, ACES tone mapping at the look's exposure. */
-export function applyTone(renderer: THREE.WebGLRenderer, look: Look = DEFAULT_LOOK): void {
+/** The look of every renderer that draws the city: sRGB output, ACES tone mapping at the look's exposure, shadows where the look has them. */
+export function applyLook(renderer: THREE.WebGLRenderer, look: Look = DEFAULT_LOOK): void {
   const tone = toneOf(look);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = tone.mapping;
   renderer.toneMappingExposure = tone.exposure;
+  renderer.shadowMap.enabled = look === 'vacuum';
+  renderer.shadowMap.type = THREE.PCFShadowMap;
 }
 
 /** A renderer set up as the bake's: pixel ratio 1, a canvas of exactly width x height, the buffer kept for the read-back. */
@@ -75,7 +77,7 @@ export function frameTarget(canvas: HTMLCanvasElement, width: number, height: nu
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1);
   renderer.setSize(width, height, false);
-  applyTone(renderer, look);
+  applyLook(renderer, look);
   return { look, renderer, width, height };
 }
 

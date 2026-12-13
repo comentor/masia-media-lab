@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { buildCity } from '../src/city';
 import {
-  assignSurfaces, INSTANCED_PARTS, panelTone, PANEL_TONE_STRENGTH, SINGLE_SURFACE, SUN_DIR, SUN_RADIANCE, SURFACE_IDS, SURFACE_MIX,
-  SURFACES, TINT_SPREAD,
+  assignSurfaces, INSTANCED_PARTS, panelTone, PANEL_TONE_STRENGTH, SHADOW_MAP_SIZE, SHADOW_REACH, SHADOW_REACH_MAX, SHADOW_SUNWARD, shadowFit,
+  SINGLE_SURFACE, SUN_DIR, SUN_RADIANCE, SURFACE_IDS, SURFACE_MIX, SURFACES, TINT_SPREAD,
 } from '../src/vacuum';
-import { len } from '../src/vec3';
+import { dist, dot, len, sub, type Vec3 } from '../src/vec3';
 
 describe('vacuum: the Sun', () => {
   it('is a unit vector, above the equator of the city and off the camera\'s first axis, so neither a full disc nor a silhouette', () => {
@@ -136,5 +136,41 @@ describe('vacuum: the tone of a painted body', () => {
   it('a body of one colour has no panel-to-panel difference', () => {
     const tone = panelTone(new Float32Array(30).fill(0.4));
     for (const t of tone) expect(t).toBe(1);
+  });
+});
+
+describe('vacuum: where the shadow map is aimed', () => {
+  const target: Vec3 = [8255, -40, 12];
+
+  it('is a function of the target and the distance and nothing else', () => {
+    expect(shadowFit(target, 57)).toEqual(shadowFit([...target], 57));
+    expect(shadowFit(target, 57).centre).toEqual(target);
+  });
+
+  it('covers three eye-to-target distances each way, up to the city and no further', () => {
+    expect(shadowFit(target, 57).reach).toBe(SHADOW_REACH * 57);
+    expect(shadowFit(target, 1e9).reach).toBe(SHADOW_REACH_MAX);
+    expect(shadowFit(target, 57).texel).toBeCloseTo((2 * SHADOW_REACH * 57) / SHADOW_MAP_SIZE, 12);
+    const reaches = [10, 57, 400, 3000, 12000, 51000].map((d) => shadowFit(target, d).reach);
+    expect([...reaches].sort((a, b) => a - b)).toEqual(reaches);
+  });
+
+  it('stands the shadow camera back along the Sun, with the square and what is sunward of it between near and far', () => {
+    for (const d of [57, 4000, 51000]) {
+      const fit = shadowFit(target, d);
+      expect(dist(fit.position, fit.centre)).toBeCloseTo(fit.lightDistance, 6);
+      const along: Vec3 = sub(fit.position, fit.centre);
+      expect(dot(along, SUN_DIR) / fit.lightDistance).toBeCloseTo(1, 12);
+      // a body one reach sunward of the square's edge, and one a reach beyond the centre, are both inside the depth range
+      expect(fit.lightDistance - fit.near).toBeGreaterThanOrEqual(fit.reach * (1 + SHADOW_SUNWARD) - 1);
+      expect(fit.far - fit.lightDistance).toBeGreaterThanOrEqual(fit.reach);
+      expect(fit.near).toBeGreaterThan(0);
+    }
+  });
+
+  it('a texel is no more than two pixels of the frame at the target, at the sizes the bake draws', () => {
+    // 37.85 degrees over 704 rows, the smaller of the two README sizes: a pixel is 2 tan(18.925 deg) d / 704
+    const pixel = (d: number): number => (2 * Math.tan((37.85 / 2) * (Math.PI / 180)) * d) / 704;
+    for (const d of [20, 57, 400, 3000]) expect(shadowFit(target, d).texel / pixel(d), `d = ${d}`).toBeLessThan(2);
   });
 });

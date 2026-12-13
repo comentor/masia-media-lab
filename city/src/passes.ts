@@ -169,6 +169,9 @@ export function makePasses(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
     const clearAlpha = renderer.getClearAlpha();
     // Hidden for the pass and put back as they were: a look that does not draw one of them (the vacuum has no sky) keeps it hidden.
     const wasVisible = hidden.map((o) => o.visible);
+    // The passes draw no light, so no shadow map is wanted: the one the beauty draw made is left alone.
+    const shadowAuto = renderer.shadowMap.autoUpdate;
+    renderer.shadowMap.autoUpdate = false;
     for (const o of hidden) o.visible = false;
     for (const s of solids) s.object.material = s.pass;
     // Cleared to zero: depth 0 means no geometry, id 0 means sky, and alpha stays 0 where nothing was drawn.
@@ -183,6 +186,7 @@ export function makePasses(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
       renderer.setRenderTarget(null);
       for (const s of solids) s.object.material = s.beauty;
       hidden.forEach((o, k) => { o.visible = wasVisible[k] as boolean; });
+      renderer.shadowMap.autoUpdate = shadowAuto;
       renderer.setClearColor(clearColor, clearAlpha);
     }
     return buffers;
