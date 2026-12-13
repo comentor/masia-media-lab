@@ -238,10 +238,10 @@ Measured once on a 12-core laptop, software GL, 1280x720: about 0.98 s per frame
 depth 0.23 MB, normals 0.95 MB, ids 0.03 MB at frame 9).
 
 One local model has consumed this pack: [`neural/`](../neural/README.md) turns a flight's depth (or its edges) into a control video for
-Wan 2.2 Fun Control 5B in ComfyUI, ships the workflow and one command for the pass, and scores the model's frames against this pack with
-[`gates shape`](../gates/README.md#the-shape-gate-did-the-model-keep-the-geometry). The gate failed every run: between 13 and 47 of 81
+Wan 2.2 Fun Control in ComfyUI (the 5B, and in later runs the 14B pair), ships the workflow and one command for the pass, and scores the model's frames against this pack with
+[`gates shape`](../gates/README.md#the-shape-gate-did-the-model-keep-the-geometry). The gate failed every run: between 11 and 47 of 81
 frames under the bar, the worst in the middle of the flight where the model painted blobs over the spheres, while the pack's own frames
-all clear it. One seed, one machine. The first run's frames were copied from the worker by hand, because its client was killed before
+all clear it at 1280 wide (at 832 its worst frame reads 0.609). One seed, one machine. The first run's frames were copied from the worker by hand, because its client was killed before
 fetching them; the later runs fetched them through the client. The numbers, the contact image and what is unproven are in
 [the live runs](../neural/README.md#the-live-runs).
 

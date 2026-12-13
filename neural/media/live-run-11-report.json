@@ -1,0 +1,127 @@
+{
+  "kind": "neural-run",
+  "dry": false,
+  "source": "worker",
+  "note": "LIVE RUN: the frames are what the worker returned.",
+  "seed": 1,
+  "request": {
+    "frames": 81,
+    "flightFrames": [0, 2, 4, 7, 9, 11, 13, 16, 18, 20, 22, 25, 27, 29, 31, 34, 36, 38, 40, 43, 45, 47, 49, 51, 54, 56, 58, 60, 63, 65, 67, 69, 72, 74, 76, 78, 81, 83, 85, 87, 90, 92, 94, 96, 98, 101, 103, 105, 107, 110, 112, 114, 116, 119, 121, 123, 125, 128, 130, 132, 134, 136, 139, 141, 143, 145, 148, 150, 152, 154, 157, 159, 161, 163, 166, 168, 170, 172, 175, 177, 179],
+    "reference": {
+      "asked": "first",
+      "position": 0,
+      "flightFrame": 0
+    },
+    "control": {
+      "kind": "edges",
+      "creaseDeg": 20,
+      "lodRadiusPx": 6,
+      "facetPx": 0,
+      "depthMap": null,
+      "clipDepth": null,
+      "codec": "h264"
+    },
+    "init": null,
+    "windows": {
+      "count": 1,
+      "framesEach": 81
+    },
+    "width": 832,
+    "height": 480,
+    "fps": 16,
+    "steps": 20,
+    "cfg": 3.5,
+    "shift": 8,
+    "sampler": "euler",
+    "scheduler": "simple",
+    "models": {
+      "unet": "wan2.2_fun_control_high_noise_14B_fp8_scaled.safetensors",
+      "unetLow": "wan2.2_fun_control_low_noise_14B_fp8_scaled.safetensors",
+      "clip": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+      "vae": "wan_2.1_vae.safetensors"
+    },
+    "model": {
+      "name": "14b",
+      "id": "wan2.2-fun-control-14b",
+      "workflow": "wan22-fun-control-14b.json",
+      "twoModels": {
+        "switchStep": 10,
+        "switchSigma": 0.889
+      },
+      "lightning": null
+    },
+    "prompt": "A slow flight through a cluster of faceted low-poly spheres in dark space. Every sphere is a crisp geodesic ball tiled with flat triangular panels in blue, teal, grey and white, with sharp clean edges; thin straight dark struts connect them; one sphere has a glowing orange opening. Clean 3D render, hard edges, solid shapes, consistent geometry, deep navy background.",
+    "negativePrompt": "blobs, melted shapes, clouds, smoke, fog, cotton, soft blurry forms, white smears, buildings, people, text, watermark, flicker, jitter, deformed shapes, low quality"
+  },
+  "generation": {
+    "status": "ran",
+    "outputs": 81,
+    "costUsd": 0
+  },
+  "controlPack": {
+    "hash": "497915b0da79f74976b78a41758b24cf779e9b4b1987996ee4e2ce882161cea8",
+    "controlSha256": "c5291cf5926082d31a3384e8cc6f519dd77f388955106ae92fe2c8ca05e798e7",
+    "refSha256": "62a4568848e005bf2b021ee253356e6c1153b4186b5ecb1a50c9f4ab6f25000e"
+  },
+  "wallTimeS": {
+    "prepare": 88.796,
+    "generate": 1009.53,
+    "encode": 5.132,
+    "gate": 36.41,
+    "total": 1141.136
+  },
+  "gate": {
+    "status": "FAIL",
+    "minCorrelation": 0.65,
+    "measured": "81 frames; edge correlation worst 0.362 (frame 63), median 0.655, best 0.94; 39 below 0.65",
+    "worstCorrelation": 0.3623,
+    "worstFrame": 63,
+    "medianCorrelation": 0.6548,
+    "failedFrames": 39,
+    "correlations": [0.66, 0.641, 0.649, 0.676, 0.662, 0.648, 0.65, 0.679, 0.669, 0.645, 0.632, 0.66, 0.625, 0.609, 0.596, 0.659, 0.637, 0.653, 0.656, 0.685, 0.683, 0.665, 0.669, 0.682, 0.659, 0.598, 0.514, 0.573, 0.362, 0.392, 0.494, 0.555, 0.57, 0.569, 0.575, 0.604, 0.611, 0.609, 0.623, 0.65, 0.636, 0.626, 0.617, 0.684, 0.63, 0.572, 0.548, 0.661, 0.551, 0.537, 0.596, 0.73, 0.543, 0.455, 0.43, 0.609, 0.443, 0.655, 0.774, 0.863, 0.856, 0.884, 0.899, 0.927, 0.926, 0.923, 0.932, 0.936, 0.932, 0.931, 0.933, 0.938, 0.936, 0.933, 0.936, 0.939, 0.935, 0.94, 0.94, 0.94, 0.939],
+    "temporal": {
+      "radius": 2,
+      "framesBestElsewhere": 9,
+      "failedFramesReachingTheBarElsewhere": 0,
+      "bestOffsets": {
+        "0": 72,
+        "1": 5,
+        "2": 2,
+        "-1": 1,
+        "-2": 1
+      },
+      "bestOffset": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 2, 1, 2, 1, 0, 0, -1, -2],
+      "bestCorrelation": [0.66, 0.641, 0.649, 0.676, 0.662, 0.648, 0.65, 0.679, 0.669, 0.645, 0.632, 0.66, 0.625, 0.609, 0.596, 0.659, 0.637, 0.653, 0.656, 0.685, 0.683, 0.665, 0.669, 0.682, 0.659, 0.598, 0.514, 0.573, 0.362, 0.392, 0.496, 0.555, 0.57, 0.569, 0.575, 0.604, 0.611, 0.609, 0.623, 0.65, 0.636, 0.626, 0.617, 0.684, 0.63, 0.572, 0.548, 0.661, 0.551, 0.537, 0.596, 0.73, 0.543, 0.455, 0.43, 0.609, 0.443, 0.655, 0.774, 0.863, 0.856, 0.884, 0.899, 0.927, 0.926, 0.924, 0.932, 0.936, 0.932, 0.931, 0.937, 0.938, 0.936, 0.934, 0.936, 0.94, 0.938, 0.94, 0.94, 0.94, 0.94]
+    },
+    "strength": {
+      "medianRatio": 0.758,
+      "lowestRatio": 0.406,
+      "lowestFrame": 63,
+      "ratios": [0.955, 0.882, 0.895, 0.936, 0.907, 0.855, 0.829, 0.902, 0.87, 0.832, 0.758, 0.847, 0.763, 0.614, 0.625, 0.761, 0.68, 0.653, 0.703, 0.759, 0.708, 0.697, 0.708, 0.736, 0.674, 0.595, 0.551, 0.603, 0.406, 0.433, 0.557, 0.633, 0.587, 0.614, 0.63, 0.682, 0.642, 0.642, 0.645, 0.707, 0.628, 0.629, 0.594, 0.7, 0.586, 0.566, 0.567, 0.717, 0.581, 0.616, 0.692, 0.847, 0.6, 0.664, 0.735, 0.981, 0.717, 0.895, 0.941, 1.09, 0.794, 0.883, 0.922, 1.088, 0.941, 0.895, 0.941, 1.042, 0.947, 0.916, 0.926, 1.018, 0.938, 0.918, 0.924, 1, 0.949, 1.009, 1.007, 1.035, 1.032]
+    },
+    "bodies": {
+      "minPx": 24,
+      "seen": 2198,
+      "kept": 2198,
+      "countPerFrame": [17, 18, 18, 18, 19, 19, 20, 20, 19, 19, 22, 25, 27, 27, 32, 39, 36, 38, 41, 39, 38, 40, 42, 43, 40, 41, 43, 50, 60, 65, 63, 62, 61, 62, 61, 59, 62, 62, 52, 42, 41, 39, 38, 41, 43, 40, 45, 42, 43, 40, 37, 31, 30, 23, 28, 19, 33, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+      "keptPerFrame": [17, 18, 18, 18, 19, 19, 20, 20, 19, 19, 22, 25, 27, 27, 32, 39, 36, 38, 41, 39, 38, 40, 42, 43, 40, 41, 43, 50, 60, 65, 63, 62, 61, 62, 61, 59, 62, 62, 52, 42, 41, 39, 38, 41, 43, 40, 45, 42, 43, 40, 37, 31, 30, 23, 28, 19, 33, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    }
+  },
+  "packOwn": {
+    "worstCorrelation": 0.609,
+    "medianCorrelation": 0.703,
+    "correlations": [0.673, 0.674, 0.676, 0.681, 0.678, 0.682, 0.682, 0.687, 0.691, 0.685, 0.691, 0.681, 0.668, 0.684, 0.7, 0.704, 0.708, 0.701, 0.701, 0.697, 0.702, 0.703, 0.705, 0.707, 0.699, 0.696, 0.677, 0.647, 0.609, 0.61, 0.612, 0.619, 0.626, 0.633, 0.639, 0.644, 0.647, 0.654, 0.657, 0.672, 0.686, 0.698, 0.713, 0.721, 0.717, 0.712, 0.699, 0.706, 0.711, 0.727, 0.745, 0.761, 0.746, 0.734, 0.703, 0.677, 0.686, 0.813, 0.84, 0.864, 0.877, 0.853, 0.796, 0.775, 0.765, 0.76, 0.756, 0.752, 0.751, 0.75, 0.748, 0.748, 0.744, 0.744, 0.745, 0.744, 0.743, 0.741, 0.742, 0.744, 0.744]
+  },
+  "pass": false,
+  "contactFlightFrames": [0, 60, 63, 96, 179],
+  "files": {
+    "report": "report.json",
+    "contact": "contact.png",
+    "film": "output.mp4",
+    "frames": "frames/",
+    "controlVideo": "prepared/control.mp4",
+    "reference": "prepared/ref.png",
+    "pack": "prepared/pack/",
+    "generationLog": "gen/generation-log.json"
+  }
+}
