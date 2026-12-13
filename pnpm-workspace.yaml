@@ -8,6 +8,7 @@ packages:
   - "gates"
   - "island"
   - "city"
+  - "sphere"
   - "site"
   - "examples/*"
 onlyBuiltDependencies:
