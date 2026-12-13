@@ -10,6 +10,7 @@
  *   node --experimental-strip-types src/control.ts --out pack --width 640 --height 360
  *   node --experimental-strip-types src/control.ts --out pack --contact contact.jpg   (defaults to the four beat frames)
  *   node --experimental-strip-types src/control.ts --out pack --gpu --seed 7
+ *   node --experimental-strip-types src/control.ts --out pack --look vacuum      beauty lit by one Sun (README, "Looks"); the other three passes are the same
  *
  * Writes <out>/{beauty,depth,normals,ids}/f0000.png, camera.json and manifest.json. Needs a headless Chromium; unlike the
  * bake it needs no ffmpeg, because the contact sheet is composed in the page.
@@ -21,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { chromium, type Page } from 'playwright';
 import type { ControlFrame, ControlInfo } from './control-page.ts';
+import { DEFAULT_LOOK, parseLook, type Look } from './look.mjs';
 import {
   DEPTH_CODE_MAX, DEPTH_CODE_MIN, DEPTH_CODE_NONE, ID_LEGEND, ID_PALETTE, NORMAL_CODE_ZERO, PACK_VERSION, depthRelativeStep,
 } from './pack.ts';
@@ -28,7 +30,7 @@ import { decodePng, encodeGray16, encodeIndexed8, encodeRgb16 } from './png.ts';
 
 declare global {
   interface Window {
-    __mmlControl: { init: (cfg: { seed: number; width: number; height: number }) => ControlInfo; frame: (i: number) => ControlFrame };
+    __mmlControl: { init: (cfg: { seed: number; width: number; height: number; look: Look }) => ControlInfo; frame: (i: number) => ControlFrame };
   }
 }
 
@@ -43,6 +45,7 @@ const sha = (buf: Uint8Array | string): string => createHash('sha256').update(bu
 const pad = (i: number): string => `f${String(i).padStart(4, '0')}.png`;
 
 const seed = Number(opt('seed', '1'));
+const look = parseLook(opt('look', DEFAULT_LOOK));
 const width = Number(opt('width', '1280'));
 const height = Number(opt('height', '720'));
 const outDir = resolve(process.cwd(), opt('out', 'pack') as string);
@@ -97,13 +100,14 @@ async function main(): Promise<void> {
   await page.clock.pauseAt(60_000);
   await page.setContent(`<!doctype html><html><body style="margin:0;background:#000"><canvas id="c" width="${width}" height="${height}"></canvas></body></html>`);
   await page.addScriptTag({ content: code });
-  const info = await page.evaluate((cfg) => window.__mmlControl.init(cfg), { seed, width, height });
+  const info = await page.evaluate((cfg) => window.__mmlControl.init(cfg), { seed, width, height, look });
 
   const list = wantedFrames(info.frames);
   const first = list[0] as number;
   const last = list[list.length - 1] as number;
   // The sheet shows the four rungs the voice names, as far as the frames that were asked for hold them.
   const wantContact = new Set(contactFile ? info.beats.map((b) => b.frameAt).filter((i) => list.includes(i)) : []);
+  if (look !== DEFAULT_LOOK) console.log(`look: ${look}`);
   console.log(`city seed ${info.seed}: hash ${info.geometryHash}, ${info.triangles} triangles, GL ${info.gl}`);
   console.log(`control pack: ${list.length} frames of ${info.frames} (${first}..${last}), ${width}x${height}, into ${outDir}`);
   for (const kind of PASSES) mkdirSync(join(outDir, kind), { recursive: true });
@@ -162,6 +166,8 @@ async function main(): Promise<void> {
     pack: 'city-control-pack',
     version: PACK_VERSION,
     seed: info.seed,
+    // Named only when it is not the default: a pack of the film's look reads as it always did, byte for byte.
+    ...(look === DEFAULT_LOOK ? {} : { look }),
     geometryHash: info.geometryHash,
     gl: info.gl,
     fps: info.fps,
@@ -170,7 +176,9 @@ async function main(): Promise<void> {
     size: { width, height },
     units: 'metres; t in seconds; angles in degrees',
     encodings: {
-      beauty: "the bake's own frame, unchanged: 8-bit sRGB PNG off the canvas, ACES tone mapping at exposure 1.85",
+      beauty: look === DEFAULT_LOOK
+        ? "the bake's own frame, unchanged: 8-bit sRGB PNG off the canvas, ACES tone mapping at exposure 1.85"
+        : "the bake's own frame in the vacuum look: lit by one Sun fixed in the world and by nothing else, no sky, 8-bit sRGB PNG off the canvas, ACES tone mapping. Depth, normals and ids below are those of the default look, byte for byte",
       depth: {
         file: '16-bit grey PNG, one sample per pixel',
         meaning: "linear eye-space depth in metres, log-encoded between that frame's own near and far (camera.json)",
