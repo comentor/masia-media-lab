@@ -174,17 +174,9 @@ export function flightPath(rungs: readonly Rung[], variant: FlightVariant = MINI
   });
 
   const lnDistanceAt = (s: number): number => hermite(keys, s);
-  /** Fractional rung index at ln D `L`: linear between the rungs' ln D (the blend weight is smoothed afterwards). */
-  const rungAtLn = (L: number): number => {
-    if (L <= (lnD[0] as number)) return 0;
-    if (L >= (lnD[last] as number)) return last;
-    let i = 0;
-    while (i < last - 1 && L >= (lnD[i + 1] as number)) i += 1;
-    return i + (L - (lnD[i] as number)) / ((lnD[i + 1] as number) - (lnD[i] as number));
-  };
 
   const cameraAt = (s: number): FlightCamera => {
-    const u = rungAtLn(lnDistanceAt(s));
+    const u = rungIndexAt(lnD, lnDistanceAt(s));
     const i = Math.min(last - 1, Math.floor(u));
     const w = smoother(u - i);
     const a = rungs[i] as Rung;
@@ -195,14 +187,28 @@ export function flightPath(rungs: readonly Rung[], variant: FlightVariant = MINI
     const x = Math.min(1, Math.max(0, s / variant.seconds));
     const dir = rotateAround(slerp(a.dir, b.dir, w), up, ORBIT_TOTAL * x * (2 - x));
     const position = add(target, mul(dir, d));
-    return {
-      position, target, up, fovDeg: FOV_DEG,
-      near: Math.max(0.3, d / 200), far: Math.max(d * 3, 40_000),
-      distance: len(sub(position, target)), rung: u,
-    };
+    return { position, target, up, fovDeg: FOV_DEG, ...clipPlanes(d), distance: len(sub(position, target)), rung: u };
   };
 
   return { variant, rungs, beats, cruise, beatSpeed: vb, frames, lnDistanceAt, cameraAt, frameTime: (frame) => frame / variant.fps };
+}
+
+/**
+ * Fractional rung index at ln D `L`, given the rungs' ln D in order: linear between neighbours, 0 below the first, the last
+ * index above the last. The flight blends its framing by it (smoothed afterwards); the viewer names the rung by it.
+ */
+export function rungIndexAt(lnD: readonly number[], L: number): number {
+  const last = lnD.length - 1;
+  if (L <= (lnD[0] as number)) return 0;
+  if (L >= (lnD[last] as number)) return last;
+  let i = 0;
+  while (i < last - 1 && L >= (lnD[i + 1] as number)) i += 1;
+  return i + (L - (lnD[i] as number)) / ((lnD[i + 1] as number) - (lnD[i] as number));
+}
+
+/** Near and far planes for an eye `distance` metres from what it looks at, so depth keeps its precision from 57 m to 60 km. */
+export function clipPlanes(distance: number): { readonly near: number; readonly far: number } {
+  return { near: Math.max(0.3, distance / 200), far: Math.max(distance * 3, 40_000) };
 }
 
 /** Distance at which a sphere-like thing of `radius` fills `fill` of the frame height with a lens of `fovDeg`. */
