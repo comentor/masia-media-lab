@@ -51,4 +51,18 @@ function frame(i: number): FrameResult {
   return { ...renderFrame(target, stage, i), clockMs: performance.now() };
 }
 
-(window as unknown as { __mml: { init: typeof init; frame: typeof frame } }).__mml = { init, frame };
+/**
+ * What the control pack renders its geometry passes from (`src/control-page.ts`). It hands back the very renderer, scene and
+ * camera this file just drew beauty with, so a pass cannot drift from the picture it describes.
+ */
+export interface PageInternals {
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene: THREE.Scene;
+  readonly camera: THREE.PerspectiveCamera;
+  readonly city: City;
+  readonly path: FlightPath;
+}
+
+const internals = (): PageInternals => ({ renderer, scene: view.scene, camera: view.camera, city, path });
+
+(window as unknown as { __mml: { init: typeof init; frame: typeof frame; internals: typeof internals } }).__mml = { init, frame, internals };

@@ -158,6 +158,7 @@ export function buildScene(city: City): CityScene {
     new THREE.SphereGeometry(1, 32, 16),
     new THREE.ShaderMaterial({ vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, side: THREE.BackSide, depthTest: false, depthWrite: false, toneMapped: false }),
   );
+  sky.name = 'sky';
   sky.renderOrder = -20;
   sky.frustumCulled = false;
   const starGeometry = new THREE.BufferGeometry();
@@ -173,6 +174,7 @@ export function buildScene(city: City): CityScene {
       depthTest: false, depthWrite: false, toneMapped: false,
     }),
   );
+  stars.name = 'stars';
   stars.renderOrder = -19;
   stars.frustumCulled = false;
   scene.add(sky, stars);
@@ -188,6 +190,7 @@ export function buildScene(city: City): CityScene {
       uniforms: { uTime: uniforms.time, uPhase: { value: sign > 0 ? 0 : 2.1 } },
     });
     const mesh = new THREE.Mesh(g, m);
+    mesh.name = sign > 0 ? 'aurora-north' : 'aurora-south';
     mesh.position.y = sign * (MEMBRANE_R * 0.86 + curtainHeight / 2);
     mesh.rotation.x = sign > 0 ? 0 : Math.PI; // the narrow end sits on the sphere at both poles, the wide end flares away
     mesh.frustumCulled = false;
@@ -200,6 +203,7 @@ export function buildScene(city: City): CityScene {
     new THREE.SphereGeometry(MEMBRANE_R, 96, 48),
     new THREE.ShaderMaterial({ vertexShader: MEMBRANE_VERT, fragmentShader: MEMBRANE_FRAG, transparent: true, depthWrite: false, toneMapped: false }),
   );
+  membrane.name = 'membrane';
   membrane.renderOrder = 6;
   membrane.frustumCulled = false;
   scene.add(membrane);
