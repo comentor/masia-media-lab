@@ -46,7 +46,7 @@ describe('checks', () => {
     { check: { check: 'totalMs', value: 20500 }, shift: (f) => (f.scenes[2]!.durMs += 500) },
     { check: { check: 'totalMs', delta: 0 }, shift: (f) => (f.scenes[0]!.pauseMs = 1000) },
     { check: { check: 'find', path: 'scenes[s03].layers', where: { id: 'fireflies', startMs: 800 } }, shift: (f) => (f.scenes[2]!.layers.find((l) => l.id === 'fireflies')!.startMs = 900) },
-    { check: { check: 'find', path: 'scenes[s01].layers', where: { 'text.value.en': { $regex: '^hello, film\\.$' } } }, shift: (f) => ((f.scenes[0]!.layers.find((l) => l.id === 'title') as { text: { value: { en: string } } }).text.value.en = 'Hi') },
+    { check: { check: 'find', path: 'scenes[s01].layers', where: { 'text.value.en': { $regex: '^hello, film\\.$' } } }, shift: (f) => (f.scenes[0]!.layers.find((l) => l.id === 'title')!.text!.value['en'] = 'Hi') },
     { check: { check: 'staticCamera', scene: 's01' }, shift: (f) => (f.scenes[0]!.camera = { keys: [{ tMs: 0, x: 0, y: 0, zoom: 1 }, { tMs: 7000, x: 0, y: 0, zoom: 1.1 }] }) },
   ];
 
