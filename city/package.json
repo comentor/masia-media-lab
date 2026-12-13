@@ -8,6 +8,9 @@
   "engines": {
     "node": ">=22"
   },
+  "exports": {
+    "./world": "./src/world.ts"
+  },
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
