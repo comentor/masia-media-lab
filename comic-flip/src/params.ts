@@ -5,7 +5,8 @@
  * What the knobs move:
  * - `lang` picks the narration whose word table drives the flips (`words.<lang>` names that table among the scene's artifacts).
  * - Each of the seven panels `s1`...`s7` flips on its word: `sN.word.<lang>` is the word looked up in the table (its `sN.nth`-th
- *   match, counting from 1), `sN.on` switches the panel's flip off, `sN.after` names the picture its pieces turn into.
+ *   match, counting from 1), `sN.on` switches the panel's flip off, `sN.before` names the picture the panel shows until then (pasted over the page),
+ *   `sN.after` the picture its pieces turn into.
  * - `wave.*` is the wave of pieces inside one panel: it starts at `wave.cx, wave.cy`, takes `wave.ms` from the nearest live piece
  *   to the farthest (`wave.order` "out" = nearest first), and each piece turns over in `wave.flipMs`. `wave.anchor` "start" begins
  *   the wave on the first sound of the word; "end" finishes the panel there instead (the wave runs before the word).
@@ -44,7 +45,7 @@ const WORDS: Readonly<Record<PanelId, Readonly<Record<Lang, string>>>> = {
 
 type PanelShape<I extends string> = { [K in `${I}.on`]: z.ZodDefault<z.ZodBoolean> } & {
   [K in `${I}.word.${Lang}`]: z.ZodDefault<z.ZodString>;
-} & { [K in `${I}.nth`]: z.ZodDefault<z.ZodNumber> } & { [K in `${I}.after`]: z.ZodDefault<z.ZodString> };
+} & { [K in `${I}.nth`]: z.ZodDefault<z.ZodNumber> } & { [K in `${I}.before` | `${I}.after`]: z.ZodDefault<z.ZodString> };
 
 function panel<I extends PanelId>(id: I): PanelShape<I> {
   return {
@@ -53,6 +54,7 @@ function panel<I extends PanelId>(id: I): PanelShape<I> {
     [`${id}.word.uk`]: z.string().min(1).max(40).default(WORDS[id].uk),
     [`${id}.word.de`]: z.string().min(1).max(40).default(WORDS[id].de),
     [`${id}.nth`]: z.number().int().min(1).max(20).default(1),
+    [`${id}.before`]: ref.default(`before-${id}`),
     [`${id}.after`]: ref.default(`after-${id}`),
   } as PanelShape<I>;
 }
@@ -62,7 +64,7 @@ export const ComicFlipParamsSchema = z
     lang: z.enum(LANGS).default('en'),
     /** Scene length, ms: every enabled flip must be over before it. */
     durMs: ms.min(1).default(24_860),
-    /** Artifact ids: the whole page before any flip (frame 0), the page geometry, the word tables. */
+    /** Artifact ids: the page at frame 0 (frames, gutters, Masia's panel), the page geometry, the word tables. */
     base: ref.default('page-before'),
     layout: ref.default('layout'),
     'words.en': ref.default('words-en'),
@@ -113,9 +115,9 @@ export function parseComicFlipParams(raw: unknown): ComicFlipParams {
 }
 
 /** One panel's knobs, read out of the flat object. */
-export function panelParams(p: ComicFlipParams, id: PanelId): { on: boolean; word: string; nth: number; after: string } {
+export function panelParams(p: ComicFlipParams, id: PanelId): { on: boolean; word: string; nth: number; before: string; after: string } {
   const r = p as unknown as Record<string, unknown>;
-  return { on: r[`${id}.on`] as boolean, word: r[`${id}.word.${p.lang}`] as string, nth: r[`${id}.nth`] as number, after: r[`${id}.after`] as string };
+  return { on: r[`${id}.on`] as boolean, word: r[`${id}.word.${p.lang}`] as string, nth: r[`${id}.nth`] as number, before: r[`${id}.before`] as string, after: r[`${id}.after`] as string };
 }
 
 /** The artifact id of the word table of the chosen language. */

@@ -1,7 +1,7 @@
 /**
  * The frame of the comic-flip scene as a pure function of its params and the time t (seconds from the start of the layer).
  *
- * The picture, back to front: the base image (the whole page before any flip, frame 0) → in each panel that flips, its pieces:
+ * The picture, back to front: the base image (the page at frame 0 with each panel's "before" pasted into its window) → in each panel that flips, its pieces:
  * a piece that has not started is the base, a piece that has landed is its "after" picture, a piece in the middle of its turn
  * is a card turning over about an axis (the card's face is "before" until the half turn, its back is "after", the table under
  * it is "after" in the card's shadow, a light rim runs along its edge). A piece draws only inside its own island and the window,
@@ -71,9 +71,20 @@ function json(inputs: ComicFlipInputs, id: string, what: string): unknown {
 export function prepareComicFlip(inputs: ComicFlipInputs, raw: ComicFlipParamsInput | ComicFlipParams): PreparedComicFlip {
   const p = parseComicFlipParams(raw);
   const layout = parseLayout(json(inputs, p.layout, 'layout'));
-  const base = image(inputs, p.base, 'base page');
-  if (base.width !== layout.frame.w || base.height !== layout.frame.h) {
-    throw new Error(`comic-flip: base page is ${base.width}x${base.height}, the layout is ${layout.frame.w}x${layout.frame.h}`);
+  const page = image(inputs, p.base, 'base page');
+  if (page.width !== layout.frame.w || page.height !== layout.frame.h) {
+    throw new Error(`comic-flip: base page is ${page.width}x${page.height}, the layout is ${layout.frame.w}x${layout.frame.h}`);
+  }
+  // the page with every panel's "before" pasted into its window: a "before" is its own artifact, so it can be edited alone
+  const base = blank(page.width, page.height);
+  base.data.set(page.data);
+  for (const [i, id] of PANEL_IDS.entries()) {
+    const win = (layout.panels[i] as Layout['panels'][number]).window;
+    const before = image(inputs, panelParams(p, id).before, `"before" of ${id}`);
+    if (before.width !== win.w || before.height !== win.h) {
+      throw new Error(`comic-flip: "before" of ${id} is ${before.width}x${before.height}, its window is ${win.w}x${win.h}`);
+    }
+    for (let y = 0; y < win.h; y += 1) base.data.set(before.data.subarray(y * win.w * 4, (y + 1) * win.w * 4), ((win.y + y) * base.width + win.x) * 4);
   }
   const words = parseWordTable(json(inputs, wordsRef(p), `words (${p.lang})`), `words ${p.lang}`);
   const rule: MatchRule = { maxEdits: p['match.maxEdits'], editsFromLen: p['match.editsFromLen'] };

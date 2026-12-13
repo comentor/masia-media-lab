@@ -16,9 +16,9 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "dev": "node src/viewer-serve.mjs",
-    "frames": "node --experimental-strip-types scripts/frames.ts",
-    "prep": "node scripts/prep-media.mjs"
+    "dev": "node scripts/viewer.mjs",
+    "prep": "tsx scripts/prep-media.ts",
+    "frames": "tsx scripts/frames.ts"
   },
   "dependencies": {
     "@masia-media-lab/player": "workspace:*",
@@ -28,6 +28,7 @@
     "@masia-media-lab/gen": "workspace:*",
     "@types/node": "catalog:",
     "esbuild": "catalog:",
+    "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }
