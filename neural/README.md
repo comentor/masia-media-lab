@@ -300,10 +300,11 @@ received (the uploads by name, the graph's node classes and the values in its lo
 ## A pass over any engine's pack
 
 `pnpm --filter @masia-media-lab/neural pass -- --pack <dir> --adapter fake --out <dir>` runs one pass with no model and no GPU.
-`--adapter comfy-wan` runs WAN 2.2 Fun Control through a ComfyUI at 127.0.0.1:8188 (`--url` for another; `--model 5b|14b`, `--steps`). After the run, done or failed, it asks the worker to free the card: `POST /free` with `unload_models` and `free_memory`. `--no-free` leaves the models loaded.
+`--adapter comfy-wan` runs WAN 2.2 Fun Control through a ComfyUI at 127.0.0.1:8188 (`--url` for another; `--model 5b|14b`, `--steps`). After the job, done or failed, it asks the worker to free the card: `POST /free` with `unload_models` and `free_memory`. `--no-free` leaves the models loaded.
 
 Other flags:
-- `--list-adapters` lists the adapters.
+- `--list-adapters` lists the adapters, and the environment variables each needs.
+- `--set key=value` passes a setting to the adapter, for one that has no flag of its own. `--poll-ms` and `--timeout-min` (3000 ms, 45 min) set how the job is waited on.
 - `--record <run dir>` prints the record of a run already made, read from a pass's `run.json` or a `neural:run`'s `report.json`.
 - `--json` prints the new run's record and nothing else.
 
@@ -334,7 +335,7 @@ The city's packs read as they are.
 
 A pass on such a pack says that the outlines held, not that the geometry did, and the record says which the gate read (`reads: masks` or `depth+masks`). For `comfy-wan`, the control video of such a pack is the outlines drawn white on black, where the city's is its depth. No pack without depth, and no pack of an engine other than the city, has been through a model yet.
 
-**The adapter** (`src/adapter.ts`, `src/adapters/`) is the only part that changes with the model. Its interface is `{ id, describe(), run(pack, options) }`, and `run` gives back one PNG per frame. `fake` answers with the pack's own frames, re-graded: 0.85 of the level, lifted by 12, with a grain of 6 levels drawn from the seed. The same pack and seed give the same bytes. `--shift-px n --shift-frames i,j` moves the picture off its shapes on those frames, for the gate to catch. A new model is a file in `src/adapters/` and one `registerAdapter` line.
+**The adapter** (`src/adapter.ts`, `src/adapters/`) is the only part that changes with the model: one file, as below. `fake` answers with the pack's own frames, re-graded: 0.85 of the level, lifted by 12, with a grain of 6 levels drawn from the seed. The same pack and seed give the same bytes. `--shift-px n --shift-frames i,j` moves the picture off its shapes on those frames, for the gate to catch.
 
 ![Nine frames of the fake adapter on a 2D pack of three discs; the middle frame is moved 48 px to the right](media/pass-fake-moved.jpg)
 
@@ -355,6 +356,42 @@ A scene keeps its control pack as one of its `artifacts`, and its passes as `neu
 The types live in this package until the film's schema has them.
 
 **Flicker** is read on the mean luma of the PNG frames, at full range, where a film's is read on an mp4 at limited range. The same swing reads 255/219 times as many levels here, so the gate is stricter here. A clip shorter than the gate's 2 s window skips it. A run passes when the shape gate passes and the flicker gate does not fail.
+
+## Plug in your model
+
+A model is one file, `src/adapters/<id>.ts`. The pass finds it by its name: nothing else is edited. Its default export is `{ id, needsEnv, describe, submit, poll }`:
+- `needsEnv` names the environment variables it reads, such as an API key. The key is read from the environment only and is never written to a file. Without it the run stops before anything is sent: `<id>: no key: set NAME in the environment`.
+- `submit(pack, options)` starts a job and gives back what is needed to ask about it later, as JSON. The pass writes it to `adapter/job.json`.
+- `poll(job, options)` answers `running`, `failed` with a reason, or `done` with an mp4's bytes (`video`) or one PNG per frame (`frames`). A video is decoded at the pack's size.
+- `release` and `cancel` are optional. `comfy-wan` frees the card in `release`, and interrupts the worker in `cancel` when the pass stops waiting.
+
+`options` holds the seed, the fps, the prompt, the adapter's folder, the command's settings, the variables `needsEnv` names, and an abort signal. `comfy-wan` and `fake` are written this way. The example below is `test/fixtures/adapters/example-cloud.ts`. The tests run it against recorded answers: once with no key, once with a job that runs, and once with a job that fails.
+
+```ts
+export default {
+  id: 'example-cloud',
+  needsEnv: ['EXAMPLE_VIDEO_KEY'],
+  describe: (config) => ({ model: String(config['model'] ?? 'example-video-1'), needs: 'api-key', deterministic: false, what: 'a hosted video model' }),
+  async submit(pack, { config, env, seed, prompt, signal }) {
+    const base = String(config['url'] ?? 'https://video.example/v1');
+    const body = new FormData();
+    body.append('image', new Blob([await readFile(framePath(pack, 'frames', pack.written[0]!))]), 'first.png');
+    body.append('request', JSON.stringify({ seed, prompt: prompt ?? '', frames: pack.written.length }));
+    const res = await fetch(`${base}/jobs`, { method: 'POST', headers: { authorization: `Bearer ${env['EXAMPLE_VIDEO_KEY']}` }, body, signal });
+    if (!res.ok) throw new Error(`the service answered ${res.status}`);
+    return { id: ((await res.json()) as { id: string }).id, base };
+  },
+  async poll(job, { env, signal }) {
+    const headers = { authorization: `Bearer ${env['EXAMPLE_VIDEO_KEY']}` };
+    const s = await (await fetch(`${job.base}/jobs/${job.id}`, { headers, signal })).json();
+    if (s.status === 'failed') return { state: 'failed', error: s.error ?? 'no reason given' };
+    if (s.status !== 'done') return { state: 'running' };
+    return { state: 'done', video: new Uint8Array(await (await fetch(new URL(s.video, job.base), { headers, signal })).arrayBuffer()) };
+  },
+} satisfies ModelAdapter<{ id: string; base: string }>;
+```
+
+Run it with `EXAMPLE_VIDEO_KEY=... pnpm --filter @masia-media-lab/neural pass -- --pack <dir> --adapter example-cloud --out <dir>`, once the file is in `src/adapters/`. A model that takes the control video instead of the first frame makes it with `controlFramesOfPack` (`src/adapters/comfy-wan.ts`) and `encodeControlVideo` (`src/control.ts`). No hosted model is wired in yet, and none has been called.
 
 ## The live runs
 
@@ -578,7 +615,7 @@ What failed is the middle of the flight, among the spheres.
   the bar and a median of 0.820 there, against 17 of 81 and 0.822 here. The gate's reading was reproduced across the two machines; the pixels are not claimed to be the same.
 - The bar (0.65) is set from controls, and the pack's own frames clear it by 0.042 at their worst at 1280 (at 832 they do not clear it on 10 of 81 frames). A faithful model could fall under it
   on edge style alone; no run so far needed that margin to fail. The bar against the pack's own reading (0.10 below it) is a choice from one pack at two widths (see above), was not read at 640, and has been applied to saved frames, not to a live run's verdict: `gate.failedFramesRelative` is first written by a run made after it.
-- **A pass has not run a model.** `comfy-wan` has run against the fake ComfyUI only: the job, the frames back, `POST /free`. No live run went through the pass, so the flicker gate has not read a model's frames.
+- **A pass has not run a model.** `comfy-wan` has run against the fake ComfyUI only: the job, the frames back, `POST /free`. No live run went through the pass, so the flicker gate has not read a model's frames. The one-file interface has run `comfy-wan`, `fake` and the example above, the last against recorded answers only.
 - The report from `--frames-dir` is the gate's reading of hand-copied frames. Its `request` section is the command's arguments, which on run 1
   were the defaults the live command used, not a record read back from the worker.
 - The tests that render the pack and encode the film need a Chromium and an ffmpeg with libx264. They skip on a machine without
@@ -592,11 +629,11 @@ What failed is the middle of the flight, among the spheres.
 
 ## Tests
 
-`pnpm --filter @masia-media-lab/neural test` runs 177 tests in three files.
+`pnpm --filter @masia-media-lab/neural test` runs 178 tests in three files.
 
 - **`test/units.test.ts`, 83 tests; needs nothing.** Which flight frames a clip is made of, the depth-to-control map, the graph's placeholders against the request, the contact sheet and which moments it shows, the controls' makers, the command lines' refusals, and `--frames-dir`'s refusals.
 - **`test/pipeline.test.ts`, 80 tests.** A real pack at 1280x704 from Chromium, the dry run through the ComfyUI dialect against the fake worker, exit codes, the gate on controls, and frames supplied from disk scored against a kept pack with no worker. It takes a minute and a half on the machine above, and seven and a half on a shared one under load.
-- **`test/pass.test.ts`, 14 tests; about 20 s.** It uses packs drawn by the test, three moving discs, one in 2D with colour masks alone and one with depth, 8-bit masks and a camera. It covers:
+- **`test/pass.test.ts`, 15 tests; about 20 s.** It uses packs drawn by the test, three moving discs, one in 2D with colour masks alone and one with depth, 8-bit masks and a camera. It covers:
   - the pack's checks (a changed file, a frame not listed, depth without a camera);
   - the mask numbering and the gate's view of a pack;
   - the adapter registry;
@@ -604,7 +641,8 @@ What failed is the middle of the flight, among the spheres.
   - one frame moved 24 px off its shapes, which fails the shape gate on that frame alone;
   - a `neural:run` report read as a record;
   - the `pass` command;
-  - `comfy-wan` against gen's fake ComfyUI, which must get one job and then `POST /free`. This test needs ffmpeg.
+  - `comfy-wan` against gen's fake ComfyUI, which must get one job and then `POST /free`. This test needs ffmpeg;
+  - a model plugged in as one file, against a recorded service: refused without its key, run with it, the key kept out of `run.json` and `job.json`, and a job that fails.
 
 `src/` holds:
 - `control.ts`: depth to control video;
