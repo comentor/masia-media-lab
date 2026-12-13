@@ -100,13 +100,22 @@ found 6 frames of scene 4 identical across two browsers and two orders, and 90 f
 
 ## Tests
 
-`pnpm --filter @masia-media-lab/sphere test`: 40 tests in 7 files, all passing in one run on that Mac. They check that the
+`pnpm --filter @masia-media-lab/sphere test`: 41 tests in 8 files, all passing in one run on that Mac. They check that the
 schema refuses `open: 2` and names the knob; that at `open = 0` every petal lies on the skin and touches both neighbours, and at
 `open = 1` neighbouring petals stand more than a metre apart and nothing blocks the capsule's way out; that `poseAt` reads no
 clock and no `Math.random`; that the same second gives the same PNG bytes in one browser and in a fresh one; that a skin swap
 changes the frame and leaves the geometry hash as it was; that `bake:skin` records the sha256 and size of what it writes; and
-that the viewer's exact-frame hash equals the render's. The browser tests skip without a Chromium unless `MML_REQUIRE_RENDER` is
+that the viewer's exact-frame hash equals the render's; and that the film world draws the render's bytes for the same params,
+skin and seconds. The browser tests skip without a Chromium unless `MML_REQUIRE_RENDER` is
 set.
+
+## In a film
+
+`@masia-media-lab/sphere/world` is the entry a player loads lazily for a layer with `generator: "sphere"`:
+`sphereWorld.shot(params, skin, width, height)` parses the layer's flat `params` (a bad knob throws), builds the stage once, and
+its `frame(layerS)` draws on one shared renderer with the render's settings and returns the canvas. The player resolves the
+`src` of the artifact `params.skin` names against the film file and hands the image in (`loadSkinImage(url)` does it). The same
+module re-exports `sphereParamsSchema`, `knobDefs` and `patchProblems` for an editor.
 
 ## Artifacts
 
