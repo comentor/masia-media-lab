@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p viewer",
     "demo": "tsx src/demo.ts",
     "dev": "node viewer/build.mjs --serve",
-    "build:viewer": "node viewer/build.mjs"
+    "build:viewer": "node viewer/build.mjs",
+    "control": "node --experimental-strip-types src/control.ts"
   },
   "dependencies": {
     "@masia-media-lab/city": "workspace:*",
