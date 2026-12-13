@@ -191,6 +191,30 @@ describe.skipIf(!ready)("viewer: the flight and the forest field in a browser", 
     await expectAt(held);
   }, 300_000);
 
+  it("plays a stretch of the route at most a quarter of a second long for one frame, however long the page was away", async () => {
+    await page.goto(`${site.url}?view=flight&t=5`);
+    await page.locator('body[data-state="ready"]').waitFor();
+    await page.click("#flight-play");
+    await page.waitForFunction(() => Number(document.body.dataset.flightT) > 5.1);
+    // The main thread is held for a second and a half (as a hidden tab or a stalled page would be), and the page is asked for the
+    // clock at the first step after it. In the page, so that no round trip to the test enters the measurement.
+    const [before, after] = await page.evaluate(async () => {
+      const t = (): number => Number(document.body.dataset.flightT);
+      const before = t();
+      const end = performance.now() + 1500;
+      while (performance.now() < end);
+      await new Promise<void>((done) => {
+        const look = (): void => (t() !== before ? done() : void requestAnimationFrame(look));
+        requestAnimationFrame(look);
+      });
+      return [before, t()] as const;
+    });
+    expect(after).toBeGreaterThan(before);
+    // 0.25 s is the page's MAX_STEP_S; without it the clock would have jumped by the whole 1.5 s
+    expect(after - before).toBeLessThanOrEqual(0.25 + 1e-9);
+    await page.click("#flight-play");
+  }, 300_000);
+
   it("takes the key 4 and P, and switches ground with the weld without losing its place", async () => {
     await page.goto(`${site.url}?view=flight&t=3`);
     await page.locator('body[data-state="ready"]').waitFor();
@@ -246,6 +270,9 @@ describe.skipIf(!ready)("viewer: the flight and the forest field in a browser", 
     });
     expect(await dataset("forestCold")).toBe("-1.5");
     expect(await dataset("forestCells")).toBe(forestCounts("paste", { coldKm: -1.5, bands: false }));
+    // the link follows when the slider is let go, not on every step of the drag (it still has the offset the page opened with)
+    expect(page.url()).not.toContain("cold=-1.5");
+    await page.locator("#forest-cold").dispatchEvent("change");
     expect(page.url()).toContain("cold=-1.5");
     await drawn();
     const slid = await page.locator("#view").screenshot();
@@ -265,6 +292,49 @@ describe.skipIf(!ready)("viewer: the flight and the forest field in a browser", 
     expect(await dataset("forestCells")).toBe(forestCounts("weld", { coldKm: -1.5, bands: true }));
   }, 300_000);
 
+  it("writes the link once for a drag of the slider, when it is let go", async () => {
+    await page.goto(`${site.url}?forest=field`);
+    await page.locator('body[data-state="ready"]').waitFor();
+    await page.evaluate(() => {
+      const w = window as unknown as { replaced: number };
+      w.replaced = 0;
+      const replace = history.replaceState.bind(history);
+      history.replaceState = (...args: Parameters<History["replaceState"]>) => {
+        w.replaced++;
+        return replace(...args);
+      };
+    });
+    await page.locator("#forest-cold").evaluate((el) => {
+      const slider = el as HTMLInputElement;
+      for (let k = 1; k <= 40; k++) {
+        slider.value = String(k / 10);
+        slider.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    });
+    expect(await page.evaluate(() => (window as unknown as { replaced: number }).replaced)).toBe(0);
+    expect(await dataset("forestCold")).toBe("4.0");
+    await page.locator("#forest-cold").dispatchEvent("change");
+    expect(await page.evaluate(() => (window as unknown as { replaced: number }).replaced)).toBe(1);
+    expect(page.url()).toContain("cold=4.0");
+  }, 300_000);
+
+  it("rounds an offset from a link to the slider's step, so the number shown is the number applied, and never reads -0.0", async () => {
+    await page.goto(`${site.url}?forest=field&cold=-0.04`);
+    await page.locator('body[data-state="ready"]').waitFor();
+    expect(await page.locator("#forest-cold-out").innerText()).toBe("0.0 km");
+    expect(await dataset("forestCold")).toBe("0.0");
+    expect(await dataset("forestCells")).toBe(forestCounts("paste", { coldKm: 0, bands: false }));
+    expect(page.url()).not.toContain("cold=");
+    await page.goto(`${site.url}?forest=field&cold=2.04`);
+    await page.locator('body[data-state="ready"]').waitFor();
+    expect(await page.locator("#forest-cold-out").innerText()).toBe("+2.0 km");
+    expect(await dataset("forestCells")).toBe(forestCounts("paste", { coldKm: 2, bands: false }));
+    // past the ends of the slider, an offset is held to them
+    await page.goto(`${site.url}?forest=field&cold=-40`);
+    await page.locator('body[data-state="ready"]').waitFor();
+    expect(await page.locator("#forest-cold-out").innerText()).toBe("-6.0 km");
+  }, 300_000);
+
   it("takes the ground from the seam heat and gives it back, and the key F switches it", async () => {
     await page.goto(`${site.url}?forest=field`);
     await page.locator('body[data-state="ready"]').waitFor();
@@ -280,6 +350,89 @@ describe.skipIf(!ready)("viewer: the flight and the forest field in a browser", 
     await page.keyboard.press("f");
     expect(await dataset("forest")).toBeUndefined();
     expect(await dataset("forestCells")).toBeUndefined();
+  }, 300_000);
+
+  it("says why when no flight can be planned over the ground, keeps the orbit views, and does not call the world unbuildable", async () => {
+    // A world whose seam centre line crosses no land (no seed of the demo's size makes one): the cells under the line are taken out
+    // of the land mask on their way from the worker to the page, which is the only thing the route cannot do without.
+    const p = await page.context().newPage();
+    p.setDefaultTimeout(120_000);
+    p.on("console", (m) => {
+      if (m.type() === "error") errors.push(m.text());
+    });
+    p.on("pageerror", (e) => errors.push(e.message));
+    try {
+      await p.addInitScript(() => {
+        const own = Object.getOwnPropertyDescriptor(Worker.prototype, "onmessage")!;
+        Object.defineProperty(Worker.prototype, "onmessage", {
+          ...own,
+          set(this: Worker, handler: ((e: MessageEvent) => void) | null) {
+            own.set!.call(
+              this,
+              handler &&
+                ((e: MessageEvent) => {
+                  const r = e.data?.ok ? e.data.result : null;
+                  if (r) for (let y = 0; y < r.h; y++) r.mask[y * r.w + Math.round(r.centre[y])] = 0;
+                  handler(e);
+                }),
+            );
+          },
+        });
+      });
+      await p.goto(`${site.url}?view=flight`);
+      await p.locator('body[data-state="ready"]').waitFor();
+      expect(await p.locator("#stage-note").innerText()).toContain("The flight cannot be planned");
+      expect(await p.locator("#flight").isVisible()).toBe(false);
+      expect(await p.locator('[data-view="flight"]').isDisabled()).toBe(true);
+      expect(await p.locator('[data-view="overview"]').getAttribute("aria-pressed")).toBe("true");
+      expect(p.url()).not.toContain("view=flight");
+      // the orbit views and the other controls are still there
+      await p.click('[data-view="top"]');
+      expect(await p.locator('[data-view="top"]').getAttribute("aria-pressed")).toBe("true");
+      await p.click('[data-variant="weld"]');
+      expect(await p.locator('[data-variant="weld"]').getAttribute("aria-pressed")).toBe("true");
+    } finally {
+      await p.close();
+    }
+  }, 300_000);
+
+  /** What a refused request for the film island's model leaves on the test's lists: taken off them, once it has been seen to be the film's. */
+  const expectFilmRefused = async (outsideFrom: number, errorsFrom: number): Promise<void> => {
+    await page.waitForFunction(() => document.body.dataset.film === "error");
+    expect(outside.slice(outsideFrom).map((u) => new URL(u).hostname)).toEqual(["media.masia.to"]);
+    outside.length = outsideFrom;
+    errors.length = errorsFrom;
+  };
+
+  it("keeps a flight in progress, camera and panel, when the film island cannot be fetched", async () => {
+    await page.goto(`${site.url}?view=flight&t=3`);
+    await page.locator('body[data-state="ready"]').waitFor();
+    await expectAt(3);
+    // forget what the page printed for the camera: it has to look again, not just leave the old print standing
+    await page.evaluate(() => {
+      delete document.body.dataset.flightCam;
+      delete document.body.dataset.flightEye;
+    });
+    const [outsideFrom, errorsFrom] = [outside.length, errors.length];
+    await page.click('[data-subject="film"]');
+    await expectFilmRefused(outsideFrom, errorsFrom);
+    expect(await page.locator("#flight").isVisible()).toBe(true);
+    expect(await page.locator('[data-view="flight"]').getAttribute("aria-pressed")).toBe("true");
+    expect(await page.locator('[data-subject="mini"]').getAttribute("aria-pressed")).toBe("true");
+    await expectAt(3);
+  }, 300_000);
+
+  it("opens the miniature's orbit view for a link that asks for the flight over the film island, when the model cannot be fetched", async () => {
+    const [outsideFrom, errorsFrom] = [outside.length, errors.length];
+    await page.goto(`${site.url}?subject=film&view=flight`);
+    await page.locator('body[data-state="ready"]').waitFor();
+    await expectFilmRefused(outsideFrom, errorsFrom);
+    expect(await page.locator("#flight").isVisible()).toBe(false);
+    expect(await dataset("flightT")).toBeUndefined();
+    expect(await page.locator('[data-view="overview"]').getAttribute("aria-pressed")).toBe("true");
+    expect(await page.locator('[data-view="flight"]').getAttribute("aria-pressed")).toBe("false");
+    expect(page.url()).not.toContain("view=flight");
+    expect(await page.locator("#film-error").isVisible()).toBe(true);
   }, 300_000);
 
   it("asked for nothing outside its sub-path and raised no error", () => {

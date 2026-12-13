@@ -41,6 +41,11 @@ const BEAT_TITLE: Record<string, string> = {
 };
 /** How far the cold offset slider reaches either way, km: with the film's placement the island's northing spans about 23 km, so this slides the borders across most of it. */
 const COLD_RANGE_KM = 6;
+/** The slider's step, km: an offset from a link is rounded to it, so the number shown is the number applied (and never "-0.0"). */
+const COLD_STEP_KM = 0.1;
+const coldOf = (km: number): number => Number((Math.round(Math.min(COLD_RANGE_KM, Math.max(-COLD_RANGE_KM, km)) / COLD_STEP_KM) * COLD_STEP_KM).toFixed(1)) + 0;
+/** The offset as the page shows it: one decimal, a plus sign only for a positive one. */
+const coldText = (km: number): string => `${km > 0 ? "+" : ""}${km.toFixed(1)}`;
 type ForestRule = "field" | "bands";
 const FOREST_RULES: readonly ForestRule[] = ["field", "bands"];
 const VARIANT_TITLE: Record<VariantName, string> = {
@@ -60,7 +65,7 @@ const state = {
   /** the forest view: how the forest is read, or null when the ground shows its tint (the forest wins over the heat if the link asks for both) */
   forest: pick<ForestRule | "">(params.get("forest"), ["", ...FOREST_RULES], "") || null,
   /** the forest field's offset along the northing, km */
-  cold: Math.min(COLD_RANGE_KM, Math.max(-COLD_RANGE_KM, Number(params.get("cold")) || 0)),
+  cold: coldOf(Number(params.get("cold")) || 0),
   heat: params.get("heat") === "1" && !FOREST_RULES.includes(params.get("forest") as ForestRule),
   view: pick<CameraView>(params.get("view"), CAMERA_VIEWS, "overview"),
   /** the orbit view to go back to when the flight is left */
@@ -72,6 +77,9 @@ const state = {
   filmProgress: "",
   filmError: "",
 };
+
+// the flight is of the miniature: a link to the film island with the flight asked for opens the film island over its orbit view
+if (state.subject === "film" && state.view === "flight") state.view = "overview";
 
 const forestView = (): ForestView | null => (state.forest ? { coldKm: state.cold, bands: state.forest === "bands" } : null);
 
@@ -122,14 +130,14 @@ async function start(): Promise<void> {
   try {
     state.data = await buildInWorker(state.seed);
     stage.setVariant(state.variant);
-    stage.setOverlay(state.heat);
-    stage.setForest(forestView());
+    stage.setLook(state.heat, forestView());
     stage.setMiniature(state.data);
+    note("");
     if (state.subject === "mini") {
       stage.view(state.view === "flight" ? "overview" : state.view, false);
+      // a flight that cannot be planned over this world leaves the orbit view and says why (a note, below), not "could not be built"
       if (state.view === "flight") enterFlight();
     }
-    note("");
     document.body.dataset.state = "ready";
   } catch (err) {
     note(`The world could not be built: ${err instanceof Error ? err.message : String(err)}`, "bad");
@@ -145,6 +153,10 @@ async function start(): Promise<void> {
 
 /** The flight over the shown weld variant's ground: the route is read off the ground, so each variant has its own. */
 const flights = new Map<VariantName, IslandFlight>();
+/** Why the flight could not be planned over a variant's ground (an unlucky seed can leave the seam's centre line without land): the orbit views still work. */
+const flightWhy = new Map<VariantName, string>();
+/** The longest stretch of the flight one animation frame may play, seconds. */
+const MAX_STEP_S = 0.25;
 const flight = { t: Math.max(0, Number(params.get("t")) || 0), playing: false, last: 0 };
 
 function flightFor(variant: VariantName): IslandFlight | null {
@@ -152,8 +164,14 @@ function flightFor(variant: VariantName): IslandFlight | null {
   if (!d) return null;
   let f = flights.get(variant);
   if (!f) {
+    if (flightWhy.has(variant)) return null;
     const ground: FlightGround = { w: d.w, h: d.h, cellM: d.cellM, height: d.heights[variant], mask: d.mask, centre: d.centre };
-    f = islandFlight(ground);
+    try {
+      f = islandFlight(ground);
+    } catch (err) {
+      flightWhy.set(variant, err instanceof Error ? err.message : String(err));
+      return null;
+    }
     if (flights.size === 0) markBeats(f);
     flights.set(variant, f);
   }
@@ -210,7 +228,8 @@ function stepFlight(now: number): void {
     flight.playing = false;
     return;
   }
-  flight.t = Math.min(f.spec.seconds, flight.t + (now - flight.last) / 1000);
+  // a step is at most MAX_STEP_S of flight, however long the page was away (a hidden tab draws no frames): the camera does not jump ahead
+  flight.t = Math.min(f.spec.seconds, flight.t + Math.min(MAX_STEP_S, Math.max(0, now - flight.last) / 1000));
   flight.last = now;
   if (flight.t >= f.spec.seconds) {
     flight.playing = false;
@@ -236,7 +255,15 @@ function playFlight(on: boolean): void {
 }
 
 function enterFlight(): void {
-  if (!stage.canFly() || !flightFor(state.variant)) return;
+  if (!stage.canFly()) return;
+  if (!flightFor(state.variant)) {
+    // no route over this ground: say so in plain words, and stay in (or go back to) an orbit view
+    if (state.view === "flight") state.view = state.lastView;
+    note(`The flight cannot be planned over this ground (${flightWhy.get(state.variant) ?? "no world yet"}). The orbit views work.`, "bad");
+    sync();
+    return;
+  }
+  note("");
   if (state.view !== "flight") state.lastView = state.view;
   state.view = "flight";
   showFlight();
@@ -277,7 +304,9 @@ async function chooseSubject(s: Subject): Promise<void> {
       document.body.dataset.film = "error";
       state.subject = "mini";
       stage.setSubject("mini");
-      stage.view(orbitView(), false);
+      // back on the miniature as it was: a flight in progress keeps its camera (and its panel), an orbit view gets its own pose
+      if (state.view === "flight") showFlight();
+      else stage.view(orbitView(), false);
       sync();
       return;
     }
@@ -296,6 +325,12 @@ function setVariant(v: VariantName): void {
   if (state.subject !== "mini") return;
   state.variant = v;
   stage.setVariant(v);
+  if (state.view === "flight" && !flightFor(v)) {
+    // this ground has no route (the other did): back to the orbit view the flight came from, with the reason
+    setView(state.lastView);
+    note(`The flight cannot be planned over this ground (${flightWhy.get(v)}). The orbit views work.`, "bad");
+    return;
+  }
   showFlight();
   sync();
 }
@@ -304,8 +339,7 @@ function setHeat(on: boolean): void {
   if (state.subject !== "mini") return;
   state.heat = on;
   if (on) state.forest = null;
-  stage.setOverlay(on);
-  stage.setForest(forestView());
+  stage.setLook(on, forestView());
   sync();
 }
 
@@ -313,23 +347,20 @@ function setHeat(on: boolean): void {
 function setForest(rule: ForestRule | null): void {
   if (state.subject !== "mini") return;
   state.forest = rule;
-  if (rule) {
-    state.heat = false;
-    stage.setOverlay(false);
-  }
-  stage.setForest(forestView());
+  if (rule) state.heat = false;
+  stage.setLook(state.heat, forestView());
   sync();
 }
 
 /** Moves the field; if the forest view is off, moving the slider switches it on, as a click on a rule does. */
 function setCold(km: number): void {
   if (state.subject !== "mini") return;
-  state.cold = Math.min(COLD_RANGE_KM, Math.max(-COLD_RANGE_KM, km));
+  state.cold = coldOf(km);
   if (!state.forest) state.forest = "field";
   state.heat = false;
-  stage.setOverlay(false);
-  stage.setForest(forestView());
-  sync();
+  stage.setLook(false, forestView());
+  // the link is written when the slider is let go, not on every step of the drag: a browser may refuse a flood of history changes
+  sync(false);
 }
 
 function setView(v: CameraView): void {
@@ -361,6 +392,7 @@ const coldSlider = $<HTMLInputElement>("#forest-cold");
 coldSlider.min = String(-COLD_RANGE_KM);
 coldSlider.max = String(COLD_RANGE_KM);
 coldSlider.oninput = () => setCold(Number(coldSlider.value));
+coldSlider.onchange = () => writeUrl();
 
 window.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || (e.target instanceof HTMLElement && e.target.matches("input[type=text], textarea"))) return;
@@ -395,11 +427,12 @@ FOREST_MODES.forEach((mode, k) => {
 const FOREST_NOTE: Record<ForestRule, string> = {
   field:
     `Every mode is a slice of one cold field, S = smoothstep(${F.y0}, ${F.y1}, y + ${F.nAmp} n + ${F.hSlope} (h - ${F.hRef})): y the northing in km, h the height in km, n a noise locked to the world. ` +
-    "Borders follow the noise and the relief, and slide as the offset moves. The modes keep the field's order: broadleaf meets conifer through mixed, bar a few steep cells at the slider's far ends.",
+    "Borders follow the noise and the relief, and slide as the offset moves. The modes keep the field's order: broadleaf meets conifer through mixed, except across the hard paste's cliff at the seam.",
   bands: "The naive alternative: the same slices of S, but from the northing alone. The borders are straight lines, blind to the relief, and slide as the offset moves.",
 };
 
-function sync(): void {
+/** The page in step with the state; the link too, unless the caller writes it later (a slider that is still being dragged). */
+function sync(url = true): void {
   const mini = state.subject === "mini";
   const data = state.data;
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-subject]")) b.setAttribute("aria-pressed", String(b.dataset.subject === state.subject));
@@ -409,7 +442,7 @@ function sync(): void {
   }
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-view]")) {
     b.setAttribute("aria-pressed", String(b.dataset.view === state.view));
-    b.disabled = b.dataset.view === "flight" ? !stage.canFly() : !stage.canView(b.dataset.view as ViewName);
+    b.disabled = b.dataset.view === "flight" ? !stage.canFly() || flightWhy.has(state.variant) : !stage.canView(b.dataset.view as ViewName);
   }
   const flying = state.view === "flight";
   $("#flight").hidden = !flying;
@@ -436,7 +469,7 @@ function sync(): void {
   }
   coldSlider.value = String(state.cold);
   coldSlider.disabled = !mini || !data;
-  $("#forest-cold-out").textContent = `${state.cold >= 0 ? "+" : "-"}${Math.abs(state.cold).toFixed(1)} km`;
+  $("#forest-cold-out").textContent = `${coldText(state.cold)} km`;
   $("#forest-note").textContent = FOREST_NOTE[state.forest ?? "field"];
   const cells = forestOn ? stage.forestCells : null;
   const land = cells ? cells.reduce((a, b) => a + b, 0) : 0;
@@ -501,6 +534,12 @@ function sync(): void {
   for (const tr of body.querySelectorAll<HTMLTableRowElement>("tr")) tr.classList.toggle("on", mini && tr.dataset.key === state.variant);
   $("#numbers").classList.toggle("off", !mini);
 
+  if (url) writeUrl();
+}
+
+/** The link to the state the page is in: what is not the default, as parameters. */
+function writeUrl(): void {
+  const flying = state.view === "flight";
   const q = new URLSearchParams();
   if (state.subject !== "mini") q.set("subject", state.subject);
   if (state.variant !== WELD_STATES.before) q.set("weld", state.variant);

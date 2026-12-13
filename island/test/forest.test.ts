@@ -14,6 +14,7 @@ import {
   forestNoise,
   forestShares,
 } from "../src/field.ts";
+import { SLIDER_OFFSETS } from "../src/forest-figures.ts";
 import { fbm } from "../src/noise.ts";
 import type { VariantName } from "../src/world.ts";
 import { Miniature, srgbToLinear } from "../viewer/miniature.ts";
@@ -29,8 +30,6 @@ const MAX_STEP_CHANGE = 0.05;
 /** Measured: 116 of the island's 360 land rows hold more than one mode under the field, and the two rules read 21.9 per cent of the land differently. */
 const MIN_MIXED_ROWS = 60;
 const MIN_DISAGREE = 0.15;
-/** Measured over the slider (offsets -6 to 6 km in steps of 0.5): the most pairs of side-by-side land cells more than one mode apart is 0.021 per cent, and 0 at the film's placement; the bound is twice that. */
-const MAX_SKIPPED_PAIRS = 0.0005;
 
 const world = demoWorld();
 const { w, h, cellM } = world.opts;
@@ -122,13 +121,11 @@ describe("the field's borders", () => {
     expect(n).toBe(0);
   });
 
-  it("keep it almost everywhere along the slider: steep ground can skip a step, on a few of the pairs", () => {
-    let worst = 0;
-    for (let coldKm = -6; coldKm <= 6; coldKm += 0.5) {
-      const { pairs, skips: n } = skips(modesOf("paste", { coldKm, bands: false }));
-      worst = Math.max(worst, n / pairs);
-    }
-    expect(worst).toBeLessThan(MAX_SKIPPED_PAIRS);
+  it("keep it at every offset of the slider (0.1 km steps) on the weld ground, which has no cliff at the seam", () => {
+    // The hard paste does: its join is a cliff, and the figures test (forest-figures.test.ts) bounds the pairs it breaks the order at.
+    let broken = 0;
+    for (const coldKm of SLIDER_OFFSETS) broken += skips(modesOf("weld", { coldKm, bands: false })).skips;
+    expect(broken).toBe(0);
   });
 });
 
@@ -175,6 +172,25 @@ describe("the viewer's colours", () => {
     mini.setForest(null);
     expect(mini.forestCells).toBeNull();
     expect(mini.vertexColours).toEqual(tint);
+  });
+
+  it("read the field once for a change of look, however many things the change turns on or off", () => {
+    const mini = new Miniature(payload, "paste");
+    expect(mini.forestFills).toBe(0);
+    // the heat off and the forest on, in the one call the page makes for a click on the forest box
+    mini.setLook(false, { coldKm: 1, bands: false });
+    expect(mini.forestFills).toBe(1);
+    // the slider's step: the forest stays on, the offset moves
+    mini.setLook(false, { coldKm: 1.1, bands: false });
+    expect(mini.forestFills).toBe(2);
+    // the heat on takes the ground from the forest: no field is read for it
+    mini.setLook(true, null);
+    expect(mini.forestFills).toBe(2);
+    expect(mini.forestCells).toBeNull();
+    // the weld's heights replace the paste's: one fill, for the variant showing
+    mini.setLook(false, FOREST_VIEW);
+    mini.setVariant("weld");
+    expect(mini.forestFills).toBe(4);
   });
 
   it("follow the weld variant showing, as the field reads the ground's height, and agree with the pack's ids on the weld", () => {

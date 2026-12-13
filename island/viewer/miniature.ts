@@ -101,6 +101,7 @@ export class Miniature {
   private modes: Uint8Array | null = null;
   private forestBuf: Float32Array | null = null;
   private shares: number[] | null = null;
+  private fills = 0;
 
   /**
    * @param ids one id per grid cell: the terrain is split into one mesh per id, each triangle going to the id of its
@@ -183,11 +184,22 @@ export class Miniature {
     this.applyColours();
   }
 
+  /**
+   * Both ground colourings at once, with one pass over the cells: the seam heat (the seam zone shows its slope-break heat, the rest
+   * keeps its own colour under dimmed light, see `lightLevel`) and the forest modes (null: the tint). The forest view wins where
+   * both are asked for, as the colours are chosen. The page changes them together, so it asks once.
+   */
+  setLook(heat: boolean, forest: ForestView | null): void {
+    this.overlay = heat;
+    this.glow.value = heat ? HEAT_GLOW : 0;
+    this.forest = forest;
+    if (!forest) this.shares = null;
+    this.applyColours();
+  }
+
   /** Overlay on: the seam zone shows its slope-break heat, and the rest keeps its own colour under dimmed light (see `lightLevel`). */
   setOverlay(on: boolean): void {
-    this.overlay = on;
-    this.glow.value = on ? HEAT_GLOW : 0;
-    this.applyColours();
+    this.setLook(on, this.forest);
   }
 
   /**
@@ -196,9 +208,12 @@ export class Miniature {
    * ground's height). Sea and cells off the coast mask keep the tint.
    */
   setForest(view: ForestView | null): void {
-    this.forest = view;
-    if (!view) this.shares = null;
-    this.applyColours();
+    this.setLook(this.overlay, view);
+  }
+
+  /** How many times the field has been read into the colours (one per look change that has the forest on): for the tests. */
+  get forestFills(): number {
+    return this.fills;
   }
 
   /** Land cells in each forest mode (FOREST_MODES order) for the view showing, or null when the forest view is off. */
@@ -216,6 +231,7 @@ export class Miniature {
     this.noise ??= forestNoise(w, h);
     const modes = (this.modes ??= new Uint8Array(w * h));
     forestFill(this.frame, mask, heights[v], this.noise, view, modes);
+    this.fills++;
     this.shares = forestShares(modes);
     const out = (this.forestBuf ??= new Float32Array(w * h * 3));
     out.set(this.colours(v, false));

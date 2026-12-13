@@ -114,18 +114,18 @@ export class Stage {
 
   setVariant(v: VariantName): void {
     this.variant = v;
+    // the miniature recolours itself for the new heights; the look (heat, forest) has not changed, so nothing else is read again
     this.mini?.setVariant(v);
-    this.applyLook();
+    this.invalidate();
   }
 
-  setOverlay(on: boolean): void {
-    this.overlay = on;
-    this.applyLook();
-  }
-
-  /** Colour the miniature's ground by forest mode, read the way `view` says; null puts the tint back. */
-  setForest(view: ForestView | null): void {
-    this.forest = view;
+  /**
+   * The ground's colouring: the seam heat on or off, and the forest view (read the way `forest` says; null: the tint). Both in
+   * one call, because the page changes them together and the colours are read off the field once per call.
+   */
+  setLook(heat: boolean, forest: ForestView | null): void {
+    this.overlay = heat;
+    this.forest = forest;
     this.applyLook();
   }
 
@@ -137,8 +137,7 @@ export class Stage {
   private applyLook(): void {
     const heat = this.overlay && this.subject === "mini";
     lightLevel(this.lights, heat);
-    this.mini?.setOverlay(heat);
-    this.mini?.setForest(this.forest);
+    this.mini?.setLook(heat, this.forest);
     this.invalidate();
   }
 
