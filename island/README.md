@@ -12,7 +12,7 @@ The 3.3 GB package itself stays in Masia's private codebase and is not mirrored 
 
 ```
 pnpm install
-pnpm --filter @masia-media-lab/island test        # 102 tests (typecheck: same filter, script `typecheck`)
+pnpm --filter @masia-media-lab/island test        # 119 tests (typecheck: same filter, script `typecheck`)
 pnpm --filter @masia-media-lab/island demo        # prints the table below, writes PNG previews to island/out/
 pnpm --filter @masia-media-lab/island dev         # the 3D viewer of the miniature at http://localhost:5180/
 pnpm --filter @masia-media-lab/island control -- --out out/pack --only 18,346 --width 640 --height 360   # a control pack (needs Chromium)
@@ -20,7 +20,7 @@ pnpm --filter @masia-media-lab/island control -- --out out/pack --only 18,346 --
 
 | path | what |
 |---|---|
-| `src/`, `test/` | seeded Perlin heightmaps, level-N Gosper outline and mask, band-matched weld, slope-break seam meter, cold-field forest modes, PNG writer, the seam table and colour scales that `demo` and the viewer share; the flight route (`flight.ts`), the id classes (`classes.ts`) and the control-pack command (`control.ts`); 102 tests, 48 of them in a real browser |
+| `src/`, `test/` | seeded Perlin heightmaps, level-N Gosper outline and mask, band-matched weld, slope-break seam meter, cold-field forest modes, PNG writer, the seam table and colour scales that `demo` and the viewer share; the flight route (`flight.ts`), the id classes (`classes.ts`) and the control-pack command (`control.ts`); 119 tests, 51 of them in a real browser |
 | `viewer/` | the 3D viewer (three.js): page, web worker, mesh, the miniature's scene builder, the pack's page, build script; see [The viewer](#the-viewer) |
 | `media/` | `terrain-map.jpg` (the world and the route), `seam-closeups.jpg` (R4c weld), `flyover-valley.jpg` (film, about 2:07), `gosper-cracks.jpg` (film, about 2:25), `miniature-seam.jpg` (this miniature), `control-pack.jpg` (the control pack at the six beats of the flight, this miniature) |
 
@@ -79,7 +79,7 @@ Forest modes are points on one cold field, not patches: S(x, y, h) = smoothstep(
 y + 0.9 n(x, y) + 2.5 (h - 1.8)), y northing in km, h height in km, n a world-locked fBm (50 m, seed 7707).
 Guard smoothstep(60.4, 61.8, y + 0.3 n); cool = smoothstep(55, 60, q); blur 3 px; tree melt line 2.0 km
 +-0.12 n. Later season tuning: q0 62, q1 64, cool [60, 62.5], guard [62, 63], melt 2.5, north_end [80, 81],
-far_land 1. Every mode border is a level set of S, so borders cannot form islands. Rejected: patches,
+far_land 1. Every mode border is a level set of S, so borders cannot form islands (the viewer shows the field: [The viewer](#the-viewer)). Rejected: patches,
 season-in-time, one finger of island per mode. `src/field.ts` keeps the form (constants as the film's
 first values) and `test/field.test.ts` pins monotonicity in y and h.
 
@@ -171,24 +171,43 @@ heights as a lit mesh: one vertex per cell, true vertical scale, a triangle wher
   that marks the p99. The ramp gets lighter at every step (`test/colour.test.ts` checks it in OKLab lightness).
   The PNG close-ups keep the demo's earlier ramp, which does not, so `media/miniature-seam.jpg` stays what the
   code writes.
+- **Forest field.** Colours the ground by forest mode (broadleaf, mixed, conifer, bare) read off the cold field of [The forest as a
+  field](#the-forest-as-a-field), with a legend that gives each mode's slice of S and its share of the land. The slider, the cold offset
+  (up to 6 km either way), adds that many km to the northing before the field is read, so a mode border slides north or south across the island; the
+  field is continuous, so it slides rather than jumps. Beside it, **Latitude bands** is the naive alternative: the same slices of S from the
+  northing alone, with neither the noise nor the height term, so the borders are straight lines. It shares the ground with the seam heat, so
+  turning one on turns the other off, and it follows the weld variant showing, because the field reads heights. The modes come from `forestFill` in
+  `src/field.ts`, the one function behind `forestGrid`, which the control pack's id mask also reads (see [The control pack](#the-control-pack)),
+  and the colours are the id legend's own. The pack's beauty frames keep the hypsometric tint: this colouring is a viewer mode only.
+  Measured on the demo's world (seed 1, the paste ground, 101,470 land cells, in node): at offsets -6, 0 and +6 km the field puts 84.8, 51.4 and
+  16.8 per cent of the land in broadleaf, 4.5, 5.1 and 4.1 in mixed, 4.3, 6.0 and 5.0 in conifer, and 6.4, 37.5 and 74.2 in bare; the bands, at 0, 39.6, 5.2, 5.6 and
+  49.6. The two rules read 21.9 per cent of the land differently at 0, and 116 of the island's 360 land rows hold more than one mode under the
+  field, none under the bands. A 0.1 km step of the slider changes at most 2.3 per cent of the land (1.7 on average; 2.0 and 1.7 for the bands), and
+  no cell ever goes back towards warmer as the offset grows. The modes keep the field's order in space: at the film's placement no two land cells
+  side by side are more than one mode apart (broadleaf meets conifer only through mixed), and over the slider at most 0.021 per cent of
+  such pairs are, on steep ground. The first colouring computes the world-locked noise on the page and took 81 ms in node (74 of them the noise); later moves
+  took 4.6 ms. Mixed and conifer are narrow because the film's thresholds are: the ramp of S is 3.2 km of northing wide (before the noise and height terms move it) and the grid spans 23 km.
 - **Numbers.** The table on screen is the one `demo` prints, from the same function (`seamTable`). The page also
   hashes the weld grid with WebCrypto and shows the hash `demo` prints (221ee80de59d0e12 for seed 1 in node 22 and in Playwright's Chromium;
   the terrain is computed in JavaScript, so another browser build may print another hash).
 - **Camera.** Overview, top-down, along the seam, and Flight (see [The flight](#the-flight)). Drag to orbit, right-drag or two fingers to pan, wheel or pinch
-  to zoom; keys B, C, H and 1 to 4, and P to play or pause the flight.
+  to zoom; keys B, C, H, F and 1 to 4, and P to play or pause the flight.
 - **Film island.** A second subject behind its own button: a 2.65 MB GLB of a 56 x 60 km window of the film's
   terrain v8, baked by the private production pipeline from real elevation data. It is not built by this
   repository and not stored in it; the page downloads it from media.masia.to only when it is chosen and shows the
   elevation credit from [`NOTICE`](../NOTICE) beside it. The weld and heat controls apply to the miniature only and
   are disabled while the film island is shown. If the download fails, the page says so and the miniature keeps working.
-- **URL.** `subject=film`, `weld=paste|crossfade|weld` (`before` and `after` are accepted too), `heat=1`, `view=top|seam|flight`, `t=14.4` (seconds into the flight), `seed=N`, `fps=1`; the page
+- **URL.** `subject=film`, `weld=paste|crossfade|weld` (`before` and `after` are accepted too), `heat=1`, `forest=field|bands`, `cold=-1.5` (the forest field's offset in km), `view=top|seam|flight`, `t=14.4` (seconds into the flight), `seed=N`, `fps=1`; the page
   keeps the URL in step with what it shows.
 
 Tests: `test/mesh.test.ts` (every vertex at its cell's height for all three variants, the swap gives the weld's
 heights, no all-sea triangle, every land quad drawn, unit normals), `test/view.test.ts` (the before and after rows
 equal `seamScore` over the same grids, and the flight gets the seam's centre line), `test/colour.test.ts` (the heat scale is
-monotone in lightness), `test/viewer.test.ts` (the page in Chromium: Flight opens from the link and from a beat button, the scrubber
-and the link's time put the camera where `cameraAt` says, play and pause, the keys). The browser tests skip where no Chromium starts,
+monotone in lightness), `test/forest.test.ts` (the colours the viewer puts on every land cell are `forestMode(coldField(...))` worked out again from
+the field's pieces, for both rules and offsets that are not zero; the pack's forest ids and the viewer's modes agree cell for cell on the weld; the
+sliding and the bands, as measured above), `test/viewer.test.ts` (the page in Chromium: Flight opens from the link and from a beat button, the scrubber
+and the link's time put the camera where `cameraAt` says, play and pause, the keys; the forest view's counts equal the field's for the link, the slider,
+the bands and the weld). The browser tests skip where no Chromium starts,
 and fail there if `MML_REQUIRE_RENDER` is set, which is how CI runs them.
 
 Frame rate, measured once on one desktop (a reading, not a benchmark) with `fps=1` (draw every frame) in Chromium (Playwright 1.60, headless, ANGLE on Direct3D 11)
@@ -289,7 +308,10 @@ ground's own coordinates in metres.
 | 7 | seam | `#e8531f` | the cells the seam meter scores: a band on the seam's centre line, away from the coast |
 
 The forest ids come from `forestGrid` in `src/field.ts`, the function `demo` draws its forest preview from, so the mask and the preview are one
-function's output; they follow the weld variant that is flown (the cold field reads its heights). The ground is one surface: a border between two land ids is a
+function's output; they follow the weld variant that is flown (the cold field reads its heights). The viewer's [forest view](#the-viewer) reads the modes through the same
+`forestFill`, in these colours, and `test/forest.test.ts` checks that on the weld every cell the mask calls a forest is the mode the viewer colours. The mask is not the
+whole view: it gives the seam zone and the coast ramp their own ids over the forest, so it carries a forest id on 51 per cent of the land (51,267 of 101,470 cells at seed 1), the
+view on all of it. The ground is one surface: a border between two land ids is a
 change of what the ground is called, not an edge in the geometry. Only sky/sea/land borders are real edges, and a reader who treats an id border
 as a geometry edge will find edges that are not there. Each id is its own piece of the terrain mesh (a triangle takes the id its corners share, else its first corner's), so the id
 of a pixel is the id of the triangle under it; the sea is its own object.
