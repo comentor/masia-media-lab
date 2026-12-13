@@ -1,12 +1,14 @@
 /**
- * The three PNG flavours the control pack writes, and a reader that keeps every bit of them.
+ * The three PNG flavours the control pack writes (plus the 8-bit RGB the paired dataset writes), and a reader that keeps
+ * every bit of them.
  *
  * Why this is not `gen/src/png.ts`: that one is an 8-bit RGBA codec for frames pulled out of a video, and its decoder
  * drops the low byte of a 16-bit sample. The pack's depth and normals ARE the low byte, and its ids are palette indices
  * that must come back as the integers they were written as, so the pack needs its own, narrower codec.
  *
  * Non-interlaced only, one filter (Sub) on every row, deflate at a pinned level: the bytes of a file are a function of its
- * samples and nothing else, which is what the determinism test checks.
+ * samples and nothing else, which is what the determinism test checks. `encodeRgb8` picks a filter per row instead, by a
+ * rule that reads only the samples, so the same holds for it.
  */
 import { deflateSync, inflateSync } from 'node:zlib';
 
@@ -68,6 +70,50 @@ function idat(raw: Uint8Array, width: number, height: number, bpp: number): Uint
   return chunk('IDAT', deflateSync(rows, { level: DEFLATE_LEVEL }));
 }
 
+/** PNG filter 4's predictor: whichever of left, up and up-left is closest to left + up - up-left. */
+function paeth(a: number, b: number, c: number): number {
+  const p = a + b - c;
+  const pa = Math.abs(p - a);
+  const pb = Math.abs(p - b);
+  const pc = Math.abs(p - c);
+  return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+}
+
+/**
+ * Like `idat`, but every row takes the filter (0 to 4) whose output bytes, read as signed, sum smallest in magnitude, the
+ * heuristic the PNG spec suggests, and deflate runs at level 9. The choice depends on the samples alone, so the bytes are
+ * still a function of the samples. On rendered 8-bit frames it is about a fifth smaller than Sub at level 6.
+ */
+function idatAdaptive(raw: Uint8Array, width: number, height: number, bpp: number): Uint8Array {
+  const stride = width * bpp;
+  const rows = new Uint8Array(height * (stride + 1));
+  const trial = new Uint8Array(stride);
+  for (let y = 0; y < height; y += 1) {
+    const src = y * stride;
+    const dst = y * (stride + 1);
+    let best = Infinity;
+    for (let filter = 0; filter <= 4; filter += 1) {
+      let cost = 0;
+      for (let x = 0; x < stride; x += 1) {
+        const v = raw[src + x] as number;
+        const a = x >= bpp ? (raw[src + x - bpp] as number) : 0;
+        const b = y > 0 ? (raw[src - stride + x] as number) : 0;
+        const c = x >= bpp && y > 0 ? (raw[src - stride + x - bpp] as number) : 0;
+        const pred = filter === 0 ? 0 : filter === 1 ? a : filter === 2 ? b : filter === 3 ? (a + b) >> 1 : paeth(a, b, c);
+        const out = (v - pred) & 0xff;
+        trial[x] = out;
+        cost += out < 128 ? out : 256 - out;
+      }
+      if (cost < best) {
+        best = cost;
+        rows[dst] = filter;
+        rows.set(trial, dst + 1);
+      }
+    }
+  }
+  return chunk('IDAT', deflateSync(rows, { level: 9 }));
+}
+
 function ihdr(width: number, height: number, depth: number, colorType: number): Uint8Array {
   const b = new Uint8Array(13);
   const dv = new DataView(b.buffer);
@@ -95,6 +141,10 @@ export const encodeGray16 = (width: number, height: number, bytes: Uint8Array): 
 /** Three 16-bit channels: the normals pass. `bytes` is row-major RGB, big-endian. */
 export const encodeRgb16 = (width: number, height: number, bytes: Uint8Array): Uint8Array =>
   assemble([ihdr(width, height, 16, 2), idat(bytes, width, height, 6), chunk('IEND', new Uint8Array(0))]);
+
+/** Three 8-bit channels, rows filtered adaptively (`idatAdaptive`): a frame without its alpha, or 8-bit normals. */
+export const encodeRgb8 = (width: number, height: number, bytes: Uint8Array): Uint8Array =>
+  assemble([ihdr(width, height, 8, 2), idatAdaptive(bytes, width, height, 3), chunk('IEND', new Uint8Array(0))]);
 
 /**
  * Indexed colour: the ids pass. The byte stored for a pixel IS its legend id; the palette only decides what a viewer shows,

@@ -16,7 +16,15 @@
     "./png": "./src/png.ts",
     "./control-run": "./src/control-run.ts",
     "./control-quant": "./src/control-quant.ts",
-    "./world": "./src/world.ts"
+    "./world": "./src/world.ts",
+    "./frame": "./src/frame.ts",
+    "./city": "./src/city.ts",
+    "./clearance": "./src/clearance.ts",
+    "./params": "./src/params.ts",
+    "./rng": "./src/rng.ts",
+    "./vec3": "./src/vec3.ts",
+    "./gl-flags": "./src/gl-flags.mjs",
+    "./scene": "./src/scene.ts"
   },
   "scripts": {
     "test": "vitest run",
