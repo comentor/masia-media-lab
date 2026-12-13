@@ -940,6 +940,33 @@ describe.skipIf(!ready)('a real pack, the dry run, and the shape gate on control
       expect(sorted(r)).toEqual([...twoModels, 'LoraLoaderModelOnly', 'LoraLoaderModelOnly'].sort());
     });
 
+    it('runs --lightning with the guidance raised on the high-noise sampler alone and its LoRA weaker: the graph carries both numbers and the report says so', async () => {
+      await cp(join(work, 'dry', 'prepared'), join(dir('m14-split'), 'prepared'), { recursive: true });
+      const code = await main(['--dry', '--model', '14b', '--lightning', '--cfg', '1', '--cfg-high', '3.5', '--lora-strength-high', '0.5', '--size', `${W}x${H}`, '--frames', String(FRAMES), '--reuse', '--out', dir('m14-split')], () => undefined, () => undefined);
+      expect(code).toBe(0);
+      const r = JSON.parse(await readFile(join(dir('m14-split'), 'report.json'), 'utf8')) as NeuralReport;
+      expect(r.pass).toBe(true);
+      expect(r.request).toMatchObject({ steps: 4, cfg: 1 });
+      expect(r.request.model.twoModels).toEqual({ switchStep: 2, switchSigma: 0.889, cfgHigh: 3.5, cfgLow: 1 });
+      expect(r.request.model.lightning).toMatchObject({ loraHigh: LIGHTNING_FILES.high, loraLow: LIGHTNING_FILES.low, strengthHigh: 0.5, strengthLow: 1 });
+      expect(r.dryWiring!.inputs).toMatchObject({ loras: [LIGHTNING_FILES.high, LIGHTNING_FILES.low], loraStrengths: [0.5, 1], samplerCfg: [3.5, 1], cfg: 3.5 });
+      // a run that does not say any of it has the plain numbers, and a report with no word about them
+      const plain = JSON.parse(await readFile(join(dir('m14-light'), 'report.json'), 'utf8')) as NeuralReport;
+      expect(plain.dryWiring!.inputs).toMatchObject({ loraStrengths: [1, 1], samplerCfg: [1, 1] });
+      expect(plain.request.model.twoModels).not.toHaveProperty('cfgHigh');
+      expect(plain.request.model.lightning).not.toHaveProperty('strengthHigh');
+    });
+
+    it('refuses guidance for the 5B, a LoRA strength without --lightning, and a number outside ComfyUI\'s range, before anything is prepared', async () => {
+      const dry = options(dir('m14-refused-strength'));
+      await expect(runNeural({ ...dry, cfgHigh: 3 })).rejects.toThrow(/--cfg-high and --cfg-low .* --model 14b/);
+      await expect(runNeural({ ...dry, model: '14b', models: { ...MODEL_FILES_14B }, loraStrengthLow: 0.5 })).rejects.toThrow(/give --lightning with them/);
+      await expect(runNeural({ ...dry, model: '14b', models: { ...MODEL_FILES_14B }, cfgHigh: 101 })).rejects.toThrow(/--cfg-high is a number from 0 to 100/);
+      await expect(runNeural({ ...dry, model: '14b', lightning: true, models: { ...MODEL_FILES_14B, loraHigh: 'a', loraLow: 'b' }, loraStrengthHigh: Number.NaN })).rejects.toThrow(/--lora-strength-high is a number from -100 to 100/);
+      await expect(runNeural({ ...dry, model: '14b', models: { ...MODEL_FILES_14B }, init: 'beauty', denoise: 0.25, cfgHigh: 2 })).rejects.toThrow(/do not use/);
+      await expect(stat(join(dir('m14-refused-strength'), 'prepared'))).rejects.toThrow(); // nothing was rendered
+    });
+
     it('starts from the beauty frames at a step: both models from a denoise above a half, only the low-noise one under it', async () => {
       const high = await via14b('m14-init-high', { init: 'beauty', denoise: 0.75 });
       expect(high.request.init).toEqual({ source: 'beauty', denoise: 0.75, startSigma: 0.96, startStep: 5, highNoiseModelSkipped: false });

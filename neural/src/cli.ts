@@ -63,6 +63,8 @@ and gen/ (cache, state, generation log: a repeated run with the same request doe
                          step steps - round(steps x) (20 steps and 0.25: step 15), and under about a half only the low-noise model works.
   --steps <n>            sampler steps (default ${SAMPLING.steps}; the 14b pair splits them in half, so 2 or more)
   --cfg <x>              guidance (default ${SAMPLING.cfg})
+  --cfg-high <x>         --model 14b: the guidance of the high-noise sampler alone (default --cfg). Above 1 that sampler runs the model twice a step and reads the
+                         negative prompt; --cfg-low <x> is the low-noise sampler's. With --lightning, --cfg 1 --cfg-high 3.5 is cfg 3.5 on the first half only.
   --shift <x>            ModelSamplingSD3 shift (default ${SAMPLING.shift})
   --sampler <name>       the KSampler's sampler_name, as ComfyUI spells it (default ${SAMPLING.sampler}; the 5B template uses uni_pc)
   --scheduler <name>     the KSampler's scheduler (default ${SAMPLING.scheduler})
@@ -76,6 +78,7 @@ and gen/ (cache, state, generation log: a repeated run with the same request doe
   --unet-low <file>      --model 14b: the low-noise model (default ${MODEL_FILES_14B.unetLow})
   --lora-high <file>     --lightning: the LoRA on the high-noise model (default ${LIGHTNING_FILES.high})
   --lora-low <file>      --lightning: the LoRA on the low-noise model (default ${LIGHTNING_FILES.low})
+  --lora-strength-high <x>  --lightning: how strongly the high-noise LoRA is applied, -100 to 100 (default 1); --lora-strength-low <x> is the low-noise one's
   --clip <file>          text encoder file name (default ${MODEL_FILES.clip})
   --vae <file>           VAE file name (default ${MODEL_FILES.vae}; with --model 14b ${MODEL_FILES_14B.vae})
   --min-correlation <x>  every frame's edge correlation must reach this (default ${DEFAULTS.shapeCorrMin})
@@ -118,7 +121,7 @@ export async function main(argv: readonly string[], out: (line: string) => void 
       args: withoutLeadingDashes(argv),
       options: {
         url: { type: 'string' }, dry: { type: 'boolean' }, 'frames-dir': { type: 'string' }, out: { type: 'string' }, seed: { type: 'string' }, frames: { type: 'string' }, size: { type: 'string' },
-        fps: { type: 'string' }, stride: { type: 'string' }, 'ref-frame': { type: 'string' }, 'ref-image': { type: 'string' }, from: { type: 'string' }, window: { type: 'string' }, windows: { type: 'string' }, control: { type: 'string' }, 'facet-px': { type: 'string' }, model: { type: 'string' }, lightning: { type: 'boolean' }, 'unet-low': { type: 'string' }, 'lora-high': { type: 'string' }, 'lora-low': { type: 'string' }, crease: { type: 'string' }, lod: { type: 'string' }, 'depth-map': { type: 'string' }, 'control-codec': { type: 'string' }, init: { type: 'string' }, denoise: { type: 'string' }, steps: { type: 'string' }, cfg: { type: 'string' }, shift: { type: 'string' }, sampler: { type: 'string' }, scheduler: { type: 'string' }, prompt: { type: 'string' },
+        fps: { type: 'string' }, stride: { type: 'string' }, 'ref-frame': { type: 'string' }, 'ref-image': { type: 'string' }, from: { type: 'string' }, window: { type: 'string' }, windows: { type: 'string' }, control: { type: 'string' }, 'facet-px': { type: 'string' }, model: { type: 'string' }, lightning: { type: 'boolean' }, 'unet-low': { type: 'string' }, 'lora-high': { type: 'string' }, 'lora-low': { type: 'string' }, 'lora-strength-high': { type: 'string' }, 'lora-strength-low': { type: 'string' }, 'cfg-high': { type: 'string' }, 'cfg-low': { type: 'string' }, crease: { type: 'string' }, lod: { type: 'string' }, 'depth-map': { type: 'string' }, 'control-codec': { type: 'string' }, init: { type: 'string' }, denoise: { type: 'string' }, steps: { type: 'string' }, cfg: { type: 'string' }, shift: { type: 'string' }, sampler: { type: 'string' }, scheduler: { type: 'string' }, prompt: { type: 'string' },
         negative: { type: 'string' }, unet: { type: 'string' }, clip: { type: 'string' }, vae: { type: 'string' }, 'min-correlation': { type: 'string' },
         'timeout-min': { type: 'string' }, reuse: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
       },
@@ -148,6 +151,8 @@ export async function main(argv: readonly string[], out: (line: string) => void 
     if (lightning && model !== '14b') throw new UsageError('--lightning is the 4-step LoRAs of the 14B pair: give --model 14b with it');
     if (model !== '14b' && values['unet-low'] !== undefined) throw new UsageError('--unet-low is the low-noise model of the 14B pair: give --model 14b with it');
     if (!lightning && (values['lora-high'] !== undefined || values['lora-low'] !== undefined)) throw new UsageError('--lora-high and --lora-low are the LoRAs of --lightning: give --lightning with them');
+    if (!lightning && (values['lora-strength-high'] !== undefined || values['lora-strength-low'] !== undefined)) throw new UsageError('--lora-strength-high and --lora-strength-low are how strongly the LoRAs of --lightning are applied: give --lightning with them');
+    if (model !== '14b' && (values['cfg-high'] !== undefined || values['cfg-low'] !== undefined)) throw new UsageError('--cfg-high and --cfg-low are the guidance of the two samplers of the 14B pair: give --model 14b with them');
     const sampling = lightning ? { ...profile.sampling, ...LIGHTNING_SAMPLING } : profile.sampling;
     if (values.init !== undefined && values.init !== 'beauty') throw new UsageError(`--init is beauty, got '${values.init}'`);
     const crease = values.crease === undefined ? undefined : num('crease', values.crease, EDGE_DEFAULTS.creaseDeg);
@@ -197,6 +202,10 @@ export async function main(argv: readonly string[], out: (line: string) => void 
       ...(crease !== undefined || lod !== undefined || facet !== undefined ? { edges: { ...(crease !== undefined ? { creaseDeg: crease } : {}), ...(lod !== undefined ? { lodRadiusPx: lod } : {}), ...(facet !== undefined ? { facetPx: facet } : {}) } } : {}),
       steps: whole('steps', values.steps, sampling.steps, 1),
       cfg: num('cfg', values.cfg, sampling.cfg),
+      ...(values['cfg-high'] !== undefined ? { cfgHigh: num('cfg-high', values['cfg-high'], 0) } : {}),
+      ...(values['cfg-low'] !== undefined ? { cfgLow: num('cfg-low', values['cfg-low'], 0) } : {}),
+      ...(values['lora-strength-high'] !== undefined ? { loraStrengthHigh: num('lora-strength-high', values['lora-strength-high'], 1) } : {}),
+      ...(values['lora-strength-low'] !== undefined ? { loraStrengthLow: num('lora-strength-low', values['lora-strength-low'], 1) } : {}),
       shift: num('shift', values.shift, sampling.shift),
       sampler: name('sampler', values.sampler, sampling.sampler),
       scheduler: name('scheduler', values.scheduler, sampling.scheduler),

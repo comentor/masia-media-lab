@@ -18,7 +18,7 @@ import { FLIGHT_FRAMES, pickFrames, planWindows, refPosition, windowOfPlace } fr
 import { coverBox, imageInfo } from '../src/reference.ts';
 import { joinWindows, readingOf } from '../src/run.ts';
 import {
-  initStartStep, LIGHTNING_FILES, LIGHTNING_SAMPLING, loadWorkflow, MODEL_FILES, MODEL_FILES_14B, NEGATIVE_PROMPT, PROFILES, PROMPT, restyleGraph, restyleRequest, SAMPLING, startSigma, switchStep, withBeautyInit, withLightning, withoutReference,
+  initStartStep, LIGHTNING_FILES, LIGHTNING_SAMPLING, loadWorkflow, MODEL_FILES, MODEL_FILES_14B, NEGATIVE_PROMPT, PROFILES, PROMPT, restyleGraph, restyleRequest, SAMPLING, startSigma, switchStep, withBeautyInit, withLightning, withoutReference, withSamplerCfg,
   type RestyleSpec,
 } from '../src/workflow.ts';
 
@@ -680,6 +680,57 @@ describe('the graph and the request that fills it', () => {
       expect(restyleGraph(spec14, workflow, { denoise: 0.25 })).toEqual(withBeautyInit(workflow, { steps: 20, denoise: 0.25 }));
     });
 
+    it('applies each LoRA at its own strength (1 unless said), and a strength not given leaves the graph byte for byte as it was', async () => {
+      const workflow = await loadWorkflow('14b');
+      const before = JSON.stringify(workflow);
+      expect(JSON.stringify(withLightning(workflow, {}))).toBe(JSON.stringify(withLightning(workflow)));
+      expect(JSON.stringify(withLightning(workflow, { high: 1, low: 1 }))).toBe(JSON.stringify(withLightning(workflow)));
+      const weak = withLightning(workflow, { high: 0.5 }) as unknown as Graph;
+      expect(JSON.stringify(workflow)).toBe(before);
+      expect(weak['20']!.inputs['strength_model']).toBe(0.5);
+      expect(weak['21']!.inputs['strength_model']).toBe(1);
+      const both = withLightning(workflow, { high: 0.25, low: 0.75 }) as unknown as Graph;
+      expect([both['20']!.inputs['strength_model'], both['21']!.inputs['strength_model']]).toEqual([0.25, 0.75]);
+      // through the request: the graph carries the number, nothing is added to the parameters, the LoRAs are still the request's two
+      const request = restyleRequest({ ...lightSpec, loraStrengthHigh: 0.5 }, workflow, ref, control);
+      expect(filled(request)['20']!.inputs).toMatchObject({ lora_name: LIGHTNING_FILES.high, strength_model: 0.5 });
+      expect(Object.keys(request.params!).sort()).toEqual(Object.keys(restyleRequest(lightSpec, workflow, ref, control).params!).sort());
+    });
+
+    it('gives each sampler its own guidance, the other keeps the request\'s, and neither given is the graph itself', async () => {
+      const workflow = await loadWorkflow('14b');
+      const before = JSON.stringify(workflow);
+      expect(withSamplerCfg(workflow, {})).toBe(workflow);
+      expect(restyleGraph(spec14, workflow)).toBe(workflow);
+      const high = withSamplerCfg(workflow, { high: 3.5 }) as unknown as Graph;
+      expect(JSON.stringify(workflow)).toBe(before);
+      expect([high['11']!.inputs['cfg'], high['19']!.inputs['cfg']]).toEqual([3.5, '{{cfg}}']);
+      // the lightning pair at cfg 1 with the high-noise sampler at 3.5 and its LoRA at half strength: the second sampler keeps the request's 1
+      const request = restyleRequest({ ...lightSpec, cfgHigh: 3.5, loraStrengthHigh: 0.5 }, workflow, ref, control);
+      const graph = filled(request);
+      expect([graph['11']!.inputs['cfg'], graph['19']!.inputs['cfg']]).toEqual([3.5, 1]);
+      expect([graph['20']!.inputs['strength_model'], graph['21']!.inputs['strength_model']]).toEqual([0.5, 1]);
+      expect(request.params).toMatchObject({ cfg: 1, steps: 4 });
+      const lowOnly = filled(restyleRequest({ ...spec14, cfgLow: 1 }, workflow, ref, control));
+      expect([lowOnly['11']!.inputs['cfg'], lowOnly['19']!.inputs['cfg']]).toEqual([3.5, 1]);
+      // the 5B graph has one sampler, and it is not a KSamplerAdvanced
+      const fiveB = await loadWorkflow();
+      expect(() => withSamplerCfg(fiveB, { high: 2 })).toThrow(/for the 14B graph/);
+      // started from the beauty frames the guidance stays where it was put
+      const started = filled(restyleRequest({ ...spec14, cfgHigh: 2, cfgLow: 1.5 }, workflow, ref, control, undefined, { video: artifact('init.mp4'), denoise: 0.75 }));
+      expect([started['11']!.inputs['cfg'], started['19']!.inputs['cfg']]).toEqual([2, 1.5]);
+    });
+
+    it('refuses guidance or strength for a model the start leaves out, since it would change nothing', async () => {
+      const workflow = await loadWorkflow('14b');
+      const init = { video: artifact('init.mp4'), denoise: 0.25 }; // step 15: only the low-noise model works
+      expect(() => restyleRequest({ ...spec14, cfgHigh: 2 }, workflow, ref, control, undefined, init)).toThrow(/high-noise model, which this --init and --denoise do not use/);
+      expect(() => restyleRequest({ ...lightSpec, loraStrengthHigh: 0.5 }, workflow, ref, control, undefined, init)).toThrow(/do not use/);
+      const lowOnly = filled(restyleRequest({ ...lightSpec, cfgLow: 2, loraStrengthLow: 0.5 }, workflow, ref, control, undefined, init));
+      expect(lowOnly['19']!.inputs['cfg']).toBe(2);
+      expect(lowOnly['21']!.inputs['strength_model']).toBe(0.5);
+    });
+
     it('hands over after half the steps and starts a denoise at the last steps of the schedule', () => {
       expect([switchStep(20), switchStep(4), switchStep(5), switchStep(2)]).toEqual([10, 2, 3, 1]);
       expect([initStartStep(20, 0.25), initStartStep(20, 0.75), initStartStep(4, 0.25), initStartStep(4, 0.5)]).toEqual([15, 5, 3, 2]);
@@ -913,6 +964,27 @@ describe('the command line', () => {
   it('says in its usage what no reference and a reference picture are', () => {
     expect(USAGE).toMatch(/--ref-frame <which>[\s\S]*none: no reference image at all/);
     expect(USAGE).toMatch(/--ref-image <file>[\s\S]*PNG or JPEG[\s\S]*cut to size from the middle[\s\S]*every window's reference/);
+  });
+
+  it('exits 2 for guidance of the two samplers without the pair, for LoRA strengths without --lightning, and for words where a number belongs', async () => {
+    const dir = await outDir();
+    for (const [args, word] of [
+      [['--cfg-high', '3'], '--model 14b'],
+      [['--cfg-low', '1'], '--model 14b'],
+      [['--model', '14b', '--lora-strength-high', '0.5'], '--lightning'],
+      [['--model', '14b', '--lora-strength-low', '0.5'], '--lightning'],
+      [['--model', '14b', '--cfg-high', 'strong'], "--cfg-high wants a number, got 'strong'"],
+      [['--model', '14b', '--lightning', '--lora-strength-low', 'half'], "--lora-strength-low wants a number, got 'half'"],
+    ] as const) {
+      const bad = await call(['--out', dir, '--dry', ...args]);
+      expect(bad.code, args.join(' ')).toBe(2);
+      expect(bad.err, args.join(' ')).toContain(word);
+    }
+  });
+
+  it('says in its usage what the two guidance and the two LoRA strength flags are', () => {
+    expect(USAGE).toMatch(/--cfg-high <x>[\s\S]*high-noise sampler alone[\s\S]*--cfg-low <x>/);
+    expect(USAGE).toMatch(/--lora-strength-high <x>[\s\S]*-100 to 100 \(default 1\)[\s\S]*--lora-strength-low <x>/);
   });
 
   it('exits 2 for a worker and a fake worker at once, for a frame count Wan cannot make, and for words where a number belongs', async () => {

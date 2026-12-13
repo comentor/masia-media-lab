@@ -210,22 +210,40 @@ export function withBeautyInit(workflow: Json, plan?: InitPlan): Json {
 /**
  * The 14B graph with a 4-step LoRA on each model, between its loader and ModelSamplingSD3 (the order of ComfyUI's own lightning
  * variant): the high-noise LoRA on the high-noise model, the low-noise one on the low-noise model. Steps and cfg are the request's
- * (`LIGHTNING_SAMPLING`: 4 and 1). Pure.
+ * (`LIGHTNING_SAMPLING`: 4 and 1). `strength` is how strongly each LoRA is applied (`strength_model`; 1 for one that is not given, which
+ * leaves the graph as it always was). Pure.
  */
-export function withLightning(workflow: Json): Json {
+export function withLightning(workflow: Json, strength: { readonly high?: number; readonly low?: number } = {}): Json {
   const graph = structuredClone(workflow) as unknown as Graph;
   const chains = [
-    { unet: NODE.unetHigh, shift: NODE.shiftHigh, lora: NODE.loraHigh, name: '{{lora_high_name}}' },
-    { unet: NODE.unetLow, shift: NODE.shiftLow, lora: NODE.loraLow, name: '{{lora_low_name}}' },
+    { unet: NODE.unetHigh, shift: NODE.shiftHigh, lora: NODE.loraHigh, name: '{{lora_high_name}}', by: strength.high ?? 1 },
+    { unet: NODE.unetLow, shift: NODE.shiftLow, lora: NODE.loraLow, name: '{{lora_low_name}}', by: strength.low ?? 1 },
   ];
-  for (const { unet, shift, lora, name } of chains) {
+  for (const { unet, shift, lora, name, by } of chains) {
     const model = graph[shift];
     if (graph[unet]?.class_type !== 'UNETLoader' || model?.class_type !== 'ModelSamplingSD3') {
       throw new Error(`--lightning is for the 14B graph: nodes ${unet} and ${shift} are not a UNETLoader and a ModelSamplingSD3`);
     }
     if (graph[lora]) throw new Error(`the graph already has a node ${lora}: pick other ids for the LoRA nodes`);
-    graph[lora] = { class_type: 'LoraLoaderModelOnly', inputs: { model: [unet, 0], lora_name: name, strength_model: 1 } };
+    graph[lora] = { class_type: 'LoraLoaderModelOnly', inputs: { model: [unet, 0], lora_name: name, strength_model: by } };
     model.inputs['model'] = [lora, 0];
+  }
+  return graph as unknown as Json;
+}
+
+/**
+ * The 14B graph with its own guidance for each sampler: `high` for the high-noise one (the first half of the steps), `low` for the
+ * low-noise one, each left as the request's `cfg` when not given. Above 1 a sampler runs the model twice a step (the negative prompt is
+ * then read), at 1 once. Pure: the graph it is given is not changed, and with neither given it comes back as it is.
+ */
+export function withSamplerCfg(workflow: Json, cfg: { readonly high?: number; readonly low?: number }): Json {
+  if (cfg.high === undefined && cfg.low === undefined) return workflow;
+  const graph = structuredClone(workflow) as unknown as Graph;
+  for (const [id, value] of [[NODE.sampler, cfg.high], [NODE.samplerLow, cfg.low]] as const) {
+    if (value === undefined) continue;
+    const node = graph[id];
+    if (node?.class_type !== 'KSamplerAdvanced') throw new Error(`--cfg-high and --cfg-low are for the 14B graph: node ${id} is not a KSamplerAdvanced`);
+    node.inputs['cfg'] = value;
   }
   return graph as unknown as Json;
 }
@@ -247,10 +265,17 @@ export function withoutReference(workflow: Json): Json {
   return graph as unknown as Json;
 }
 
+/** Why guidance or LoRA strength for the high-noise model is refused when the start leaves that model out. */
+export const HIGH_NOT_USED = '--cfg-high and --lora-strength-high are for the high-noise model, which this --init and --denoise do not use: they start in the low-noise model\'s half of the steps';
+
 /** The graph a request sends: the template, without its reference when `noReference`, with the LoRAs when asked, and started from the beauty frames when `init` is given. Pure. */
-export function restyleGraph(spec: Pick<RestyleSpec, 'lightning' | 'steps' | 'noReference'>, workflow: Json, init?: { readonly denoise: number }): Json {
+export function restyleGraph(spec: Pick<RestyleSpec, 'lightning' | 'steps' | 'noReference' | 'cfgHigh' | 'cfgLow' | 'loraStrengthHigh' | 'loraStrengthLow'>, workflow: Json, init?: { readonly denoise: number }): Json {
+  if (init && initStartStep(spec.steps, init.denoise) >= switchStep(spec.steps) && (spec.cfgHigh !== undefined || spec.loraStrengthHigh !== undefined)) throw new Error(HIGH_NOT_USED);
   const bare = spec.noReference ? withoutReference(workflow) : workflow;
-  const graph = spec.lightning ? withLightning(bare) : bare;
+  const sampled = withSamplerCfg(bare, { ...(spec.cfgHigh !== undefined ? { high: spec.cfgHigh } : {}), ...(spec.cfgLow !== undefined ? { low: spec.cfgLow } : {}) });
+  const graph = spec.lightning
+    ? withLightning(sampled, { ...(spec.loraStrengthHigh !== undefined ? { high: spec.loraStrengthHigh } : {}), ...(spec.loraStrengthLow !== undefined ? { low: spec.loraStrengthLow } : {}) })
+    : sampled;
   return init ? withBeautyInit(graph, { steps: spec.steps, denoise: init.denoise }) : graph;
 }
 
@@ -279,6 +304,12 @@ export interface RestyleSpec {
   readonly model?: ModelName;
   /** 14B only: the 4-step LoRAs on both models (`models.loraHigh` and `models.loraLow` name them). */
   readonly lightning?: boolean;
+  /** 14B with `lightning`: how strongly each LoRA is applied (default 1, as the graph always did): `withLightning`. */
+  readonly loraStrengthHigh?: number;
+  readonly loraStrengthLow?: number;
+  /** 14B only: the guidance of the high-noise and of the low-noise sampler, each `cfg` when not given: `withSamplerCfg`. */
+  readonly cfgHigh?: number;
+  readonly cfgLow?: number;
   /** No reference image: the graph leaves `ref_image` unconnected (`withoutReference`) and the request carries no picture for it. */
   readonly noReference?: boolean;
 }

@@ -25,7 +25,7 @@ import { contactMoments, contactSheet, greyToRgba, sheetPng } from './contact.ts
 import { controlFramesOf, planWindows, prepare, type Prepared } from './prepare.ts';
 import type { ExternalImage } from './reference.ts';
 import { encodeFramesToMp4, type ControlCodec, type ControlKind, type DepthMap, type EdgeOptions } from './control.ts';
-import { LIGHTNING_NOTE, PROFILES, loadWorkflow, restyleGraph, restyleRequest, startSigma, switchStep, initStartStep, NODE, type ModelFiles, type ModelName, type RestyleSpec } from './workflow.ts';
+import { LIGHTNING_NOTE, PROFILES, loadWorkflow, restyleGraph, restyleRequest, startSigma, switchStep, initStartStep, HIGH_NOT_USED, NODE, type ModelFiles, type ModelName, type RestyleSpec } from './workflow.ts';
 
 export interface NeuralOptions extends RestyleSpec {
   readonly out: string;
@@ -139,8 +139,10 @@ export interface NeuralReport {
       readonly name: ModelName;
       readonly id: string;
       readonly workflow: string;
-      readonly twoModels: { readonly switchStep: number; readonly switchSigma: number } | null;
-      readonly lightning: { readonly loraHigh: string; readonly loraLow: string; readonly note: string } | null;
+      /** `cfgHigh` and `cfgLow`, the guidance of each sampler, are there when either was given (`--cfg-high`, `--cfg-low`); else both are `request.cfg`. */
+      readonly twoModels: { readonly switchStep: number; readonly switchSigma: number; readonly cfgHigh?: number; readonly cfgLow?: number } | null;
+      /** `strengthHigh` and `strengthLow` are there when either was given (`--lora-strength-high`, `--lora-strength-low`); else both are 1. */
+      readonly lightning: { readonly loraHigh: string; readonly loraLow: string; readonly strengthHigh?: number; readonly strengthLow?: number; readonly note: string } | null;
     };
     readonly prompt: string;
     readonly negativePrompt: string;
@@ -283,6 +285,8 @@ function wiringOf(fake: FakeComfy): NonNullable<NeuralReport['dryWiring']> {
             unets: unets.map(([, n]) => n.inputs['unet_name']),
             loras: Object.values(graph).filter((n) => n.class_type === 'LoraLoaderModelOnly').map((n) => n.inputs['lora_name']),
             samplers: samplers.map(([id]) => sampled(id)),
+            samplerCfg: samplers.map(([, n]) => n.inputs['cfg']),
+            loraStrengths: Object.values(graph).filter((n) => n.class_type === 'LoraLoaderModelOnly').map((n) => n.inputs['strength_model']),
           }
         : {}),
       // a graph started from the beauty frames: the file it loads, how far it denoises, and what feeds the sampler's latent
@@ -461,11 +465,17 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
   } else if (opts.models.loraHigh !== undefined || opts.models.loraLow !== undefined) {
     throw new Error('--lora-high and --lora-low are the LoRAs of --lightning: give --lightning with them');
   }
+  for (const [flag, value, lo, hi] of [['--cfg-high', opts.cfgHigh, 0, 100], ['--cfg-low', opts.cfgLow, 0, 100], ['--lora-strength-high', opts.loraStrengthHigh, -100, 100], ['--lora-strength-low', opts.loraStrengthLow, -100, 100]] as const) {
+    if (value !== undefined && !(Number.isFinite(value) && value >= lo && value <= hi)) throw new Error(`${flag} is a number from ${lo} to ${hi} (the range ComfyUI's node gives it), got ${String(value)}`);
+  }
+  if ((opts.cfgHigh !== undefined || opts.cfgLow !== undefined) && model !== '14b') throw new Error('--cfg-high and --cfg-low are the guidance of the two samplers of the 14B pair: they go with --model 14b');
+  if (!opts.lightning && (opts.loraStrengthHigh !== undefined || opts.loraStrengthLow !== undefined)) throw new Error('--lora-strength-high and --lora-strength-low are how strongly the LoRAs of --lightning are applied: give --lightning with them');
   if (opts.init !== undefined && opts.init !== 'beauty') throw new Error(`--init is beauty, got '${String(opts.init)}'`);
   if (opts.init === 'beauty') {
     if (opts.denoise === undefined) throw new Error('--init beauty needs --denoise, the share of the way the sampler denoises (above 0, under 1: 0.25 at shift 8, 0.45 at shift 3, begin near sigma 0.7)');
     if (!(opts.denoise > 0 && opts.denoise < 1)) throw new Error(`--denoise is above 0 and under 1 (1 would ignore the beauty frames), got ${opts.denoise}`);
     if (opts.framesDir) throw new Error('--init has no effect with --frames-dir, which calls no sampler: drop it');
+    if (model === '14b' && initStartStep(opts.steps, opts.denoise) >= switchStep(opts.steps) && (opts.cfgHigh !== undefined || opts.loraStrengthHigh !== undefined)) throw new Error(HIGH_NOT_USED);
   } else if (opts.denoise !== undefined) {
     throw new Error('--denoise says how far to denoise the beauty frames: give --init beauty with it');
   }
@@ -596,8 +606,19 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
       sampler: opts.sampler, scheduler: opts.scheduler, models: opts.models,
       model: {
         name: model, id: PROFILES[model].id, workflow: PROFILES[model].template,
-        twoModels: model === '14b' ? { switchStep: switchStep(opts.steps), switchSigma: r3(startSigma(opts.shift, 1 - switchStep(opts.steps) / opts.steps)) } : null,
-        lightning: opts.lightning ? { loraHigh: opts.models.loraHigh as string, loraLow: opts.models.loraLow as string, note: LIGHTNING_NOTE } : null,
+        twoModels: model === '14b'
+          ? {
+              switchStep: switchStep(opts.steps), switchSigma: r3(startSigma(opts.shift, 1 - switchStep(opts.steps) / opts.steps)),
+              ...(opts.cfgHigh !== undefined || opts.cfgLow !== undefined ? { cfgHigh: opts.cfgHigh ?? opts.cfg, cfgLow: opts.cfgLow ?? opts.cfg } : {}),
+            }
+          : null,
+        lightning: opts.lightning
+          ? {
+              loraHigh: opts.models.loraHigh as string, loraLow: opts.models.loraLow as string,
+              ...(opts.loraStrengthHigh !== undefined || opts.loraStrengthLow !== undefined ? { strengthHigh: opts.loraStrengthHigh ?? 1, strengthLow: opts.loraStrengthLow ?? 1 } : {}),
+              note: LIGHTNING_NOTE,
+            }
+          : null,
       },
       prompt: opts.prompt, negativePrompt: opts.negative,
     },
