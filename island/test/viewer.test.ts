@@ -1,0 +1,185 @@
+import { execFile } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { promisify } from "node:util";
+import { chromium, type Browser, type Page } from "playwright";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { SOFTWARE_GL } from "../../city/src/gl-flags.mjs";
+import { renderReady, whyNoBrowser } from "../../city/test/render-env.ts";
+import { serveSite, type SiteServer } from "../../site/serve.mjs";
+import { type IslandFlight, islandFlight } from "../src/flight.ts";
+import { demoWorld, groundOf } from "./fixture.ts";
+
+/**
+ * The viewer's Flight mode, in a browser: built the way `build:viewer` builds it, served under a sub-path as GitHub Pages
+ * serves it, and opened in a fresh Chromium on software GL. It checks what the page SHOWS against the same route computed here
+ * in node from the same world: each beat button, the scrubber and a typed time put the stage's own camera where the route says,
+ * play moves the clock and pause holds it, and leaving the flight gives the orbit controls back. It needs a Chromium (no GPU,
+ * no network) and skips without one, unless MML_REQUIRE_RENDER is set (CI sets it), in which case it fails: see render-env.ts.
+ *
+ * The viewer's default weld is "paste", so that is the ground the route here is built from. The route is a pure function of
+ * time, so the browser (which builds its own world in a web worker) and node agree on every number but the last digits of the
+ * float: the tolerances are metres, not bits.
+ */
+const ready = renderReady(await whyNoBrowser());
+
+const BASE = "/masia-media-lab/island/";
+const SEAM_AT = 14.4;
+/** The page's eye is a float32 in km, printed to the centimetre: a tenth of a metre is generous. */
+const EYE_TOL_M = 0.5;
+
+const exec = promisify(execFile);
+const near = (got: string | undefined, want: readonly number[], tol: number): void => {
+  const values = (got ?? "").split(",").map(Number);
+  expect(values).toHaveLength(want.length);
+  values.forEach((v, i) => expect(Math.abs(v - want[i]!), `component ${i}: ${v} against ${want[i]}`).toBeLessThanOrEqual(tol));
+};
+
+describe.skipIf(!ready)("viewer: the flight draws the route", () => {
+  let work: string;
+  let site: SiteServer;
+  let browser: Browser;
+  let page: Page;
+  let flight: IslandFlight;
+  const outside: string[] = [];
+  const errors: string[] = [];
+
+  const dataset = (key: string): Promise<string | undefined> => page.evaluate((k) => document.body.dataset[k], key);
+  /** The time the page shows, once it has settled on a flight frame. */
+  const flightT = async (): Promise<number> => Number(await dataset("flightT"));
+  const expectAt = async (t: number): Promise<void> => {
+    const cam = flight.cameraAt(t);
+    expect(await flightT()).toBeCloseTo(t, 2);
+    near(await dataset("flightEye"), cam.position, EYE_TOL_M);
+    near(await dataset("flightTarget"), cam.target, EYE_TOL_M);
+    // the stage's own camera, not the number the page prints: its eye, and the way it looks, are the route's
+    near(await dataset("flightCam"), cam.position, EYE_TOL_M);
+    const d = cam.target.map((v, i) => v - cam.position[i]!);
+    const len = Math.hypot(d[0]!, d[1]!, d[2]!);
+    near(await dataset("flightDir"), d.map((v) => v / len), 2e-4);
+  };
+
+  beforeAll(async () => {
+    flight = islandFlight(groundOf(demoWorld(), "paste"));
+    work = mkdtempSync(join(tmpdir(), "mml-island-viewer-"));
+    await exec(process.execPath, [resolve(import.meta.dirname, "../viewer/build.mjs"), "--out", work]);
+    site = await serveSite({ dir: work, base: BASE });
+    browser = await chromium.launch({ args: SOFTWARE_GL });
+    const context = await browser.newContext({ viewport: { width: 1200, height: 800 }, deviceScaleFactor: 1 });
+    // Everything the page asks for passes here: inside the prefix it goes to the server, anything else is recorded and refused.
+    await context.route("**/*", (route) => {
+      const url = new URL(route.request().url());
+      if (url.origin === site.origin && url.pathname.startsWith(BASE)) return route.continue();
+      outside.push(url.href);
+      return route.abort("blockedbyclient");
+    });
+    page = await context.newPage();
+    // A software-GL runner draws slowly and the page is busy between frames: a click can wait longer than Playwright's 30 s.
+    page.setDefaultTimeout(120_000);
+    page.on("console", (m) => {
+      if (m.type() === "error") errors.push(m.text());
+    });
+    page.on("pageerror", (e) => errors.push(e.message));
+  }, 300_000);
+
+  afterAll(async () => {
+    await browser?.close();
+    await site?.close();
+    if (work) rmSync(work, { recursive: true, force: true });
+  });
+
+  it("opens in flight mode from the link, builds in a worker, and shows the route's first camera", async () => {
+    await page.goto(`${site.url}?view=flight`);
+    await page.locator('body[data-state="ready"]').waitFor();
+    expect(site.log).toContainEqual({ path: `${BASE}worker.js`, status: 200 });
+    await expectAt(0);
+    expect(await page.locator("#flight").isVisible()).toBe(true);
+    expect(await page.locator('[data-view="flight"]').getAttribute("aria-pressed")).toBe("true");
+    expect(await page.locator("#flight-play").innerText()).toBe("Play");
+    // six named beats, as buttons, in the route's order, with the times the route gives them
+    const beats = await page.locator("[data-beat]").evaluateAll((bs) => bs.map((b) => (b as HTMLElement).dataset.beat));
+    expect(beats).toEqual(flight.beats.map((b) => b.id));
+    expect(Number(await page.locator("#flight-scrub").getAttribute("max"))).toBe(flight.spec.seconds);
+  }, 300_000);
+
+  it("a beat button puts the camera on that beat, and the seam beat looks along the seam", async () => {
+    for (const beat of flight.beats) {
+      await page.click(`[data-beat="${beat.id}"]`);
+      await expectAt(beat.at);
+      expect(await page.locator(`[data-beat="${beat.id}"]`).getAttribute("aria-pressed")).toBe("true");
+    }
+    await page.click('[data-beat="seam"]');
+    expect(await flightT()).toBeCloseTo(SEAM_AT, 1);
+    expect(await page.locator("#flight-clock").innerText()).toContain("Seam");
+    expect(page.url()).toContain("view=flight");
+    expect(page.url()).toContain(`t=${SEAM_AT.toFixed(2)}`);
+  }, 300_000);
+
+  it("the scrubber and the link's time put the camera on the route, and the picture changes with it", async () => {
+    await page.locator("#flight-scrub").evaluate((el) => {
+      (el as HTMLInputElement).value = "7.25";
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await expectAt(7.25);
+    const first = await page.locator("#view").screenshot();
+    await page.click('[data-beat="summit"]');
+    const second = await page.locator("#view").screenshot();
+    expect(first.equals(second)).toBe(false);
+
+    await page.goto(`${site.url}?view=flight&t=21.5`);
+    await page.locator('body[data-state="ready"]').waitFor();
+    await expectAt(21.5);
+  }, 300_000);
+
+  it("plays on the clock, pauses where it is, and leaves the camera to the orbit controls", async () => {
+    await page.goto(`${site.url}?view=flight&t=5`);
+    await page.locator('body[data-state="ready"]').waitFor();
+    await page.click("#flight-play");
+    expect(await page.locator("#flight-play").innerText()).toBe("Pause");
+    await page.waitForFunction(() => Number(document.body.dataset.flightT) > 5.6);
+    await page.click("#flight-play");
+    const held = await flightT();
+    expect(held).toBeGreaterThan(5.6);
+    await page.waitForTimeout(600);
+    expect(await flightT()).toBe(held);
+    await expectAt(held);
+
+    // back to an orbit view: the flight's hooks go, the controls are the camera's again
+    await page.click('[data-view="top"]');
+    expect(await dataset("flightT")).toBeUndefined();
+    expect(await page.locator("#flight").isVisible()).toBe(false);
+    expect(await page.locator('[data-view="top"]').getAttribute("aria-pressed")).toBe("true");
+    expect(page.url()).toContain("view=top");
+    expect(page.url()).not.toContain("view=flight");
+
+    // and the flight is one click away again, from where the playhead was
+    await page.click('[data-view="flight"]');
+    await expectAt(held);
+  }, 300_000);
+
+  it("takes the key 4 and P, and switches ground with the weld without losing its place", async () => {
+    await page.goto(`${site.url}?view=flight&t=3`);
+    await page.locator('body[data-state="ready"]').waitFor();
+    await page.click('[data-variant="weld"]');
+    // the weld's route is built from the weld's ground; the clock stays
+    const weld = islandFlight(groundOf(demoWorld(), "weld"));
+    expect(await flightT()).toBeCloseTo(3, 2);
+    near(await dataset("flightEye"), weld.cameraAt(3).position, EYE_TOL_M);
+    await page.keyboard.press("p");
+    expect(await page.locator("#flight-play").innerText()).toBe("Pause");
+    await page.keyboard.press("p");
+    expect(await page.locator("#flight-play").innerText()).not.toBe("Pause");
+    await page.keyboard.press("1");
+    expect(await dataset("flightT")).toBeUndefined();
+    await page.keyboard.press("4");
+    expect(await dataset("flightT")).toBeDefined();
+  }, 300_000);
+
+  it("asked for nothing outside its sub-path and raised no error", () => {
+    expect(outside).toEqual([]);
+    expect(site.log.filter((r) => r.status >= 400)).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+});

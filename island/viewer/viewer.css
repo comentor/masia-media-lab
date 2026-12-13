@@ -60,6 +60,16 @@ button:focus-visible, input:focus-visible + span { outline: 2px solid var(--acce
 .seg button small { display: block; font-size: 11px; font-weight: 400; color: var(--muted); margin-top: 1px; }
 .seg button[aria-pressed="true"] small { color: #b9c8ec; }
 
+/* the flight: play, a scrubber, the clock, one button per beat */
+.flight { margin-top: 10px; }
+.flight[hidden] { display: none; }
+.flight-bar { display: flex; align-items: center; gap: 10px; }
+.flight-bar button { min-width: 64px; min-height: var(--hit); }
+.flight-bar input[type=range] { flex: 1; min-width: 0; accent-color: var(--accent); height: var(--hit); margin: 0; }
+.flight-clock { margin: 4px 0 0; font: 12px var(--mono); font-variant-numeric: tabular-nums; }
+.flight-beats { margin-top: 8px; grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.flight-beats button, .flight-beats button:first-child, .flight-beats button:last-child { border-radius: 6px; margin-left: 0; }
+
 .readout { margin: 8px 0 0; font-variant-numeric: tabular-nums; min-height: 2.9em; }
 .readout b { font-weight: 650; }
 .muted { color: var(--muted); }

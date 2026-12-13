@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { seamScore, slopeBreak } from "../src/seam.ts";
 import { seamCells, seamTable } from "../src/table.ts";
 import { type WorldOptions, buildWorld } from "../src/world.ts";
-import { WELD_STATES, viewPayload } from "../viewer/payload.ts";
+import { WELD_STATES, payloadBuffers, viewPayload } from "../viewer/payload.ts";
 
 // The viewer's numbers come from viewPayload (run in a web worker); the demo prints seamTable. A small world and a seed other
 // than the demo's show that nothing here depends on one seed.
@@ -36,6 +36,15 @@ describe("viewer numbers", () => {
       expect(payload.heights[v]).toEqual(world.height[v].data);
     }
     expect(payload.zoneCells).toBe(world.scores.weld.cells);
+  });
+
+  it("hands the flight the seam's centre line, and transfers every grid once", () => {
+    expect(payload.centre).toEqual(world.centre);
+    const buffers = payloadBuffers(payload);
+    // three heights, three slope-break maps, the mask, the zone and the centre line: nine buffers, none twice
+    expect(buffers).toHaveLength(9);
+    expect(new Set(buffers).size).toBe(9);
+    expect(buffers).toContain(payload.centre.buffer);
   });
 
   it("before weld scores far above after weld: the seam shows, then it does not", () => {

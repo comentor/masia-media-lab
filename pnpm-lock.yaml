@@ -246,6 +246,9 @@ importers:
       esbuild:
         specifier: 'catalog:'
         version: 0.28.2
+      playwright:
+        specifier: 'catalog:'
+        version: 1.60.0
       three:
         specifier: ^0.185.1
         version: 0.185.1

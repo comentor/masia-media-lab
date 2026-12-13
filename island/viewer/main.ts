@@ -2,10 +2,16 @@
  * The island viewer's page: builds the demo's world in a web worker, draws it, and shows the seam meter's numbers for the
  * weld state on screen. The film island is a second subject, downloaded only when chosen.
  *
- * URL parameters (all optional): subject=mini|film, weld=paste|crossfade|weld, heat=1, view=overview|top|seam, seed=N,
- * fps=1 (draw every frame and show the frame rate). The page keeps the URL in step, so a state can be linked to.
+ * Camera: three orbit views, and the Flight, a scripted route over the miniature (`../src/flight.ts`, the route the control pack
+ * renders) with play, a scrubber and its six named beats. The film island is not flown.
+ *
+ * URL parameters (all optional): subject=mini|film, weld=paste|crossfade|weld, heat=1, view=overview|top|seam|flight, t=S (the
+ * flight's time in seconds), seed=N, fps=1 (draw every frame and show the frame rate). The page keeps the URL in step, so a
+ * state can be linked to.
  */
+import * as THREE from "three";
 import { SEAM_HEAT_MAX, SEAM_HEAT_STOPS } from "../src/colour.ts";
+import { type FlightGround, type IslandFlight, islandFlight } from "../src/flight.ts";
 import { seamCells } from "../src/table.ts";
 import { DEFAULT_WORLD, type VariantName } from "../src/world.ts";
 import { type ViewResult, computeView } from "./compute.ts";
@@ -17,6 +23,17 @@ export const FILM_ISLAND_URL = "https://media.masia.to/review/2026-11-01-island-
 
 const SCRIPT_SRC = (document.currentScript as HTMLScriptElement | null)?.src ?? location.href;
 const VIEWS: readonly ViewName[] = ["overview", "top", "seam"];
+/** The orbit views, or the scripted flight (which holds the camera until another view is chosen). */
+type CameraView = ViewName | "flight";
+const CAMERA_VIEWS: readonly CameraView[] = [...VIEWS, "flight"];
+const BEAT_TITLE: Record<string, string> = {
+  approach: "Approach",
+  shore: "Shore",
+  forest: "Forest",
+  seam: "Seam",
+  summit: "Summit",
+  pullout: "Pull-out",
+};
 const VARIANT_TITLE: Record<VariantName, string> = {
   paste: "before weld (hard paste)",
   crossfade: "crossfade (feather only)",
@@ -32,7 +49,9 @@ const state = {
   subject: pick<Subject>(params.get("subject"), ["mini", "film"], "mini"),
   variant: weldParam === "before" ? WELD_STATES.before : weldParam === "after" ? WELD_STATES.after : pick(weldParam, VARIANTS, WELD_STATES.before),
   heat: params.get("heat") === "1",
-  view: pick<ViewName>(params.get("view"), VIEWS, "overview"),
+  view: pick<CameraView>(params.get("view"), CAMERA_VIEWS, "overview"),
+  /** the orbit view to go back to when the flight is left */
+  lastView: "overview" as ViewName,
   seed: Number.isInteger(Number(params.get("seed"))) && params.get("seed") !== null ? Math.max(0, Number(params.get("seed"))) : DEFAULT_WORLD.seed,
   fps: params.get("fps") === "1",
   data: null as ViewResult | null,
@@ -90,7 +109,10 @@ async function start(): Promise<void> {
     stage.setVariant(state.variant);
     stage.setOverlay(state.heat);
     stage.setMiniature(state.data);
-    if (state.subject === "mini") stage.view(state.view, false);
+    if (state.subject === "mini") {
+      stage.view(state.view === "flight" ? "overview" : state.view, false);
+      if (state.view === "flight") enterFlight();
+    }
     note("");
     document.body.dataset.state = "ready";
   } catch (err) {
@@ -102,6 +124,119 @@ async function start(): Promise<void> {
   sync();
   if (state.subject === "film") void chooseSubject("film");
 }
+
+// ------------------------------------------------------------------ the flight
+
+/** The flight over the shown weld variant's ground: the route is read off the ground, so each variant has its own. */
+const flights = new Map<VariantName, IslandFlight>();
+const flight = { t: Math.max(0, Number(params.get("t")) || 0), playing: false, last: 0 };
+
+function flightFor(variant: VariantName): IslandFlight | null {
+  const d = state.data;
+  if (!d) return null;
+  let f = flights.get(variant);
+  if (!f) {
+    const ground: FlightGround = { w: d.w, h: d.h, cellM: d.cellM, height: d.heights[variant], mask: d.mask, centre: d.centre };
+    f = islandFlight(ground);
+    if (flights.size === 0) markBeats(f);
+    flights.set(variant, f);
+  }
+  return f;
+}
+
+/** One button per beat under the scrubber (the beats' times do not depend on the ground, so the first flight's serve for all). */
+function markBeats(f: IslandFlight): void {
+  const host = $("#flight-beats");
+  for (const b of f.beats) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.dataset.beat = b.id;
+    btn.innerHTML = `${BEAT_TITLE[b.id]}<small>${b.at.toFixed(1)} s</small>`;
+    btn.onclick = () => {
+      flight.playing = false;
+      flight.t = b.at;
+      showFlight();
+      sync();
+    };
+    host.append(btn);
+  }
+}
+
+/** Put the camera where the flight is at `flight.t`, and the clock, the scrubber and the test hooks with it. */
+function showFlight(): void {
+  const f = flightFor(state.variant);
+  if (!f || state.view !== "flight") return;
+  flight.t = Math.min(f.spec.seconds, Math.max(0, flight.t));
+  const cam = f.cameraAt(flight.t);
+  stage.fly(cam);
+  const frame = Math.min(f.frames - 1, Math.round(flight.t * f.spec.fps));
+  const beat = f.beats.find((b) => flight.t >= b.start && flight.t <= b.end);
+  $<HTMLInputElement>("#flight-scrub").value = String(flight.t);
+  $("#flight-clock").textContent = `${flight.t.toFixed(1)} / ${f.spec.seconds} s · frame ${frame} of ${f.frames}${beat ? ` · ${BEAT_TITLE[beat.id]}` : ""}`;
+  $("#flight-eye").textContent = `eye ${Math.round(cam.position[1])} m above the datum, ${Math.round(cam.clearanceM)} m clear of the ground around it`;
+  const m = (v: readonly number[]) => v.map((x) => x.toFixed(2)).join(",");
+  document.body.dataset.flightT = flight.t.toFixed(3);
+  document.body.dataset.flightFrame = String(frame);
+  document.body.dataset.flightEye = m(cam.position);
+  document.body.dataset.flightTarget = m(cam.target);
+  // what the stage's own camera holds: the eye in metres, and the way it looks (a unit vector), for the tests to compare with the route
+  const eye = stage.camera.position;
+  const dir = stage.camera.getWorldDirection(new THREE.Vector3());
+  document.body.dataset.flightCam = [eye.x * 1000, eye.y * 1000, eye.z * 1000].map((x) => x.toFixed(2)).join(",");
+  document.body.dataset.flightDir = [dir.x, dir.y, dir.z].map((x) => x.toFixed(5)).join(",");
+}
+
+function stepFlight(now: number): void {
+  if (!flight.playing) return;
+  const f = flightFor(state.variant);
+  if (!f || state.view !== "flight") {
+    flight.playing = false;
+    return;
+  }
+  flight.t = Math.min(f.spec.seconds, flight.t + (now - flight.last) / 1000);
+  flight.last = now;
+  if (flight.t >= f.spec.seconds) {
+    flight.playing = false;
+    showFlight();
+    sync();
+    return;
+  }
+  showFlight();
+  requestAnimationFrame(stepFlight);
+}
+
+function playFlight(on: boolean): void {
+  const f = flightFor(state.variant);
+  if (on && f && flight.t >= f.spec.seconds) flight.t = 0;
+  const was = flight.playing;
+  flight.playing = on && state.view === "flight";
+  if (flight.playing && !was) {
+    flight.last = performance.now();
+    requestAnimationFrame(stepFlight);
+  }
+  showFlight();
+  sync();
+}
+
+function enterFlight(): void {
+  if (!stage.canFly() || !flightFor(state.variant)) return;
+  if (state.view !== "flight") state.lastView = state.view;
+  state.view = "flight";
+  showFlight();
+  sync();
+}
+
+/** Hand the camera back to the orbit controls, at the view that was showing before the flight. */
+function leaveFlight(): void {
+  if (state.view !== "flight") return;
+  flight.playing = false;
+  stage.fly(null);
+  state.view = state.lastView;
+  for (const k of ["flightT", "flightFrame", "flightEye", "flightTarget", "flightCam", "flightDir"]) delete document.body.dataset[k];
+}
+
+/** The orbit view to show now: the one chosen, or the one the flight came from. */
+const orbitView = (): ViewName => (state.view === "flight" ? state.lastView : state.view);
 
 // ------------------------------------------------------------------ the film island
 
@@ -125,15 +260,16 @@ async function chooseSubject(s: Subject): Promise<void> {
       document.body.dataset.film = "error";
       state.subject = "mini";
       stage.setSubject("mini");
-      stage.view(state.view, false);
+      stage.view(orbitView(), false);
       sync();
       return;
     }
   }
+  if (s === "film") leaveFlight();
   state.subject = s;
   stage.setSubject(s);
-  if (!stage.canView(state.view)) state.view = "overview";
-  stage.view(state.view, true);
+  if (!stage.canView(orbitView())) state.view = "overview";
+  stage.view(orbitView(), true);
   sync();
 }
 
@@ -143,6 +279,7 @@ function setVariant(v: VariantName): void {
   if (state.subject !== "mini") return;
   state.variant = v;
   stage.setVariant(v);
+  showFlight();
   sync();
 }
 
@@ -153,7 +290,12 @@ function setHeat(on: boolean): void {
   sync();
 }
 
-function setView(v: ViewName): void {
+function setView(v: CameraView): void {
+  if (v === "flight") {
+    if (state.view !== "flight") enterFlight();
+    return;
+  }
+  leaveFlight();
   if (!stage.view(v, true)) return;
   state.view = v;
   sync();
@@ -161,7 +303,15 @@ function setView(v: ViewName): void {
 
 for (const b of document.querySelectorAll<HTMLButtonElement>("[data-subject]")) b.onclick = () => void chooseSubject(b.dataset.subject as Subject);
 for (const b of document.querySelectorAll<HTMLButtonElement>("[data-variant]")) b.onclick = () => setVariant(b.dataset.variant as VariantName);
-for (const b of document.querySelectorAll<HTMLButtonElement>("[data-view]")) b.onclick = () => setView(b.dataset.view as ViewName);
+for (const b of document.querySelectorAll<HTMLButtonElement>("[data-view]")) b.onclick = () => setView(b.dataset.view as CameraView);
+$<HTMLButtonElement>("#flight-play").onclick = () => playFlight(!flight.playing);
+const scrub = $<HTMLInputElement>("#flight-scrub");
+scrub.oninput = () => {
+  flight.playing = false;
+  flight.t = Number(scrub.value);
+  showFlight();
+};
+scrub.onchange = () => sync();
 $<HTMLInputElement>("#heat").onchange = (e) => setHeat((e.target as HTMLInputElement).checked);
 
 window.addEventListener("keydown", (e) => {
@@ -171,6 +321,8 @@ window.addEventListener("keydown", (e) => {
   else if (k === "c") setVariant("crossfade");
   else if (k === "h") setHeat(!state.heat);
   else if (k === "1" || k === "2" || k === "3") setView(VIEWS[Number(k) - 1]!);
+  else if (k === "4") setView("flight");
+  else if (k === "p" && state.view === "flight") playFlight(!flight.playing);
   else return;
   e.preventDefault();
 });
@@ -191,8 +343,17 @@ function sync(): void {
   }
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-view]")) {
     b.setAttribute("aria-pressed", String(b.dataset.view === state.view));
-    b.disabled = !stage.canView(b.dataset.view as ViewName);
+    b.disabled = b.dataset.view === "flight" ? !stage.canFly() : !stage.canView(b.dataset.view as ViewName);
   }
+  const flying = state.view === "flight";
+  $("#flight").hidden = !flying;
+  const f = flights.get(state.variant);
+  for (const b of document.querySelectorAll<HTMLButtonElement>("[data-beat]")) {
+    const beat = f?.beats.find((x) => x.id === b.dataset.beat);
+    b.setAttribute("aria-pressed", String(!!beat && Math.abs(flight.t - beat.at) < 0.05));
+  }
+  $("#flight-play").textContent = flight.playing ? "Pause" : f && flight.t >= f.spec.seconds ? "Replay" : "Play";
+  $("#hint").textContent = flying ? "flight: the camera follows the route · choose another view to orbit again" : "drag: orbit · right-drag or two fingers: pan · wheel or pinch: zoom";
   const heat = $<HTMLInputElement>("#heat");
   heat.checked = state.heat;
   heat.disabled = !mini || !data;
@@ -212,7 +373,7 @@ function sync(): void {
     $("#film-facts").textContent = `${size}${info.gridM ? `, ${info.gridM} m grid` : ""}, ${info.triangles.toLocaleString("en")} triangles, true vertical scale (from the model's own metadata).`;
   }
 
-  $("#hud-title").textContent = mini ? `Miniature · ${VARIANT_TITLE[state.variant]}${state.heat ? " · seam heat" : ""}` : "Film island · baked model (not built here)";
+  $("#hud-title").textContent = mini ? `Miniature · ${VARIANT_TITLE[state.variant]}${state.heat ? " · seam heat" : ""}${flying ? " · flight" : ""}` : "Film island · baked model (not built here)";
   const tris = stage.triangles;
   $("#hud-foot").textContent = mini
     ? `${DEFAULT_WORLD.w} x ${DEFAULT_WORLD.h} cells at ${DEFAULT_WORLD.cellM} m · seed ${state.seed} · true vertical scale${tris ? ` · ${tris.toLocaleString("en")} triangles` : ""}`
@@ -253,6 +414,7 @@ function sync(): void {
   if (state.variant !== WELD_STATES.before) q.set("weld", state.variant);
   if (state.heat) q.set("heat", "1");
   if (state.view !== "overview") q.set("view", state.view);
+  if (flying && flight.t > 0.005) q.set("t", flight.t.toFixed(2));
   if (state.seed !== DEFAULT_WORLD.seed) q.set("seed", String(state.seed));
   if (state.fps) q.set("fps", "1");
   const s = q.toString();

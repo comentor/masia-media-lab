@@ -3,32 +3,22 @@
 //
 //   node viewer/build.mjs                 static build, minified, into dist/viewer/
 //   node viewer/build.mjs --serve         rebuild on change and serve http://localhost:5180/ (--port N for another port)
+//   node viewer/build.mjs --out DIR       build into DIR instead (the browser tests build into a folder of their own)
 //
 // The film island's model is not bundled: the page downloads it from media.masia.to when asked for.
 import { copyFileSync, mkdirSync, rmSync, watch } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, context } from 'esbuild';
+import { noNodeCrypto } from './node-crypto-stub.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const out = resolve(here, '..', 'dist', 'viewer');
 const args = process.argv.slice(2);
+const outArg = args.indexOf('--out');
+const out = outArg >= 0 ? resolve(args[outArg + 1]) : resolve(here, '..', 'dist', 'viewer');
 const serve = args.includes('--serve');
 const portArg = args.indexOf('--port');
 const port = portArg >= 0 ? Number(args[portArg + 1]) : 5180;
-
-// src/rng.ts imports node:crypto for hashGrid, which the page never calls (it digests the same bytes with WebCrypto).
-// The browser bundle gets a stand-in that fails loudly if it ever is called.
-const noNodeCrypto = {
-  name: 'no-node-crypto',
-  setup(b) {
-    b.onResolve({ filter: /^node:crypto$/ }, () => ({ path: 'node:crypto', namespace: 'browser-stub' }));
-    b.onLoad({ filter: /.*/, namespace: 'browser-stub' }, () => ({
-      contents: 'export function createHash() { throw new Error("node:crypto is not available in the browser"); }',
-      loader: 'js',
-    }));
-  },
-};
 
 const options = {
   entryPoints: [join(here, 'main.ts'), join(here, 'worker.ts'), join(here, 'viewer.css')],
