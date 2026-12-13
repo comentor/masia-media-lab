@@ -44,6 +44,7 @@ and gen/ (cache, state, generation log: a repeated run with the same request doe
                            edges-over-depth  the depth with the edges drawn black over it
   --crease <deg>         edges: a surface turning by more than this between two pixels is a crease (default ${EDGE_DEFAULTS.creaseDeg})
   --lod <px>             edges: a body whose screen radius is under this is a dot, not outlined (default ${EDGE_DEFAULTS.lodRadiusPx}; 0 = no dots)
+  --facet-px <px>        edges: a turn smaller than --crease is still a crease where the facet it bounds is at least this wide (screen radius x the turn in radians; default 0 = off)
   --depth-map <how>      how the depth becomes grey, for the controls that draw it (default minmax):
                            minmax  one frame's nearest and farthest pixel are the ends of the scale (inverse depth)
                            frame   per frame again, clamped to the 1st and 99th percentile of its depth, gamma 0.6; sky 0
@@ -104,7 +105,7 @@ export async function main(argv: readonly string[], out: (line: string) => void 
       args: withoutLeadingDashes(argv),
       options: {
         url: { type: 'string' }, dry: { type: 'boolean' }, 'frames-dir': { type: 'string' }, out: { type: 'string' }, seed: { type: 'string' }, frames: { type: 'string' }, size: { type: 'string' },
-        fps: { type: 'string' }, stride: { type: 'string' }, 'ref-frame': { type: 'string' }, from: { type: 'string' }, window: { type: 'string' }, windows: { type: 'string' }, control: { type: 'string' }, crease: { type: 'string' }, lod: { type: 'string' }, 'depth-map': { type: 'string' }, 'control-codec': { type: 'string' }, init: { type: 'string' }, denoise: { type: 'string' }, steps: { type: 'string' }, cfg: { type: 'string' }, shift: { type: 'string' }, sampler: { type: 'string' }, scheduler: { type: 'string' }, prompt: { type: 'string' },
+        fps: { type: 'string' }, stride: { type: 'string' }, 'ref-frame': { type: 'string' }, from: { type: 'string' }, window: { type: 'string' }, windows: { type: 'string' }, control: { type: 'string' }, 'facet-px': { type: 'string' }, crease: { type: 'string' }, lod: { type: 'string' }, 'depth-map': { type: 'string' }, 'control-codec': { type: 'string' }, init: { type: 'string' }, denoise: { type: 'string' }, steps: { type: 'string' }, cfg: { type: 'string' }, shift: { type: 'string' }, sampler: { type: 'string' }, scheduler: { type: 'string' }, prompt: { type: 'string' },
         negative: { type: 'string' }, unet: { type: 'string' }, clip: { type: 'string' }, vae: { type: 'string' }, 'min-correlation': { type: 'string' },
         'timeout-min': { type: 'string' }, reuse: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
       },
@@ -143,8 +144,10 @@ export async function main(argv: readonly string[], out: (line: string) => void 
       const step = stride ?? 1;
       if (!Number.isInteger(step) || step < 1) throw new UsageError(`--stride is a whole number of frames, 1 or more, got '${values.stride}'`);
       if (!(a < b) || b > 179) throw new UsageError(`--window a..b wants two flight frames with a under b, both from 0 to 179, got '${values.window}'`);
+    const facet = values['facet-px'] === undefined ? undefined : num('facet-px', values['facet-px'], 0);
       stretch = { from: a, stride: step, frames: Math.floor((b - a) / step) + 1 };
     }
+    if (facet !== undefined && !(facet >= 0)) throw new UsageError(`--facet-px is a size in pixels, 0 or more, got '${values['facet-px']}'`);
     const each = num('frames', values.frames, 81);
     const report: NeuralReport = await runNeural({
       out: values.out,
@@ -164,7 +167,7 @@ export async function main(argv: readonly string[], out: (line: string) => void 
       ...(values['control-codec'] !== undefined ? { codec: values['control-codec'] } : {}),
       ...(values.init === 'beauty' ? { init: 'beauty' as const } : {}),
       ...(values.denoise !== undefined ? { denoise: num('denoise', values.denoise, 1) } : {}),
-      ...(crease !== undefined || lod !== undefined ? { edges: { ...(crease !== undefined ? { creaseDeg: crease } : {}), ...(lod !== undefined ? { lodRadiusPx: lod } : {}) } } : {}),
+      ...(crease !== undefined || lod !== undefined || facet !== undefined ? { edges: { ...(crease !== undefined ? { creaseDeg: crease } : {}), ...(lod !== undefined ? { lodRadiusPx: lod } : {}), ...(facet !== undefined ? { facetPx: facet } : {}) } } : {}),
       steps: num('steps', values.steps, SAMPLING.steps),
       cfg: num('cfg', values.cfg, SAMPLING.cfg),
       shift: num('shift', values.shift, SAMPLING.shift),

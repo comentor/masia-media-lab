@@ -93,7 +93,7 @@ export interface NeuralReport {
     /** The reference image: what was asked for, and the frame it came to (its place in the clip, and its number in the flight). */
     readonly reference: { readonly asked: string; readonly position: number; readonly flightFrame: number };
     /**
-     * What the control video shows; for the controls that draw edges, the crease angle and the size under which a body is a dot (else null);
+     * What the control video shows; for the controls that draw edges, the crease angle, the size under which a body is a dot and the facet width from which a small turn is a crease (else null);
      * for the controls that draw the depth, how it becomes grey (else null), and for `clip` the two depths in metres its scale ends at (else
      * null); and how the video is compressed.
      */
@@ -101,6 +101,7 @@ export interface NeuralReport {
       readonly kind: ControlKind;
       readonly creaseDeg: number | null;
       readonly lodRadiusPx: number | null;
+      readonly facetPx: number | null;
       readonly depthMap: DepthMap | null;
       readonly clipDepth: { readonly near: number; readonly far: number } | null;
       readonly codec: ControlCodec;
@@ -473,7 +474,7 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
       frames: opts.frames, flightFrames: prepared.indexes,
       reference: { asked: opts.refFrame ?? (prepared.windows.length > 1 ? 'mid' : 'first'), position: prepared.refPosition, flightFrame: prepared.refFlightFrame },
       control: {
-        kind: prepared.control, creaseDeg: prepared.edges?.creaseDeg ?? null, lodRadiusPx: prepared.edges?.lodRadiusPx ?? null,
+        kind: prepared.control, creaseDeg: prepared.edges?.creaseDeg ?? null, lodRadiusPx: prepared.edges?.lodRadiusPx ?? null, facetPx: prepared.edges ? (prepared.edges.facetPx ?? 0) : null,
         depthMap: prepared.depthMap, clipDepth: prepared.clipDepth, codec: prepared.codec,
       },
       init: opts.init === 'beauty' && opts.denoise !== undefined ? { source: 'beauty', denoise: opts.denoise, startSigma: Math.round(startSigma(opts.shift, opts.denoise) * 1000) / 1000 } : null,

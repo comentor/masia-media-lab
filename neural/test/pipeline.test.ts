@@ -402,12 +402,12 @@ describe.skipIf(!ready)('a real pack, the dry run, and the shape gate on control
 
     it('records the kind in the report and keeps the pack: only the control video is made again', () => {
       for (const kind of kinds) {
-        expect(runs.get(kind)!.request.control).toEqual({ kind, creaseDeg: 20, lodRadiusPx: 6, depthMap: kind === 'edges' ? null : 'minmax', clipDepth: null, codec: 'h264' });
+        expect(runs.get(kind)!.request.control).toEqual({ kind, creaseDeg: 20, lodRadiusPx: 6, facetPx: 0, depthMap: kind === 'edges' ? null : 'minmax', clipDepth: null, codec: 'h264' });
         expect(runs.get(kind)!.controlPack.hash).toBe(first.packHash);
         expect(runs.get(kind)!.controlPack.controlSha256).not.toBe(first.controlSha256);
         expect(runs.get(kind)!.gate.status).toBe('PASS'); // the fake worker answers with beauty frames whatever the control
       }
-      expect(run.request.control).toEqual({ kind: 'depth', creaseDeg: null, lodRadiusPx: null, depthMap: 'minmax', clipDepth: null, codec: 'h264' });
+      expect(run.request.control).toEqual({ kind: 'depth', creaseDeg: null, lodRadiusPx: null, facetPx: null, depthMap: 'minmax', clipDepth: null, codec: 'h264' });
       expect(new Set(kinds.map((k) => runs.get(k)!.controlPack.controlSha256)).size).toBe(3);
     });
 
@@ -472,6 +472,10 @@ describe.skipIf(!ready)('a real pack, the dry run, and the shape gate on control
 
   describe('the depth maps (--depth-map) and the codec (--control-codec): how the same depth reaches the model', () => {
     const variants = { frame: { depthMap: 'frame' }, clip: { depthMap: 'clip' }, lossless: { codec: 'lossless' } } as const;
+      const facets = await prepare({ ...asked, control: 'edges', edges: { creaseDeg: 8, facetPx: 12 } });
+      expect([facets.reused, facets.packReused]).toEqual([false, true]); // the facet width is part of the key too
+      expect(facets.edges).toEqual({ creaseDeg: 8, lodRadiusPx: 6, facetPx: 12 });
+      expect(facets.controlSha256).not.toBe(stricter.controlSha256);
     const runs = new Map<string, NeuralReport>();
     const greys = new Map<string, Buffer>();
     const pixFmt = (file: string): string =>

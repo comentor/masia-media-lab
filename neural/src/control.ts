@@ -204,9 +204,19 @@ export interface EdgeOptions {
   readonly creaseDeg: number;
   /** A body whose screen radius (half its larger extent) is under this many pixels is drawn as a dot, not outlined. 0 turns the dots off. */
   readonly lodRadiusPx: number;
+  /**
+   * A surface turning by less than `creaseDeg` is still a crease where the facet it bounds would be at least this many pixels wide: a
+   * body of screen radius R (the radius of the disc of its area) whose neighbouring facets turn by t radians has facets about R x t
+   * wide. 0 (the default) draws only the creases of `creaseDeg` or more. A close sphere tiled with fine facets (a few degrees between
+   * neighbours) has none of them at 20 degrees; a far one has facets of a pixel or two, which this keeps out.
+   */
+  readonly facetPx?: number;
 }
 
 export const EDGE_DEFAULTS: EdgeOptions = { creaseDeg: 20, lodRadiusPx: 6 };
+
+/** Below this many degrees a turn between neighbouring pixels is the smooth shading of a curved surface, not a facet. */
+export const FACET_FLOOR_DEG = 0.5;
 
 /** One frame of the pack, decoded: what `geometryEdges` reads. `normals` is the pack's 16-bit view-space normal, three samples a pixel. */
 export interface EdgeInput {
@@ -237,6 +247,10 @@ export function geometryEdges(input: EdgeInput, opts: EdgeOptions = EDGE_DEFAULT
   const out = Uint8Array.from(edges);
   const apart = apartTest(input, depthJump);
   const cosCrease = Math.cos((opts.creaseDeg * Math.PI) / 180);
+  const facetPx = opts.facetPx ?? 0;
+  const cosFloor = Math.cos((FACET_FLOOR_DEG * Math.PI) / 180);
+  // for the facets: the largest turn, in radians, that a pixel is part of below the crease angle (only when the knob is on)
+  const turn = facetPx > 0 ? new Float32Array(n) : null;
 
   // creases, and the bodies (union-find over neighbouring pixels that are not apart)
   const parent = new Int32Array(n);
@@ -272,16 +286,22 @@ export function geometryEdges(input: EdgeInput, opts: EdgeOptions = EDGE_DEFAULT
       for (const q of [x + 1 < width ? p + 1 : -1, y + 1 < height ? p + width : -1]) {
         if (q < 0 || !solid[q] || apart(p, q)) continue;
         parent[find(q)] = find(p);
-        if (valid[p] && valid[q] && unit[p * 3]! * unit[q * 3]! + unit[p * 3 + 1]! * unit[q * 3 + 1]! + unit[p * 3 + 2]! * unit[q * 3 + 2]! < cosCrease) {
+        if (!valid[p] || !valid[q]) continue;
+        const dot = unit[p * 3]! * unit[q * 3]! + unit[p * 3 + 1]! * unit[q * 3 + 1]! + unit[p * 3 + 2]! * unit[q * 3 + 2]!;
+        if (dot < cosCrease) {
           out[p] = 1;
           out[q] = 1;
+        } else if (turn && dot < cosFloor) {
+          const t = Math.acos(Math.min(1, dot));
+          if (t > turn[p]!) turn[p] = t;
+          if (t > turn[q]!) turn[q] = t;
         }
       }
     }
   }
-  if (opts.lodRadiusPx <= 0) return out;
+  if (opts.lodRadiusPx <= 0 && !turn) return out;
 
-  // each body's extent; the small ones are replaced by a dot
+  // each body's extent; the facets of a body wide enough to show them are drawn, and the small ones are replaced by a dot
   const minX = new Int32Array(n).fill(width);
   const maxX = new Int32Array(n).fill(-1);
   const minY = new Int32Array(n).fill(height);
@@ -305,9 +325,17 @@ export function geometryEdges(input: EdgeInput, opts: EdgeOptions = EDGE_DEFAULT
       if (y > maxY[r]!) maxY[r] = y;
     }
   }
+  const extentOf = (r: number): number => Math.max(maxX[r]! - minX[r]! + 1, maxY[r]! - minY[r]! + 1) / 2;
+  if (turn) {
+    // the radius of the disc of the body's area: a long thin strut has a large extent and a small radius, and its facets are narrow
+    for (let p = 0; p < n; p += 1) {
+      if (turn[p]! > 0 && root[p]! >= 0 && Math.sqrt(area[root[p]!]! / Math.PI) * turn[p]! >= facetPx) out[p] = 1;
+    }
+  }
+  if (opts.lodRadiusPx <= 0) return out;
   for (let r = 0; r < n; r += 1) {
     if (area[r] === 0 || root[r] !== r) continue;
-    const extent = Math.max(maxX[r]! - minX[r]! + 1, maxY[r]! - minY[r]! + 1) / 2;
+    const extent = extentOf(r);
     if (extent >= opts.lodRadiusPx) continue;
     for (let y = Math.max(0, minY[r]! - 1); y <= Math.min(height - 1, maxY[r]! + 1); y += 1) {
       for (let x = Math.max(0, minX[r]! - 1); x <= Math.min(width - 1, maxX[r]! + 1); x += 1) {

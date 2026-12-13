@@ -239,7 +239,7 @@ const mappingKey = (m: MappingRequest): string => {
   const kind = m.control ?? 'depth';
   return JSON.stringify([
     m.floor, m.fps, m.ref, kind,
-    kind === 'depth' ? null : [m.edges?.creaseDeg ?? null, m.edges?.lodRadiusPx ?? null],
+    kind === 'depth' ? null : [m.edges?.creaseDeg ?? null, m.edges?.lodRadiusPx ?? null, ...((m.edges?.facetPx ?? 0) > 0 ? [m.edges!.facetPx] : [])], // facetPx only when asked for: a mapping made before the knob existed keeps its key
     kind === 'edges' ? null : (m.depthMap ?? 'minmax'), // the control that draws no depth has no use for its map
     m.codec ?? 'h264',
     m.windows ?? 1,
@@ -392,6 +392,7 @@ export async function prepare(opts: PrepareOptions): Promise<Prepared> {
   const edges: EdgeOptions = { ...EDGE_DEFAULTS, ...opts.edges };
   if (!(edges.creaseDeg > 0 && edges.creaseDeg < 180)) throw new RangeError(`the crease angle is in degrees, above 0 and under 180, got ${edges.creaseDeg}`);
   if (!(edges.lodRadiusPx >= 0)) throw new RangeError(`the size under which a body is a dot is 0 or more pixels, got ${edges.lodRadiusPx}`);
+  if (!((edges.facetPx ?? 0) >= 0)) throw new RangeError(`the facet width from which a small turn is a crease is 0 or more pixels, got ${edges.facetPx}`);
   const depthMap: DepthMap = opts.depthMap ?? 'minmax';
   const codec: ControlCodec = opts.codec ?? 'h264';
   const init = opts.init ?? false;

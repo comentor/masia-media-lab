@@ -147,6 +147,25 @@ describe('the edges a control video can show: outlines, creases of flat facets, 
   it('draws a body of a few pixels as a filled dot of 3 to 5 pixels, with no facets and no outline', () => {
     const frame = frameOf([big45, tiny]);
     const edges = geometryEdges(frame, { creaseDeg: 20, lodRadiusPx: 6 });
+  it('draws a turn under the angle as a crease only where the facet it bounds is wide enough to be seen', () => {
+    const small10: Disc = { cx: 90, cy: 56, r: 7, z: 50, id: 7, left: [0, 0, 1], right: tilt(10) }; // the same 10 degrees on a body a third the size
+    const frame = frameOf([big10, small10]);
+    const plain = geometryEdges(frame, { creaseDeg: 20, lodRadiusPx: 6 });
+    expect([plain[32 * w + 69], plain[32 * w + 70], plain[56 * w + 89], plain[56 * w + 90]]).toEqual([0, 0, 0, 0]);
+    expect(geometryEdges(frame, { creaseDeg: 20, lodRadiusPx: 6, facetPx: 0 })).toEqual(plain); // 0 is off
+    // radius 20 x 10 degrees (0.1745 rad) is a facet 3.5 px wide; radius 7 gives 1.2 px
+    const wide = geometryEdges(frame, { creaseDeg: 20, lodRadiusPx: 6, facetPx: 3 });
+    expect([wide[32 * w + 69], wide[32 * w + 70]]).toEqual([1, 1]);
+    expect([wide[56 * w + 89], wide[56 * w + 90]]).toEqual([0, 0]);
+    const fine = geometryEdges(frame, { creaseDeg: 20, lodRadiusPx: 6, facetPx: 1 });
+    expect([fine[32 * w + 69], fine[56 * w + 89], fine[56 * w + 90]]).toEqual([1, 1, 1]);
+    // the rest of the picture is the same: only the creases are added
+    for (let p = 0; p < w * h; p += 1) if (plain[p]) expect(wide[p]).toBe(1);
+    // and the smooth shading of a curved surface is not a facet, however small the width asked for
+    const smooth = geometryEdges(frameOf([{ ...big10, right: tilt(0.2) }]), { creaseDeg: 20, lodRadiusPx: 6, facetPx: 0.001 });
+    expect([smooth[32 * w + 69], smooth[32 * w + 70]]).toEqual([0, 0]);
+  });
+
     const dot = inBox(edges, 86, 99, 0, 16);
     expect(dot).toBeGreaterThanOrEqual(7); // 3 pixels across
     expect(dot).toBeLessThanOrEqual(21); // 5 pixels across
@@ -661,3 +680,4 @@ describe('the controls the shape gate is held to', () => {
     expect(errs.join('\n')).toContain('WxH');
   });
 });
+    expect((await call(['--out', dir, '--dry', '--facet-px=-1'])).err).toContain('--facet-px is a size');
