@@ -50,9 +50,9 @@ pnpm neural:run -- --frames-dir <folder of 81 PNGs> --seed 1 --out neural/out/se
 
 `--out` takes any directory. The live command is the whole pass: it renders the pack (81 frames at about a second each), makes the
 control video and the reference frame, uploads both, queues the graph, polls, fetches the 81 frames, encodes them, runs the shape gate
-and writes the report. It exits 0 when every frame's score reached the bar, 1 when the gate failed, 2 on bad usage or a broken run.
+and writes the report. It exits 0 when every frame's score reached its bar (0.65, or lower on a frame where the pack's own render reads low: [below](#the-bar-against-the-packs-own-reading)), 1 when the gate failed, 2 on bad usage or a broken run.
 `pnpm neural:run -- --help` lists the options: `--frames` (4k + 1, default 81), `--size` (default 1280x704), `--fps` (16), `--steps` (20),
-`--cfg` (3.5), `--shift` (8), `--prompt`, `--negative`, `--model` (`5b` or `14b`), `--unet`, `--unet-low`, `--clip`, `--vae`, `--min-correlation` (0.65), `--timeout-min` (45), `--reuse`
+`--cfg` (3.5), `--shift` (8), `--prompt`, `--negative`, `--model` (`5b` or `14b`), `--unet`, `--unet-low`, `--clip`, `--vae`, `--min-correlation` (0.65), `--own-margin` (0.1, or `none`), `--timeout-min` (45), `--reuse`
 (keep a pack already rendered for the same request), and the [experiment knobs](#experiment-knobs) (the reference frame, the control, the
 sampler, where the clip starts and how it is cut, starting from the beauty frames). `--seed` is both the city's seed and the
 sampler's. A second run of the same request into the same `--out` is a cache hit in `gen`: the worker is not called again.
@@ -276,13 +276,25 @@ read 0.76 to 0.93 even for a mirrored city or another seed's, so only the earlie
 frame 120) can fail a wrong picture. Those are the two limits of this gate. The live runs below were not decided by the first (their worst frames are far under the bar), and they show
 the second: the far view at the end of a clip scores 0.86 to 0.94, which says little.
 
+### The bar against the pack's own reading
+
+A bar of 0.65 on every frame asks more of a smaller picture than the pack's own render gives (at 832x480 its worst frame reads 0.609, and 10 of 81 frames read under 0.65; at 1280x704 the worst is 0.692: [`gates/README.md`](../gates/README.md#the-shape-gate-did-the-model-keep-the-geometry) has the readings). From this version `neural:run` reads the pack's own beauty frames first, which it did already for `packOwn`, and judges frame k at
+
+    min(0.65, own_k - own_margin)       own_margin: 0.10 unless --own-margin says otherwise
+
+where own_k is the pack's own reading of frame k. A frame the pack's own render reads at 0.75 or more is judged at 0.65, as before; one it reads at 0.61 at 0.51. The verdict, the exit code and `pass` follow the count under each frame's own bar. `gate.failedFrames` stays the count under `gate.minCorrelation`, so a run's number is comparable with the 21 below, and `gate.failedFramesRelative` is the count under each frame's own bar; `gate.ownMargin` says which margin was used and `gate.bars` holds every frame's bar (three digits, in clip order). The command prints both counts when the rule is on. `--own-margin none` judges every frame at the bar, as the 21 runs below were judged (`ownMargin`, `failedFramesRelative` and `bars` are then null). `--min-correlation` still sets the 0.65 in the `min`, so raising it above 0.65 holds only the frames whose own reading is over that bar plus the margin to more. With `--windows` each window's gate reading holds both counts too.
+
+What the rule does to runs 10 to 21 below, counted again from their saved frames (the frames are not in this repository; [`media/live-runs-own-rule.json`](media/live-runs-own-rule.json) holds every frame's reading, and each run's count under 0.65 is its report's): runs 20 and 21 pass under both; of the other 10 none passes under the rule. The nearest ones: run 18, 3 to 3 frames (under 0.65 to under the rule); run 19, 10 to 5; the 832-wide runs lose 8 to 32 frames. Runs 1 to 9 (the 5B) are not recalculated: the file says so, and gives no count under the rule for them. The table is in [`gates/README.md`](../gates/README.md#the-shape-gate-did-the-model-keep-the-geometry). The reports of runs 1 to 21 are not changed: they hold `failedFrames` and `status` as they were made.
+
+The 0.10 is a choice, not a measurement: it lies in a window of about 0.07 to 0.14 that a faithful regrade and a 6 px slip of the pack's own frames give at 832 and 1280 (the numbers are in the gates README), from one pack. `--own-margin` moves it, and the controls command (`--own-margin`) prints the counts for a margin so that the choice can be read again.
+
 ## What the report holds
 
 `report.json`: `kind`, `dry`, `note` (a dry run says in words that it says nothing about a model), `seed`, `request` (frames and which
 flight frames they are, size, fps, steps, cfg, shift, sampler, scheduler, the three model file names, the prompt and the negative prompt),
 `source` (`worker`, `dry` or `disk`), `generation` (`ran`, `resumed` or `skipped`, outputs, cost), `suppliedFrames` (`--frames-dir` only: how many frames and a hash of their hashes), `controlPack` (the pack's content hash and the sha256 of the control video and the
 reference), `wallTimeS` (prepare, generate, encode, gate, total), `gate` (status, the bar, the sentence the gate prints, worst, median,
-worst frame, failed frames, every frame's correlation, and the four readings that are not judged: `temporal`, `strength`, `bodies` and `sky`, each per frame in clip order, see [the gates README](../gates/README.md#the-shape-gate-did-the-model-keep-the-geometry)), `packOwn` (the worst and median correlation of the pack's own beauty frames under the same gate, and its correlation on every frame in clip order, so a frame of the run can be read against the same frame of the pack, and the same `sky` reading of those frames), `pass`, `contactFlightFrames` (the flight frames of `contact.png`'s rows, four or, when a frame failed and another passed, five) and, in a dry run only, `dryWiring`: what the fake worker
+worst frame, failed frames (under the bar), `ownMargin`, `failedFramesRelative` (under each frame's own bar) and `bars`, every frame's correlation, and the four readings that are not judged: `temporal`, `strength`, `bodies` and `sky`, each per frame in clip order, see [the gates README](../gates/README.md#the-shape-gate-did-the-model-keep-the-geometry)), `packOwn` (the worst and median correlation of the pack's own beauty frames under the same gate, and its correlation on every frame in clip order, so a frame of the run can be read against the same frame of the pack, and the same `sky` reading of those frames), `pass`, `contactFlightFrames` (the flight frames of `contact.png`'s rows, four or, when a frame failed and another passed, five) and, in a dry run only, `dryWiring`: what the fake worker
 received (the uploads by name, the graph's node classes and the values in its loaders and sampler). The worker's address is not in it.
 
 ## The live runs
@@ -505,8 +517,8 @@ What failed is the middle of the flight, among the spheres.
 - **Two seeds, one machine.** Twenty runs on seed 1 and one on seed 2 (run 21, the repeat of run 20), on one machine. A repeat may differ: the worker's output is not deterministic by contract, and no run
   was repeated on that machine. One was repeated on a second machine, with a different operating system, GPU backend and ComfyUI version: the seed and the settings of run 5 gave 17 of 81 frames under
   the bar and a median of 0.820 there, against 17 of 81 and 0.822 here. The gate's reading was reproduced across the two machines; the pixels are not claimed to be the same.
-- The bar (0.65) is set from controls, and the pack's own frames clear it by 0.042 at their worst. A faithful model could fall under it
-  on edge style alone; no run so far needed that margin to fail.
+- The bar (0.65) is set from controls, and the pack's own frames clear it by 0.042 at their worst at 1280 (at 832 they do not clear it on 10 of 81 frames). A faithful model could fall under it
+  on edge style alone; no run so far needed that margin to fail. The bar against the pack's own reading (0.10 below it) is a choice from one pack at two widths (see above), was not read at 640, and has been applied to saved frames, not to a live run's verdict: `gate.failedFramesRelative` is first written by a run made after it.
 - The report from `--frames-dir` is the gate's reading of hand-copied frames. Its `request` section is the command's arguments, which on run 1
   were the defaults the live command used, not a record read back from the worker.
 - The tests that render the pack and encode the film need a Chromium and an ffmpeg with libx264. They skip on a machine without
@@ -514,15 +526,15 @@ What failed is the middle of the flight, among the spheres.
   skip there.
 - The numbers in the controls tables are one machine's readings: the five-frame table from one run of `test/pipeline.test.ts`
   (`NEURAL_READINGS=<file>` writes them; repeated runs gave the same figures), the 81-frame table from one run of `controls`. The tests
-  assert bounds, not the figures. The control video's byte stability is a claim for one ffmpeg build. The bar was measured at 1280 wide only.
+  assert bounds, not the figures. The control video's byte stability is a claim for one ffmpeg build. The bar of 0.65 was measured at 1280 wide; the bar against the pack's own reading at 832 and 1280.
 - 81 frames spread over a 180-frame flight play 1.19 times faster than the flight; a `--stride` clip keeps the flight's speed and
   covers less of it.
 
 ## Tests
 
-`pnpm --filter @masia-media-lab/neural test`: `test/units.test.ts` (which flight frames a clip is made of, the depth-to-control map, the
+`pnpm --filter @masia-media-lab/neural test`, 163 tests: `test/units.test.ts` (83 tests: which flight frames a clip is made of, the depth-to-control map, the
 graph's placeholders against the request, the contact sheet and which moments it shows, the controls' makers, the command lines' refusals, `--frames-dir`'s refusals; needs nothing) and `test/pipeline.test.ts`
-(a real pack at 1280x704 from Chromium, the dry run through the ComfyUI dialect against the fake worker, exit codes, the gate on
-controls, and frames supplied from disk scored against a kept pack with no worker; a minute and a half on the machine above). `src/` holds `control.ts` (depth to control video), `prepare.ts` (pack, control, reference), `workflow.ts`
+(80 tests: a real pack at 1280x704 from Chromium, the dry run through the ComfyUI dialect against the fake worker, exit codes, the gate on
+controls, and frames supplied from disk scored against a kept pack with no worker; a minute and a half on the machine above, seven and a half on a shared one under load). `src/` holds `control.ts` (depth to control video), `prepare.ts` (pack, control, reference), `workflow.ts`
 (the two graphs, prompts, request), `run.ts` (the whole pass), `contact.ts` (the contact image), `clips.ts` and `controls.ts` (the controls, and the
 command that measures them) and `cli.ts`.
