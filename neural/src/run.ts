@@ -157,11 +157,26 @@ export interface NeuralReport {
       readonly bestOffset: readonly number[];
       readonly bestCorrelation: readonly number[];
     } | null;
+    /**
+     * Never judged. How hard the output's edges are along the geometry's, as a share of the pack's own render of the same frame (1 is as hard;
+     * a re-graded picture of the right shapes reads its contrast ratio, not 1). Per frame in clip order, with the median and the lowest.
+     * Null when the gate could not read the frames at all.
+     */
+    readonly strength: { readonly medianRatio: number; readonly lowestRatio: number; readonly lowestFrame: number; readonly ratios: readonly number[] } | null;
+    /**
+     * Never judged. Of the bodies of the pack (a connected set of pixels of one id with no depth jump in it) at least `minPx` pixels across, how many
+     * keep half their outline or more within the tolerance of an output edge, per frame in clip order. Recall only: a picture with edges
+     * everywhere keeps them all, which is why the correlation judges and this names what was lost.
+     */
+    readonly bodies: { readonly minPx: number; readonly seen: number; readonly kept: number; readonly countPerFrame: readonly number[]; readonly keptPerFrame: readonly number[] } | null;
   };
   /** Only when the clip was made in several windows: each one's frames, reference, generation and the gate's reading of what it contributed. */
   readonly windows?: readonly NeuralWindowReport[];
-  /** The pack's own beauty frames, scored by the same gate: the highest a frame can read, whatever a model does. */
-  readonly ceiling: { readonly worstCorrelation: number; readonly medianCorrelation: number };
+  /**
+   * The pack's own beauty frames, scored by the same gate: where a restyle that keeps the geometry lands, to read a model's numbers against. Not a
+   * ceiling: a copy of the control (the geometry's edges drawn, or the control video itself) scores higher, see `controls`.
+   */
+  readonly packOwn: { readonly worstCorrelation: number; readonly medianCorrelation: number };
   readonly pass: boolean;
   /** The flight frames the rows of contact.png show, top to bottom. */
   readonly contactFlightFrames: readonly number[];
@@ -177,6 +192,8 @@ export interface NeuralReport {
 
 /** How many places before and after its own a frame is read against, for the temporal diagnostic. */
 export const TEMPORAL_RADIUS = 2;
+/** The smallest body, in pixels across, that the per-body diagnostic counts (about 2 % of the 1280-pixel width the live run is made at). */
+export const BODY_MIN_PX = 24;
 
 const pad = (i: number): string => `f${String(i).padStart(4, '0')}.png`;
 const seconds = (ms: number): number => Math.round(ms) / 1000;
@@ -340,6 +357,20 @@ function temporalOf(frames: readonly FrameShape[], totals: unknown): NeuralRepor
   };
 }
 
+/** The report's edge-strength diagnostic, from the frames the gate read. */
+function strengthOf(frames: readonly FrameShape[], totals: unknown): NeuralReport['gate']['strength'] {
+  if (!totals || frames.some((f) => f.strength === undefined)) return null;
+  const t = totals as { medianRatio: number; lowestRatio: number; lowestFrame: number };
+  return { medianRatio: Math.round(t.medianRatio * 1000) / 1000, lowestRatio: Math.round(t.lowestRatio * 1000) / 1000, lowestFrame: t.lowestFrame, ratios: frames.map((f) => Math.round(f.strength!.ratio * 1000) / 1000) };
+}
+
+/** The report's per-body diagnostic, from the frames the gate read. */
+function bodiesOfReport(frames: readonly FrameShape[], totals: unknown): NeuralReport['gate']['bodies'] {
+  if (!totals || frames.some((f) => f.bodies === undefined)) return null;
+  const t = totals as { minPx: number; seen: number; kept: number };
+  return { minPx: t.minPx, seen: t.seen, kept: t.kept, countPerFrame: frames.map((f) => f.bodies!.count), keptPerFrame: frames.map((f) => f.bodies!.kept) };
+}
+
 /** The frames of a directory, in the numeric order of their names (the order the gate reads them in). */
 async function framesOnDisk(dir: string): Promise<Uint8Array[]> {
   const files = await pngFilesOf(dir);
@@ -415,17 +446,17 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
   if (frameBytes.length > 0) await encodeFramesToMp4(join(framesDir, 'f%04d.png'), opts.fps, join(out, 'output.mp4'));
   const tEncode = Date.now() - t2;
 
-  // 4. the gate, and the ceiling the same gate reads on the pack's own frames
+  // 4. the gate, and what the same gate reads on the pack's own frames
   const t3 = Date.now();
   const th: Thresholds = { ...DEFAULTS, shapeCorrMin: opts.minCorrelation ?? DEFAULTS.shapeCorrMin };
   say('scoring the output against the pack (shape gate)');
-  const clip = await scoreClip({ kind: 'dir', path: framesDir }, pack, { thresholds: th, temporalRadius: TEMPORAL_RADIUS, progress: say });
+  const clip = await scoreClip({ kind: 'dir', path: framesDir }, pack, { thresholds: th, temporalRadius: TEMPORAL_RADIUS, edgeStrength: true, bodiesPx: BODY_MIN_PX, progress: say });
   const verdict = gateShape(clip, th);
-  say('scoring the pack\'s own beauty frames for the ceiling');
+  say('scoring the pack\'s own beauty frames');
   const own = await scoreClip({ kind: 'dir', path: join(prepared.packDir, 'beauty') }, pack, { thresholds: th });
   const ownCorr = own.frames.map((f: FrameShape) => f.correlation);
   const r3 = (v: number): number => Math.round(v * 1000) / 1000;
-  const ceiling = { worstCorrelation: r3(Math.min(...ownCorr)), medianCorrelation: r3([...ownCorr].sort((a, b) => a - b)[Math.floor(ownCorr.length / 2)]!) };
+  const packOwn = { worstCorrelation: r3(Math.min(...ownCorr)), medianCorrelation: r3([...ownCorr].sort((a, b) => a - b)[Math.floor(ownCorr.length / 2)]!) };
   const tGate = Date.now() - t3;
 
   // 5. the contact image: pack beauty | depth control | output, four moments (the worst frame among them when the gate failed it)
@@ -496,9 +527,11 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
       failedFrames: (verdict.data['failedFrames'] as number | undefined) ?? null,
       correlations: clip.frames.map((f) => Math.round(f.correlation * 1000) / 1000),
       temporal: temporalOf(clip.frames, verdict.data['temporal']),
+      strength: strengthOf(clip.frames, verdict.data['strength']),
+      bodies: bodiesOfReport(clip.frames, verdict.data['bodies']),
     },
     ...(windowReports ? { windows: windowReports } : {}),
-    ceiling,
+    packOwn,
     pass: verdict.status === 'PASS',
     ...(dryWiring ? { dryWiring } : {}),
     contactFlightFrames: moments.map((k) => prepared.indexes[k]!),

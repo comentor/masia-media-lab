@@ -23,9 +23,9 @@ import { decodePng } from '@masia-media-lab/gen';
 import { main } from '../src/cli.ts';
 import { FFMPEG } from '../src/control.ts';
 import { controlFramesOf, prepare, type Prepared } from '../src/prepare.ts';
-import { mirroredBeauty, runNeural, type NeuralOptions, type NeuralReport } from '../src/run.ts';
+import { BODY_MIN_PX, mirroredBeauty, runNeural, type NeuralOptions, type NeuralReport } from '../src/run.ts';
 import { MODEL_FILES, NEGATIVE_PROMPT, PROMPT, SAMPLING } from '../src/workflow.ts';
-import { beautyOf, pad, writeClip } from '../src/clips.ts';
+import { beautyOf, edgeRender, filmFrames, pad, writeClip } from '../src/clips.ts';
 import { controlClips } from '../src/controls.ts';
 import { pipelineReady, whyNoPipeline } from './env.ts';
 
@@ -82,7 +82,9 @@ describe.skipIf(!ready)('a real pack, the dry run, and the shape gate on control
     pack = await readPack(first.packDir);
     const own = await beautyOf(first.packDir, first.indexes);
     const foreign = await beautyOf(other.packDir, other.indexes);
-    for (const clip of controlClips(own, foreign)) await score(clip.name, clip.frames);
+    const truths = await Promise.all(first.indexes.map((i) => packTruth(pack, i)));
+    const passThrough = { controlVideo: filmFrames(first.controlFile, W, H), geometry: truths.map((t) => edgeRender(t.edges, W, H)) };
+    for (const clip of controlClips(own, foreign, passThrough)) await score(clip.name, clip.frames);
     const readings = process.env['NEURAL_READINGS'];
     if (readings) {
       const lines = [`flight frames ${first.indexes.join(' ')}`, ...[...clips.keys()].map((name) => `${name.padEnd(11)} ${correlations(name).map((c) => c.toFixed(3)).join(' ')}`)];
@@ -200,12 +202,12 @@ describe.skipIf(!ready)('a real pack, the dry run, and the shape gate on control
       expect(JSON.stringify(run)).not.toMatch(/127\.0\.0\.1|localhost/); // the worker's address is not in the report
     });
 
-    it('passes the gate, and reads exactly the ceiling: the output is the pack\'s own beauty', () => {
+    it('passes the gate, and reads exactly what the pack\'s own frames read: the output is the pack\'s own beauty', () => {
       expect(run.gate.status).toBe('PASS');
       expect(run.pass).toBe(true);
       expect(run.gate.failedFrames).toBe(0);
-      expect(Math.abs(run.gate.worstCorrelation! - run.ceiling.worstCorrelation)).toBeLessThan(0.001); // the gate rounds to 4 places, the ceiling to 3
-      expect(Math.abs(run.gate.medianCorrelation! - run.ceiling.medianCorrelation)).toBeLessThan(0.001);
+      expect(Math.abs(run.gate.worstCorrelation! - run.packOwn.worstCorrelation)).toBeLessThan(0.001); // the gate rounds to 4 places, packOwn to 3
+      expect(Math.abs(run.gate.medianCorrelation! - run.packOwn.medianCorrelation)).toBeLessThan(0.001);
     });
 
     it('scores the film the same as the frames it was made from, within what H.264 at crf 12 changes', async () => {
@@ -233,7 +235,7 @@ describe.skipIf(!ready)('a real pack, the dry run, and the shape gate on control
       expect(mirroredRun.gate.status).toBe('FAIL');
       expect(mirroredRun.gate.worstCorrelation!).toBeLessThan(TH);
       expect(mirroredRun.gate.failedFrames!).toBeGreaterThan(0);
-      expect(mirroredRun.ceiling).toEqual(run.ceiling);
+      expect(mirroredRun.packOwn).toEqual(run.packOwn);
     });
   });
 
@@ -280,7 +282,7 @@ describe.skipIf(!ready)('a real pack, the dry run, and the shape gate on control
       expect(disk.note).toMatch(/worker was not called/);
       expect(disk.generation).toEqual({ status: 'skipped', outputs: FRAMES, costUsd: 0 });
       expect(disk.gate.correlations).toEqual(run.gate.correlations);
-      expect(disk.ceiling).toEqual(run.ceiling);
+      expect(disk.packOwn).toEqual(run.packOwn);
       expect(disk.pass).toBe(true);
       expect(disk.dryWiring).toBeUndefined();
       expect(disk.files['generationLog']).toBeUndefined();
@@ -800,6 +802,39 @@ describe.skipIf(!ready)('a real pack, the dry run, and the shape gate on control
     });
   });
 
+  describe('the edge strength and the bodies: two readings in the report, never judged', () => {
+    it('reads the pack\'s own frames as exactly as hard as the render and every body kept, and a mirrored clip as neither', () => {
+      const s = run.gate.strength!;
+      expect(s.ratios).toHaveLength(FRAMES);
+      expect(s.ratios.every((r) => r === 1)).toBe(true);
+      expect([s.medianRatio, s.lowestRatio]).toEqual([1, 1]);
+      const b = run.gate.bodies!;
+      expect(b.minPx).toBe(BODY_MIN_PX);
+      expect(b.seen).toBeGreaterThan(FRAMES);
+      expect(b.kept / b.seen).toBeGreaterThan(0.9);
+      expect(b.countPerFrame).toHaveLength(FRAMES);
+      expect(b.keptPerFrame.every((k, i) => k <= b.countPerFrame[i]!)).toBe(true);
+      const m = mirroredRun.gate.strength!;
+      // a mirrored picture keeps the edges of a body that is its own mirror image, so this is a comparison with the pack's own frames, not a fixed share
+      expect(m.medianRatio).toBeLessThan(0.75);
+      expect(mirroredRun.gate.bodies!.seen).toBe(b.seen);
+      expect(mirroredRun.gate.bodies!.kept).toBeLessThan(b.kept);
+    });
+
+    it('is printed as one line by the command line, only when the gate failed', async () => {
+      const lines: string[] = [];
+      await cp(join(work, 'mirrored', 'frames'), join(work, 'mirrored-frames'), { recursive: true });
+      await cp(join(work, 'dry', 'prepared'), join(work, 'strength-fail', 'prepared'), { recursive: true });
+      const code = await main(['--frames-dir', join(work, 'mirrored-frames'), '--reuse', '--out', join(work, 'strength-fail'), '--frames', String(FRAMES)], (l) => lines.push(l), () => undefined);
+      expect(code).toBe(1);
+      expect(lines.join('\n')).toMatch(/edge strength and bodies, not judged: along the geometry's edges the output's gradient is 0\.\d+ of the pack render's \(median; lowest 0\.\d+ at clip frame \d\); \d+ of \d+ bodies of 24 px or more keep half their outline or more/);
+      const passing: string[] = [];
+      await cp(join(work, 'dry', 'prepared'), join(work, 'strength-pass', 'prepared'), { recursive: true });
+      expect(await main(['--dry', '--reuse', '--out', join(work, 'strength-pass'), '--frames', String(FRAMES)], (l) => passing.push(l), () => undefined)).toBe(0);
+      expect(passing.join('\n')).not.toMatch(/edge strength and bodies/);
+    });
+  });
+
   describe('the sampler flags (--sampler, --scheduler, --cfg, --shift): what the 5B\'s own template uses can be asked for', () => {
     it('sends them to the worker and records them, on a pack that is kept', async () => {
       const dir = join(work, 'uni');
@@ -823,6 +858,14 @@ describe.skipIf(!ready)('a real pack, the dry run, and the shape gate on control
       expect(verdict('regrade').status).toBe('PASS');
       expect(worst('own')).toBeGreaterThan(TH + 0.02);
       expect(worst('regrade')).toBeGreaterThan(TH + 0.02);
+    });
+
+    it('passes the pictures that are the pack\'s answer and no restyle: the control video itself decoded, and the geometry\'s edges drawn (the gate cannot tell a copy from a restyle)', () => {
+      expect(clips.get('control-video')!.frames).toHaveLength(FRAMES);
+      expect(verdict('control-video').status).toBe('PASS');
+      expect(verdict('geometry-edges').status).toBe('PASS');
+      expect(worst('control-video')).toBeGreaterThan(TH + 0.02);
+      expect(worst('geometry-edges')).toBeGreaterThan(worst('own'));
     });
 
     it('fails a different seed\'s frames: the right kind of picture, the wrong geometry', () => {

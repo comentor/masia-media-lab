@@ -2,9 +2,11 @@
  * Pictures a model's output could be, made from the pack's own frames without a model: what the shape gate is held to in the
  * controls. Pure functions on RGBA frames (gen's Rgba) and one writer that lays a clip out the way the gate reads a directory.
  */
+import { spawnSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { decodePng, encodePng, shiftRgba, type Rgba } from '@masia-media-lab/gen';
+import { FFMPEG } from './control.ts';
 
 export const pad = (i: number): string => `f${String(i).padStart(4, '0')}.png`;
 
@@ -73,4 +75,29 @@ export function regraded(img: Rgba, seed: number): Rgba {
     data[p * 4 + 3] = 255;
   }
   return { width: img.width, height: img.height, data };
+}
+
+/**
+ * The geometry's own edges drawn as a picture: white where the pack says one body ends and the next begins, black elsewhere. The answer the
+ * gate holds a picture against, handed to it as the picture: a control that says what the gate reads when nothing is a restyle.
+ */
+export function edgeRender(edges: Uint8Array, width: number, height: number): Rgba {
+  const data = new Uint8Array(width * height * 4);
+  for (let p = 0; p < width * height; p += 1) {
+    const v = edges[p] ? 255 : 0;
+    data[p * 4] = data[p * 4 + 1] = data[p * 4 + 2] = v;
+    data[p * 4 + 3] = 255;
+  }
+  return { width, height, data };
+}
+
+/** Every frame of a film, as ffmpeg decodes it (the control video, for the control that hands the model's own input back). */
+export function filmFrames(file: string, width: number, height: number): Rgba[] {
+  const r = spawnSync(FFMPEG, ['-hide_banner', '-v', 'error', '-i', file, '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], { maxBuffer: 1 << 30 });
+  if (r.error) throw new Error((r.error as NodeJS.ErrnoException).code === 'ENOENT' ? 'ffmpeg not found: install it or set FFMPEG to its path' : r.error.message);
+  if (r.status !== 0) throw new Error(`ffmpeg could not decode ${file}: ${String(r.stderr).trim().split('\n').slice(-3).join(' | ')}`);
+  const size = width * height * 4;
+  const frames: Rgba[] = [];
+  for (let at = 0; at + size <= r.stdout.length; at += size) frames.push({ width, height, data: Uint8Array.from(r.stdout.subarray(at, at + size)) });
+  return frames;
 }

@@ -182,13 +182,17 @@ export async function main(argv: readonly string[], out: (line: string) => void 
       progress: (line) => err(`... ${line}`),
     });
     out(`${report.pass ? 'PASS' : 'FAIL'}  ${report.gate.measured}`);
-    out(`ceiling (the pack's own beauty frames, same gate): worst ${report.ceiling.worstCorrelation}, median ${report.ceiling.medianCorrelation}`);
+    out(`the pack's own beauty frames, read by the same gate: worst ${report.packOwn.worstCorrelation}, median ${report.packOwn.medianCorrelation}`);
     out(
       `${report.source === 'disk' ? 'frames supplied from disk, worker not called' : `generate ${report.wallTimeS.generate} s`}; wall time ${report.wallTimeS.total} s; report: ${report.files['report']}, contact image: ${report.files['contact']}, in ${values.out}`,
     );
     const t = report.gate.temporal;
     if (t && !report.pass) {
       out(`temporal diagnostic, not judged: ${t.framesBestElsewhere} of ${report.request.frames} frames correlate better with a pack frame up to ${t.radius} places away than with their own; ${t.failedFramesReachingTheBarElsewhere} of the ${report.gate.failedFrames} frames under ${report.gate.minCorrelation} reach it against one of them`);
+    }
+    const { strength, bodies } = report.gate;
+    if (strength && bodies && !report.pass) {
+      out(`edge strength and bodies, not judged: along the geometry's edges the output's gradient is ${strength.medianRatio} of the pack render's (median; lowest ${strength.lowestRatio} at clip frame ${strength.lowestFrame}); ${bodies.kept} of ${bodies.seen} bodies of ${bodies.minPx} px or more keep half their outline or more`);
     }
     for (const w of report.windows ?? []) {
       out(`window ${w.index + 1}: clip frames ${w.clipFrames[0]}-${w.clipFrames[1]} (flight ${w.flightFrames[0]}-${w.flightFrames[1]}), reference flight frame ${w.reference.flightFrame}; worst ${w.gate.worstCorrelation} (clip frame ${w.gate.worstFrame}), median ${w.gate.medianCorrelation}, ${w.gate.failedFrames} below ${report.gate.minCorrelation}`);

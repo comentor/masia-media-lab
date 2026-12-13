@@ -10,7 +10,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { DEPTH_CODE_NONE, decodeDepth, encodeNormalComponent } from '@masia-media-lab/city/pack';
 import { fillWorkflow, type Artifact, type Json, type Rgba } from '@masia-media-lab/gen';
 import { main, USAGE, withoutLeadingDashes } from '../src/cli.ts';
-import { mirrored, shifted } from '../src/clips.ts';
+import { edgeRender, mirrored, shifted } from '../src/clips.ts';
 import { contactMoments, contactSheet, greyToRgba, resizeArea } from '../src/contact.ts';
 import { clipDepthOf, combineEdges, CONTROL_CODECS, CONTROL_FLOOR, CONTROL_KINDS, controlFrame, controlFrameClamped, controlFrameClip, DEPTH_MAPS, depthGrey, edgeFrame, geometryEdges, isControlCodec, isControlKind, isDepthMap } from '../src/control.ts';
 import { controlClips, describeReading, main as controlsMain } from '../src/controls.ts';
@@ -648,6 +648,23 @@ describe('the controls the shape gate is held to', () => {
     expect(clips[0]!.frames).toBe(own);
   });
 
+  it('adds the two that hold the pack\'s answer without being a restyle when it is given them, after the rest', () => {
+    const own = [picture(), picture()];
+    const clips = controlClips(own, own, { controlVideo: own.map(mirrored), geometry: own.map(() => edgeRender(new Uint8Array(16 * 8).fill(1), 16, 8)) });
+    expect(clips.map((c) => c.name).slice(-3)).toEqual(['mush', 'control-video', 'geometry-edges']);
+    expect(clips.every((c) => c.frames.length === 2)).toBe(true);
+    expect(controlClips(own, own)).toHaveLength(8);
+  });
+
+  it('draws the geometry\'s edges white on black', () => {
+    const edges = new Uint8Array(4 * 2);
+    edges[1] = edges[6] = 1;
+    const img = edgeRender(edges, 4, 2);
+    expect([...img.data.subarray(0, 8)]).toEqual([0, 0, 0, 255, 255, 255, 255, 255]);
+    expect([...img.data.subarray(24, 28)]).toEqual([255, 255, 255, 255]);
+    expect(img.data[3]).toBe(255);
+  });
+
   it('moves and flips the picture, and does not change the clip it was made from', () => {
     const before = picture();
     const copy = new Uint8Array(before.data);
@@ -668,6 +685,11 @@ describe('the controls the shape gate is held to', () => {
     expect(line).toContain('under the bar 2/3'); // the same control without the last frame
     const late = describeReading({ name: 'late', frames: [{ frame: 150, correlation: 0.8 }] }, 0.65);
     expect(late).not.toContain('flight frames <=');
+    expect(late).not.toContain('edge strength');
+    const read = describeReading({ ...reading, extras: { strengthMedian: 0.6, strengthLowest: 0.25, bodiesSeen: 100, bodiesKept: 90, bodiesKeptWorstFrame: 0.5 } }, 0.65);
+    expect(read).toContain('edge strength median 0.600 lowest 0.250');
+    expect(read).toContain('kept 90/100');
+    expect(read).toContain('the fewest in one frame 0.500 of its bodies');
   });
 
   it('prints its usage for --help and exits 2 without a directory or with a size it cannot read', async () => {
