@@ -1,0 +1,23 @@
+{
+  "name": "@masia-media-lab/site",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "description": "The static site GitHub Pages serves: an index page and the city and island 3D viewers under one link.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "preview": "node serve.mjs",
+    "shots": "node shots.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "playwright": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

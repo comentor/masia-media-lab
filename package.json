@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "pnpm --filter @masia-media-lab/editor dev",
     "film": "pnpm --filter @masia-media-lab/export film",
+    "site": "pnpm --filter @masia-media-lab/site build",
     "build": "pnpm --filter ./spec --filter ./tools run build",
     "test": "pnpm -r --if-present test",
     "typecheck": "pnpm -r --if-present typecheck",

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>3D viewers · masia-media-lab</title>
+  <meta name="description" content="Two procedural miniatures from masia-media-lab in 3D, in the browser: a seeded sphere city flown by a camera path, and an island terrain with a welded seam and a meter for it.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./site.css">
+</head>
+<body>
+  <main class="page">
+    <header class="intro">
+      <h1>masia-media-lab</h1>
+      <p class="lede">Miniatures of two procedural worlds from a short film, the sphere city of scene 12 and the island of scene 7,
+        drawn in 3D in your browser by the repository's own code.</p>
+      <p class="src"><a href="https://github.com/comentor/masia-media-lab">Source, tests and READMEs on GitHub</a> <span class="muted">· MIT</span></p>
+    </header>
+
+    <div class="cards">
+      <article class="card">
+        <a class="shot" href="./city/" tabindex="-1" aria-hidden="true">
+          <img src="./media/city.jpg" width="1200" height="750" alt="">
+        </a>
+        <div class="body">
+          <h2>city <span class="muted">a seeded sphere city, flown by a camera path</span></h2>
+          <p>Every frame is a pure function of its index: in exact-frame mode the viewer draws frame i with the bake's code, and on the
+            bake's software GL its PNG hash equals the bake's.</p>
+          <p class="facts"><span>seed 1</span><span>1,404,803 triangles</span><span>180 frames at 30 fps</span></p>
+          <p class="actions">
+            <a class="open" href="./city/">Open the city viewer</a>
+            <a href="https://github.com/comentor/masia-media-lab/tree/main/city#readme">README</a>
+          </p>
+        </div>
+      </article>
+
+      <article class="card">
+        <a class="shot" href="./island/" tabindex="-1" aria-hidden="true">
+          <img src="./media/island.jpg" width="1200" height="750" alt="">
+        </a>
+        <div class="body">
+          <h2>island <span class="muted">procedural terrain with a welded seam</span></h2>
+          <p>A seam meter drawn on the terrain, before and after the weld: slope break across the join falls from p99 31.9 to 10.9
+            degrees per 100 m.</p>
+          <p class="facts"><span>512 x 384 cells at 60 m</span><span>205,034 triangles</span><span>built in a web worker</span></p>
+          <p class="actions">
+            <a class="open" href="./island/">Open the island viewer</a>
+            <a href="https://github.com/comentor/masia-media-lab/tree/main/island#readme">README</a>
+          </p>
+        </div>
+      </article>
+    </div>
+
+    <footer class="foot muted">
+      <p>Both viewers need WebGL 2. The pictures are screenshots of them, made by <code>site/shots.mjs</code>. This page and the viewers are
+        static files built by <code>pnpm site</code> and published by GitHub Actions from <code>main</code>.</p>
+    </footer>
+  </main>
+</body>
+</html>

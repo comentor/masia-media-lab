@@ -1,0 +1,54 @@
+/* The palette and type of the editor (editor/app/styles.css), which the two viewers use too. */
+:root {
+  --bg: #0f1115;
+  --panel: #151922;
+  --panel-2: #1b2130;
+  --line: #262d3d;
+  --text: #dfe5f2;
+  --muted: #8591a8;
+  --accent: #7aa2ff;
+  --mono: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif; }
+code { font-family: var(--mono); font-size: 0.92em; }
+a { color: var(--accent); text-underline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.muted { color: var(--muted); }
+
+.page {
+  max-width: 1120px; margin: 0 auto;
+  padding: clamp(20px, 4vw, 40px) max(16px, env(safe-area-inset-right)) 32px max(16px, env(safe-area-inset-left));
+}
+
+.intro { max-width: 68ch; margin-bottom: clamp(18px, 3vw, 28px); }
+.intro h1 { margin: 0 0 8px; font-size: clamp(24px, 4vw, 30px); font-weight: 650; letter-spacing: -0.01em; }
+.lede { margin: 0 0 10px; font-size: clamp(15px, 1.6vw, 17px); color: #c9d1e3; }
+.src { margin: 0; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: clamp(14px, 2vw, 22px); }
+.card {
+  display: flex; flex-direction: column; min-width: 0;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden;
+}
+.shot { display: block; background: #05070b; border-bottom: 1px solid var(--line); }
+.shot img { display: block; width: 100%; height: auto; aspect-ratio: 1200 / 750; object-fit: cover; }
+.body { display: flex; flex-direction: column; gap: 8px; flex: 1; padding: 14px 16px 16px; }
+.body h2 { margin: 0; font-size: 18px; font-weight: 650; }
+.body h2 .muted { font-size: 14px; font-weight: 400; margin-left: 4px; }
+.body p { margin: 0; }
+.facts { display: flex; flex-wrap: wrap; color: var(--muted); font: 12px/1.6 var(--mono); font-variant-numeric: tabular-nums; }
+.facts span { white-space: nowrap; }
+.facts span:not(:last-child)::after { content: '·'; margin: 0 1ch; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: auto !important; padding-top: 4px; }
+.open {
+  display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 6px;
+  background: var(--accent); color: #0b1020; font-weight: 600; text-decoration: none;
+}
+.open:hover { background: #93b4ff; }
+.open::after { content: '→'; margin-left: 8px; }
+
+.foot { max-width: 80ch; margin-top: clamp(18px, 3vw, 28px); font-size: 13px; }
+.foot p { margin: 0; }

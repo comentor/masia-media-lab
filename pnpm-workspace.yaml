@@ -8,6 +8,7 @@ packages:
   - "gates"
   - "island"
   - "city"
+  - "site"
   - "examples/*"
 onlyBuiltDependencies:
   - esbuild
