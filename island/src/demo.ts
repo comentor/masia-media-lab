@@ -1,8 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { hashGrid, makeGrid } from "./grid.ts";
-import { FILM_COLD_FIELD, FOREST_MODES, coldField, forestMode } from "./field.ts";
-import { fbm } from "./noise.ts";
+import { hashGrid } from "./grid.ts";
+import { FILM_COLD_FIELD, FOREST_MODES, forestGrid } from "./field.ts";
 import { type Image, colorMap, crop, encodePng, heat, scale, shade, sheet } from "./png.ts";
 import { HYPSO_TOP_M, SEAM_HEAT_MAX } from "./colour.ts";
 import { gosperIsland, gosperVertexCount, placeIsland, rasterizeMask } from "./gosper.ts";
@@ -40,19 +39,7 @@ const heats = variants.map((v) => scale(crop(heat(world.breaks[v], SEAM_HEAT_MAX
 save("04-seam-closeups.png", sheet(3, [...shaded, ...heats]));
 
 // 3. the forest as a field: one cold scalar, modes are slices of it
-const forest = makeGrid(w, h);
-const cold = makeGrid(w, h);
-const yBase = 49;
-for (let y = 0; y < h; y++) {
-  for (let x = 0; x < w; x++) {
-    const i = y * w + x;
-    const n = 2 * fbm(x / 22, y / 22, 7707, 4) - 1;
-    const yKm = yBase + ((h - 1 - y) * cellM) / 1000;
-    const s = coldField(yKm, world.height.weld.data[i]! / 1000, n);
-    cold.data[i] = s;
-    forest.data[i] = world.mask.data[i]! > 0.5 ? 1 + FOREST_MODES.indexOf(forestMode(s)) : 0;
-  }
-}
+const { cold, mode: forest } = forestGrid(world, "weld");
 save("05-forest-modes.png", colorMap(forest, [[34, 62, 98], [86, 140, 70], [60, 110, 80], [34, 78, 62], [176, 170, 160]]));
 save("06-cold-field.png", heat(cold, 1, world.mask));
 

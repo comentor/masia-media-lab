@@ -227,6 +227,9 @@ importers:
 
   island:
     dependencies:
+      '@masia-media-lab/city':
+        specifier: workspace:*
+        version: link:../city
       pngjs:
         specifier: ^7.0.0
         version: 7.0.0

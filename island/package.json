@@ -17,6 +17,7 @@
     "build:viewer": "node viewer/build.mjs"
   },
   "dependencies": {
+    "@masia-media-lab/city": "workspace:*",
     "pngjs": "^7.0.0"
   },
   "devDependencies": {
