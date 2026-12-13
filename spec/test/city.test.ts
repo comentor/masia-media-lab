@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CITY_MIN_FLY_SHARE, GENERATOR_DEFS, GENERATORS, hasErrors, layerAdd, paramProblem, paramsProblems, planSceneSplit, resolveGeneratorParams, sceneSplit, validate, type Layer,
+  CITY_MIN_FLY_SHARE, GENERATOR_DEFS, GENERATORS, hasErrors, layerAdd, paramProblem, crossParamProblems, planSceneSplit, resolveGeneratorParams, sceneSplit, validate, type Layer,
 } from '../src/index.ts';
 import { V0, V1, cityLayer, loadExample, ok, refused, withCity } from './helpers.ts';
 
@@ -14,7 +14,7 @@ describe('the city generator in the spec', () => {
   });
 
   it('accepts the defaults and the edges of every documented range', () => {
-    const edges: NonNullable<Layer['params']>[] = [{}, { seed: 0 }, { seed: 4_294_967_295 }, { flightS: 1, holdS: 0, gronoS: 0, nodeS: 0, finalS: 0.1 }, { flightS: 60, holdS: 10, finalS: 60 / 2 - 10 - 1 }];
+    const edges: NonNullable<Layer['params']>[] = [{}, { seed: 0 }, { seed: 4_294_967_295 }, { flightS: 1, holdS: 0, gronoS: 0, nodeS: 0, finalS: 0.1 }, { flightS: 20, holdS: 4, gronoS: 0, nodeS: 0, finalS: 20 / 2 - 4 }];
     for (const params of edges) {
       const spec = ok(layerAdd(loadExample('lore-short'), { sceneId: 's01', layer: cityLayer(params) }, V0)).spec;
       expect(hasErrors(validate(spec)), JSON.stringify(params)).toBe(false);
@@ -26,7 +26,8 @@ describe('the city generator in the spec', () => {
     ['a fractional seed', { seed: 1.5 }, 'param "seed" must be an integer'],
     ['a seed past 32 bits', { seed: 4_294_967_296 }, 'param "seed" is 4294967296, above the maximum 4294967295'],
     ['a flight under a second', { flightS: 0.5 }, 'param "flightS" is 0.5, below the minimum 1'],
-    ['a flight over a minute', { flightS: 61 }, 'param "flightS" is 61, above the maximum 60'],
+    ['a flight over twenty seconds', { flightS: 21 }, 'param "flightS" is 21, above the maximum 20'],
+    ['a hold over half the longest flight', { holdS: 10.5 }, 'param "holdS" is 10.5, above the maximum 10'],
     ['a negative hold', { holdS: -0.1 }, 'param "holdS" is -0.1, below the minimum 0'],
     ['a final of zero', { finalS: 0 }, 'param "finalS" is 0, below the minimum 0.1'],
     ['a string for a number', { flightS: 'long' }, 'param "flightS" of "city" must be a number'],
@@ -50,8 +51,8 @@ describe('the city generator in the spec', () => {
   it('draws the line at exactly the share the table states', () => {
     expect(CITY_MIN_FLY_SHARE).toBe(0.5);
     // 10 s flight, 5 s taken: 5 s left is exactly 50%, accepted; 5.1 s taken is not
-    expect(paramsProblems('city', { flightS: 10, holdS: 1, gronoS: 1.5, nodeS: 1.5, finalS: 1 })).toEqual([]);
-    expect(paramsProblems('city', { flightS: 10, holdS: 1.1, gronoS: 1.5, nodeS: 1.5, finalS: 1 })).toHaveLength(1);
+    expect(crossParamProblems('city', { flightS: 10, holdS: 1, gronoS: 1.5, nodeS: 1.5, finalS: 1 })).toEqual([]);
+    expect(crossParamProblems('city', { flightS: 10, holdS: 1.1, gronoS: 1.5, nodeS: 1.5, finalS: 1 })).toHaveLength(1);
   });
 
   it('warns, and does not refuse, when the layer plays past the end of the flight', () => {
@@ -64,10 +65,10 @@ describe('the city generator in the spec', () => {
   });
 
   it('warns for a layer that starts after the flight has ended, and counts timeOffsetMs as the flight second it starts at', () => {
-    expect(paramsProblems('city', { flightS: 6, timeOffsetMs: 6_000 }, 1_000)[0]!.message).toContain('starts at flight second 6, after the 6 s flight has ended');
-    expect(paramsProblems('city', { flightS: 6, timeOffsetMs: 2_000 }, 4_000)).toEqual([]);
-    expect(paramsProblems('city', { flightS: 6, timeOffsetMs: 2_000 }, 4_500)[0]!.message).toContain('plays to flight second 6.5');
-    expect(paramsProblems('starfield', {})).toEqual([]);
+    expect(crossParamProblems('city', { flightS: 6, timeOffsetMs: 6_000 }, 1_000)[0]!.message).toContain('starts at flight second 6, after the 6 s flight has ended');
+    expect(crossParamProblems('city', { flightS: 6, timeOffsetMs: 2_000 }, 4_000)).toEqual([]);
+    expect(crossParamProblems('city', { flightS: 6, timeOffsetMs: 2_000 }, 4_500)[0]!.message).toContain('plays to flight second 6.5');
+    expect(crossParamProblems('starfield', {})).toEqual([]);
   });
 
   it('keeps the flight continuous across a scene split, the way it does for every generator', () => {

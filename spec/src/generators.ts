@@ -24,6 +24,14 @@ export const RESERVED_PARAMS: Record<string, ParamDef> = {
   timeOffsetMs: { type: 'number', default: 0, min: 0, integer: true, doc: 'Added to layer-local time before drawing.' },
 };
 
+/**
+ * The longest city flight, seconds. Building a flight plans the camera over every frame, on the thread that loads the film, and
+ * the cost grows with the length: about 40 ms per second of flight, 0.8 s for 20 s and 2.4 s for 60 s of planning (one reading in
+ * Node on one machine; see `city/README.md`). A layer longer than its flight is fine, it holds the last view; a longer flight would
+ * freeze the load of the film for seconds. The four timings can be at most half of it (the share rule).
+ */
+export const CITY_MAX_FLIGHT_S = 20;
+
 export const GENERATOR_DEFS: Record<GeneratorId, { doc: string; params: Record<string, ParamDef> }> = {
   starfield: {
     doc: 'Seeded points of light with optional twinkle and slow drift.',
@@ -75,23 +83,29 @@ export const GENERATOR_DEFS: Record<GeneratorId, { doc: string; params: Record<s
     params: { color: { type: 'string', default: '#000000', doc: 'CSS color.' } },
   },
   city: {
-    doc: 'A seeded city on a sphere flown by one camera move, from a single home out to the whole city. Layer-local time is the second of the flight (timeOffsetMs is the flight second the layer starts at); after flightS the camera holds its last view. Drawn in WebGL by the city package, so a player needs it.',
+    doc: 'A seeded city on a sphere flown by one camera move, from a single home out to the whole city. Layer-local time is the second of the flight (timeOffsetMs is the flight second the layer starts at); after flightS the camera holds its last view. The spec only describes and checks this layer: drawing it takes the city and player packages of the source repository (not published), and a player without the city draws a placeholder card.',
     params: {
       seed: { type: 'number', default: 1, min: 0, max: 4_294_967_295, integer: true, doc: 'City seed: the same seed grows the same city.' },
-      flightS: { type: 'number', default: 6, min: 1, max: 60, doc: 'Length of the whole flight, seconds.' },
-      holdS: { type: 'number', default: 0.6, min: 0, max: 60, doc: 'Hold on the first view (one home) before the camera pulls back, seconds.' },
-      gronoS: { type: 'number', default: 0.5, min: 0, max: 60, doc: 'The camera nearly parks this long at the family (the grono) around the home, seconds.' },
-      nodeS: { type: 'number', default: 0.5, min: 0, max: 60, doc: 'The camera nearly parks this long at the node, the cluster of families the home belongs to, seconds.' },
-      finalS: { type: 'number', default: 1.2, min: 0.1, max: 60, doc: 'From arrival on the whole city to the end of the flight, a slow drift back, seconds.' },
+      flightS: { type: 'number', default: 6, min: 1, max: CITY_MAX_FLIGHT_S, doc: 'Length of the whole flight, seconds. A longer layer holds the last view.' },
+      holdS: { type: 'number', default: 0.6, min: 0, max: CITY_MAX_FLIGHT_S / 2, doc: 'Hold on the first view (one home) before the camera pulls back, seconds.' },
+      gronoS: { type: 'number', default: 0.5, min: 0, max: CITY_MAX_FLIGHT_S / 2, doc: 'The camera nearly parks this long at the second stop of the flight, a grono: the city\'s word for a family, one heart sphere with nine homes around it, seconds.' },
+      nodeS: { type: 'number', default: 0.5, min: 0, max: CITY_MAX_FLIGHT_S / 2, doc: 'The camera nearly parks this long at the third stop, a node: the cluster of twelve families (gronos) the home belongs to, seconds.' },
+      finalS: { type: 'number', default: 1.2, min: 0.1, max: CITY_MAX_FLIGHT_S / 2, doc: 'From arrival on the whole city to the end of the flight, a slow drift back, seconds.' },
     },
   },
 };
 
 /**
  * The share of a city flight that must be left for the fly-out once the holds, the two stops and the final are taken out.
- * Measured on seeds 1 to 3 with each timing in turn taking all it may, in flights of 2 to 60 s: from 47% up the zoom out never
- * steps backwards; at 45% it does by up to 0.03 (ln of the distance, at 6 s and longer), at 42% by up to 0.16. Half is the round
- * number above the first failure.
+ * What was measured (one machine, one run each; the flight sampled 3001 times over 1.2 flights, each timing in turn taking all it
+ * may, and an even split; "steps back" means the distance to the city, as its logarithm, shrinking while the camera zooms out):
+ * - at 50% it never steps back and the camera is always finite: seeds 1 to 12 at 2 s and 6 s, and seeds 1 to 3 at 30 s and 60 s
+ *   (those two lengths were measured before the longest flight was set to `CITY_MAX_FLIGHT_S`);
+ * - the same at 49%, 47% and 46% (seeds 1 to 12 at 2 s and 6 s);
+ * - at 45% every seed steps back at 6 s, by up to 0.002 (2 s is still clean), and seeds 1 to 3 at 30 s and 60 s by up to 0.03;
+ * - at 42% every seed steps back, by up to 0.07 at 2 s and 0.13 at 6 s.
+ * So half is a round number four points above the lowest share found clean (46%), not a proof: other seeds and lengths were not
+ * tried. `city/test/fly-share.test.ts` repeats part of it: the corners at exactly half, and one set of corners below it.
  */
 export const CITY_MIN_FLY_SHARE = 0.5;
 
@@ -140,7 +154,7 @@ export function paramProblem(
  * the camera has to cross the whole city in a blink and the zoom stops being monotone), and a layer that plays past the end of
  * the flight holds the last view for the difference (a warning, like a video layer that outlasts its clip).
  */
-export function paramsProblems(
+export function crossParamProblems(
   id: GeneratorId,
   params: Record<string, ParamValue> | undefined,
   windowMs?: number,

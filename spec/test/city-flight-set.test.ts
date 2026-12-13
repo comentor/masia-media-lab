@@ -37,7 +37,31 @@ describe('cityFlightSet', () => {
     const r = refused(cityFlightSet(spec, { sceneId: 's01', layerId: 'world', flightS: 0 }, V1), 'LAYER_ILLEGAL');
     expect(r.message).toBe('param "flightS" is 0, below the minimum 1');
     expect(refused(cityFlightSet(spec, { sceneId: 's01', layerId: 'world', seed: 2.5 }, V1), 'LAYER_ILLEGAL').message).toBe('param "seed" must be an integer');
-    expect(refused(cityFlightSet(spec, { sceneId: 's01', layerId: 'world', fromS: -1 }, V1), 'LAYER_ILLEGAL').message).toBe('param "timeOffsetMs" is -1000, below the minimum 0');
+  });
+
+  it('names its own argument when fromS is wrong: below 0 is refused as fromS, not as the timeOffsetMs it is stored in', () => {
+    const r = refused(cityFlightSet(withCity(), { sceneId: 's01', layerId: 'world', fromS: -1 }, V1), 'BAD_ARGS');
+    expect(r.message).toBe('Bad arguments: fromS: fromS is the flight second the layer starts at: 0 or more');
+    expect(r.message).not.toContain('timeOffsetMs');
+  });
+
+  it('keeps fromS within the flight: up to flightS is allowed (a still view of the last frame), past it is refused', () => {
+    const spec = withCity({ flightS: 10 });
+    expect(worldOf(ok(cityFlightSet(spec, { sceneId: 's01', layerId: 'world', fromS: 10 }, V1)).spec).params).toEqual({ flightS: 10, timeOffsetMs: 10_000 });
+    const r = refused(cityFlightSet(spec, { sceneId: 's01', layerId: 'world', fromS: 10.5 }, V1), 'LAYER_ILLEGAL');
+    expect(r.message).toBe('fromS 10.5 is past the end of the 10 s flight: a layer cannot start after its flight has ended. fromS may be at most flightS (10).');
+    expect(r.details).toEqual({ fromS: 10.5, flightS: 10 });
+  });
+
+  it('judges fromS against the flight it would have after this change, and leaves a hand-edited start alone when neither is touched', () => {
+    const late = withCity({ flightS: 10, timeOffsetMs: 8_000 });
+    // a shorter flight than the start: refused, naming both numbers
+    expect(refused(cityFlightSet(late, { sceneId: 's01', layerId: 'world', flightS: 7 }, V1), 'LAYER_ILLEGAL').message).toContain('fromS 8 is past the end of the 7 s flight');
+    // both moved together: fine
+    expect(ok(cityFlightSet(late, { sceneId: 's01', layerId: 'world', flightS: 7, fromS: 2 }, V1)).spec.draft.version).toBe(2);
+    // a layer a person left starting after its flight (validate only warns) can still have its seed changed
+    const past = withCity({ flightS: 6, timeOffsetMs: 9_000 });
+    expect(ok(cityFlightSet(past, { sceneId: 's01', layerId: 'world', seed: 5 }, V1)).spec.draft.version).toBe(2);
   });
 
   it('refuses a combination that leaves too little to fly out, even when each value is allowed alone', () => {

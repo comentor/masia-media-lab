@@ -2,8 +2,12 @@
  * cityFlightSet: change the flight of a `city` layer. A thin typed face on `layerSet`: it names the six things a flight is made
  * of (the seed, where in the flight the layer starts, and the timing of the fly-out), merges them into the layer's params and lets
  * `layerSet` judge the result (each value against `GENERATOR_DEFS`, the rule across them, the window, the scene gate). What it
- * adds is the refusal for a layer that is not a city layer and one `layer.set` change per value that moved, so a preview can say
- * "flightS 6 -> 10" and not "params changed".
+ * adds is the refusal for a layer that is not a city layer, one `layer.set` change per value that moved (so a preview can say
+ * "flightS 6 -> 10" and not "params changed"), and the bounds of `fromS` under that name: not below 0, not past the end of the
+ * flight (`layerSet` would name `timeOffsetMs`, which is not what the caller wrote, and only warns about a start after the end).
+ *
+ * One layer is one flight. A scene split makes each half its own layer, the second half starting where the first one stops
+ * (`fromS` = the first half's length), and nothing ties them together afterwards: a change to one half moves the seam.
  */
 import { z } from 'zod';
 import { resolveGeneratorParams, type ParamValue } from '../generators.ts';
@@ -21,8 +25,8 @@ export const CityFlightSetArgs = z
     sceneId: z.string().min(1),
     layerId: LayerSchema.shape.id,
     seed: z.number().optional(),
-    /** The flight second the layer starts at; stored as the layer's `timeOffsetMs`. */
-    fromS: z.number().optional(),
+    /** The flight second the layer starts at, from 0 to `flightS`; stored as the layer's `timeOffsetMs`. */
+    fromS: z.number().min(0, 'fromS is the flight second the layer starts at: 0 or more').optional(),
     flightS: z.number().optional(),
     holdS: z.number().optional(),
     gronoS: z.number().optional(),
@@ -58,6 +62,17 @@ export function cityFlightSet(spec: FilmSpec, args: z.input<typeof CityFlightSet
     });
   }
   const now = resolveGeneratorParams('city', layer.params);
+  if (a.value.fromS !== undefined || a.value.flightS !== undefined) {
+    const from = a.value.fromS ?? (now.timeOffsetMs as number) / 1000;
+    const flightS = a.value.flightS ?? (now.flightS as number);
+    if (from > flightS) {
+      return refuse(
+        'LAYER_ILLEGAL',
+        `fromS ${from} is past the end of the ${flightS} s flight: a layer cannot start after its flight has ended. fromS may be at most flightS (${flightS}).`,
+        { fromS: from, flightS },
+      );
+    }
+  }
   const params: Record<string, ParamValue> = { ...(layer.params ?? {}) };
   const changes: Change[] = [];
   const move = (name: string, to: number): void => {

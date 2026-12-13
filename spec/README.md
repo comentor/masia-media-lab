@@ -30,7 +30,7 @@ The contract is additive from the first push: new ops, new optional fields, new 
 
 A film as one JSON document, validated by zod, plus the pure functions that edit it. The same 12-scene lore film that runs
 268.484 s on masia.to is `examples/lore-12.json` here: 81 narration sentences, 12 camera moves, 12 transitions, no pixels.
-`pnpm test` runs 143 tests offline, including a split at every sentence boundary of both examples (all results validate and keep
+`pnpm test` runs 147 tests offline, including a split at every sentence boundary of both examples (all results validate and keep
 the runtime to the millisecond).
 
 Why data: a player, an exporter and an editor all read the same file, so they cannot disagree about what second 93.2 shows.
@@ -58,11 +58,17 @@ node spec/scripts/build-lore-12.mjs      # regenerate the 12-scene structure
   function of (params, layer-local time, frame size). The reserved param `timeOffsetMs` is added to local time: a split scene keeps traffic moving
   across the seam through it, so a player must honour it.
 - **The city layer.** `city` is one more generator, so it is validated, split and gated like the rest: `seed` (an integer), `flightS` (the length of the
-  whole flight) and four timings inside it, `holdS`, `gronoS`, `nodeS` and `finalS`. Layer-local time is the second of the flight and `timeOffsetMs` is the
-  second the layer starts at, so a scene split in two carries the flight on across the seam. The spec holds only those numbers: the 3D drawing is the `city/`
-  package's, and a player that has not been handed it draws a placeholder (see [`player/`](../player/README.md)). `validate` reports an error, and `layerAdd`/`layerSet` refuse, a flight whose
-  holds, stops and final take more than half of `flightS` (`CITY_MIN_FLY_SHARE`: below that the camera crosses the city in a blink and the zoom out steps
-  backwards), and warn when a layer starts after the flight has ended or plays past it (the camera then holds its last view).
+  whole flight, 1 to 20 s: the camera path is planned when the film loads, which costs about 40 ms per second of flight, and a layer longer than its flight holds the last view)
+  and four timings inside it. `holdS` is a hold on the first view (one home). `gronoS` and `nodeS` are how long the camera nearly parks at the second and
+  third stop of the flight: a *grono* is the city's word for a family, one heart sphere with nine homes around it, and a *node* is a cluster of twelve gronos. `finalS` is the slow
+  drift on the whole city at the end. Layer-local time is the second of the flight and `timeOffsetMs` is the second the layer starts at, so a scene split in two carries the flight on
+  across the seam. This package, and the tools over it, only **describe and check** the layer: drawing it takes the `player/` and `city/` packages of the source repository,
+  which are not published. A player without the city draws a placeholder card (see [`player/`](../player/README.md)), and the export stops instead of rendering one.
+  `validate` reports an error, and `layerAdd`/`layerSet` refuse, a flight whose holds, stops and final take more than half of `flightS` (`CITY_MIN_FLY_SHARE`), and warn when a layer
+  starts after the flight has ended or plays past it (the camera then holds its last view). Why half, as measured on one machine: the zoom out never stepped backwards with 46% of the
+  flight left to fly out in, or more (seeds 1 to 12 at 2 s and 6 s, each timing in turn taking all it may; at exactly half also seeds 1 to 3 at 30 s and 60 s, which is longer than the 20 s a flight may now be), and it did step back with 45%
+  (every seed at 6 s, by 0.002 in the logarithm of the distance, and up to 0.03 at 30 s and 60 s) and with 42% (by 0.07 at 2 s and 0.13 at 6 s). Half is a round number four points above
+  the lowest share found clean, not a proof for other seeds and lengths; `city/test/fly-share.test.ts` repeats part of it.
 - **Paths.** `src` is resolved relative to the spec file. `lore-12.json` points at `../../examples/lore-film/media/scene-NN.jpg`, which is `<repo>/examples/lore-film/media/`
   from `spec/examples/`.
 - **Unknown keys** are dropped on read, so a newer writer does not break an older reader. `validate` returns named problems (25 kinds, error or warning) instead of one schema error.
@@ -86,7 +92,7 @@ input (the tests run them on deep-frozen films), and returns the same object wit
 | `masiaAttach` `masiaSpan` `masiaSeat` `masiaDetach` | the character overlay: when, where, porthole frame |
 | `bedSet` | the film-wide music bed (gain, fades), or remove it |
 | `layerAdd` `layerSet` `layerRemove` `sentencesSet` | extras for the editor: text/procedural layers and the narration cues |
-| `cityFlightSet` | the flight of a `city` layer: seed, where in the flight it starts (`fromS`), its length and its four timings; a thin face on `layerSet`, refuses `NOT_CITY` for any other layer |
+| `cityFlightSet` (new here, not ported) | the flight of a `city` layer: seed, where in the flight it starts (`fromS`), its length and its four timings; a thin face on `layerSet`, refuses `NOT_CITY` for any other layer |
 
 `OPS` is the same list as data (name, kind, summary, zod args); `runOp(spec, name, args, opts)` runs one by name and `opJsonSchema(name)` gives its JSON Schema for tool calling.
 
@@ -99,7 +105,7 @@ pure-JS implementation so the package runs in a browser too. A write that lands 
 
 ## Edge cases the planners handle
 
-These come from the production tools that edited the real film; the ideas are ported, the code is new.
+The three edge cases below come from the production tools that edited the real film; their ideas are ported, the code is new. `cityFlightSet` and the `city` generator are not ported: they are new in this repository and have no production counterpart.
 
 1. **Split cuts in the silence, and the seam does not show.** The cut is the midpoint of the gap between the two sentences, never closer than 40 ms to the end of the
    previous one and never later than the next sentence's start (overlapping narration has no gap: `SPLIT_SENTENCE_STRADDLES_CUT`). Layers spanning the cut are cut with it; a
@@ -119,7 +125,7 @@ These come from the production tools that edited the real film; the ideas are po
 - `lore-12.json`: sentence times come from the public word alignment of the published cut (`media.masia.to/landing-video/story/cut-en.2026-11-21c.json`). Three sentences
   that the aligner collapsed to a few ms are stretched into the adjacent silence (`scripts/build-lore-12.mjs`, `repairCollapsed`). Titles, transitions and camera moves
   are this example's choices, not read from the production film. The file is ASCII: typographic quotes are `\u` escapes.
-- The `city` layer is checked for its numbers and the rule across them, not for what the 3D scene will do with them: the city's own planner keeps the camera clear of every
-  surface it can, seed by seed, and the spec does not promise a clearance (the measured minimum differs between seeds, see [`city/`](../city/README.md)). `cityFlightSet` changes a
+- The `city` layer is checked for its numbers and the rule across them, not for what the 3D scene will do with them: the city's own planner aims at 10 m between the eye and every
+  surface and came closer on some seeds (6.6 m on seed 3 in the sweep, see [`city/`](../city/README.md)), so the spec does not promise a clearance. `cityFlightSet` changes a
   flight; adding a `city` layer to a scene is `layerAdd`, an op that has no tool.
 - Rates outside 0.25..2 are refused by ops and only warned about by `validate` (a hand-edited file may still contain them).

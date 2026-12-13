@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cityFlight, layerAdd, validate, type FilmSpec } from '@masia-media-lab/spec';
-import { REGISTRY } from '../src/index.ts';
+import { MAX_DESCRIPTION_CHARS, REGISTRY } from '../src/index.ts';
 import { bench, film, type Bench } from './helpers';
 
 /** The short film with one city layer, `world`, on s01 for six seconds, so the film is at draft version 1. */
@@ -26,6 +26,13 @@ describe('studio_city_flight_set', () => {
     const tool = REGISTRY.tools.find((t) => t.name === 'studio_city_flight_set');
     expect(tool?.write).toBe(true);
     expect(tool!.description).toContain('apply: true');
+    // measured, not only declared: defineTool refuses a longer one, and the cap is what a model's tool list can afford
+    expect(tool!.description.length).toBeGreaterThan(0);
+    expect(tool!.description.length).toBeLessThanOrEqual(MAX_DESCRIPTION_CHARS);
+  });
+
+  it('tells the caller, in its description, that a split leaves two layers and a change to one moves the seam', () => {
+    expect(REGISTRY.tools.find((t) => t.name === 'studio_city_flight_set')!.description).toContain('A scene split leaves each half its own layer');
   });
 
   it('previews: says what moves, what the layer shows, and writes nothing', async () => {
@@ -75,9 +82,20 @@ describe('studio_city_flight_set', () => {
   it('refuses a value outside the table, in the words the spec uses for every generator param', async () => {
     const r = await b.call('studio_city_flight_set', { scene: 's01', layer: 'world', flightS: 90 });
     expect(r).toMatchObject({ success: false, code: 'LAYER_ILLEGAL' });
-    expect(String(r['message'])).toContain('param "flightS" is 90, above the maximum 60');
+    expect(String(r['message'])).toContain('param "flightS" is 90, above the maximum 20');
     expect(await b.call('studio_city_flight_set', { scene: 's01', layer: 'world', seed: -3 })).toMatchObject({ success: false, code: 'LAYER_ILLEGAL' });
     expect(await b.call('studio_city_flight_set', { scene: 's01', layer: 'world', seed: 1.5 })).toMatchObject({ success: false, code: 'LAYER_ILLEGAL' });
+    expect(await b.version()).toBe(1);
+  });
+
+  it('names fromS when fromS is wrong, below 0 or past the end of the flight, and writes nothing', async () => {
+    const below = await b.call('studio_city_flight_set', { scene: 's01', layer: 'world', fromS: -2 });
+    expect(below).toMatchObject({ success: false, code: 'BAD_ARGS' });
+    expect(String(below['message'])).toContain('fromS');
+    expect(String(below['message'])).not.toContain('timeOffsetMs');
+    const past = await b.call('studio_city_flight_set', { scene: 's01', layer: 'world', fromS: 7 });
+    expect(past).toMatchObject({ success: false, code: 'LAYER_ILLEGAL' });
+    expect(String(past['message'])).toContain('fromS 7 is past the end of the 6 s flight');
     expect(await b.version()).toBe(1);
   });
 
@@ -124,5 +142,20 @@ describe('studio_city_flight_set', () => {
     // the layer lives on in the second scene, starting where the first one stopped
     expect(tails.length).toBeGreaterThanOrEqual(1);
     expect(Math.max(...tails.map((l) => cityFlight(l.params).fromS))).toBeGreaterThan(0);
+  });
+
+  it('leaves two layers after a split, tied by nothing: a change to one half does not reach the other', async () => {
+    const dry = await b.call('studio_scene_split', { scene: 's01', beforeSentence: 's01.2' });
+    await b.call('studio_scene_split', { scene: 's01', beforeSentence: 's01.2', planHash: dry['planHash'] });
+    const halves = (await b.spec()).scenes.filter((sc) => sc.layers.some((l) => l.generator === 'city'));
+    expect(halves).toHaveLength(2);
+    const [first, second] = halves as [FilmSpec['scenes'][number], FilmSpec['scenes'][number]];
+    const change = { scene: second.id, layer: 'world', seed: 7 };
+    const preview = await b.call('studio_city_flight_set', change);
+    await b.call('studio_city_flight_set', { ...change, apply: true, planHash: preview['planHash'] });
+    const after = (await b.spec()).scenes;
+    const seedOf = (id: string): number => cityFlight(after.find((sc) => sc.id === id)!.layers.find((l) => l.generator === 'city')!.params).seed;
+    expect(seedOf(second.id)).toBe(7);
+    expect(seedOf(first.id)).toBe(1);
   });
 });
