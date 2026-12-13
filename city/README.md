@@ -170,7 +170,8 @@ pnpm --filter @masia-media-lab/city control -- --out pack --frames 0..179
 Options: `--out <dir>`, `--frames a..b` (inclusive), `--only 9,48,75,159`, `--width`/`--height` (default 1280x720),
 `--seed`, `--gpu`, `--contact <file.jpg>`. It needs Chromium, nothing else - no ffmpeg, no network, no model. The command line, the PNG and manifest
 writing and the contact sheet live in `src/control-run.ts`, which the [island's pack](../island/README.md#the-control-pack) uses too; the pack's files and
-encodings are the same for both.
+encodings are the same for both. The city's own pack did not change by it, as far as one check showed: written before and after the change (three frames
+at 640x360), it had the same bytes and the same content hash, on one machine, once; no test pins that hash, since it depends on the GL stack as well as the code.
 
 ![beauty, depth, normals and ids at four frames of the flight](media/05-control-pack.jpg)
 

@@ -22,7 +22,7 @@ site/dist/
   media/city.jpg            123.1 KB         card pictures (site/page/media/)
   media/island.jpg          77.3 KB
   city/                     583.6 KB         city/dist/viewer/: index.html, viewer.css, viewer.js
-  island/                   676.0 KB         island/dist/viewer/: index.html, viewer.css, main.js, worker.js
+  island/                   676.8 KB         island/dist/viewer/: index.html, viewer.css, main.js, worker.js
 ```
 
 | file | what it does |

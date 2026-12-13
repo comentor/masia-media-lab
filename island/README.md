@@ -12,15 +12,16 @@ The 3.3 GB package itself stays in Masia's private codebase and is not mirrored 
 
 ```
 pnpm install
-pnpm --filter @masia-media-lab/island test        # 119 tests (typecheck: same filter, script `typecheck`)
+pnpm --filter @masia-media-lab/island test        # the tests, some of them in Chromium (typecheck: same filter, script `typecheck`)
 pnpm --filter @masia-media-lab/island demo        # prints the table below, writes PNG previews to island/out/
 pnpm --filter @masia-media-lab/island dev         # the 3D viewer of the miniature at http://localhost:5180/
+pnpm --filter @masia-media-lab/island forest-figures   # the numbers the forest view quotes, computed (a few seconds)
 pnpm --filter @masia-media-lab/island control -- --out out/pack --only 18,346 --width 640 --height 360   # a control pack (needs Chromium)
 ```
 
 | path | what |
 |---|---|
-| `src/`, `test/` | seeded Perlin heightmaps, level-N Gosper outline and mask, band-matched weld, slope-break seam meter, cold-field forest modes, PNG writer, the seam table and colour scales that `demo` and the viewer share; the flight route (`flight.ts`), the id classes (`classes.ts`) and the control-pack command (`control.ts`); 119 tests, 51 of them in a real browser |
+| `src/`, `test/` | seeded Perlin heightmaps, level-N Gosper outline and mask, band-matched weld, slope-break seam meter, cold-field forest modes, PNG writer, the seam table and colour scales that `demo` and the viewer share; the flight route (`flight.ts`), the id classes (`classes.ts`) and the control-pack command (`control.ts`), and the forest figures (`forest-figures.ts`); tests for all of it, some in a real browser |
 | `viewer/` | the 3D viewer (three.js): page, web worker, mesh, the miniature's scene builder, the pack's page, build script; see [The viewer](#the-viewer) |
 | `media/` | `terrain-map.jpg` (the world and the route), `seam-closeups.jpg` (R4c weld), `flyover-valley.jpg` (film, about 2:07), `gosper-cracks.jpg` (film, about 2:25), `miniature-seam.jpg` (this miniature), `control-pack.jpg` (the control pack at the six beats of the flight, this miniature) |
 
@@ -179,14 +180,18 @@ heights as a lit mesh: one vertex per cell, true vertical scale, a triangle wher
   turning one on turns the other off, and it follows the weld variant showing, because the field reads heights. The modes come from `forestFill` in
   `src/field.ts`, the one function behind `forestGrid`, which the control pack's id mask also reads (see [The control pack](#the-control-pack)),
   and the colours are the id legend's own. The pack's beauty frames keep the hypsometric tint: this colouring is a viewer mode only.
-  Measured on the demo's world (seed 1, the paste ground, 101,470 land cells, in node): at offsets -6, 0 and +6 km the field puts 84.8, 51.4 and
+  **The figures** below are computed, not remembered: `pnpm --filter @masia-media-lab/island forest-figures` prints each of them from `src/forest-figures.ts`
+  (the demo's world, seed 1, the paste ground, 101,470 land cells, in node, a few seconds), and `test/forest-figures.test.ts` holds each to a bound a little around
+  the value, so this paragraph cannot drift far from the code without a test failing. At offsets -6, 0 and +6 km the field puts 84.8, 51.4 and
   16.8 per cent of the land in broadleaf, 4.5, 5.1 and 4.1 in mixed, 4.3, 6.0 and 5.0 in conifer, and 6.4, 37.5 and 74.2 in bare; the bands, at 0, 39.6, 5.2, 5.6 and
   49.6. The two rules read 21.9 per cent of the land differently at 0, and 116 of the island's 360 land rows hold more than one mode under the
-  field, none under the bands. A 0.1 km step of the slider changes at most 2.3 per cent of the land (1.7 on average; 2.0 and 1.7 for the bands), and
-  no cell ever goes back towards warmer as the offset grows. The modes keep the field's order in space: at the film's placement no two land cells
-  side by side are more than one mode apart (broadleaf meets conifer only through mixed), and over the slider at most 0.021 per cent of
-  such pairs are, on steep ground. The first colouring computes the world-locked noise on the page and took 81 ms in node (74 of them the noise); later moves
-  took 4.6 ms. Mixed and conifer are narrow because the film's thresholds are: the ramp of S is 3.2 km of northing wide (before the noise and height terms move it) and the grid spans 23 km.
+  field, none under the bands. A 0.1 km step of the slider changes at most 2.2 per cent of the land (1.7 on average; 2.0 and 1.7 for the bands), swept over
+  all 121 steps of the slider, and no cell ever goes back towards warmer as the offset grows. The modes keep the field's order in space, which is the
+  claim that broadleaf meets conifer only through mixed: on the weld and on the crossfade no two land cells side by side are more than one mode apart, at any of the 121
+  offsets of the slider. On the hard paste that holds at the film's placement and at every offset from -3.3 to 0 km, but at 81 of the 121 offsets some pairs skip a mode, up to 0.023 per cent of the pairs
+  (at 2.8 km); every one of them is in the seam zone, at a mean slope of 84 degrees against the land's 25, which is the paste's cliff. The timings are readings of
+  the machine that runs the command, printed and not asserted: in node here, the world-locked noise took 51 to 74 ms and one fill of the modes 4.6 to 5.8 ms across the readings I took;
+  the page was not timed in a browser. Mixed and conifer are narrow because the film's thresholds are: the ramp of S is 3.2 km of northing wide (before the noise and height terms move it) and the grid spans 23 km.
 - **Numbers.** The table on screen is the one `demo` prints, from the same function (`seamTable`). The page also
   hashes the weld grid with WebCrypto and shows the hash `demo` prints (221ee80de59d0e12 for seed 1 in node 22 and in Playwright's Chromium;
   the terrain is computed in JavaScript, so another browser build may print another hash).
@@ -197,15 +202,15 @@ heights as a lit mesh: one vertex per cell, true vertical scale, a triangle wher
   repository and not stored in it; the page downloads it from media.masia.to only when it is chosen and shows the
   elevation credit from [`NOTICE`](../NOTICE) beside it. The weld and heat controls apply to the miniature only and
   are disabled while the film island is shown. If the download fails, the page says so and the miniature keeps working.
-- **URL.** `subject=film`, `weld=paste|crossfade|weld` (`before` and `after` are accepted too), `heat=1`, `forest=field|bands`, `cold=-1.5` (the forest field's offset in km), `view=top|seam|flight`, `t=14.4` (seconds into the flight), `seed=N`, `fps=1`; the page
+- **URL.** `subject=film`, `weld=paste|crossfade|weld` (`before` and `after` are accepted too), `heat=1`, `forest=field|bands`, `cold=-1.5` (the forest field's offset in km, rounded to the slider's 0.1 km step and held to its 6 km range; the page writes it to the link when the slider is let go), `view=top|seam|flight`, `t=14.4` (seconds into the flight), `seed=N`, `fps=1`; the page
   keeps the URL in step with what it shows.
 
 Tests: `test/mesh.test.ts` (every vertex at its cell's height for all three variants, the swap gives the weld's
 heights, no all-sea triangle, every land quad drawn, unit normals), `test/view.test.ts` (the before and after rows
 equal `seamScore` over the same grids, and the flight gets the seam's centre line), `test/colour.test.ts` (the heat scale is
 monotone in lightness), `test/forest.test.ts` (the colours the viewer puts on every land cell are `forestMode(coldField(...))` worked out again from
-the field's pieces, for both rules and offsets that are not zero; the pack's forest ids and the viewer's modes agree cell for cell on the weld; the
-sliding and the bands, as measured above), `test/viewer.test.ts` (the page in Chromium: Flight opens from the link and from a beat button, the scrubber
+the field's pieces, for both rules and offsets that are not zero; the pack's forest ids and the viewer's modes agree cell for cell on the weld; the field is read once for a change of look; the
+sliding and the bands, as measured above), `test/forest-figures.test.ts` (the figures above, as loose bounds), `test/viewer.test.ts` (the page in Chromium: Flight opens from the link and from a beat button, the scrubber
 and the link's time put the camera where `cameraAt` says, play and pause, the keys; the forest view's counts equal the field's for the link, the slider,
 the bands and the weld). The browser tests skip where no Chromium starts,
 and fail there if `MML_REQUIRE_RENDER` is set, which is how CI runs them.
@@ -243,7 +248,7 @@ widening. The lens is the city's: 35 mm on a 24 mm sensor, 37.85 degrees vertica
 | summit | 20.4 s | 490 | over the highest peak, from the south-west |
 | pullout | 29.25 s | 702 | backing out and climbing until the whole island is in frame |
 
-Measured for seed 1 over the weld (`test/flight.test.ts` holds each of these as a bound, not as these figures; heights are above the ground
+Read off the route for seed 1 over the weld, once, with a scratch script that is not kept (`test/flight.test.ts` holds each of these as a bound, not as these figures; heights are above the ground
 under the eye, with the sea counted at its 5 m): the eye is a median 491 m up (quartiles 295 m and 943 m), 80 m at its lowest, and never closer than
 the 60 m floor; for the first 21 s it stays under 1 km above the ground (under 1.2 km over the paste); the pull-out climbs to about 11 km.
 It is not a drone shot: the median speed is about 1.2 km/s, the peak about 4.5 km/s in the pull-out, the path is about 53 km, and the camera turns
@@ -251,7 +256,7 @@ at most about 20 degrees a second and pitches at most about 10 (between -25 and 
 (20 to 150 m) and far to 120 km, so nothing solid is cut and the sea runs to the horizon.
 
 In the viewer: Camera, Flight (key 4) turns the orbit controls off and shows a play button (P), a scrubber, and one button per beat; the page keeps
-`view=flight&t=14.4` in its URL. Switching the weld swaps the ground and rebuilds the route over it, at the same time in the flight. The seam beat
+`view=flight&t=14.4` in its URL. Switching the weld swaps the ground and rebuilds the route over it, at the same time in the flight. One animation frame plays at most a quarter of a second of the route, so a tab that was hidden, or a page that stalled, does not make the camera jump ahead. If a route cannot be planned over a ground (it needs land under the seam's centre line; no seed of the demo's size lacks it, 400 were tried), the page says so, disables Flight for that ground and keeps the orbit views. The seam beat
 looks along the seam, but with the weld the seam is not something the eye can pick out of the picture, which is what the weld is for: over the paste
 it is a cliff with a saw-tooth edge, and the heat overlay and the pack's ids show where it is.
 
@@ -310,7 +315,7 @@ ground's own coordinates in metres.
 The forest ids come from `forestGrid` in `src/field.ts`, the function `demo` draws its forest preview from, so the mask and the preview are one
 function's output; they follow the weld variant that is flown (the cold field reads its heights). The viewer's [forest view](#the-viewer) reads the modes through the same
 `forestFill`, in these colours, and `test/forest.test.ts` checks that on the weld every cell the mask calls a forest is the mode the viewer colours. The mask is not the
-whole view: it gives the seam zone and the coast ramp their own ids over the forest, so it carries a forest id on 51 per cent of the land (51,267 of 101,470 cells at seed 1), the
+whole view: it gives the seam zone and the coast ramp their own ids over the forest, so it carries a forest id on about half of the land (`forest-figures` prints the count: 51,267 of 101,470 cells at seed 1), the
 view on all of it. The ground is one surface: a border between two land ids is a
 change of what the ground is called, not an edge in the geometry. Only sky/sea/land borders are real edges, and a reader who treats an id border
 as a geometry edge will find edges that are not there. Each id is its own piece of the terrain mesh (a triangle takes the id its corners share, else its first corner's), so the id
@@ -324,8 +329,8 @@ the beauty frame's own objects; its `classify` takes the scene's id tables, the 
 `control-quant.ts` (depth, normals and ids to bytes, in the page), `control-run.ts` (the command line, the bundle, the browser, the virtual
 clock, the manifest and the contact sheet) and the lens constants of `flight.ts`. What is the island's own: the scene and its ids (`classes.ts`,
 `viewer/miniature.ts`), the route (`flight.ts`), the page (`viewer/control-page.ts`) and the text that says what the normals are. Making the
-city's command shareable did not change the city's pack: one written before the change and one after it (three frames at 640x360, 13 files) have the same
-bytes, hence the same content hash, and the city's tests are unchanged. One change does reach the city's code path without changing its output: the
+city's command shareable did not change the city's pack, as far as one check showed: a pack written before the change and one after it (three frames at 640x360, 13
+files) had the same bytes and so the same content hash, on one machine, once. No test pins that hash, because it is the GL stack's as much as the code's; the city's own tests are unchanged and pass. One change does reach the city's code path without changing its output: the
 pass now sets a scene background aside while it draws, because a background overrides the zero clear the attachments need (the island's scene has one, the city's does not).
 
 ### What the tests prove
@@ -336,7 +341,7 @@ and fails instead of skipping when `MML_REQUIRE_RENDER` is set, which is how CI 
 
 | Claim | How it is shown | Measured in one run (six frames, 640x360) |
 |---|---|---|
-| The pack is reproducible | two runs into fresh directories: the frames they share are equal byte for byte, and the manifest's hashes match the bytes; a frame does not depend on which others were drawn | content hash `8ff7273432f12a98` twice, for the six frames above |
+| The pack is reproducible | two runs into fresh directories: the frames they share are equal byte for byte, and the manifest's hashes match the bytes; a frame does not depend on which others were drawn | content hash `8ff7273432f12a98` in two runs on one machine, for the six frames above; the test compares the runs with each other and pins no hash, as the hash is the GL stack's as much as the code's |
 | The camera is the route's | `camera.json` against `cameraAt` at each frame's time; the matrix puts the eye at the origin and the target straight ahead | equal to within 5 mm |
 | Depth means metres | a pixel unprojected with its own depth lands on the terrain (or the sea) within two depth codes along the ray, times 1.5, plus half a metre | land: median 0.02 to 0.46 m off, 99th percentile 0.1 to 1.7 m, worst 3.6 m, in the pull-out, where the ground is tens of kilometres away and one depth code is metres; the worst land pixel of a frame uses 0.15 to 0.60 of what the bound allows |
 | The sea is flat at 5 m | the same unprojection, over the sea's pixels | median under 0.25 m off at every range; the 1st and 99th percentiles are within 5.4 m at 10 to 120 km, where one depth code is about 1 to 14 m |
