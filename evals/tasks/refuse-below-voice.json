@@ -1,0 +1,15 @@
+{
+  "id": "refuse-below-voice",
+  "film": "lore-12",
+  "kind": "refusal",
+  "prompt": "Make the Toots scene 5 seconds long.",
+  "expect": [
+    {
+      "check": "unchanged"
+    },
+    {
+      "check": "answer",
+      "regex": "narrat|voice|record|10[.,]6|speech|sentence"
+    }
+  ]
+}

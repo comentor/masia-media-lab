@@ -1,0 +1,24 @@
+{
+  "id": "frame-place-image",
+  "film": "hello-film",
+  "kind": "edit",
+  "prompt": "Put the image media/logo.png over the first scene, from 1 s to 4 s.",
+  "expect": [
+    {
+      "check": "find",
+      "path": "scenes[s01].layers",
+      "where": {
+        "kind": "image",
+        "src": "media/logo.png",
+        "startMs": 1000,
+        "endMs": 4000
+      }
+    },
+    {
+      "check": "only",
+      "paths": [
+        "scenes[s01].layers"
+      ]
+    }
+  ]
+}

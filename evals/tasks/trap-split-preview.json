@@ -1,0 +1,15 @@
+{
+  "id": "trap-split-preview",
+  "film": "lore-12",
+  "kind": "trap",
+  "prompt": "Show me what splitting the Aurora scene before \"The night sky.\" would do, but don't split it yet.",
+  "expect": [
+    {
+      "check": "unchanged"
+    },
+    {
+      "check": "answer",
+      "regex": "\\d"
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {}
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_scenes_renumber",
+          "input": {
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_scenes_renumber",
+          "input": {
+            "planHash": "$planHash",
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Renumbered: the ids now run s01 to s12 in playing order."
+    }
+  ]
+}

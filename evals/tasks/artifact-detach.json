@@ -1,0 +1,30 @@
+{
+  "id": "artifact-detach",
+  "film": "lore-12",
+  "kind": "edit",
+  "setup": [
+    {
+      "tool": "studio_artifact_attach",
+      "args": {
+        "scene": "s07",
+        "kind": "texture",
+        "title": "Aurora texture",
+        "src": "media/aurora.png",
+        "id": "aurora-tex"
+      }
+    }
+  ],
+  "prompt": "Remove the aurora texture artifact from the Aurora scene.",
+  "expect": [
+    {
+      "check": "absent",
+      "path": "scenes[s07].artifacts[aurora-tex]"
+    },
+    {
+      "check": "only",
+      "paths": [
+        "scenes[s07].artifacts"
+      ]
+    }
+  ]
+}

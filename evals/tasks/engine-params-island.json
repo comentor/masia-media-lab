@@ -1,0 +1,19 @@
+{
+  "id": "engine-params-island",
+  "film": "lore-short",
+  "kind": "edit",
+  "prompt": "Make the island on the Island scene draw itself in 2 seconds instead of 3.5.",
+  "expect": [
+    {
+      "check": "equals",
+      "path": "scenes[s04].layers[island].params.drawOnMs",
+      "value": 2000
+    },
+    {
+      "check": "only",
+      "paths": [
+        "scenes[s04].layers[island].params.drawOnMs"
+      ]
+    }
+  ]
+}

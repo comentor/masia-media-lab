@@ -1,0 +1,23 @@
+{
+  "id": "scenes-relay-push",
+  "film": "lore-12",
+  "kind": "edit",
+  "prompt": "Add two seconds of silence after the Bam scene, pushing everything after it later.",
+  "expect": [
+    {
+      "check": "equals",
+      "path": "scenes[s03].pauseMs",
+      "value": 2000
+    },
+    {
+      "check": "totalMs",
+      "delta": 2000
+    },
+    {
+      "check": "only",
+      "paths": [
+        "scenes[s03].pauseMs"
+      ]
+    }
+  ]
+}

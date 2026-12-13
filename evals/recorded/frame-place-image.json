@@ -1,0 +1,30 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {}
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_frame_place",
+          "input": {
+            "scene": "s01",
+            "src": "media/logo.png",
+            "kind": "image",
+            "startMs": 1000,
+            "endMs": 4000,
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "text": "The logo is on Before sunrise from 1 s to 4 s, on top."
+    }
+  ]
+}

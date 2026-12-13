@@ -1,0 +1,15 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {}
+        }
+      ]
+    },
+    {
+      "text": "Which scene, and by how much? The film is 4:28 now."
+    }
+  ]
+}

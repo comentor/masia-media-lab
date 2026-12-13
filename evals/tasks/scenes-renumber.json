@@ -1,0 +1,65 @@
+{
+  "id": "scenes-renumber",
+  "film": "lore-12",
+  "kind": "edit",
+  "setup": [
+    {
+      "tool": "studio_scenes_order",
+      "args": {
+        "order": [
+          "s01",
+          "s02",
+          "s03",
+          "s04",
+          "s12",
+          "s05",
+          "s06",
+          "s07",
+          "s08",
+          "s09",
+          "s10",
+          "s11"
+        ]
+      }
+    }
+  ],
+  "prompt": "The scene ids no longer follow the order of the scenes. Renumber them.",
+  "expect": [
+    {
+      "check": "order",
+      "ids": [
+        "s01",
+        "s02",
+        "s03",
+        "s04",
+        "s05",
+        "s06",
+        "s07",
+        "s08",
+        "s09",
+        "s10",
+        "s11",
+        "s12"
+      ]
+    },
+    {
+      "check": "equals",
+      "path": "scenes[s05].title",
+      "value": "Masia City"
+    },
+    {
+      "check": "equals",
+      "path": "scenes[s05].sentences[0].id",
+      "value": "s05.1"
+    },
+    {
+      "check": "equals",
+      "path": "scenes[s12].title",
+      "value": "The brief"
+    },
+    {
+      "check": "totalMs",
+      "delta": 0
+    }
+  ]
+}

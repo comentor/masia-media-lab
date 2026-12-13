@@ -1,0 +1,32 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {
+            "scenes": [
+              "s09"
+            ],
+            "detail": true
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_frame_shelve",
+          "input": {
+            "scene": "s09",
+            "layer": "still",
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "text": "The picture is on the Heart shelf now."
+    }
+  ]
+}

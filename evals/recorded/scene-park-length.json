@@ -1,0 +1,27 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {}
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_scene_park",
+          "input": {
+            "scene": "s08",
+            "parked": true,
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Parked Human chaos. The film is now 4:00 (240.3 s) long."
+    }
+  ]
+}

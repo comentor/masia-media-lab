@@ -1,0 +1,18 @@
+{
+  "id": "layer-remove",
+  "film": "hello-film",
+  "kind": "edit",
+  "prompt": "Delete the fireflies from the Morning scene.",
+  "expect": [
+    {
+      "check": "absent",
+      "path": "scenes[s03].layers[fireflies]"
+    },
+    {
+      "check": "only",
+      "paths": [
+        "scenes[s03].layers"
+      ]
+    }
+  ]
+}

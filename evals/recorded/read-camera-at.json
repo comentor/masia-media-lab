@@ -1,0 +1,26 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {}
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_frame_scene_read",
+          "input": {
+            "scene": "s03",
+            "atMs": 20000
+          }
+        }
+      ]
+    },
+    {
+      "text": "At 20 s into Bam the camera is at zoom 1.107 (about 11 % in)."
+    }
+  ]
+}

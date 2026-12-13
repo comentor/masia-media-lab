@@ -1,0 +1,33 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {
+            "scenes": [
+              "s04"
+            ],
+            "detail": true
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_masia_span",
+          "input": {
+            "scene": "s04",
+            "startMs": 2000,
+            "endMs": 7000,
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Masia is on Island from 2 s to 7 s."
+    }
+  ]
+}

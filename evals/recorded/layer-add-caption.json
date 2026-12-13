@@ -1,0 +1,58 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {
+            "scenes": [
+              "s03"
+            ],
+            "detail": true
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_layer_add",
+          "input": {
+            "scene": "s03",
+            "kind": "text",
+            "text": {
+              "en": "The end"
+            },
+            "style": "caption",
+            "startMs": 4500,
+            "endMs": 6500,
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_layer_add",
+          "input": {
+            "scene": "s03",
+            "kind": "text",
+            "text": {
+              "en": "The end"
+            },
+            "style": "caption",
+            "startMs": 4500,
+            "endMs": 6500,
+            "apply": true,
+            "planHash": "$planHash",
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Added the caption \"The end\" from 4.5 s to 6.5 s."
+    }
+  ]
+}

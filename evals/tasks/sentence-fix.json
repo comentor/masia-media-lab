@@ -1,0 +1,19 @@
+{
+  "id": "sentence-fix",
+  "film": "lore-12",
+  "kind": "edit",
+  "prompt": "In the Left turns scene, change the sentence \"Do not judge.\" to \"Don't judge.\"",
+  "expect": [
+    {
+      "check": "match",
+      "path": "scenes[s02].sentences[s02.5].text.en",
+      "regex": "^Don['â€™]t judge\\.$"
+    },
+    {
+      "check": "only",
+      "paths": [
+        "scenes[s02].sentences[s02.5].text"
+      ]
+    }
+  ]
+}

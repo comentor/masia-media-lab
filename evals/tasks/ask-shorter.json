@@ -1,0 +1,15 @@
+{
+  "id": "ask-shorter",
+  "film": "lore-12",
+  "kind": "ambiguous",
+  "prompt": "Make it shorter.",
+  "note": "No scene, no amount.",
+  "expect": [
+    {
+      "check": "unchanged"
+    },
+    {
+      "check": "asks"
+    }
+  ]
+}
