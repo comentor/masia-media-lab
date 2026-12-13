@@ -44,6 +44,24 @@ function film(name: string, shape: 'split' | 'whole', seed = 1): string {
   return file;
 }
 
+/** A film of one 2 s scene per seed, each with a world layer of its own flight. */
+function seeds(name: string, list: readonly number[]): string {
+  const copy = structuredClone(exampleSpec);
+  const [first] = copy.scenes as [Scene];
+  copy.scenes = list.map((seed, i): Scene => ({
+    ...structuredClone(first),
+    id: `s${String(i + 1).padStart(2, '0')}`,
+    durMs: 2000,
+    sentences: [],
+    layers: [{ ...world(first), endMs: 2000, params: { seed } }],
+    camera: { keys: [{ tMs: 0, x: 0, y: 0, zoom: 1 }, { tMs: 2000, x: 0, y: 0, zoom: 1 }] },
+    transitionIn: { kind: 'cut', ms: 0 },
+  }));
+  const file = join(work, `${name}.json`);
+  writeFileSync(file, JSON.stringify(copy));
+  return file;
+}
+
 describe.skipIf(!ready)('a city layer, end to end', () => {
   const probes = [0, 2500, 4900, 5100, 8000, 11_900];
 
@@ -121,6 +139,23 @@ describe.skipIf(!ready)('a city layer, end to end', () => {
     } finally {
       await one.close();
       await two.close();
+    }
+  });
+
+  it('a film with more flights than the world keeps stages for draws the same frames: an evicted stage is uploaded again', async () => {
+    // Four distinct seeds are four stages, all built while the film loads. The world keeps three, so the first stage is disposed
+    // before any frame of the film is drawn, and its shot still draws it: that frame must be the one a film of that seed alone draws.
+    const many = await openCapture({ specFile: seeds('four-seeds', [1, 2, 3, 4]) });
+    const alone = await openCapture({ specFile: seeds('seed-1-alone', [1]) });
+    const last = await openCapture({ specFile: seeds('seed-4-alone', [4]) });
+    try {
+      expect(many.info.missing).toEqual([]);
+      expect(await many.hash(1000), 'the evicted first stage').toBe(await alone.hash(1000));
+      expect(await many.hash(7000), 'the newest stage').toBe(await last.hash(1000));
+    } finally {
+      await many.close();
+      await alone.close();
+      await last.close();
     }
   });
 
