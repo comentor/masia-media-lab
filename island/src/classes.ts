@@ -32,6 +32,15 @@ if (ID_LEGEND.slice(FOREST_BASE_ID, FOREST_BASE_ID + FOREST_MODES.length).map((e
   throw new Error("classes: the legend's forest ids do not follow FOREST_MODES");
 }
 
+/**
+ * The colour (sRGB, 0 to 255) of each forest mode in FOREST_MODES order: the id mask's own colours, so the viewer's forest
+ * view and the pack's id mask paint the same mode the same way.
+ */
+export const FOREST_RGB: readonly (readonly [number, number, number])[] = FOREST_MODES.map((_, k) => {
+  const c = ID_LEGEND[FOREST_BASE_ID + k]!.color;
+  return [(c >> 16) & 255, (c >> 8) & 255, c & 255] as const;
+});
+
 /** The drawable that carries an id in the scene: the terrain's pieces are named after the id they hold. */
 export const objectName = (id: number): string => (id === ID.sea ? "sea" : `land-${(ID_LEGEND[id] as { name: string }).name}`);
 
