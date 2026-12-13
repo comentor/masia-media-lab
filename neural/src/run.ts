@@ -85,6 +85,23 @@ export interface NeuralWindowReport {
   readonly gate: { readonly frames: number; readonly worstCorrelation: number; readonly worstFrame: number; readonly medianCorrelation: number; readonly failedFrames: number };
 }
 
+/**
+ * The sky diagnostic, never judged (gates/README.md): of the pixels the pack marks as sky, kept clear of every other id by the gate's tolerance, the share
+ * that is lit in the output (luma over `lumaOver`), per frame in clip order (null where a frame has no such pixel), with the median frame's share, the worst
+ * frame's (and its flight frame) and how many frames have more than `overShare` of them lit. Two limits: a dark navy sky reads as unlit at that constant, and the
+ * pack's own render is no reference for a black sky (its aurora and stars light the sky late in the flight).
+ */
+export interface SkyReport {
+  readonly lumaOver: number;
+  readonly overShare: number;
+  readonly framesRead: number;
+  readonly medianShare: number | null;
+  readonly worstShare: number | null;
+  readonly worstFrame: number | null;
+  readonly framesOver: number;
+  readonly shares: readonly (number | null)[];
+}
+
 export interface NeuralReport {
   readonly kind: 'neural-run';
   readonly dry: boolean;
@@ -192,6 +209,8 @@ export interface NeuralReport {
      * everywhere keeps them all, which is why the correlation judges and this names what was lost.
      */
     readonly bodies: { readonly minPx: number; readonly seen: number; readonly kept: number; readonly countPerFrame: readonly number[]; readonly keptPerFrame: readonly number[] } | null;
+    /** Never judged: how much of the pack's sky is lit in the output, see `SkyReport`. Null when the gate could not read the frames at all. */
+    readonly sky: SkyReport | null;
   };
   /** Only when the clip was made in several windows: each one's frames, reference, generation and the gate's reading of what it contributed. */
   readonly windows?: readonly NeuralWindowReport[];
@@ -199,7 +218,7 @@ export interface NeuralReport {
    * The pack's own beauty frames, scored by the same gate: where a restyle that keeps the geometry lands, to read a model's numbers against. Not a
    * ceiling: a copy of the control (the geometry's edges drawn, or the control video itself) scores higher, see `controls`.
    */
-  readonly packOwn: { readonly worstCorrelation: number; readonly medianCorrelation: number; readonly correlations: readonly number[] };
+  readonly packOwn: { readonly worstCorrelation: number; readonly medianCorrelation: number; readonly correlations: readonly number[]; /** The same sky reading of the pack's own frames. */ readonly sky: SkyReport | null };
   readonly pass: boolean;
   /** The flight frames the rows of contact.png show, top to bottom. */
   readonly contactFlightFrames: readonly number[];
@@ -428,6 +447,16 @@ function bodiesOfReport(frames: readonly FrameShape[], totals: unknown): NeuralR
   return { minPx: t.minPx, seen: t.seen, kept: t.kept, countPerFrame: frames.map((f) => f.bodies!.count), keptPerFrame: frames.map((f) => f.bodies!.kept) };
 }
 
+/** The report's sky diagnostic, from the frames the gate read. */
+function skyOfReport(frames: readonly FrameShape[], totals: unknown): SkyReport | null {
+  if (!totals || frames.some((f) => f.sky === undefined)) return null;
+  const t = totals as { lumaOver: number; overShare: number; framesRead: number; medianShare: number | null; worstShare: number | null; worstFrame: number | null; framesOver: number };
+  return {
+    lumaOver: t.lumaOver, overShare: t.overShare, framesRead: t.framesRead, medianShare: t.medianShare === null ? null : r3(t.medianShare), worstShare: t.worstShare === null ? null : r3(t.worstShare),
+    worstFrame: t.worstFrame, framesOver: t.framesOver, shares: frames.map((f) => (f.sky!.share === null ? null : r3(f.sky!.share))),
+  };
+}
+
 /** The frames of a directory, in the numeric order of their names (the order the gate reads them in). */
 async function framesOnDisk(dir: string): Promise<Uint8Array[]> {
   const files = await pngFilesOf(dir);
@@ -538,13 +567,13 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
   const t3 = Date.now();
   const th: Thresholds = { ...DEFAULTS, shapeCorrMin: opts.minCorrelation ?? DEFAULTS.shapeCorrMin };
   say('scoring the output against the pack (shape gate)');
-  const clip = await scoreClip({ kind: 'dir', path: framesDir }, pack, { thresholds: th, temporalRadius: TEMPORAL_RADIUS, edgeStrength: true, bodiesPx: BODY_MIN_PX, progress: say });
+  const clip = await scoreClip({ kind: 'dir', path: framesDir }, pack, { thresholds: th, temporalRadius: TEMPORAL_RADIUS, edgeStrength: true, bodiesPx: BODY_MIN_PX, sky: true, progress: say });
   const verdict = gateShape(clip, th);
   say('scoring the pack\'s own beauty frames');
-  const own = await scoreClip({ kind: 'dir', path: join(prepared.packDir, 'beauty') }, pack, { thresholds: th });
+  const own = await scoreClip({ kind: 'dir', path: join(prepared.packDir, 'beauty') }, pack, { thresholds: th, sky: true });
   const ownCorr = own.frames.map((f: FrameShape) => f.correlation);
   const ownReading = readingOf(ownCorr);
-  const packOwn = { worstCorrelation: ownReading.worstCorrelation, medianCorrelation: ownReading.medianCorrelation, correlations: ownCorr.map(r3) };
+  const packOwn = { worstCorrelation: ownReading.worstCorrelation, medianCorrelation: ownReading.medianCorrelation, correlations: ownCorr.map(r3), sky: skyOfReport(own.frames, gateShape(own, th).data['sky']) };
   const tGate = Date.now() - t3;
 
   // 5. the contact image: pack beauty | control | output, four moments (when the gate failed a frame: the worst one among them, and a frame that passed)
@@ -638,6 +667,7 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
       temporal: temporalOf(clip.frames, verdict.data['temporal']),
       strength: strengthOf(clip.frames, verdict.data['strength']),
       bodies: bodiesOfReport(clip.frames, verdict.data['bodies']),
+      sky: skyOfReport(clip.frames, verdict.data['sky']),
     },
     ...(windowReports ? { windows: windowReports } : {}),
     packOwn,

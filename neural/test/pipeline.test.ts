@@ -1179,6 +1179,35 @@ describe.skipIf(!ready)('a real pack, the dry run, and the shape gate on control
     });
   });
 
+  describe('the sky: how much of the pack\'s sky is lit in the output, a reading in the report, never judged', () => {
+    it('reads the frames the dry run answered with as it reads the pack\'s own render, with a share for every frame', () => {
+      const sky = run.gate.sky!;
+      expect(sky.shares).toHaveLength(FRAMES);
+      expect(sky).toEqual(run.packOwn.sky);
+      expect([sky.lumaOver, sky.overShare]).toEqual([DEFAULTS.shapeSkyLuma, DEFAULTS.shapeSkyShare]);
+      expect(sky.framesRead).toBeGreaterThan(0);
+      expect(sky.framesOver).toBeLessThanOrEqual(sky.framesRead);
+      expect(sky.worstShare!).toBeGreaterThanOrEqual(sky.medianShare!);
+      expect(sky.shares.some((v) => v === sky.worstShare)).toBe(true);
+    });
+
+    it('reads a clip of white frames as a lit sky in every frame, says so on the command line, and leaves the verdict to the correlation', async () => {
+      const white = join(work, 'white-frames');
+      await mkdir(white, { recursive: true });
+      for (let k = 0; k < FRAMES; k += 1) await writeFile(join(white, pad(k)), encodePng({ width: W, height: H, data: new Uint8Array(W * H * 4).fill(255) }));
+      await cp(join(work, 'dry', 'prepared'), join(work, 'sky-white', 'prepared'), { recursive: true });
+      const lines: string[] = [];
+      expect(await main(['--frames-dir', white, '--out', join(work, 'sky-white'), '--frames', String(FRAMES), '--reuse'], (l) => lines.push(l), () => undefined)).toBe(1);
+      const report = JSON.parse(await readFile(join(work, 'sky-white', 'report.json'), 'utf8')) as NeuralReport;
+      const sky = report.gate.sky!;
+      expect([sky.medianShare, sky.worstShare]).toEqual([1, 1]);
+      expect(sky.framesOver).toBe(sky.framesRead);
+      expect(sky.shares.every((v) => v === null || v === 1)).toBe(true);
+      expect(report.packOwn.sky).toEqual(run.packOwn.sky);
+      expect(lines.join('\n')).toMatch(/sky, not judged: of the pixels the pack marks as sky, 1 are lit \(luma over 30\) at the median frame and 1 at the most \(flight frame \d+\); \d of \d frames have more than 0\.1 of them lit; the pack's own render: /);
+    });
+  });
+
   describe('the sampler flags (--sampler, --scheduler, --cfg, --shift): what the 5B\'s own template uses can be asked for', () => {
     it('sends them to the worker and records them, on a pack that is kept', async () => {
       const dir = join(work, 'uni');

@@ -236,6 +236,11 @@ export async function main(argv: readonly string[], out: (line: string) => void 
     if (strength && bodies && !report.pass) {
       out(`edge strength and bodies, not judged: along the geometry's edges the output's gradient is ${strength.medianRatio} of the pack render's (median; lowest ${strength.lowestRatio} at clip frame ${strength.lowestFrame}); ${bodies.kept} of ${bodies.seen} bodies of ${bodies.minPx} px or more keep half their outline or more`);
     }
+    const sky = report.gate.sky;
+    if (sky) {
+      const own = report.packOwn.sky;
+      out(`sky, not judged: of the pixels the pack marks as sky, ${sky.medianShare ?? 'none'} are lit (luma over ${sky.lumaOver}) at the median frame and ${sky.worstShare ?? 'none'} at the most (flight frame ${sky.worstFrame ?? 'none'}); ${sky.framesOver} of ${sky.framesRead} frames have more than ${sky.overShare} of them lit${own ? `; the pack's own render: ${own.medianShare ?? 'none'} at the median frame, ${own.framesOver} frames over` : ''}`);
+    }
     for (const w of report.windows ?? []) {
       out(`window ${w.index + 1}: clip frames ${w.clipFrames[0]}-${w.clipFrames[1]} (flight ${w.flightFrames[0]}-${w.flightFrames[1]}), ${w.reference.flightFrame === null ? (report.request.reference.asked === 'none' ? 'no reference' : 'reference picture from outside') : `reference flight frame ${w.reference.flightFrame}`}; worst ${w.gate.worstCorrelation} (clip frame ${w.gate.worstFrame}), median ${w.gate.medianCorrelation}, ${w.gate.failedFrames} below ${report.gate.minCorrelation}`);
     }
