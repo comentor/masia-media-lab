@@ -1,7 +1,8 @@
 # @masia-media-lab/studio-tools
 
-The studio tool catalogue: 19 typed tools that edit a [FilmSpec](../spec/) (split a scene, reorder, retime, park, place a
-frame, attach a character, set the music bed, change the flight of a 3D city layer), and the `FilmStore` port they run on. The editor in this repository, its MCP
+The studio tool catalogue: 28 typed tools that edit a [FilmSpec](../spec/) (split a scene, reorder, retime, park, place a
+frame, attach a character, set the music bed, change the flight of a 3D city layer, edit any layer, engine param, camera key
+or sentence, attach the files a scene is made of), and the `FilmStore` port they run on. The editor in this repository, its MCP
 server and its prompt box all call these tools. So can your own agent, script or service.
 
 ```bash
@@ -24,7 +25,7 @@ const { result, entry } = await callTool(REGISTRY, 'studio_scenes_get', {}, { st
 
 | Import | What it gives you |
 |---|---|
-| `REGISTRY` | the 19 tools: name, description (at most 600 characters), zod `schema`, `write` flag, `run` |
+| `REGISTRY` | the 28 tools: name, description (at most 600 characters), zod `schema`, `write` flag, `run` |
 | `callTool(registry, name, args, ctx)` | validates the arguments, runs the tool, turns every failure into a refusal (`success: false`, never a throw) and writes a change-log entry; when that entry cannot be stored the answer says so (and `outcome.logError` carries the reason) instead of the line vanishing |
 | `defineTool`, `makeRegistry` | make your own tools with the same contract and the same refusals |
 | `FilmStore` | the storage port: `read`, `write(next, expectedVersion)`, `watch`, `appendLog`, `readLog`, `reset`, `exists` |
@@ -32,7 +33,21 @@ const { result, entry } = await callTool(REGISTRY, 'studio_scenes_get', {}, { st
 | `@masia-media-lab/studio-tools/json-file-store` | `JsonFileStore`: a JSON file, a lock file that names its owner (`pid`, host, token): a lock is taken over when that process is gone, a lock whose owner cannot be judged (another machine, a half-written file) when it is 10 s old, a live writer's lock never, and a release deletes only a lock that still carries its own token (a busy answer such as Windows' EPERM / EBUSY / EACCES is waited out, and a lock still busy or undeletable after 4 s throws `StoreBusyError`), a change log beside it (Node only) |
 | `@masia-media-lab/studio-tools/diff` | `diffJson`, `formatChange`: the structural diff the change log is made of |
 
-`studio_city_flight_set` is new in this repository (the production tools have no city layer) and is the tool for the 3D city layer (a `city` generator): seed, `fromS` (the flight second the layer starts at, from 0 up to `flightS`), `flightS` and the four timings of the fly-out. The published tools describe and check the layer; drawing it takes the unpublished `player/` and `city/` packages of the source repository. It previews first and applies with the preview's `planHash`, like `studio_frame_retime`. The preview and the applied answer both carry a `flight` object: the numbers after the change, where the layer's window ends in the flight (`toS`) and how long it holds the last view (`holdsLastViewS`). A layer that is not a city layer is refused `NOT_CITY`; a flight whose timings take more than half of it, and a `fromS` past the end of the flight, are `LAYER_ILLEGAL`; a negative `fromS` is `BAD_ARGS` that names `fromS`. One layer is one flight: after a scene split each half is its own layer, and a flight change made to one half moves the seam (the other half keeps flying the old flight). No tool adds a city layer: like every layer kind, that is `layerAdd`, which is an op and not a tool.
+`studio_city_flight_set` is new in this repository (the production tools have no city layer) and is the tool for the 3D city layer (a `city` generator): seed, `fromS` (the flight second the layer starts at, from 0 up to `flightS`), `flightS` and the four timings of the fly-out. The published tools describe and check the layer; drawing it takes the unpublished `player/` and `city/` packages of the source repository. It previews first and applies with the preview's `planHash`, like `studio_frame_retime`. The preview and the applied answer both carry a `flight` object: the numbers after the change, where the layer's window ends in the flight (`toS`) and how long it holds the last view (`holdsLastViewS`). A layer that is not a city layer is refused `NOT_CITY`; a flight whose timings take more than half of it, and a `fromS` past the end of the flight, are `LAYER_ILLEGAL`; a negative `fromS` is `BAD_ARGS` that names `fromS`. One layer is one flight: after a scene split each half is its own layer, and a flight change made to one half moves the seam (the other half keeps flying the old flight). A city layer is added like any other layer, with `studio_layer_add`.
+
+The scene edits, one field or one param at a time, all preview first and write with the preview's `planHash`:
+
+| Tool | What it changes |
+|---|---|
+| `studio_layer_set` | one layer: `startMs`, `endMs`, `z`, `opacity`, `blend`, `fit`; `rate` and `inMs` of a video layer; `text` per language and `style` of a text layer |
+| `studio_layer_add` / `studio_layer_remove` | add a layer of any kind (an image or video `src` may be the id of an artifact of the scene), or delete one |
+| `studio_engine_params_set` | patch the params of a procedural layer; `null` puts a param back to its default. The engine's params schema (`registerEngineParams` in the spec package) checks names, types, ranges and the artifacts a param names; an engine without a schema takes scalars unchecked and the answer says so (`checkedBy: "nothing"`) |
+| `studio_camera_keys_set` | change, add or remove camera keys, each named by its time |
+| `studio_sentence_set` | one narration sentence: text per language, start, end |
+| `studio_artifact_attach` / `studio_artifact_detach` | the files of a scene (`model`, `texture`, `sprite-pack`, `image`, `video`, `audio`, `data`, `engine`); a detach is refused `ARTIFACT_IN_USE` while a layer or a neural pass names it |
+| `studio_artifacts_get` (read) | the artifacts with the layers that use each, the artifact ids every layer names, the params schema of the scene's engines |
+
+`studio_frame_scene_read` hands a model the same: camera, layers, sentences, artifacts and engine schemas of one scene.
 
 Every write is conditional: `write(next, expectedVersion)` stores the film only if it is still at that version and throws
 `StaleDraftError` otherwise, so two writers cannot overwrite each other. A database adapter implements `FilmStore` and runs
