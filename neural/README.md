@@ -27,7 +27,7 @@ city control pack ──► depth control video (8-bit, near = bright) ──┐
 
 ## Run it
 
-Node 22 or newer, pnpm 10, `ffmpeg` with libx264 on the `PATH`, and the city's Chromium (once:
+Node 22.6 or newer (the scripts run the TypeScript with `--experimental-strip-types`), pnpm 10, `ffmpeg` with libx264 on the `PATH`, and the city's Chromium (once:
 `pnpm --filter @masia-media-lab/export exec playwright install chromium`).
 
 ```bash
