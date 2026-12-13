@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { buildCity, type City } from '../src/city';
 import {
   DEFAULT_FLIGHT, FLIGHTS, FOV_DEG, MINI_FLIGHT, orbitAngle, rungIndexAt, SHORT_FLIGHT, smoother, ZOOMOUT_FLIGHT,
-  fitDistance, flightNamed, flightPath, FLIGHT_ORBIT_CRUISE, FLIGHT_ORBIT_HOLD, RUNG_IDS,
+  fitDistance, flightNamed, flightPath, FLIGHT_ORBIT_CRUISE, FLIGHT_ORBIT_HOLD, RUNG_IDS, viewerFlight,
   type FlightPath, type FlightVariant, type Rung,
 } from '../src/flight';
 import { cityRungs, planRungs, MAX_FACTOR, MIN_RUNG_STEP, type RungPlan } from '../src/rungs';
@@ -44,6 +44,21 @@ describe('flights: the names', () => {
     expect(SHORT_FLIGHT.rungs).toEqual(['sphere', 'grono', 'node', 'floor', 'dandelions', 'city']);
     expect(MINI_FLIGHT).toMatchObject({ seconds: 6, fps: 30 });
     expect(MINI_FLIGHT.rungs).toEqual(['sphere', 'grono', 'node', 'city']);
+  });
+
+  it('the zoom-out and the short flight fly the film\'s law; the miniature flies the first (flight-first.test.ts)', () => {
+    expect([ZOOMOUT_FLIGHT.law, SHORT_FLIGHT.law, MINI_FLIGHT.law]).toEqual(['film', 'film', 'first']);
+  });
+
+  it('the viewer offers the zoom-out and the miniature by name, and the default for any other name; the short flight is not offered', () => {
+    expect(viewerFlight(null)).toBe(DEFAULT_FLIGHT);
+    expect(viewerFlight('zoomout')).toBe(ZOOMOUT_FLIGHT);
+    expect(viewerFlight('mini')).toBe(MINI_FLIGHT);
+    expect(SHORT_FLIGHT.inViewer).toBe(false);
+    expect(viewerFlight('short')).toBe(DEFAULT_FLIGHT);
+    expect(viewerFlight('long')).toBe(DEFAULT_FLIGHT);
+    expect(viewerFlight('toString')).toBe(DEFAULT_FLIGHT);
+    expect(flightNamed('short')).toBe(SHORT_FLIGHT);
   });
 });
 

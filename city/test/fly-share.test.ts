@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CITY_MIN_FLY_SHARE, crossParamProblems } from '@masia-media-lab/spec';
 import { buildCity, type City } from '../src/city';
+import { flightPath } from '../src/flight';
 import { planRungs } from '../src/rungs';
 import { variantOf } from '../src/world';
 
@@ -10,8 +11,7 @@ import { variantOf } from '../src/world';
  * the zoom out steps backwards: the distance to the city shrinks for a moment, which reads as a stutter. This file asks the city
  * itself: at exactly the share the rule allows, with each timing in turn taking all it may, is the zoom out monotone and the
  * camera finite, for more seeds than the three the rule was first set on? And is the rule a real edge: below it, does the zoom out
- * step back, and does the spec say so? (The rule was set on the first miniature's law; the film's law is gentler, so the edge is
- * where both stops take the time, and one stop alone still flies at 42%.)
+ * step back, and does the spec say so?
  *
  * The seeds and lengths are a sample, not a proof: eight seeds at 2 s and 6 s, two seeds at 20 s (the longest flight the spec allows).
  */
@@ -37,7 +37,7 @@ const SAMPLES = 3000;
 /** The flight sampled evenly over 1.2 flights (the last fifth is the camera holding its last view): how far it steps back, and what is not finite. */
 function trace(city: City, seed: number, flightS: number, [holdS, gronoS, nodeS, finalS]: Corner): { stepBack: number; notFinite: number } {
   const variant = variantOf({ seed, flightS, holdS, gronoS, nodeS, finalS });
-  const path = planRungs(city, variant).path;
+  const path = flightPath(planRungs(city, variant).rungs, variant);
   let stepBack = 0;
   let notFinite = 0;
   let previous = -Infinity;
@@ -90,26 +90,14 @@ describe('the fly-share rule at its edge: what it lets through flies out without
     }
   });
 
-  // The rule was set on the first miniature's law, where every corner that spends the time on stops stepped back at 42%. Under the film's law
-  // (the one `flight.ts` has now) a single stop is monotone down to 42% and steps back at 30% (the grono corner by 0.21, in one run on seed 1 at 6 s);
-  // only the two stops together step back at 42%. So the rule has slack for one stop and none for two: the edge below is the two together.
-  it('is a real edge: at 42% left to fly out, the spec refuses and the zoom out does step back when both stops take the time', () => {
+  it('is a real edge: at 42% left to fly out, the spec refuses and the zoom out does step back, in the corners that spend the time on stops', () => {
     const seed = 1;
     const flightS = 6;
     const city = buildCity(seed);
     const all = corners(0.58 * flightS);
-    expect(errors(params(seed, flightS, all.beats)), 'beats: the spec\'s verdict').toHaveLength(1);
-    expect(trace(city, seed, flightS, all.beats).stepBack, 'beats: how far the zoom out steps back').toBeGreaterThan(0.05);
-  });
-
-  it('has slack for one stop: at 42% the spec refuses the grono corner and the node corner, which the zoom out still flies without stepping back', () => {
-    const seed = 1;
-    const flightS = 6;
-    const city = buildCity(seed);
-    const all = corners(0.58 * flightS);
-    for (const name of ['grono', 'node'] as const) {
+    for (const name of ['grono', 'node', 'beats'] as const) {
       expect(errors(params(seed, flightS, all[name])), `${name}: the spec's verdict`).toHaveLength(1);
-      expect(trace(city, seed, flightS, all[name]).stepBack, `${name}: how far the zoom out steps back`).toBeLessThanOrEqual(ROUNDING);
+      expect(trace(city, seed, flightS, all[name]).stepBack, `${name}: how far the zoom out steps back`).toBeGreaterThan(0.05);
     }
   });
 });
