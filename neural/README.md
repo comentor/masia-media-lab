@@ -1,11 +1,12 @@
 # neural: a model that is handed the control pack, and a gate that checks it kept the shapes
 
-> **Status: built and tested without a model, NOT YET RUN on one.** The control video, the ComfyUI workflow, the wiring through
-> [`gen`](../gen/)'s local provider and the shape gate in [`gates`](../gates/README.md#the-shape-gate-did-the-model-keep-the-geometry) are
-> tested end to end against a fake worker and against controls made from the pack's own frames. No ComfyUI, no GPU and no Wan weights
-> have touched any of it from this repository. Every `LIVE_RUN_*` marker below is where the first live run's numbers and picture go.
-> [`city/`](../city/README.md#the-control-pack) still says that no model has consumed the pack; that stays true until a live run is
-> written into this file.
+> **Status: run once, on one local model, and the shape gate failed it.** A Wan 2.2 Fun Control 5B model in ComfyUI was given the depth
+> of a city flight and the first frame, made 81 frames, and 17 of them fall under the bar (worst 0.115 at flight frame 119; the pack's own
+> frames read 0.692 at worst). Where the gate drops is where the contact image shows the model painting blobs over the spheres. The
+> numbers, the picture and what the run did and did not prove are in [First live run](#first-live-run). Everything else here (the control
+> video, the workflow, the wiring through [`gen`](../gen/)'s local provider, the shape gate in
+> [`gates`](../gates/README.md#the-shape-gate-did-the-model-keep-the-geometry)) was also tested without a model, against a fake worker and
+> against controls made from the pack's own frames.
 
 The city package writes, per frame of its camera flight, the picture, the depth of every pixel, the normals and an object mask. This
 chapter hands the depth of a flight to a local video model that restyles it, and then scores whether the model's frames kept the
@@ -34,6 +35,9 @@ pnpm neural:run -- --dry --out neural/out/dry
 
 # the live pass, against a ComfyUI that has the three model files (below)
 pnpm neural:run -- --url http://127.0.0.1:8188 --seed 1 --out neural/out/seed1
+
+# no worker, frames already on disk (a worker's output folder, after a client that died): score them against the pack kept in --out
+pnpm neural:run -- --frames-dir <folder of 81 PNGs> --seed 1 --out neural/out/seed1 --reuse
 ```
 
 `--out` takes any directory. The live command is the whole pass: it renders the pack (81 frames at about a second each), makes the
@@ -43,10 +47,14 @@ and writes the report. It exits 0 when every frame's score reached the bar, 1 wh
 `--steps` (20), `--cfg` (3.5), `--shift` (8), `--prompt`, `--negative`, `--unet`, `--clip`, `--vae`, `--min-correlation` (0.65),
 `--timeout-min` (45), `--reuse` (keep a pack already rendered for the same request). `--seed` is both the city's seed and the
 sampler's. A second run of the same request into the same `--out` is a cache hit in `gen`: the worker is not called again.
+`--frames-dir <dir>` calls no worker at all: the PNGs in `<dir>` (as many as `--frames`, in name order) are copied to `<out>/frames`, encoded and
+scored against the pack, and `report.json` says `"source": "disk"`, `"generation": "skipped"`, carries a hash of the frames and says in words that
+the worker was not called and that its request section holds the command's arguments, not a record of what made the frames. Give it the
+same `--seed`, `--frames`, `--stride` and `--size` the frames were made for; `--reuse` keeps a pack already in `<out>/prepared`.
 
 A dry run of the full 81-frame clip took 164 s on the machine this was written on (software GL, one run): 101 s rendering the pack and
 making the control video, 7 s encoding, 43 s in the gate, the rest the fake worker; `control.mp4` came to 7.5 MB. A live run adds the
-model's time to that, which nobody has measured.
+model's time to that: 359 s on the live run below, on a 16 GB consumer GPU.
 
 `pnpm --filter @masia-media-lab/neural controls --out <dir>` is the other command: it renders the pack for a seed and for the next seed,
 makes the controls below from the pack's own frames (itself, regraded, the other seed, shifted, mirrored, blurred) at the clip's full
@@ -58,21 +66,22 @@ What a run leaves in `--out`:
 | Path | What |
 |---|---|
 | `report.json` | the run's numbers (below) |
-| `contact.png` | four moments of the clip, one row each: the pack's beauty frame, the depth control the model was given, the model's output |
+| `contact.png` | four moments of the clip, one row each: the pack's beauty frame, the depth control the model was given, the model's output. The moments are the first frame, a third in, the last, and the worst-scoring frame when the gate failed one (two thirds in otherwise); `report.json` lists their flight frames |
 | `output.mp4` | the model's frames as H.264 (crf 12) at `--fps` |
-| `frames/f0000.png` ... | the model's frames, in order, as the worker returned them |
+| `frames/f0000.png` ... | the model's frames, in order, as the worker returned them (or as `--frames-dir` supplied them) |
 | `prepared/` | `pack/` (the control pack of the chosen flight frames, kept as ground truth), `control.mp4`, `ref.png`, `prepared.json` |
-| `gen/` | `generation-log.json`, `state.json` and the content-addressed cache of the runner |
+| `gen/` | `generation-log.json`, `state.json` and the content-addressed cache of the runner (not written by `--frames-dir`) |
 
 **Where ComfyUI's input files end up.** Nothing is copied by hand. `gen`'s ComfyUI dialect uploads the reference frame and the control video
 through `POST /upload/image`, which stores any file in the server's input folder, as `<sha16>.png` and `<sha16>.mp4` (the extension comes
 from the bytes, so the video stays a video), and writes the stored names into the graph's `LoadImage` and `LoadVideo`. The saved frames are
-fetched back over `/view`; the copies ComfyUI wrote to its own output folder (under `neural/`) stay there.
+fetched back over `/view`; the copies ComfyUI wrote to its own output folder (under `neural/`) stay there. The upload, the names and the two loaders
+were accepted by a real ComfyUI on the live run below. The fetch over `/view` has still not been run against one.
 
-**What the worker needs.** A ComfyUI recent enough to have the `Wan22FunControlToVideo`, `LoadVideo` and `GetVideoComponents` nodes (which
-release that is has not been checked here), and these files in its models folders: `wan2.2_fun_control_5B_bf16.safetensors`
-(`diffusion_models`), `umt5_xxl_fp8_e4m3fn_scaled.safetensors` (`text_encoders`) and `wan2.2_vae.safetensors` (`vae`). The names are
-the defaults of `--unet`, `--clip` and `--vae`.
+**What the worker needs.** A ComfyUI with the `Wan22FunControlToVideo`, `LoadVideo` and `GetVideoComponents` nodes (the one on the live run had
+them; its version was not recorded, so which release is the first to have them is not known here), and these files in its models folders:
+`wan2.2_fun_control_5B_bf16.safetensors` (`diffusion_models`; capital B: a worker matches names exactly), `umt5_xxl_fp8_e4m3fn_scaled.safetensors`
+(`text_encoders`) and `wan2.2_vae.safetensors` (`vae`). The names are the defaults of `--unet`, `--clip` and `--vae`.
 
 ## The control video
 
@@ -121,11 +130,16 @@ The prompt keeps the subject. The city is not buildings: it is a cluster of glow
 aurora; the prompt says so and the negative prompt names what a model reaches for instead (buildings, skyscrapers, streets, windows). Both
 are in `src/workflow.ts`.
 
-The graph is the one proved by hand. What this repository did not have before this chapter was the path to it: a video upload that stays an
+The graph was proved by hand first. What this repository did not have before this chapter was the path to it: a video upload that stays an
 `.mp4`, and a provider that fetches an 81-image sequence in frame order. Both are fixed in `gen` and pinned by `gen/test/comfy-http.test.ts`
 and by this chapter's dry run against `startFakeComfy`, a ComfyUI-shaped worker on a local port that refuses what ComfyUI refuses
 (a link to a missing node, no output node, a loader naming a file nobody uploaded, an unfilled placeholder). That worker is the author's
-reading of ComfyUI's HTTP API. A live ComfyUI is the first thing that can say it read it wrong.
+reading of ComfyUI's HTTP API.
+
+A real ComfyUI has now answered the first half of that reading. On the live run it accepted the uploads under the names the provider
+gave them, accepted the graph as queued from this repository and ran it to `success` with 81 frames out. It also found what the fake
+worker cannot know, the files in a worker's model folders: the UNET file's name was spelled with a lower-case b, and the worker matches
+names exactly (fixed, `5B`). The second half, fetching the 81 frames over `/view`, did not happen: see [First live run](#first-live-run).
 
 The job runs under the same cost cap, cache and generation log as every other `gen` job: the cap is $0 (the card is ours, a priced job is
 refused), the request is keyed by the graph, the prompt, the seed and the hashes of the two inputs, and `gen/generation-log.json` records it.
@@ -169,64 +183,119 @@ moves them by 12 px or more. A shift of 6 px (under half a percent of the width)
 frame 92, the same stretch where the unshifted frames score lowest, and clears it elsewhere. The gate reads the layout of edges to a few
 pixels, not their exact place.
 
-**The bar is tight, and this is the thing to watch in the first live run.** The pack's own frames, the pictures the geometry came from, clear it by
+**The bar is tight, and a live run can fall under it for that reason alone.** The pack's own frames, the pictures the geometry came from, clear it by
 only 0.042 over the whole clip (0.692 against 0.65, at flight frame 63, in a dip of 0.69 to 0.74 around frames 58 to 85). A faithful restyle that
 also moves a thin strut by a pixel or draws a halo can fall under it and still be right. The report therefore prints the ceiling beside the
 result (the same gate on the pack's own beauty frames), every frame's score and which frame was worst, so a live run can be read, and the
 bar moved with `--min-correlation` with the evidence in hand and not by feel. The last frames of the flight (the whole city on dark sky)
 read 0.76 to 0.93 even for a mirrored city or another seed's, so only the earlier part of a clip (up to about flight
-frame 120) can fail a wrong picture.
+frame 120) can fail a wrong picture. Those are the two limits of this gate. The live run below was not decided by the first (its worst frames are far under the bar), and it shows
+the second: the far view at the end of its clip scored 0.86 to 0.90, which says little.
 
 ## What the report holds
 
 `report.json`: `kind`, `dry`, `note` (a dry run says in words that it says nothing about a model), `seed`, `request` (frames and which
 flight frames they are, size, fps, steps, cfg, shift, sampler, scheduler, the three model file names, the prompt and the negative prompt),
-`generation` (`ran` or `resumed`, outputs, cost), `controlPack` (the pack's content hash and the sha256 of the control video and the
+`source` (`worker`, `dry` or `disk`), `generation` (`ran`, `resumed` or `skipped`, outputs, cost), `suppliedFrames` (`--frames-dir` only: how many frames and a hash of their hashes), `controlPack` (the pack's content hash and the sha256 of the control video and the
 reference), `wallTimeS` (prepare, generate, encode, gate, total), `gate` (status, the bar, the sentence the gate prints, worst, median,
-worst frame, failed frames, every frame's correlation), `ceiling`, `pass` and, in a dry run only, `dryWiring`: what the fake worker
+worst frame, failed frames, every frame's correlation), `ceiling`, `pass`, `contactFlightFrames` (the flight frames of `contact.png`'s rows) and, in a dry run only, `dryWiring`: what the fake worker
 received (the uploads by name, the graph's node classes and the values in its loaders and sampler). The worker's address is not in it.
 
 ## First live run
 
+**It ran, and the shape gate failed it: 17 of 81 frames are under the bar of 0.65.** One run, one seed, one machine with a 16 GB consumer
+GPU. This is a result about this model, this control and this one run; it is not a verdict on depth-controlled video models.
+
 ```
-LIVE_RUN_STATUS: not run
+FAIL  81 frames; edge correlation worst 0.115 (frame 119), median 0.743, best 0.899; 17 below 0.65
+ceiling (the pack's own beauty frames, same gate): worst 0.692, median 0.778
 ```
 
 | | |
 |---|---|
-| Command | `LIVE_RUN_COMMAND` |
-| Machine and ComfyUI version | `LIVE_RUN_MACHINE` |
-| Seed, frames, size | `LIVE_RUN_REQUEST` |
-| Wall time (generate, total) | `LIVE_RUN_WALL_TIME` |
-| Gate: worst frame, median, failed frames | `LIVE_RUN_GATE` |
-| Ceiling of the pack's own frames | `LIVE_RUN_CEILING` |
-| Verdict | `LIVE_RUN_VERDICT` |
+| Command | `pnpm neural:run -- --url http://127.0.0.1:8188 --seed 1 --out <dir>`; the client was killed after the submit (below), and the frames the worker had written were scored with `--frames-dir` |
+| Machine and ComfyUI | one machine, a 16 GB consumer GPU; `wan2.2_fun_control_5B_bf16.safetensors` (the model files above); the ComfyUI version was not recorded |
+| Request | seed 1, 81 of the 180 flight frames (every second or third), 1280x704, 16 fps, 20 steps, cfg 3.5, shift 8, `euler` / `simple`, the default prompts of `src/workflow.ts` |
+| Wall time | the model: 359 s, from the timestamps in ComfyUI's job history. The client's own timings died with it. Scoring the frames afterwards, with the pack kept: 57 s |
+| Gate | worst 0.115 at flight frame 119, median 0.743, best 0.899, 17 of 81 frames under 0.65 |
+| Ceiling | the pack's own beauty frames on the same clip: worst 0.692, median 0.778, all 81 above the bar |
+| Verdict | FAIL |
 
-`LIVE_RUN_CONTACT_IMAGE`: the contact image goes here (the pack's beauty frame, the depth control, the model's output; four rows). It is
-`contact.png` from the run's `--out`, as a JPEG under `neural/media/`. Nothing has been made yet.
+![The four moments of the live run: the pack's frame, the depth control, the model's frame, at flight frames 0, 60, 119 and 179](media/live-run-contact.jpg)
 
-`LIVE_RUN_REPORT`: the run's `report.json`, as it was written, under `neural/media/`.
+Rows are flight frames 0, 60, 119 (the worst-scoring frame) and 179; columns are the pack's frame, the depth control the model was given
+and the model's frame. [`media/live-run-report.json`](media/live-run-report.json) is the `report.json` of the scoring, as written (its
+`request` section holds the command's arguments, see `--frames-dir` above).
+
+**The curve, in words** (flight frame: the model's correlation; the pack's own frames read 0.69 to 0.79 on every frame up to 98 and
+0.76 to 0.88 from 101 to 128). Frames 0 to 58 sit between 0.65 and 0.78, the pack's own band, with one frame under the bar, frame 29,
+at 0.647. Frames 60, 63 and 65 drop to 0.339, 0.605 and 0.501 (the pack's own frames read 0.72, 0.69 and 0.70 there) and the clip is
+back at 0.71 by frame 67. Frames 67 to 98 read 0.67 to 0.81. Frames 101 to 128, thirteen frames in a row, are all under the bar: 0.466,
+0.497, 0.492, 0.604, 0.358, 0.416, 0.380, 0.498, **0.115**, 0.224, 0.212, 0.374, 0.453. From frame 130 the clip recovers, 0.67 and 0.74 at
+130 and 132, and from frame 139 to the last frame every frame reads 0.86 to 0.90. The three stretches under the bar are 29, 60 to 65 and
+101 to 128: 1 + 3 + 13 = 17 frames.
+
+**What the eye sees on the contact image.** Row 1 (frame 0) is the reference frame, which the model returns as given, so it says nothing
+about whether the control was followed. Row 2 (frame 60) is a flight between spheres: the model has painted cream, rounded blobs where
+the pack has coloured spheres, and the big disc and strut of the pack have merged into one pale mass. Row 3 (frame 119, the worst): the
+pack has rings of blue spheres on a lattice of struts; the model has one pale mass in the middle and another at the left edge, no rings,
+and the struts have become thin streaks. Row 4 (frame 179), the whole cluster far away: it reads right, a sphere of dots with a green
+glow at the top (the pack's two beams of light are not drawn as beams). The stretches where the gate drops are the stretches where the
+model replaced the spheres in the middle of the flight; the far view at the end is where it scores 0.86 to 0.90. This is one reading of
+one contact image by the author.
+
+**The failing result is the point of the gate.** The gate was built to say where a model's frames leave the geometry, without a model
+in the loop and without anyone watching a film, and on this run it did: it located the failure in the stretches where the eye sees the
+spheres replaced, and it scored the clean stretches high. That is one run read against one picture, not a validation of the
+gate.
+
+**What a real worker has now proven, and what it has not.**
+
+- Proven, once: the upload (`POST /upload/image`, a `.png` and an `.mp4` stored under the names the provider gave them), the
+  `LoadVideo` and `GetVideoComponents` nodes on a control video from this repository, the graph as queued by this repository, a run to
+  `success`, and 81 PNGs out in the worker's output folder.
+- **Not proven: fetching those frames back over `/view`.** The client process was killed by the machine for low memory right after it
+  submitted the job, while the worker was running. This repository holds no measurement of the client's memory use; the person who ran it took the cause to be the
+  machine's memory pressure and not the client, and nothing here shows otherwise. The 81 frames were copied by hand from the worker's
+  output folder and scored with the same `scoreClip` and `gateShape` (first with a throwaway script, then with `--frames-dir`, which
+  gave the same numbers). `gen` writes a job's handle to `state.json` before it polls, and the run's state still held it, so running the
+  same command again into the same `--out` should ask the worker for that job and fetch its frames; it has not been tried.
+
+**The two limits found before the run.** The bar of 0.65 is tight: the pack's own frames clear it by 0.042, so a model that
+kept the shapes but redrew edges could have fallen under it too, and the report's ceiling and per-frame scores are what to read next
+to a verdict. On this run the margin is not what decided it: the worst frame is 0.115 and 13 frames in a row sit under 0.61, far from
+a 0.04 question; the tight bar did not decide this run. The second limit is in it: the gate is blind on the late frames, where the whole city on dark sky reads
+0.86 to 0.90 whatever the model drew, so a pass on a clip's last third says little; the failures here are all in the first 128 flight frames.
+
+**What would change the result is not known.** Nobody has tried another seed, another prompt, more steps, a different control
+(the per-frame normalisation of the depth could pump, see above; the floor of 32), another model, or the control video at a different
+speed. The first stretch of the clip scores in the pack's own band, and the far view at the end reads right by eye, but the gate can say little
+about either (frame 0 is the reference itself, and the late frames are blind). What failed is the middle of the flight, among the spheres.
 
 ## What is not verified
 
-- No live ComfyUI, GPU or Wan model has been run from this repository. The graph is the one proved by hand, not one this repository
-  has queued; whether the fake worker reads the API as ComfyUI does is untested, and so is the 81-image fetch against a real `/view`.
-- The bar (0.65) is set from controls, and the pack's own frames clear it by 0.042 at their worst. Whether a faithful Wan output reaches it, and whether the control's per-frame normalisation helps
-  or hurts the model, are what the first live run is for.
+- **Fetching over `/view` against a real worker.** The first live run died on the client side before the fetch (above). Uploads, loaders and
+  the graph have run against a real ComfyUI once; the 81-image fetch has not. The ComfyUI version and the GPU model were not recorded.
+- **One run.** One seed, one prompt, one set of sampler settings, one model file. A repeat may differ: the worker's output is not
+  deterministic by contract, and a second run was not made.
+- The bar (0.65) is set from controls, and the pack's own frames clear it by 0.042 at their worst. A faithful model could fall under it
+  on edge style alone; this run's model did not need that margin to fail.
+- The report from `--frames-dir` is the gate's reading of hand-copied frames. Its `request` section is the command's arguments, which on this
+  run were the defaults the live command used, not a record read back from the worker.
 - The tests that render the pack and encode the film need a Chromium and an ffmpeg with libx264. They skip on a machine without
   them, and fail instead of skipping when `MML_REQUIRE_RENDER` is set (which CI does on Ubuntu). The Windows CI job installs no Chromium, so they
   skip there; nothing in this chapter has run on CI yet.
-- The numbers above are one machine's readings: the five-frame table from one run of `test/pipeline.test.ts` (`NEURAL_READINGS=<file>` writes
-  them; repeated runs gave the same figures), the 81-frame table from one run of `controls`. The tests assert bounds, not the figures. The
-  control video's byte stability is a claim for one ffmpeg build. The bar was measured at 1280 wide only.
+- The numbers in the controls tables are one machine's readings: the five-frame table from one run of `test/pipeline.test.ts`
+  (`NEURAL_READINGS=<file>` writes them; repeated runs gave the same figures), the 81-frame table from one run of `controls`. The tests
+  assert bounds, not the figures. The control video's byte stability is a claim for one ffmpeg build. The bar was measured at 1280 wide only.
 - 81 frames spread over a 180-frame flight play 1.19 times faster than the flight; a `--stride` clip keeps the flight's speed and
   covers less of it.
 
 ## Tests
 
 `pnpm --filter @masia-media-lab/neural test`: `test/units.test.ts` (which flight frames a clip is made of, the depth-to-control map, the
-graph's placeholders against the request, the contact sheet, the controls' makers, the command lines' refusals; needs nothing) and `test/pipeline.test.ts`
-(a real pack at 1280x704 from Chromium, the dry run through the ComfyUI dialect against the fake worker, exit codes, and the gate on
-controls; a minute and a half on the machine above). `src/` holds `control.ts` (depth to control video), `prepare.ts` (pack, control, reference), `workflow.ts`
+graph's placeholders against the request, the contact sheet and which moments it shows, the controls' makers, the command lines' refusals, `--frames-dir`'s refusals; needs nothing) and `test/pipeline.test.ts`
+(a real pack at 1280x704 from Chromium, the dry run through the ComfyUI dialect against the fake worker, exit codes, the gate on
+controls, and frames supplied from disk scored against a kept pack with no worker; a minute and a half on the machine above). `src/` holds `control.ts` (depth to control video), `prepare.ts` (pack, control, reference), `workflow.ts`
 (graph, prompts, request), `run.ts` (the whole pass), `contact.ts` (the contact image), `clips.ts` and `controls.ts` (the controls, and the
 command that measures them) and `cli.ts`.
