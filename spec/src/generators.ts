@@ -93,6 +93,13 @@ export const GENERATOR_DEFS: Record<GeneratorId, { doc: string; params: Record<s
       finalS: { type: 'number', default: 1.2, min: 0.1, max: CITY_MAX_FLIGHT_S / 2, doc: 'From arrival on the whole city to the end of the flight, a slow drift back, seconds.' },
     },
   },
+  // The scene engines. Their params are not listed here: each engine's package has a zod schema of all of them and registers it
+  // with `registerEngineParams` (engines.ts). Until it is registered, a param is taken as it is (a number, a string or a boolean).
+  sphere: { doc: 'Scene engine: the city sphere and the capsule sphere, the nest that opens, the roll.', params: {} },
+  island: { doc: 'Scene engine: the island, its terrain and the flight over it.', params: {} },
+  pickup: { doc: 'Scene engine: the pickup on the road, its background, the family on board and the gags timed to words.', params: {} },
+  'comic-flip': { doc: 'Scene engine: comic panels flipping in a wave, timed to words.', params: {} },
+  papyrus: { doc: 'Scene engine: the papyrus and its twelve-sided letters.', params: {} },
 };
 
 /**

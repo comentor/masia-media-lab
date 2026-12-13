@@ -34,6 +34,12 @@ const CALLS: Record<string, unknown> = {
   layerSet: { sceneId: 's01', layerId: 'sky', patch: { opacity: 0.5 } },
   layerRemove: { sceneId: 's01', layerId: 'sky' },
   sentencesSet: { sceneId: 's01', sentences: [] },
+  sentenceSet: { sceneId: 's01', sentenceId: 's01.1', text: { en: 'x' } },
+  cameraKeysSet: { sceneId: 's01', remove: [6_700] },
+  engineParamsSet: { sceneId: 's01', layerId: 'sky', patch: { angleDeg: 90 } },
+  artifactAttach: { sceneId: 's01', artifact: { kind: 'texture', title: 'Sea', src: 'sea.webp' } },
+  artifactDetach: { sceneId: 's01', artifactId: 'texture1' },
+  artifactsRead: { sceneId: 's01' },
 };
 
 describe('registry', () => {

@@ -14,6 +14,13 @@ export type { CityFlight, CityShot, CityWorld, CityWorldLoader } from './city.ts
  * The drawing function of every generator the spec lists. Typed as a complete record over the spec's `GeneratorId`:
  * when the spec appends an id, this file stops compiling until the player can draw it.
  */
+/**
+ * The scene engines (3D packages of their own) that the player cannot draw on a 2D surface yet: they answer false, so the
+ * caller draws its placeholder card. Mounting each engine in the player replaces its entry here.
+ */
+export const ENGINE_SLOTS = ['sphere', 'island', 'pickup', 'comic-flip', 'papyrus'] as const satisfies readonly GeneratorId[];
+const engineSlot: Generator = () => false;
+
 export const DRAWERS: Readonly<Record<GeneratorId, Generator>> = Object.freeze({
   starfield: drawStarfield,
   gradient: drawGradient,
@@ -21,6 +28,11 @@ export const DRAWERS: Readonly<Record<GeneratorId, Generator>> = Object.freeze({
   traffic: drawTraffic,
   solid: drawSolid,
   city: drawCity,
+  sphere: engineSlot,
+  island: engineSlot,
+  pickup: engineSlot,
+  'comic-flip': engineSlot,
+  papyrus: engineSlot,
 });
 
 export const GENERATOR_IDS: readonly GeneratorId[] = GENERATORS;

@@ -10,4 +10,6 @@ export * from './camera.ts';
 export * from './masia.ts';
 export * from './bed.ts';
 export * from './city.ts';
+export * from './engine.ts';
+export * from './artifacts.ts';
 export * from './registry.ts';

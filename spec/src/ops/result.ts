@@ -32,7 +32,13 @@ export type RefusalCode =
   | 'RENUMBER_ID_COLLISION'
   | 'NOT_PICTURE'
   | 'CUES_ILLEGAL'
-  | 'LAYER_ILLEGAL';
+  | 'LAYER_ILLEGAL'
+  | 'NOT_PROCEDURAL'
+  | 'PARAM_UNKNOWN'
+  | 'CAMERA_KEY_UNKNOWN'
+  | 'ARTIFACT_UNKNOWN'
+  | 'ARTIFACT_IN_USE'
+  | 'ARTIFACT_ILLEGAL';
 
 export interface Refusal {
   ok: false;
@@ -61,7 +67,11 @@ export type ChangeKind =
   | 'masia.detach'
   | 'masia.span'
   | 'masia.seat'
-  | 'bed.set';
+  | 'bed.set'
+  | 'sentence.set'
+  | 'camera.key'
+  | 'artifact.attach'
+  | 'artifact.detach';
 
 /** One human-readable, machine-checkable line of what an op did. */
 export interface Change {
