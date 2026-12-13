@@ -541,34 +541,63 @@ export interface ShapeInput {
   readonly frames: readonly FrameShape[];
   /** What the clip and the pack disagree on before a pixel is compared (frame count, size): a message, or null. */
   readonly mismatch: string | null;
+  /**
+   * The pack's own render read by this same gate, one correlation per frame in clip order: what a restyle that kept every shape would
+   * read, since the pack's own picture does not always reach the bar (the densest frames of a smaller picture do not). Given, a frame
+   * is judged at the lower of `shapeCorrMin` and its own reading less `shapeOwnMargin`, and a frame whose own reading is not a
+   * number at `shapeCorrMin`. Absent, every frame is judged at `shapeCorrMin`.
+   */
+  readonly own?: readonly number[];
+}
+
+/** The bar one frame is judged at: the plain bar, or when the pack's own reading of it is known, the lower of that bar and the reading less the margin. */
+export function barFor(own: number | undefined, th: Thresholds = DEFAULTS): number {
+  return own !== undefined && Number.isFinite(own) ? Math.min(th.shapeCorrMin, own - th.shapeOwnMargin) : th.shapeCorrMin;
 }
 
 export function gateShape(input: ShapeInput, th: Thresholds = DEFAULTS): GateResult {
+  const own = input.own;
   const rule =
     `every frame: the pack's geometry edges correlate with the output's luminance edges at ${th.shapeCorrMin} or more, both softened by ` +
-    `${round(th.shapeSoftFrac * 100, 2)} % of the width (a triple box blur of that radius); the worst frame decides`;
+    `${round(th.shapeSoftFrac * 100, 2)} % of the width (a triple box blur of that radius); the worst frame decides` +
+    (own ? `; on a frame where the pack's own render, read by this same gate, is under ${round(th.shapeCorrMin + th.shapeOwnMargin, 3)}, the bar is that reading less ${th.shapeOwnMargin} instead` : '');
   if (input.mismatch !== null) {
     return { id: 'shape', status: 'FAIL', measured: input.mismatch, rule, detail: [input.mismatch], data: { frames: input.frames.length } };
   }
   const frames = input.frames;
   if (frames.length === 0) return { id: 'shape', status: 'FAIL', measured: 'no frames to compare', rule, detail: [], data: { frames: 0 } };
+  if (own && own.length !== frames.length) {
+    const message = `the pack's own reading has ${own.length} frames, the clip ${frames.length}: it is read frame by frame`;
+    return { id: 'shape', status: 'FAIL', measured: message, rule, detail: [message], data: { frames: frames.length } };
+  }
 
   const corr = frames.map((f) => f.correlation);
-  const bad = frames.filter((f) => !(f.correlation >= th.shapeCorrMin)); // NaN is not a pass
+  const bars = frames.map((_, i) => barFor(own?.[i], th));
+  const plainBad = frames.filter((f) => !(f.correlation >= th.shapeCorrMin)); // NaN is not a pass
+  const bad = frames.filter((f, i) => !(f.correlation >= bars[i]!));
   const worst = frames.reduce((a, b) => (b.correlation < a.correlation ? b : a));
   const at = (f: FrameShape): string =>
     `frame ${f.frame}: correlation ${round(f.correlation, 3)} (edge recall ${round(f.edges.recall, 3)}, precision ${round(f.edges.precision, 3)})`;
-  const detail = bad.length > 0 ? bad.map((f) => `${at(f)} - below ${th.shapeCorrMin}`) : [`worst: ${at(worst)}`];
+  const under = (i: number): string =>
+    bars[i]! < th.shapeCorrMin ? `below ${round(bars[i]!, 3)} (the pack's own ${round(own![i]!, 3)} less ${th.shapeOwnMargin})` : `below ${th.shapeCorrMin}`;
+  const detail = bad.length > 0 ? frames.flatMap((f, i) => (!(f.correlation >= bars[i]!) ? [`${at(f)} - ${under(i)}`] : [])) : [`worst: ${at(worst)}`];
+  const relaxed = bars.filter((b) => b < th.shapeCorrMin).length;
+  if (own) {
+    detail.push(
+      `the pack's own render, read by this gate, sets the bar frame by frame: ${relaxed} of ${frames.length} frames are held to its reading less ${th.shapeOwnMargin} ` +
+        `(below ${th.shapeCorrMin}) instead of ${th.shapeCorrMin}; ${plainBad.length} frames are under ${th.shapeCorrMin}, ${bad.length} under their own bar`,
+    );
+  }
   const read = frames.filter((f) => f.temporal !== undefined);
   const elsewhere = read.filter((f) => f.temporal!.bestOffset !== 0);
-  const badReach = bad.filter((f) => (f.temporal?.bestCorrelation ?? Number.NEGATIVE_INFINITY) >= th.shapeCorrMin);
+  const badReach = plainBad.filter((f) => (f.temporal?.bestCorrelation ?? Number.NEGATIVE_INFINITY) >= th.shapeCorrMin);
   const offsets: Record<string, number> = {};
   for (const f of read) offsets[String(f.temporal!.bestOffset)] = (offsets[String(f.temporal!.bestOffset)] ?? 0) + 1;
   const radius = read.length > 0 ? Math.max(...read.flatMap((f) => f.temporal!.byOffset.map((o) => Math.abs(o.offset)))) : 0;
   if (read.length > 0) {
     detail.push(
       `temporal diagnostic, not judged: ${elsewhere.length} of ${read.length} frames correlate better with a pack frame up to ${radius} places away than with their own` +
-        (bad.length > 0 ? `; ${badReach.length} of the ${bad.length} frames under ${th.shapeCorrMin} reach it against one of them` : ''),
+        (plainBad.length > 0 ? `; ${badReach.length} of the ${plainBad.length} frames under ${th.shapeCorrMin} reach it against one of them` : ''),
     );
   }
 
@@ -610,7 +639,8 @@ export function gateShape(input: ShapeInput, th: Thresholds = DEFAULTS): GateRes
     status: bad.length === 0 ? 'PASS' : 'FAIL',
     measured:
       `${frames.length} frames; edge correlation worst ${round(worst.correlation, 3)} (frame ${worst.frame}), ` +
-      `median ${round(median(corr), 3)}, best ${round(Math.max(...corr), 3)}; ${bad.length} below ${th.shapeCorrMin}`,
+      `median ${round(median(corr), 3)}, best ${round(Math.max(...corr), 3)}; ${plainBad.length} below ${th.shapeCorrMin}` +
+      (own ? ` (${bad.length} below the lower of that and the pack's own reading less ${th.shapeOwnMargin})` : ''),
     rule,
     detail,
     data: {
@@ -618,12 +648,19 @@ export function gateShape(input: ShapeInput, th: Thresholds = DEFAULTS): GateRes
       worstCorrelation: round(worst.correlation, 4),
       worstFrame: worst.frame,
       medianCorrelation: round(median(corr), 4),
-      failedFrames: bad.length,
+      failedFrames: plainBad.length,
+      ...(own
+        ? {
+            failedFramesRelative: bad.length,
+            own: { margin: th.shapeOwnMargin, framesRead: own.filter((c) => Number.isFinite(c)).length, framesRelaxed: relaxed },
+          }
+        : {}),
       worstRecall: round(Math.min(...frames.map((f) => f.edges.recall)), 4),
       worstPrecision: round(Math.min(...frames.map((f) => f.edges.precision)), 4),
-      perFrame: frames.map((f) => ({
+      perFrame: frames.map((f, i) => ({
         frame: f.frame,
         correlation: round(f.correlation, 4),
+        ...(own ? { own: Number.isFinite(own[i]!) ? round(own[i]!, 4) : null, bar: round(bars[i]!, 4) } : {}),
         recall: round(f.edges.recall, 4),
         precision: round(f.edges.precision, 4),
         f1: round(f.edges.f1, 4),

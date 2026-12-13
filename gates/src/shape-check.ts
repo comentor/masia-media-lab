@@ -106,6 +106,8 @@ export interface ScoredClip {
   readonly frames: readonly FrameShape[];
   /** Set when the clip and the pack cannot be compared at all (frame count, size). */
   readonly mismatch: string | null;
+  /** Only with `ScoreOptions.own`: the correlation of each of the pack's own beauty frames under this same gate, in clip order (see `ShapeInput.own`). */
+  readonly own?: readonly number[];
 }
 
 export interface ScoreOptions {
@@ -131,6 +133,12 @@ export interface ScoreOptions {
    * output. Judges nothing: the correlation reads edges and cannot fail a sky that turned from black to blue.
    */
   readonly sky?: boolean;
+  /**
+   * Also read the pack's own beauty frames with this same gate (`scoreClip` on `beauty/`), so that the gate can judge each frame at the lower of
+   * the bar and the pack's own reading of that frame less `shapeOwnMargin`. Off by default: it opens the beauty frames and scores the clip's
+   * length again. A pack without them, or with a different count, is an error and not a verdict.
+   */
+  readonly own?: boolean;
 }
 
 /** The pack's truths of the frames around the one being scored, each read once while it is still needed (frames are scored in order). */
@@ -160,6 +168,20 @@ function truthsAround(pack: Pack, th: Thresholds, radius: number): { at(place: n
 
 /** Scores every frame of a clip against the pack; reports a mismatch of count or size instead of throwing. */
 export async function scoreClip(source: ShapeSource, pack: Pack, opts: ScoreOptions = {}): Promise<ScoredClip> {
+  const clip = await scoreFrames(source, pack, opts);
+  if (!opts.own || clip.mismatch !== null) return clip;
+  const beauty = join(pack.dir, 'beauty');
+  try {
+    await stat(beauty);
+  } catch {
+    throw new ToolError(`${pack.dir} has no beauty/ directory: reading the pack's own render (own) needs the pack's beauty frames`);
+  }
+  const own = await scoreFrames({ kind: 'dir', path: beauty }, pack, { ...(opts.thresholds ? { thresholds: opts.thresholds } : {}), ...(opts.progress ? { progress: opts.progress } : {}) });
+  if (own.mismatch !== null) throw new ToolError(`the pack's own beauty frames cannot be read frame by frame: ${own.mismatch}`);
+  return { ...clip, own: own.frames.map((f) => f.correlation) };
+}
+
+async function scoreFrames(source: ShapeSource, pack: Pack, opts: ScoreOptions): Promise<ScoredClip> {
   const th = opts.thresholds ?? DEFAULTS;
   const say = opts.progress ?? (() => undefined);
   const sizeText = `${pack.width}x${pack.height}`;

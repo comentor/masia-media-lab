@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { run } from '../src/cli.ts';
-import { apartTest, bodiesOf, bodyRecall, clearSky, correlation, edgeStrength, gateShape, lumaEdges, scoreFrame, skyReading, soften, truthOf, type FrameShape } from '../src/gates/shape.ts';
+import { apartTest, barFor, bodiesOf, bodyRecall, clearSky, correlation, edgeStrength, gateShape, lumaEdges, scoreFrame, skyReading, soften, truthOf, type FrameShape } from '../src/gates/shape.ts';
 import { checkShape, readPack } from '../src/shape-check.ts';
 import { DEFAULTS } from '../src/thresholds.ts';
 import { blurred, FAR, grayPng, H, mirrored, NEAR, noise, regraded, scene, shifted, W, writePack } from './shape-scene.ts';
@@ -143,6 +143,110 @@ describe('the gate over a clip', () => {
     const frames = [frame(0, shifted(s.luma, 6))];
     expect(gateShape({ frames, mismatch: null }, DEFAULTS).status).toBe('FAIL');
     expect(gateShape({ frames, mismatch: null }, { ...DEFAULTS, shapeCorrMin: 0.3 }).status).toBe('PASS');
+  });
+});
+
+describe('the pack\'s own reading as the bar, frame by frame', () => {
+  const edges = { recall: 0, precision: 0, f1: 0, truthPixels: 0, outputPixels: 0 };
+  const at = (frame: number, correlation: number): FrameShape => ({ frame, correlation, edges });
+  // the pack's own render reads 0.61 on frame 1 (its densest frame) and well on the rest
+  const own = [0.95, 0.61, 0.95];
+
+  it('holds a frame to the lower of the bar and its own reading less the margin, and never above the bar', () => {
+    expect(barFor(undefined)).toBe(TH);
+    expect(barFor(0.95)).toBe(TH);
+    expect(barFor(0.75)).toBeCloseTo(TH, 9);
+    expect(barFor(0.61)).toBeCloseTo(0.51, 9);
+    expect(barFor(Number.NaN)).toBe(TH);
+    expect(barFor(Number.POSITIVE_INFINITY)).toBe(TH);
+    expect(barFor(0.61, { ...DEFAULTS, shapeOwnMargin: 0.2 })).toBeCloseTo(0.41, 9);
+    expect(barFor(0.61, { ...DEFAULTS, shapeCorrMin: 0.5 })).toBeCloseTo(0.5, 9);
+  });
+
+  it('passes a frame in the band between the relaxed bar and the plain one, and still counts it under the plain bar', () => {
+    const frames = [at(0, 0.9), at(1, 0.58), at(2, 0.9)]; // 0.58 is under 0.65 and over 0.61 less 0.1
+    const r = gateShape({ frames, mismatch: null, own });
+    expect(r.status).toBe('PASS');
+    expect(r.data.failedFrames).toBe(1);
+    expect(r.data.failedFramesRelative).toBe(0);
+    expect(r.data.own).toEqual({ margin: DEFAULTS.shapeOwnMargin, framesRead: 3, framesRelaxed: 1 });
+    expect(r.measured).toMatch(/1 below 0\.65 \(0 below the lower of that and the pack's own reading less 0\.1\)/);
+    expect(r.rule).toMatch(/pack's own render/);
+    const rows = r.data.perFrame as Array<{ own?: number | null; bar?: number }>;
+    expect(rows.map((f) => f.own)).toEqual(own);
+    expect(rows.map((f) => f.bar)).toEqual([TH, 0.51, TH]);
+    // without the reading the same frames fail, which is what the plain bar says of them
+    const plain = gateShape({ frames, mismatch: null });
+    expect(plain.status).toBe('FAIL');
+    expect(plain.data.failedFrames).toBe(1);
+  });
+
+  it('fails a frame under its own relaxed bar, names the bar and the reading, and keeps both counts', () => {
+    const frames = [at(0, 0.9), at(1, 0.45), at(2, 0.58)]; // frame 1 is under 0.61 less 0.1, frame 2 under the plain bar of a frame the pack's render reads well on
+    const r = gateShape({ frames, mismatch: null, own });
+    expect(r.status).toBe('FAIL');
+    expect(r.data.failedFrames).toBe(2);
+    expect(r.data.failedFramesRelative).toBe(2);
+    expect(r.detail.join('\n')).toMatch(/frame 1: correlation 0\.45 .* - below 0\.51 \(the pack's own 0\.61 less 0\.1\)/);
+    expect(r.detail.join('\n')).toMatch(/frame 2: correlation 0\.58 .* - below 0\.65(\n|$)/);
+    expect(r.detail.join('\n')).toMatch(/1 of 3 frames are held to its reading less 0\.1/);
+  });
+
+  it('counts fewer frames under the relative rule than under the plain one when the pack\'s own render falls under the bar', () => {
+    const frames = [at(0, 0.9), at(1, 0.55), at(2, 0.9)];
+    const r = gateShape({ frames, mismatch: null, own });
+    expect([r.data.failedFrames, r.data.failedFramesRelative, r.status]).toEqual([1, 0, 'PASS']);
+  });
+
+  it('judges a frame without a reading at the plain bar, and a frame that is not a number is never a pass', () => {
+    const frames = [at(0, 0.58), at(1, 0.58), at(2, Number.NaN)];
+    const r = gateShape({ frames, mismatch: null, own: [Number.NaN, 0.61, 0.61] });
+    expect(r.status).toBe('FAIL');
+    expect(r.data.failedFrames).toBe(3); // all three are under the plain bar, the NaN included
+    expect(r.data.failedFramesRelative).toBe(2); // frame 0 has no reading and keeps the plain bar, frame 1 clears its own, the NaN fails whatever its bar is
+    expect(r.data.own).toMatchObject({ framesRead: 2, framesRelaxed: 2 });
+    expect((r.data.perFrame as Array<{ own: number | null }>)[0]!.own).toBeNull();
+    expect(r.detail.join('\n')).toMatch(/frame 0: .* - below 0\.65(\n|$)/);
+  });
+
+  it('refuses a reading of another length, and without one it is the plain rule with no new fields', () => {
+    const frames = [at(0, 0.9), at(1, 0.9)];
+    const r = gateShape({ frames, mismatch: null, own: [0.9] });
+    expect(r.status).toBe('FAIL');
+    expect(r.measured).toMatch(/own reading has 1 frames, the clip 2/);
+    const plain = gateShape({ frames, mismatch: null });
+    expect(plain.status).toBe('PASS');
+    expect(plain.data).not.toHaveProperty('failedFramesRelative');
+    expect(plain.data).not.toHaveProperty('own');
+    expect((plain.data.perFrame as Array<Record<string, unknown>>)[0]).not.toHaveProperty('bar');
+    expect(plain.rule).not.toMatch(/pack's own render/);
+    expect(plain.measured).not.toMatch(/pack's own/);
+  });
+
+  it('judges by the margin and the bar it is given', () => {
+    const frames = [at(0, 0.9), at(1, 0.45), at(2, 0.9)];
+    expect(gateShape({ frames, mismatch: null, own }, DEFAULTS).status).toBe('FAIL');
+    expect(gateShape({ frames, mismatch: null, own }, { ...DEFAULTS, shapeOwnMargin: 0.2 }).status).toBe('PASS'); // 0.61 less 0.2 is 0.41
+    expect(gateShape({ frames, mismatch: null, own }, { ...DEFAULTS, shapeOwnMargin: 0 }).data.failedFramesRelative).toBe(1);
+  });
+
+  it('does not let the reading rescue a lost frame: a mirrored frame of a scene the pack renders well fails either way', () => {
+    const s = scene(1);
+    const truth = truthOfScene(s);
+    const ownReading = scoreFrame(0, truth, s.luma).correlation;
+    expect(ownReading).toBeGreaterThan(TH + 0.1); // the pack's own render clears the bar on this scene, so its bar stays the plain one
+    const frames = [scoreFrame(0, truth, mirrored(s.luma))];
+    const r = gateShape({ frames, mismatch: null, own: [ownReading] });
+    expect(r.status).toBe('FAIL');
+    expect(r.data.failedFramesRelative).toBe(r.data.failedFrames);
+  });
+
+  it('keeps the temporal diagnostic on the plain bar, so that it reads as it did', () => {
+    const frames: FrameShape[] = [{ ...at(0, 0.58), temporal: { byOffset: [{ offset: 0, correlation: 0.58 }, { offset: 1, correlation: 0.7 }], bestOffset: 1, bestCorrelation: 0.7 } }];
+    const r = gateShape({ frames, mismatch: null, own: [0.61] });
+    expect(r.status).toBe('PASS');
+    expect(r.data.temporal).toMatchObject({ failedFramesReachingTheBarElsewhere: 1 });
+    expect(r.detail.join('\n')).toMatch(/1 of the 1 frames under 0\.65 reach it/);
   });
 });
 
@@ -395,6 +499,10 @@ describe('reading a pack and a clip from disk', () => {
     await clip('mirrored', scenes.map((s, i) => (i === 1 ? mirrored(s.luma) : s.luma)));
     await clip('short', scenes.slice(0, 2).map((s) => s.luma));
     await clip('late', [scenes[0]!, scenes[0]!, scenes[1]!].map((s) => s.luma)); // frames 1 and 2 draw the pack frame before their own
+    // a pack whose own render is a poor one (slid 12 px, so it reads far under the bar), and a clip that is that render handed back
+    const poor = scenes.map((s) => ({ ...s, luma: shifted(s.luma, 12) }));
+    await writePack(join(dir, 'pack-poor'), flight.map((frame, i) => ({ frame, scene: poor[i]! })));
+    await clip('poor', poor.map((s) => s.luma));
   }, 120_000);
   afterAll(async () => {
     await rm(dir, { recursive: true, force: true });
@@ -465,6 +573,40 @@ describe('reading a pack and a clip from disk', () => {
     expect(both.data.bodies).toBeDefined();
   });
 
+  it('reads the pack\'s own render when asked and judges each frame against it: a render that is its own answer passes however low it reads', async () => {
+    const plain = await checkShape(join(dir, 'poor'), join(dir, 'pack-poor'));
+    const read = await checkShape(join(dir, 'poor'), join(dir, 'pack-poor'), { own: true });
+    expect(plain.status).toBe('FAIL');
+    expect(plain.data.own).toBeUndefined();
+    expect(read.status).toBe('PASS');
+    expect(read.data).toMatchObject({ failedFrames: 3, failedFramesRelative: 0 });
+    expect(read.data.worstCorrelation).toBe(plain.data.worstCorrelation);
+    const own = (read.data.perFrame as Array<{ correlation: number; own: number }>).map((f) => f.own);
+    expect(own).toEqual((read.data.perFrame as Array<{ correlation: number }>).map((f) => f.correlation));
+    // a pack whose own render reads well leaves the bar where it was, and a lost frame still fails
+    const good = await checkShape(join(dir, 'mirrored'), join(dir, 'pack'), { own: true });
+    expect(good.status).toBe('FAIL');
+    expect(good.data.failedFramesRelative).toBe(good.data.failedFrames);
+    expect((await checkShape(join(dir, 'good'), join(dir, 'pack'), { own: true })).status).toBe('PASS');
+  });
+
+  it('says when the pack has no beauty frames to read, and takes no verdict from the reading when the clip does not match the pack', async () => {
+    await mkdir(join(dir, 'bare2'), { recursive: true });
+    await writeFile(join(dir, 'bare2', 'manifest.json'), await readFile(join(dir, 'pack', 'manifest.json')));
+    await writeFile(join(dir, 'bare2', 'camera.json'), await readFile(join(dir, 'pack', 'camera.json')));
+    await cp(join(dir, 'pack', 'depth'), join(dir, 'bare2', 'depth'), { recursive: true });
+    await cp(join(dir, 'pack', 'ids'), join(dir, 'bare2', 'ids'), { recursive: true });
+    await expect(checkShape(join(dir, 'good'), join(dir, 'bare2'), { own: true })).rejects.toThrow(/no beauty\/ directory/);
+    // a clip of the wrong length is a mismatch before anything is read, the pack's own frames included
+    const short = await checkShape(join(dir, 'short'), join(dir, 'bare2'), { own: true });
+    expect(short.status).toBe('FAIL');
+    expect(short.measured).toMatch(/2 PNG frames, the pack 3/);
+    // a pack whose beauty directory holds another number of frames than it has depth and ids for
+    await cp(join(dir, 'pack', 'beauty'), join(dir, 'bare2', 'beauty'), { recursive: true });
+    await rm(join(dir, 'bare2', 'beauty', 'f0040.png'));
+    await expect(checkShape(join(dir, 'good'), join(dir, 'bare2'), { own: true })).rejects.toThrow(/own beauty frames cannot be read frame by frame: .*2 PNG frames, the pack 3/);
+  });
+
   it('fails a clip with a different number of frames than the pack, and says so', async () => {
     const r = await checkShape(join(dir, 'short'), join(dir, 'pack'));
     expect(r.status).toBe('FAIL');
@@ -515,6 +657,16 @@ describe('reading a pack and a clip from disk', () => {
     const read = JSON.parse(lines[lines.length - 1]!) as { gates: Array<{ data: { temporal: { radius: number } } }> };
     expect(read.gates[0]!.data.temporal.radius).toBe(2);
     expect(await go(['shape', join(dir, 'mirrored'), '--pack', join(dir, 'pack'), '--min-correlation=-1'])).toBe(0);
+    // the pack's own render as the bar is opt-in: a clip that is a poor render handed back fails the plain bar, and passes with --own
+    expect(await go(['shape', join(dir, 'poor'), '--pack', join(dir, 'pack-poor')])).toBe(1);
+    expect(await go(['shape', join(dir, 'poor'), '--pack', join(dir, 'pack-poor'), '--own'])).toBe(0);
+    lines.length = 0;
+    expect(await go(['shape', join(dir, 'poor'), '--pack', join(dir, 'pack-poor'), '--own-margin', '0.2', '--json'])).toBe(0); // a margin implies --own
+    const margin = JSON.parse(lines[lines.length - 1]!) as { gates: Array<{ data: { own: { margin: number }; failedFramesRelative: number } }> };
+    expect(margin.gates[0]!.data.own.margin).toBe(0.2);
+    expect(margin.gates[0]!.data.failedFramesRelative).toBe(0);
+    expect(await go(['shape', join(dir, 'good'), '--pack', join(dir, 'pack'), '--own-margin', '2'])).toBe(2);
+    expect(await go(['shape', join(dir, 'good'), '--pack', join(dir, 'pack'), '--own-margin', 'wide'])).toBe(2);
     lines.length = 0;
     expect(await go(['shape', join(dir, 'mirrored'), '--pack', join(dir, 'pack'), '--strength', '--bodies', '20', '--json'])).toBe(1);
     const diag = JSON.parse(lines[lines.length - 1]!) as { gates: Array<{ data: { strength: { lowestFrame: number }; bodies: { minPx: number } } }> };

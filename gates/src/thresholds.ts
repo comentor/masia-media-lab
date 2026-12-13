@@ -108,6 +108,11 @@ export interface Thresholds {
   readonly shapeRelativeStep: number;
   /** Every frame's edge correlation must reach this. */
   readonly shapeCorrMin: number;
+  /**
+   * When the gate is given the pack's own render read by the same gate (`ShapeInput.own`), a frame must reach the lower of `shapeCorrMin` and its
+   * own reading less this. Not used otherwise. A choice, not a derivation: see the shape section of the gates README for what it rests on.
+   */
+  readonly shapeOwnMargin: number;
   /** The sky diagnostic (never judged): an output pixel where the pack has sky is lit when its luma is above this. */
   readonly shapeSkyLuma: number;
   /** ... and a frame counts as one with a lit sky when more than this share of its sky pixels is lit. */
@@ -172,6 +177,7 @@ export const DEFAULTS: Thresholds = Object.freeze({
   shapeMinStep: 4,
   shapeRelativeStep: 0.1,
   shapeCorrMin: 0.65,
+  shapeOwnMargin: 0.1,
   shapeSkyLuma: 30,
   shapeSkyShare: 0.1,
 });
