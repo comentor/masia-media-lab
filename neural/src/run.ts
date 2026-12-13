@@ -187,7 +187,7 @@ export interface NeuralReport {
    * The pack's own beauty frames, scored by the same gate: where a restyle that keeps the geometry lands, to read a model's numbers against. Not a
    * ceiling: a copy of the control (the geometry's edges drawn, or the control video itself) scores higher, see `controls`.
    */
-  readonly packOwn: { readonly worstCorrelation: number; readonly medianCorrelation: number };
+  readonly packOwn: { readonly worstCorrelation: number; readonly medianCorrelation: number; readonly correlations: readonly number[] };
   readonly pass: boolean;
   /** The flight frames the rows of contact.png show, top to bottom. */
   readonly contactFlightFrames: readonly number[];
@@ -508,7 +508,7 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
   const own = await scoreClip({ kind: 'dir', path: join(prepared.packDir, 'beauty') }, pack, { thresholds: th });
   const ownCorr = own.frames.map((f: FrameShape) => f.correlation);
   const r3 = (v: number): number => Math.round(v * 1000) / 1000;
-  const packOwn = { worstCorrelation: r3(Math.min(...ownCorr)), medianCorrelation: r3([...ownCorr].sort((a, b) => a - b)[Math.floor(ownCorr.length / 2)]!) };
+  const packOwn = { worstCorrelation: r3(Math.min(...ownCorr)), medianCorrelation: r3([...ownCorr].sort((a, b) => a - b)[Math.floor(ownCorr.length / 2)]!), correlations: ownCorr.map(r3) };
   const tGate = Date.now() - t3;
 
   // 5. the contact image: pack beauty | depth control | output, four moments (the worst frame among them when the gate failed it)

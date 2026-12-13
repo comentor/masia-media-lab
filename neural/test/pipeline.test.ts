@@ -210,6 +210,12 @@ describe.skipIf(!ready)('a real pack, the dry run, and the shape gate on control
       expect(Math.abs(run.gate.medianCorrelation! - run.packOwn.medianCorrelation)).toBeLessThan(0.001);
     });
 
+    it('records the pack\'s own reading of every frame, not only its worst and median', () => {
+      expect(run.packOwn.correlations).toHaveLength(run.gate.correlations.length);
+      run.packOwn.correlations.forEach((c, k) => expect(Math.abs(c - run.gate.correlations[k]!)).toBeLessThan(0.001)); // the output is the pack's own beauty
+      expect(Math.min(...run.packOwn.correlations)).toBe(run.packOwn.worstCorrelation);
+    });
+
     it('scores the film the same as the frames it was made from, within what H.264 at crf 12 changes', async () => {
       const film = await scoreClip({ kind: 'film', path: join(work, 'dry', 'output.mp4') }, pack);
       expect(film.mismatch).toBeNull();
