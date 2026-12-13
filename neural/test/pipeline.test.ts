@@ -25,7 +25,8 @@ import { FFMPEG } from '../src/control.ts';
 import { controlFramesOf, prepare, type Prepared } from '../src/prepare.ts';
 import { mirroredBeauty, runNeural, type NeuralOptions, type NeuralReport } from '../src/run.ts';
 import { MODEL_FILES, NEGATIVE_PROMPT, PROMPT, SAMPLING } from '../src/workflow.ts';
-import { beautyOf, mirrored, mush, pad, regraded, shifted, writeClip } from './clips.ts';
+import { beautyOf, pad, writeClip } from '../src/clips.ts';
+import { controlClips } from '../src/controls.ts';
 import { pipelineReady, whyNoPipeline } from './env.ts';
 
 const ready = pipelineReady(await whyNoPipeline());
@@ -81,13 +82,7 @@ describe.skipIf(!ready)('a real pack, the dry run, and the shape gate on control
     pack = await readPack(first.packDir);
     const own = await beautyOf(first.packDir, first.indexes);
     const foreign = await beautyOf(other.packDir, other.indexes);
-    await score('own', own);
-    await score('regrade', own.map((f, k) => regraded(f, 100 + k)));
-    await score('other-seed', foreign);
-    await score('shift-6px', own.map((f) => shifted(f, 6)));
-    await score('shift-12px', own.map((f) => shifted(f, 12)));
-    await score('mirror', own.map(mirrored));
-    await score('mush', own.map((f) => mush(f, 12)));
+    for (const clip of controlClips(own, foreign)) await score(clip.name, clip.frames);
     const readings = process.env['NEURAL_READINGS'];
     if (readings) {
       const lines = [`flight frames ${first.indexes.join(' ')}`, ...[...clips.keys()].map((name) => `${name.padEnd(11)} ${correlations(name).map((c) => c.toFixed(3)).join(' ')}`)];

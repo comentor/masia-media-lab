@@ -10,6 +10,7 @@
   },
   "scripts": {
     "neural": "node --experimental-strip-types src/cli.ts",
+    "controls": "node --experimental-strip-types src/controls.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

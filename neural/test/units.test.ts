@@ -8,10 +8,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { DEPTH_CODE_NONE, decodeDepth } from '@masia-media-lab/city/pack';
-import { fillWorkflow, type Artifact, type Json } from '@masia-media-lab/gen';
+import { fillWorkflow, type Artifact, type Json, type Rgba } from '@masia-media-lab/gen';
 import { main, USAGE, withoutLeadingDashes } from '../src/cli.ts';
+import { mirrored, shifted } from '../src/clips.ts';
 import { contactSheet, greyToRgba, resizeArea } from '../src/contact.ts';
 import { CONTROL_FLOOR, controlFrame } from '../src/control.ts';
+import { controlClips, describeReading, main as controlsMain } from '../src/controls.ts';
 import { FLIGHT_FRAMES, pickFrames } from '../src/prepare.ts';
 import { loadWorkflow, MODEL_FILES, NEGATIVE_PROMPT, PROMPT, restyleRequest, SAMPLING, type RestyleSpec } from '../src/workflow.ts';
 
@@ -220,5 +222,58 @@ describe('the command line', () => {
     expect(size.err).toContain('WxH');
     const unknown = await call(['--out', dir, '--bogus']);
     expect(unknown.code).toBe(2);
+  });
+});
+
+describe('the controls the shape gate is held to', () => {
+  // a 16x8 picture with a bright square on the left half, so a shift and a mirror both change it
+  const picture = (): Rgba => {
+    const data = new Uint8Array(16 * 8 * 4).fill(255);
+    for (let y = 0; y < 8; y += 1) for (let x = 0; x < 16; x += 1) if (x < 6 && y > 1 && y < 6) data.set([240, 200, 40], (y * 16 + x) * 4);
+    return { width: 16, height: 8, data };
+  };
+
+  it('names eight controls, each as long as the clip it is made from, and keeps the clip itself as the first', () => {
+    const own = [picture(), picture(), picture()];
+    const clips = controlClips(own, own);
+    expect(clips.map((c) => c.name)).toEqual(['own', 'regrade', 'other-seed', 'shift-6px', 'shift-12px', 'shift-24px', 'mirror', 'mush']);
+    for (const clip of clips) {
+      expect(clip.frames).toHaveLength(3);
+      expect(clip.frames[0]).toMatchObject({ width: 16, height: 8 });
+    }
+    expect(clips[0]!.frames).toBe(own);
+  });
+
+  it('moves and flips the picture, and does not change the clip it was made from', () => {
+    const before = picture();
+    const copy = new Uint8Array(before.data);
+    expect(shifted(before, 3).data).not.toEqual(before.data);
+    expect(mirrored(before).data).not.toEqual(before.data);
+    expect(mirrored(mirrored(before)).data).toEqual(before.data);
+    expect(before.data).toEqual(copy);
+  });
+
+  it('reads a control in one line: lowest frame with its flight frame, median, highest, and how many fall under the bar', () => {
+    const reading = { name: 'shift-6px', frames: [{ frame: 0, correlation: 0.7 }, { frame: 60, correlation: 0.5 }, { frame: 100, correlation: 0.6 }, { frame: 179, correlation: 0.9 }] };
+    const line = describeReading(reading, 0.65);
+    expect(line).toContain('shift-6px');
+    expect(line).toContain('min 0.500 (flight frame 60)');
+    expect(line).toContain('max 0.900');
+    expect(line).toContain('under the bar 2/4');
+    expect(line).toContain('flight frames <= 120');
+    expect(line).toContain('under the bar 2/3'); // the same control without the last frame
+    const late = describeReading({ name: 'late', frames: [{ frame: 150, correlation: 0.8 }] }, 0.65);
+    expect(late).not.toContain('flight frames <=');
+  });
+
+  it('prints its usage for --help and exits 2 without a directory or with a size it cannot read', async () => {
+    const lines: string[] = [];
+    const errs: string[] = [];
+    expect(await controlsMain(['--help'], (l) => lines.push(l), (l) => errs.push(l))).toBe(0);
+    expect(lines.join('\n')).toContain('controls --out <dir>');
+    expect(await controlsMain([], (l) => lines.push(l), (l) => errs.push(l))).toBe(2);
+    expect(errs.join('\n')).toContain('--out <dir> is required');
+    expect(await controlsMain(['--out', 'x', '--size', '1280'], (l) => lines.push(l), (l) => errs.push(l))).toBe(2);
+    expect(errs.join('\n')).toContain('WxH');
   });
 });
