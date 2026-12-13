@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import { chromium, type Browser, type Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildCity } from '../src/city';
-import { flightPath, MINI_FLIGHT, type FlightPath } from '../src/flight';
+import { DEFAULT_FLIGHT, type FlightPath } from '../src/flight';
 import { SOFTWARE_GL } from '../src/gl-flags.mjs';
 import { planRungs } from '../src/rungs';
 import { buildViewer } from '../src/viewer-build.mjs';
@@ -40,7 +40,7 @@ describe.skipIf(!ready)('viewer: exact-frame mode draws the bake bytes', () => {
   const errors: string[] = [];
 
   beforeAll(async () => {
-    path = flightPath(planRungs(buildCity(1), MINI_FLIGHT).rungs, MINI_FLIGHT);
+    path = planRungs(buildCity(1), DEFAULT_FLIGHT).path;
     const frames = [...path.beats.map((b) => b.frameAt), TYPED];
     work = mkdtempSync(join(tmpdir(), 'mml-city-viewer-'));
     await exec(process.execPath, [resolve(import.meta.dirname, '../src/render.mjs'), '--only', frames.join(','), '--size', SIZE, '--out', work]);
@@ -113,7 +113,7 @@ describe.skipIf(!ready)('viewer: exact-frame mode draws the bake bytes', () => {
     const byIndex = (a: number, b: number): number => a - b;
     expect([...seen.keys()].sort(byIndex)).toEqual([...bake.keys()].sort(byIndex));
     for (const [frame, sha] of seen) expect({ frame, sha }).toEqual({ frame, sha: bake.get(frame) });
-    expect(new Set(seen.values()).size).toBe(seen.size); // five frames, five different pictures
+    expect(new Set(seen.values()).size).toBe(seen.size); // every beat and the typed frame: a different picture each
     expect(errors).toEqual([]);
   }, 300_000);
 });

@@ -1,5 +1,6 @@
 /**
- * The control pack: the per-frame signals a video model would be conditioned on, exported from the miniature flight.
+ * The control pack: the per-frame signals a video model would be conditioned on, exported from the city's flight (the zoom-out,
+ * 40 s at 30 fps = 1200 frames, unless --flight names another).
  * Everything in it is exact by construction — the geometry is known, so beauty, depth, normals, ids and the camera all come
  * out of one draw of one scene, and a model's later output can be scored against them. Nothing here calls a model or a
  * network.
@@ -7,6 +8,7 @@
  *   node --experimental-strip-types src/control.ts --out pack                    the whole flight, 1280x720
  *   node --experimental-strip-types src/control.ts --out pack --frames 9..9      one frame
  *   node --experimental-strip-types src/control.ts --out pack --only 9,48,75,159  only these frames
+ *   node --experimental-strip-types src/control.ts --out pack --flight mini --frames 0..179   the 6 s miniature (zoomout, short or mini)
  *   node --experimental-strip-types src/control.ts --out pack --width 640 --height 360
  *   node --experimental-strip-types src/control.ts --out pack --contact contact.jpg   (defaults to the four beat frames)
  *   node --experimental-strip-types src/control.ts --out pack --gpu --seed 7
@@ -28,7 +30,7 @@ import { decodePng, encodeGray16, encodeIndexed8, encodeRgb16 } from './png.ts';
 
 declare global {
   interface Window {
-    __mmlControl: { init: (cfg: { seed: number; width: number; height: number }) => ControlInfo; frame: (i: number) => ControlFrame };
+    __mmlControl: { init: (cfg: { seed: number; width: number; height: number; flight?: string }) => ControlInfo; frame: (i: number) => ControlFrame };
   }
 }
 
@@ -47,6 +49,8 @@ const width = Number(opt('width', '1280'));
 const height = Number(opt('height', '720'));
 const outDir = resolve(process.cwd(), opt('out', 'pack') as string);
 const contactFile = opt('contact');
+/** The flight by name (zoomout, short, mini); left out, the page plays the default one. */
+const flightName = opt('flight');
 
 const PASSES = ['beauty', 'depth', 'normals', 'ids'] as const;
 type PassFile = (typeof PASSES)[number];
@@ -97,12 +101,12 @@ async function main(): Promise<void> {
   await page.clock.pauseAt(60_000);
   await page.setContent(`<!doctype html><html><body style="margin:0;background:#000"><canvas id="c" width="${width}" height="${height}"></canvas></body></html>`);
   await page.addScriptTag({ content: code });
-  const info = await page.evaluate((cfg) => window.__mmlControl.init(cfg), { seed, width, height });
+  const info = await page.evaluate((cfg) => window.__mmlControl.init(cfg), { seed, width, height, flight: flightName });
 
   const list = wantedFrames(info.frames);
   const first = list[0] as number;
   const last = list[list.length - 1] as number;
-  // The sheet shows the four rungs the voice names, as far as the frames that were asked for hold them.
+  // The sheet shows the rungs the voice names (one column per beat), as far as the frames that were asked for hold them.
   const wantContact = new Set(contactFile ? info.beats.map((b) => b.frameAt).filter((i) => list.includes(i)) : []);
   console.log(`city seed ${info.seed}: hash ${info.geometryHash}, ${info.triangles} triangles, GL ${info.gl}`);
   console.log(`control pack: ${list.length} frames of ${info.frames} (${first}..${last}), ${width}x${height}, into ${outDir}`);
@@ -162,6 +166,7 @@ async function main(): Promise<void> {
     pack: 'city-control-pack',
     version: PACK_VERSION,
     seed: info.seed,
+    flight: info.flight,
     geometryHash: info.geometryHash,
     gl: info.gl,
     fps: info.fps,

@@ -27,7 +27,7 @@ import { decodePng, readPack, type Pack } from '@masia-media-lab/gates';
 import { fitReferenceImage, readReferenceImage, type ExternalImage } from './reference.ts';
 import { clipDepthOf, combineEdges, CONTROL_FLOOR, depthGrey, EDGE_DEFAULTS, edgeFrame, encodeControlVideo, encodePngVideo, geometryEdges, type ClipDepth, type ControlCodec, type ControlKind, type DepthMap, type EdgeOptions } from './control.ts';
 
-/** Frames in the city's flight. Checked against the pack's own manifest after the render, so a change in the city is an error here, not a silent one. */
+/** Frames in the city's miniature flight (`--flight mini`, 6 s), the one this chapter is written for. Checked against the pack's own manifest after the render, so a change in the city is an error here, not a silent one. */
 export const FLIGHT_FRAMES = 180;
 
 export interface PrepareOptions {
@@ -189,7 +189,7 @@ async function renderPack(opts: PrepareOptions, indexes: readonly number[], pack
   const script = createRequire(import.meta.url).resolve('@masia-media-lab/city/control');
   const args = [
     '--experimental-strip-types', script, '--out', packDir, '--seed', String(opts.seed), '--width', String(opts.width), '--height', String(opts.height),
-    '--only', indexes.join(','),
+    '--flight', 'mini', '--only', indexes.join(','),
   ];
   const child = spawn(process.execPath, args, { cwd: dirname(script), stdio: ['ignore', 'pipe', 'pipe'] });
   let tail = '';
