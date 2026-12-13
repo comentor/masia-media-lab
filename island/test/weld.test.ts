@@ -7,10 +7,11 @@ const SMALL: WorldOptions = { w: 320, h: 240, cellM: 60, seed: 1, level: 3, past
 const world = buildWorld(SMALL);
 
 describe("weld", () => {
+  // builds the whole world a second time: about 7 s on a busy CI runner, over vitest's 5 s default
   it("is deterministic: same options, same hash", () => {
     const again = buildWorld(SMALL);
     expect(hashGrid(again.height.weld)).toBe(hashGrid(world.height.weld));
-  });
+  }, 30_000);
 
   it("lowers the seam score well below the pasted seam", () => {
     const { paste, weld } = world.scores;
