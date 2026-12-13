@@ -24,6 +24,7 @@
     "three": "^0.185.1"
   },
   "devDependencies": {
+    "@masia-media-lab/spec": "workspace:*",
     "@types/node": "catalog:",
     "@types/three": "^0.185.0",
     "esbuild": "catalog:",

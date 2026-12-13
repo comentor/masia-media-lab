@@ -21,6 +21,7 @@
     "vite": "catalog:"
   },
   "devDependencies": {
+    "@masia-media-lab/city": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

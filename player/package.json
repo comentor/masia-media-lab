@@ -22,6 +22,14 @@
     "@masia-media-lab/spec": "workspace:*",
     "mediabunny": "^1.0.0"
   },
+  "peerDependencies": {
+    "@masia-media-lab/city": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@masia-media-lab/city": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@masia-media-lab/city": "workspace:*",
     "@types/node": "catalog:",

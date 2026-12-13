@@ -30,6 +30,7 @@
     "zod": "^4"
   },
   "devDependencies": {
+    "@masia-media-lab/city": "workspace:*",
     "@types/node": "catalog:",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

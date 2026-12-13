@@ -45,6 +45,9 @@ importers:
         specifier: ^0.185.1
         version: 0.185.1
     devDependencies:
+      '@masia-media-lab/spec':
+        specifier: workspace:*
+        version: link:../spec
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.8
@@ -91,6 +94,9 @@ importers:
         specifier: ^4
         version: 4.6.7
     devDependencies:
+      '@masia-media-lab/city':
+        specifier: workspace:*
+        version: link:../city
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.8
@@ -179,6 +185,9 @@ importers:
         specifier: 'catalog:'
         version: 8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)
     devDependencies:
+      '@masia-media-lab/city':
+        specifier: workspace:*
+        version: link:../city
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.8
