@@ -50,7 +50,7 @@ seam meter on the terrain: p99 31.9 degrees per 100 m before the weld, 10.9 afte
 |---|---|---|
 | Programmatic and procedural animation | A player in which every frame is a pure function of `t`: one clock, camera paths, transitions, seeded generators | [`player/`](player/), [`examples/hello-film`](examples/hello-film/) |
 | Deterministic rendering and temporal consistency | Export that steps a virtual clock one frame at a time, with a test that the same instant hashes the same in a fresh browser; a city miniature that gave identical bytes in three renders on one machine (software GL, pinned Chromium; not checked across machines) | [`export/`](export/), [`city/`](city/), [`docs/rendering.md`](docs/rendering.md) |
-| Procedural 3D environments | An island: real elevation (Copernicus GLO-30, USGS 3DEP) pasted into a synthetic terrain inside a Gosper outline, with a meter for the seams; a seeded city of 99,360 spheres flown by a camera path. Both ship as miniatures | [`island/`](island/), [`city/`](city/) |
+| Procedural 3D environments | An island: real elevation (Copernicus GLO-30, USGS 3DEP) pasted into a synthetic terrain inside a Gosper outline, with a meter for the seams; a seeded city of 99,360 spheres flown by a camera path. Both ship as miniatures with 3D viewers: the island's draws the seam meter on the terrain, the city's draws any frame of the flight as the city render does, to the byte in the same Chromium on the same GL | [`island/`](island/), [`city/`](city/), [viewers](https://comentor.github.io/masia-media-lab/) |
 | Compositing and camera movement | Layered scenes with painted plates, baked clips, live painters and per-frame occluders. The film's 12 scene harnesses are documented scene by scene; their code is private | [`examples/lore-film`](examples/lore-film/) |
 | Structured editing that an agent can drive | A film as one validated JSON spec; 18 typed tools over a prompt box, scripts or MCP; dry runs and version checks | [`spec/`](spec/), [`tools/`](tools/), [`editor/`](editor/) |
 | Generation and automatic evaluation of the output | Capped, resumable, logged generation: a dollar cap, a content-addressed cache and a call log (model outputs themselves do not reproduce); eight PASS/FAIL gates over a finished mp4 | [`gen/`](gen/), [`gates/`](gates/) |
@@ -66,7 +66,7 @@ repository. This is the area most open for further work.
 | Part | Where it lives | State |
 |---|---|---|
 | Masia's production tools | Masia's private repository | Made the published film: the 12 scene harnesses, the studio tools over Postgres, the Blender island pipeline and 3.3 GB of island render data. The docs describe them and cite their private paths (`apps/...`, `tools/...`); none of that code is here. |
-| The public packages | `spec`, `tools`, `player`, `export`, `gates`, `gen`, `island`, `city` | New code written for this repository. It rebuilds the production ideas at a smaller scale, runs from a clone, and its tests run offline. `island` and `city` ship runnable miniatures, not the film-scale renders. |
+| The public packages | `spec`, `tools`, `player`, `export`, `gates`, `gen`, `island`, `city` | New code written for this repository. It rebuilds the production ideas at a smaller scale, runs from a clone, and its tests run offline. `island` and `city` ship runnable miniatures and their 3D viewers, not the film-scale renders. |
 | The experimental editor | [`editor/`](editor/) | A local page and an MCP server over the public packages. One film, one machine, no accounts, no undo. |
 | Masia's private studio | Masia's private repository | Still runs its earlier copy of the tools. Moving it onto this core through a `FilmStore` adapter over its Postgres tables is planned; it does not run on it today. |
 
@@ -91,12 +91,15 @@ also need Playwright's Chromium: `pnpm --filter @masia-media-lab/export exec pla
 pnpm film render examples/hello-film/hello-film.json --out examples/hello-film/out/hello-film.mp4
 cd gates && pnpm gates check ../examples/hello-film/out/hello-film.mp4 --no-sound && cd ..   # the example is silent
 
+pnpm --filter @masia-media-lab/city dev        # the city viewer -> http://127.0.0.1:5180/
+pnpm --filter @masia-media-lab/island dev      # the island viewer -> http://localhost:5180/ (same port: one at a time)
 pnpm --filter @masia-media-lab/city render     # a 6 s seeded city flight -> city/out/
 pnpm --filter @masia-media-lab/island demo     # the terrain weld and its seam meter -> island/out/
 pnpm --filter @masia-media-lab/gen demo        # a capped, resumable generation run against a fake provider
 ```
 
-CI runs the tests on Ubuntu (Node 22 and 24) and on Windows (all but the export and the gates), plus a secret scan.
+CI runs the tests on Ubuntu (Node 22 and 24) and on Windows (all but the export, the gates and the city viewer's browser test),
+plus a secret scan.
 
 ## The editor
 
@@ -121,7 +124,7 @@ Measured by the code in this repository:
 | | |
 |---|---|
 | Export | lore-short at 720p30, 882 frames in 15.5 s; a 5 s excerpt of the 12-scene spec at 1080p60 in 39.8 s (one machine, software canvas) |
-| City | three full renders of the miniature, 0 of 180 frames different; the four beat frames matched in two fresh browsers |
+| City | three full renders of the miniature, 0 of 180 frames different; the four beat frames matched in two fresh browsers; the viewer's exact frames matched the render's PNG hashes, 5 of 5 |
 | Gates | the published cut passes all 8 in about 95 s |
 
 Quoted from the production logs and harnesses of the published film (the code that made them is private):
@@ -146,8 +149,10 @@ what is not (the model clips and the voice are not).
 - The editor holds one film on one machine, has no undo, and runs tool calls one at a time. Making a scene longer plays on
   into the next scene's footage, which then plays twice.
 - The island and the city are miniatures that share the production rules and numbers, not the production code or look. The
-  island's seam weld (run R4c) was never made the default world.
-- Pixel identity of the city is claimed for software GL with the Chromium that Playwright 1.60 installs; it is not checked in CI.
+  island's seam weld (run R4c) was never made the default world. The film island in the island viewer is a 2.65 MB model
+  baked by the private pipeline and downloaded from `media.masia.to`; this repository does not build it.
+- Pixel identity of the city is claimed for software GL with the Chromium that Playwright 1.60 installs. CI checks five frames
+  of it, the render against the viewer on the same runner; the full renders and `render:check` do not run there.
 - Some scene-harness figures in [`examples/lore-film`](examples/lore-film/) are for the Ukrainian voice, whose cut is 12 s shorter.
 
 ## Authorship
