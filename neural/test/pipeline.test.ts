@@ -988,6 +988,26 @@ describe.skipIf(!ready)('a real pack, the dry run, and the shape gate on control
       }
     });
 
+    it('makes a single still (--frames 1 --from n): one pack frame, a one-frame control video, a length of 1 in the graph, and a gate that reads the one frame', async () => {
+      const out = dir('m14-still');
+      const code = await main(['--dry', '--model', '14b', '--frames', '1', '--from', '90', '--size', `${W}x${H}`, '--out', out], () => undefined, () => undefined);
+      expect(code).toBe(0);
+      const r = JSON.parse(await readFile(join(out, 'report.json'), 'utf8')) as NeuralReport;
+      expect(r.request.frames).toBe(1);
+      expect(r.request.flightFrames).toEqual([90]);
+      expect(r.request.reference.flightFrame).toBe(90);
+      expect(r.dryWiring!.inputs).toMatchObject({ length: 1 });
+      expect(sorted(r)).toEqual(twoModels);
+      expect(r.pass).toBe(true);
+      expect(r.gate.correlations).toHaveLength(1);
+      expect(r.gate.failedFrames).toBe(0);
+      expect(r.gate.worstFrame).toBe(90); // the flight frame the one frame answers
+      expect(r.gate.medianCorrelation).toBe(r.gate.worstCorrelation);
+      expect(r.gate.worstCorrelation).toBe(r.gate.correlations[0]);
+      expect(await readdir(join(out, 'frames'))).toEqual(['f0000.png']);
+      expect(decodeGrey(join(out, 'prepared', 'control.mp4'))).toHaveLength(W * H); // one frame of the control video
+    });
+
     it('refuses a pair that is not one, LoRAs without --lightning, and --lightning on the 5B, before anything is prepared', async () => {
       const dry = options(dir('m14-refused'));
       await expect(runNeural({ ...dry, model: '14b' })).rejects.toThrow(/--unet-low/);
