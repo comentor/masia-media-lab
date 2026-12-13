@@ -161,6 +161,7 @@ describe.skipIf(!ready)('a city layer, end to end', () => {
 
   it("a film frame is the city's own bake frame: the same PNG bytes, on this machine", async () => {
     // One scene, the layer with every default, a still camera: the film then asks for the same 30 fps frames the bake draws.
+    // A bare layer flies the miniature (the layer's own defaults are its four rungs and 6 s), so the bake is asked for it by name.
     const copy = structuredClone(exampleSpec);
     const [first] = copy.scenes as [Scene];
     first.durMs = 6000;
@@ -172,7 +173,7 @@ describe.skipIf(!ready)('a city layer, end to end', () => {
 
     const frames = [0, 90, 150];
     const bake = join(work, 'bake');
-    await exec(process.execPath, [resolve(import.meta.dirname, '../../city/src/render.mjs'), '--only', frames.join(','), '--out', bake]);
+    await exec(process.execPath, [resolve(import.meta.dirname, '../../city/src/render.mjs'), '--flight', 'mini', '--only', frames.join(','), '--out', bake]);
     const s = await openCapture({ specFile: file });
     try {
       for (const i of frames) {

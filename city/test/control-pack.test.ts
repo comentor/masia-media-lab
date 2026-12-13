@@ -22,11 +22,18 @@ import { controlReady, whyNoControl } from './control-env';
  * unless MML_REQUIRE_RENDER is set (CI sets it), in which case it fails: see control-env.ts.
  *
  * Two beats are enough and 640x360 keeps it quick: frame 9 holds the Masia sphere across 300 pixels (the silhouette, the
- * grazing edges) and frame 48 holds it across 56 (a small mask, where a centroid is unforgiving).
+ * grazing edges) and frame 48 holds it across 56 (a small mask, where a centroid is unforgiving). Those two frames are the
+ * miniature's (6 s, 180 frames), which the pack and the bake are asked for by name: the default flight (the 40 s zoom-out) is held
+ * on the sphere until frame 90 and has its small mask at frame 285, so the pack's maths is judged on the miniature's two frames
+ * and the default flight gets a run of its own, one frame, at the end.
  */
 const ready = controlReady(await whyNoControl());
 const root = resolve(import.meta.dirname, '..');
 const FRAMES = [9, 48];
+/** The flight those two frames belong to. */
+const FLIGHT = 'mini';
+/** One frame of the default flight: the grono's beat. */
+const DEFAULT_FRAME = 285;
 const WIDTH = 640;
 const HEIGHT = 360;
 
@@ -37,10 +44,10 @@ const sha = (b: Uint8Array): string => createHash('sha256').update(b).digest('he
 const frameFile = (dir: string, kind: string, i: number): Uint8Array =>
   readFileSync(join(dir, kind, `f${String(i).padStart(4, '0')}.png`));
 
-function control(out: string): void {
+function control(out: string, flight: readonly string[] = ['--flight', FLIGHT], only: readonly number[] = FRAMES): void {
   execFileSync(process.execPath, [
-    '--experimental-strip-types', 'src/control.ts', '--out', out,
-    '--only', FRAMES.join(','), '--width', String(WIDTH), '--height', String(HEIGHT),
+    '--experimental-strip-types', 'src/control.ts', '--out', out, ...flight,
+    '--only', only.join(','), '--width', String(WIDTH), '--height', String(HEIGHT),
   ], { cwd: root, stdio: 'pipe' });
 }
 
@@ -50,6 +57,8 @@ interface Pack {
     contentHash: string;
     geometryHash: string;
     hero: { center: Vec3; radius: number };
+    flight: string;
+    flightFrames: number;
     files: { path: string; bytes: number; sha256: string }[];
     size: { width: number; height: number };
     encodings: { ids: { legend: { id: number; name: string }[]; blendedPixels: number } };
@@ -109,11 +118,14 @@ const HEART_SAGITTA_M = (() => {
 
 let packA: Pack;
 let packB: Pack;
+let packDefault: Pack;
 if (ready) {
   control(join(work, 'a'));
   control(join(work, 'b'));
+  control(join(work, 'default'), [], [DEFAULT_FRAME]);
   packA = read(join(work, 'a'));
   packB = read(join(work, 'b'));
+  packDefault = read(join(work, 'default'));
 }
 
 describe.skipIf(!ready)('the control pack is the same pack twice', () => {
@@ -136,11 +148,21 @@ describe.skipIf(!ready)('the control pack is the same pack twice', () => {
   it('beauty is the bake, byte for byte', () => {
     const bake = join(work, 'bake');
     execFileSync(process.execPath, [
-      'src/render.mjs', '--only', FRAMES.join(','), '--size', `${WIDTH}x${HEIGHT}`, '--out', bake,
+      'src/render.mjs', '--flight', FLIGHT, '--only', FRAMES.join(','), '--size', `${WIDTH}x${HEIGHT}`, '--out', bake,
     ], { cwd: root, stdio: 'pipe' });
     for (const i of FRAMES) {
       expect(sha(frameFile(packA.dir, 'beauty', i)), `frame ${i}`).toBe(sha(frameFile(join(bake, 'frames').replace(/frames$/, ''), 'frames', i)));
     }
+  });
+
+  it('without --flight the pack is the 40 s zoom-out, and a frame of it is the bake\'s frame of the same flight', () => {
+    expect(packDefault.manifest.flight).toBe('zoomout');
+    expect(packDefault.manifest.flightFrames).toBe(1200);
+    expect(packA.manifest.flight).toBe('mini');
+    expect(packA.manifest.flightFrames).toBe(180);
+    const bake = join(work, 'bake-default');
+    execFileSync(process.execPath, ['src/render.mjs', '--only', String(DEFAULT_FRAME), '--size', `${WIDTH}x${HEIGHT}`, '--out', bake], { cwd: root, stdio: 'pipe' });
+    expect(sha(frameFile(packDefault.dir, 'beauty', DEFAULT_FRAME))).toBe(sha(frameFile(bake, 'frames', DEFAULT_FRAME)));
   });
 
   it('the pack is of the city the bake builds', () => {
