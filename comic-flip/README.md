@@ -9,6 +9,11 @@ outline) on one tiling for the whole frame, centred on Masia's box.
 
 `pnpm --filter @masia-media-lab/comic-flip dev` → http://127.0.0.1:5190/viewer/ (port 5190; `--port` to change it).
 
+![The viewer at 12.3 s](media/shot-viewer.jpg)
+
+The viewer at 12.3 s: s4 and s7 have landed, s1 ("plans", 11.97 s) is in its wave. The list under the frame is the patch of the
+layer's `params` the knobs on the right have made, and each panel's word, phase and landed pieces.
+
 ![Frame at 9.1 s: panel s4 halfway through its wave](media/shot-wave.jpg)
 
 The frame at 9.1 s of the English narration: the pieces of panel s4 (middle row, left) turn over as cards, nearest to Masia
