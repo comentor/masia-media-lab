@@ -87,8 +87,9 @@ Same rule, same constants (the table above), a fraction of the detail. `src/`:
 | `city.ts` | `buildCity(seed)`: layers, avenues, hoops, discs, gronos, skin, hero, stars, one hash |
 | `flight.ts` | the ln D flight: Hermite timeline, beats with frames, smootherstep framing |
 | `clearance.ts`, `rungs.ts` | distance to every surface; picks the side the camera leaves from |
-| `scene.ts` | three.js scene from the arrays: instanced meshes, sky, membrane, aurora, lights, ember |
-| `frame.ts` | one frame as the bake draws it: the stage (city, rungs, flight, scene; `buildStage(seed, variant)`), a renderer at pixel ratio 1, `drawAt` any second of the flight, `drawFrame` frame i, its PNG |
+| `scene.ts` | three.js scene from the arrays: instanced meshes, sky, membrane, aurora, lights, ember; `buildScene(city, look)` |
+| `look.mjs`, `vacuum.ts`, `vacuum-material.ts` | the vacuum look (below): the flag, the Sun and the four surfaces as numbers and seeded arithmetic, the three.js materials |
+| `frame.ts` | one frame as the bake draws it: the stage (city, rungs, flight, scene; `buildStage(seed, variant, look)`), a renderer at pixel ratio 1, `drawAt` any second of the flight, `drawFrame` frame i, its PNG |
 | `world.ts` | the one export (`@masia-media-lab/city/world`): the city as a layer of a film, built from the same `buildStage` and `drawAt` (below) |
 | `page.ts`, `render.mjs` | browser entry of the bake; Playwright with a virtual clock, PNG frames, ffmpeg, contact sheet |
 | `timeline.ts`, `viewer.ts`, `viewer-build.mjs` | the viewer (below): beat markers from the flight, the page, the esbuild build and dev server |
@@ -108,7 +109,7 @@ pnpm --filter @masia-media-lab/city render            # 6 s, 1280x720 -> city/ou
 pnpm --filter @masia-media-lab/city render:check      # the four beat frames in two fresh browsers, second time in reverse order
 ```
 
-Options: `--gpu` (faster, pixels may differ), `--size 640x360`, `--only 0,60,120` (frames only), `--seed 7`.
+Options: `--gpu` (faster, pixels may differ), `--size 640x360`, `--only 0,60,120` (frames only), `--seed 7`, `--look vacuum` (below).
 Measured here: the geometry hash of seed 1 is `8bb53039830db463` in node 22 and in the Chromium that Playwright 1.60 installs; three full renders gave the same
 render hash (`ce04a99c21d0...`) with 0 of 180 frames different; `render:check` matched 4 of 4. The tests pin the numbers of the
 world (846, 42, 2520, 10152, 9936, 99360), same seed same hash, different seed different hash, beats on `round(at x fps)`,
@@ -125,7 +126,7 @@ pnpm --filter @masia-media-lab/city build:viewer   # city/dist/viewer/ (not comm
 ```
 
 The static folder uses relative paths only, so it works from any sub-path such as `/masia-media-lab/city/`. `?seed=7` builds
-another city; `?mode=exact&frame=120&size=640x360` opens one frame.
+another city; `?mode=exact&frame=120&size=640x360` opens one frame; `?look=vacuum` draws it in the vacuum look (below), and the Look menu in the dock does the same without reloading.
 
 - **Free**: orbit, zoom and pan with mouse or touch (three.js OrbitControls). The eye stays 25 m to 110 km from what it
   looks at, and that point stays within 20 km of the centre. A beat button moves the camera to that rung's framing.
@@ -154,6 +155,38 @@ frame, the display's rate) at 1440x900 and at 390x844 with device pixel ratio 3 
 of a frame to the GPU finishing it took a median of 2.5 to 3.1 ms and at most 5.3 ms at p95, paused on three rungs, while
 playing and in free mode. An exact frame at 1280x720 took 24 to 30 ms to draw and encode as PNG. The viewer test takes
 about 24 s on software GL.
+
+## The vacuum look
+
+The default look is a night forge: a warm key, a cold rim, a hemisphere fill, a gradient sky, stars and an aurora. A photograph taken in space has none of that: one light, a black sky, black shadows. The vacuum look draws the same bodies that way, as far as a rasteriser can. It is opt in and changes the beauty pass and nothing else.
+
+```
+pnpm --filter @masia-media-lab/city render -- --look vacuum --only 0,60,119
+pnpm --filter @masia-media-lab/city control -- --look vacuum --out pack
+```
+
+`--look default` is the same as no flag, and any other word is refused. In the viewer it is `?look=vacuum` or the Look menu in the dock (exact-frame mode keeps working: it draws the frame the bake draws with that flag). `neural/` does not pass the flag, so it still prepares its pack in the default look.
+
+![the same frames in both looks](media/06-looks.jpg)
+
+What it does, each point tested in `test/vacuum-scene.test.ts`, `test/vacuum.test.ts` or `test/look-pack.test.ts`:
+
+- **One light, the Sun.** A white directional light, so its rays are parallel and it has no position to be near. It is a child of the scene, never of the camera, and its direction is a constant in world space (`SUN_DIR`, in `src/vacuum.ts`): the flight goes round the bodies and the Sun stays where it is. Only the place its shadow map stands follows the view (below), along that direction, and a test checks that after each update of the scene for a camera the direction to the Sun is still `SUN_DIR`. It was chosen by looking at frames: the camera stays on one side of the city, so a Sun behind it flattens everything and a Sun ahead leaves silhouettes.
+- **No ambient and no sky.** No ambient light, hemisphere light, light probe or environment, so a surface turned away from the Sun is black. The test takes the pixels that face well away from it and finds all but a sliver of them exactly 0 (the sliver is a body thinner than a pixel, drawn by the anti-aliased beauty and missed by the ids). There is no bounce parameter either, so there is nothing to turn up into a fake fill.
+- **No fog, no depth fade, no tint with distance.** The background is black, with no stars. The sky, stars, aurora and membrane stay in the scene, hidden, because the control pack classifies them and throws on a scene without them. The test counts the pixels whose whole neighbourhood the ids call sky: nearly all are 0, and the few that are not are bodies thinner than a pixel (a strut at 3 km), which the ids sample at the pixel's centre and miss and the anti-aliased beauty does not. A gradient or a star field would be most of them.
+- **Four materials.** Matte white ceramic, brushed aluminium, dark anodised metal and gold foil, in `SURFACES`. Each instanced body takes one from a seeded stream of its own (`rngFor(seed, "vacuum-surface:<part>")`, so the city's own streams and the geometry hash do not move), by the proportions of `SURFACE_MIX`: a disc is mostly metal, a lit home mostly ceramic and a dark one mostly dark anodised metal. The skin and the Masia sphere are ceramic, with the panels' brightness kept (softened, and grey) and their hue dropped. The lit mint panels and the ember are not lamps in this look: they are gold foil. The three metals have metalness between 0.55 and 0.85 and not 1 on purpose: with one light and no environment to reflect, a pure metal is black everywhere but its highlight and the body would not read as a body.
+- **Smooth shading.** The skin and the Masia sphere are shaded as the spheres they are (the normal is the position), not facet by facet. The geometry is the default look's, and the passes still draw the default look's flat normals.
+- **A filmic curve with a true black.** ACES, as in the default look, at exposure 1 instead of 1.85 (the default look has a dim key and a fill; this one has a Sun), output as sRGB. ACES maps 0 to 0, so the floor is black and not grey.
+- **Hard shadows between bodies.** The Sun casts a shadow map, 4096 by 4096 texels, over one box that is aimed at the point the camera looks at and reaches three eye-to-target distances each way (`shadowFit` in `src/vacuum.ts`; never wider than the city's shell). Every solid body casts and receives, so a strut across a disc leaves a black bar on it and a node darkens its neighbour, and a surface in another body's shadow is exactly 0, like the dark side (`test/look-pack.test.ts` counts the pixels that face the Sun and are black, and `test/vacuum-scene.test.ts` checks that the default look has no shadow at all). The box is a function of the camera and of nothing else, so a frame is the same pixels however it was reached, and the pass that writes depth, normals and ids does not redraw the map. The edge is hard because the Sun is a direction: the map is filtered over about one texel and no wider, so there is no penumbra. It costs time: a frame took about 0.8 s against about 0.35 s without the map, at 1280x704 on the software GL of the machine this was made on.
+
+What it does not do. Say so here rather than fake it.
+
+- **No global illumination.** A body in the shade of another is black even when a lit white sphere stands next to it, where in a real photograph it would pick up a little of that light. That is the cost of having no ambient term.
+- **No penumbra, and steps up close.** The Sun is a direction, not a disc. The terminator on a smooth body is the cosine falloff three computes, not a measured penumbra, and a cast shadow is as sharp as the map. One map covers the box (no cascades): a texel is about one to one and a half pixels wide where the camera looks and wider than a pixel on a body much nearer to the camera, where the edge of a shadow shows steps.
+- **No lens.** No bloom, glare, flare, grain or noise. The Sun's radiance is 1 in the scene's own units, not a measured irradiance, and the curve is a film curve, not a photometric exposure.
+- **No claim about a model.** The look exists so a frame can read as hardware in sunlight. What a video model does with such a frame as a reference is not shown here.
+
+Under both looks the depth, normals, ids and the camera of the control pack are the same bytes (`test/look-pack.test.ts` compares the files), the manifest names the look only when it is not the default (a default pack is byte for byte what it was), and the vacuum frames repeat byte for byte from one run to the next on the same machine. `test/viewer.test.ts` opens the viewer with `?look=vacuum` in exact-frame mode and checks the hash it shows against the bake's `--look vacuum`, and that the menu takes it back to the default's hash. Like the other render tests it compares runs on one machine and pins no pixel from another GPU, and it skips without Chromium unless `MML_REQUIRE_RENDER` is set.
 
 ## The control pack
 
@@ -199,8 +232,8 @@ with a surface on the eye. Float would also work and is lossless; 16-bit PNG was
 needs no format the pack does not already use for `beauty`, and its relative error is far under the facet detail of the geometry itself.
 
 **Normals** encode each component as `(code - 32768) / 32767`, so -1, 0 and +1 are exact and the zero vector (code 32768 in all
-three channels) is an unambiguous "nothing here". They are flat wherever the beauty frame is flat, because they come from the
-same shader rule three uses: the face normal fitted to the 2x2 derivative quad.
+three channels) is an unambiguous "nothing here". They are flat wherever the default look's beauty frame is flat, because they come from the
+same shader rule three uses: the face normal fitted to the 2x2 derivative quad. The rule is the default look's under every look, so the vacuum look's pack holds the same normals even though it shades the skin and the spheres smooth.
 
 **The passes are the beauty frame's own objects.** `passes.ts` swaps each solid's material for one shader that writes depth,
 normal and id to three attachments of a single multi-target draw - same scene graph, same instancing, same depth state, same
