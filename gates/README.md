@@ -1,6 +1,6 @@
 # gates
 
-Evaluation chapter of masia-media-lab. `gates check film.mp4` measures a finished video with ffmpeg and judges it by eight gates. On the published 4:28 cut (1080p60, 16 109 frames) it takes about 95 s on a shared dev machine and passes 8 of 8. Each gate is a pure function over a measured series; 136 tests cover them on ffmpeg-generated fixtures and need nothing but ffmpeg (no keys, no GPU, no network).
+Evaluation chapter of masia-media-lab. `gates check film.mp4` measures a finished video with ffmpeg and judges it by eight gates. On the published 4:28 cut (1080p60, 16 109 frames) it takes about 95 s on a shared dev machine and passes 8 of 8. Each gate is a pure function over a measured series; 152 tests cover them (the eight, and the shape gate below) on ffmpeg-generated fixtures and need nothing but ffmpeg (no keys, no GPU, no network).
 
 ## Why gates
 
@@ -12,7 +12,7 @@ The film has twelve scenes from different engines: a 2D comic harness, a page of
 
 ```sh
 pnpm install
-pnpm --filter @masia-media-lab/gates test                  # 136 tests, about 6 s
+pnpm --filter @masia-media-lab/gates test                  # 152 tests, about 10 s
 cd gates
 base=https://media.masia.to/landing-video/story
 for f in 1080p.mp4 720p.mp4 540p.mp4 json; do curl -sSfO "$base/cut-en.2026-11-21c.$f"; done   # 410 MB
@@ -59,6 +59,65 @@ A measurement that could not be read fails, it does not pass or skip: frames who
 
 **sidecar.** The cut's `json` parses; pages sorted, from 0, contiguous, ending at the film's end (+/- 33.3 ms, one frame of the coarsest rendition); every word cue inside its page and the film, sorted, not overlapping. Ladder: each `--rung` has the same length within one frame, a whole-step frame rate (540p30 is every second frame of the master, not a resample) and the decimated frame count. Measured here: 741 cues, 33 under 20 ms (an aligner clamped the word; the karaoke lights each for one frame), noted and not failed.
 
+## The shape gate: did the model keep the geometry
+
+`gates check` judges a finished film. `gates shape` judges something else: whether a model's frames kept the shapes of the
+[city's control pack](../city/README.md#the-control-pack) they were made from. It is a separate command because it needs the pack (the
+frames of the flight, with their depth and ids) as well as the clip, and it has no ML in it: a clip is read as PNG frames or as a film,
+and frame i of the clip answers the pack's i-th written frame.
+
+```sh
+pnpm gates shape <frames-dir | film.mp4> --pack <control pack dir> [--min-correlation 0.65] [--soft 0.003] [--json] [-v] [--rules]
+```
+
+Exit 0 the shapes held, 1 they did not, 2 bad usage; a clip whose frame count or size differs from the pack's is a failure that says so, not an error.
+
+**What is measured.** The pack gives exact edges: a pixel is on a geometry edge when the id mask changes between it and its right or
+lower neighbour, or the depth jumps by more than a quarter of itself (both pixels are marked), and the silhouette of the sky is one of
+those. The output frame's edges are the luminance edges (a 3x3 blur, a Sobel step at least 4 levels and 10 % of the frame's 99th
+percentile, so a dim frame and a bright one are read alike). Both edge maps are softened by a box of 0.3 % of the width (4 px at 1280)
+three times over and the frame's score is their Pearson correlation. The worst frame of the clip decides, against `shapeCorrMin`
+(0.65, `src/thresholds.ts`).
+
+**Why that measure.** The correlation is zero-mean, so a frame of noise (edges everywhere) and a frame blurred to mush (edges nowhere)
+both score about nothing, whatever the geometry's density is; and it is smooth in the offset, so a picture slid by a dozen pixels of
+1280 scores clearly below one that is not. Two plainer measures were tried first and are not in the verdict. An edge F1 within a
+pixel tolerance has a high chance baseline in a frame full of small spheres (noise scored 0.92 on the densest frame, against 0.97
+for the picture itself). A silhouette IoU from an Otsu split of the output read 0.28 to 0.58 on the pack's own beauty frames, because
+the aurora is the brightest thing in a frame, so it could not tell a model's faithful frame from a wrong one. Recall and precision
+within 0.5 % of the width stay in `-v` as diagnostics: lost outline against invented outline.
+
+**Controls, no model.** The test file `neural/test/pipeline.test.ts` renders a real pack (seeds 1 and 2, 1280x704, flight frames
+0, 45, 90, 134 and 179) and builds the controls from the pack's own beauty frames. The correlations below are one machine's readings
+of one run (software GL, the Chromium Playwright installs); the tests assert bounds around them, not the figures.
+
+| Control | f0 | f45 | f90 | f134 | f179 | Gate |
+|---|---|---|---|---|---|---|
+| the pack's own beauty frames | 0.775 | 0.773 | 0.758 | 0.929 | 0.792 | PASS |
+| the same, inverted, dimmed, with grain | 0.786 | 0.778 | 0.738 | 0.895 | 0.754 | PASS |
+| shifted 6 px | 0.701 | 0.676 | 0.636 | 0.895 | 0.770 | FAIL (f90 under 0.65) |
+| shifted 12 px | 0.566 | 0.513 | 0.437 | 0.829 | 0.729 | FAIL |
+| the other seed's frames | 0.207 | 0.129 | 0.035 | 0.930 | 0.790 | FAIL |
+| mirrored | -0.110 | -0.123 | -0.015 | 0.855 | 0.756 | FAIL |
+| blurred to mush (12 px box, three passes) | 0.119 | 0.071 | 0.008 | 0.000 | 0.000 | FAIL |
+
+The threshold sits between the lowest reading of the pack's own frames and a regrade (0.738) and the highest reading of the 12 px shift
+in the middle of the flight (0.566). It is tight on purpose and it is set from controls, not from a model's output: a faithful restyle
+may well score under it, and the report of a live run prints the pack's own ceiling (the same gate on the beauty frames) beside the
+model's numbers so the two can be read together. `--min-correlation` moves the bar.
+
+**Limits that the table shows.**
+
+- The last frames of the flight (the whole city, a cluster of spheres on dark sky) cannot tell the pack's geometry from another seed's or
+  from a mirror image: the city is nearly the same silhouette from outside, so f134 and f179 read 0.73 to 0.93 whatever is on them (an
+  earlier run over ten frames put the change at about frame 120 to 140). A clip is judged by its worst frame, and the frames from the
+  middle of the flight carry the discrimination; a clip of only the whole-city end would pass wrong geometry.
+- The threshold was measured at 1280 px wide. At 640 the pack's own frames read 0.56 to 0.69 in the middle of the flight (a reading from
+  setting the threshold, not in the tests), because the softening radius drops to 2 px and the edges are thinner: use the default only at
+  1280 or measure again (`--soft`, `--min-correlation`).
+- A model that keeps every edge in place but draws a different picture inside them passes; this gate says nothing about the look.
+- Reading a film instead of the PNG frames adds the codec: the dry run's mp4 (H.264, crf 12) reads within 0.1 of its source frames.
+
 ## What it does not do
 
 - Cadence cannot judge mostly-still pages (coverage in `-v`: page 5 40 %, page 6 34 %, page 10 11 %) and cannot tell generated jitter from a hitch. Hence the 3 sigma default and `--strict-cadence`; page 9 is the case where they disagree.
@@ -68,4 +127,4 @@ A measurement that could not be read fails, it does not pass or skip: frames who
 
 ## Layout
 
-`src/cli.ts` holds the orchestration and flags, `src/report.ts` the table, JSON and exit code, `src/index.ts` the library exports, `test/fixtures.ts` the lavfi fixtures (moving texture, sine, a duplicated frame, a black gap, a seam jump, a loud clip). Node 22 or newer; the bin launcher runs the TypeScript directly on 22.18+, `pnpm gates` goes through tsx on older ones.
+`src/gates/shape.ts` is the shape gate's judgement (pure), `src/shape-check.ts` reads a pack and a clip, `src/shape-cli.ts` is `gates shape`, and `src/png.ts` the PNG reader it needs (8 and 16 bit, every filter); `test/shape-scene.ts` makes the discs scene its tests use. `src/cli.ts` holds the orchestration and flags, `src/report.ts` the table, JSON and exit code, `src/index.ts` the library exports, `test/fixtures.ts` the lavfi fixtures (moving texture, sine, a duplicated frame, a black gap, a seam jump, a loud clip). Node 22 or newer; the bin launcher runs the TypeScript directly on 22.18+, `pnpm gates` goes through tsx on older ones.
