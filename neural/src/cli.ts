@@ -49,6 +49,11 @@ and gen/ (cache, state, generation log: a repeated run with the same request doe
                            frame   per frame again, clamped to the 1st and 99th percentile of its depth, gamma 0.6; sky 0
                            clip    one scale for the whole clip (its 1st and 99th percentile, logarithmic): a grey level means one distance
   --control-codec <c>    how control.mp4 is compressed: h264 (default, crf 10, 4:2:0) or lossless (x264 crf 0, 4:4:4: several times larger)
+  --init <what>          start the sampler from the window's beauty frames instead of an empty latent: beauty (needs --denoise). The frames go up as a
+                         third file, init.mp4, and are encoded by the VAE (LoadVideo, GetVideoComponents, VAEEncode): standard ComfyUI nodes, not yet run
+                         against a live ComfyUI. The control and the reference stay wired as before.
+  --denoise <x>          with --init: the share of the way the sampler denoises, above 0 and under 1. The start is at sigma = shift x / (1 + (shift - 1) x):
+                         shift 8 and x 0.25 begin near 0.73, shift 3 and x 0.45 near 0.71.
   --steps <n>            sampler steps (default ${SAMPLING.steps})
   --cfg <x>              guidance (default ${SAMPLING.cfg})
   --shift <x>            ModelSamplingSD3 shift (default ${SAMPLING.shift})
@@ -99,7 +104,7 @@ export async function main(argv: readonly string[], out: (line: string) => void 
       args: withoutLeadingDashes(argv),
       options: {
         url: { type: 'string' }, dry: { type: 'boolean' }, 'frames-dir': { type: 'string' }, out: { type: 'string' }, seed: { type: 'string' }, frames: { type: 'string' }, size: { type: 'string' },
-        fps: { type: 'string' }, stride: { type: 'string' }, 'ref-frame': { type: 'string' }, from: { type: 'string' }, window: { type: 'string' }, windows: { type: 'string' }, control: { type: 'string' }, crease: { type: 'string' }, lod: { type: 'string' }, 'depth-map': { type: 'string' }, 'control-codec': { type: 'string' }, steps: { type: 'string' }, cfg: { type: 'string' }, shift: { type: 'string' }, sampler: { type: 'string' }, scheduler: { type: 'string' }, prompt: { type: 'string' },
+        fps: { type: 'string' }, stride: { type: 'string' }, 'ref-frame': { type: 'string' }, from: { type: 'string' }, window: { type: 'string' }, windows: { type: 'string' }, control: { type: 'string' }, crease: { type: 'string' }, lod: { type: 'string' }, 'depth-map': { type: 'string' }, 'control-codec': { type: 'string' }, init: { type: 'string' }, denoise: { type: 'string' }, steps: { type: 'string' }, cfg: { type: 'string' }, shift: { type: 'string' }, sampler: { type: 'string' }, scheduler: { type: 'string' }, prompt: { type: 'string' },
         negative: { type: 'string' }, unet: { type: 'string' }, clip: { type: 'string' }, vae: { type: 'string' }, 'min-correlation': { type: 'string' },
         'timeout-min': { type: 'string' }, reuse: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
       },
@@ -119,6 +124,7 @@ export async function main(argv: readonly string[], out: (line: string) => void 
     if (values.control !== undefined && !isControlKind(values.control)) throw new UsageError(`--control is one of ${CONTROL_KINDS.join(', ')}, got '${values.control}'`);
     if (values['depth-map'] !== undefined && !isDepthMap(values['depth-map'])) throw new UsageError(`--depth-map is one of ${DEPTH_MAPS.join(', ')}, got '${values['depth-map']}'`);
     if (values['control-codec'] !== undefined && !isControlCodec(values['control-codec'])) throw new UsageError(`--control-codec is one of ${CONTROL_CODECS.join(', ')}, got '${values['control-codec']}'`);
+    if (values.init !== undefined && values.init !== 'beauty') throw new UsageError(`--init is beauty, got '${values.init}'`);
     const crease = values.crease === undefined ? undefined : num('crease', values.crease, EDGE_DEFAULTS.creaseDeg);
     const lod = values.lod === undefined ? undefined : num('lod', values.lod, EDGE_DEFAULTS.lodRadiusPx);
     if (crease !== undefined && !(crease > 0 && crease < 180)) throw new UsageError(`--crease is an angle in degrees, above 0 and under 180, got '${values.crease}'`);
@@ -156,6 +162,8 @@ export async function main(argv: readonly string[], out: (line: string) => void 
       ...(values.control !== undefined ? { control: values.control } : {}),
       ...(values['depth-map'] !== undefined ? { depthMap: values['depth-map'] } : {}),
       ...(values['control-codec'] !== undefined ? { codec: values['control-codec'] } : {}),
+      ...(values.init === 'beauty' ? { init: 'beauty' as const } : {}),
+      ...(values.denoise !== undefined ? { denoise: num('denoise', values.denoise, 1) } : {}),
       ...(crease !== undefined || lod !== undefined ? { edges: { ...(crease !== undefined ? { creaseDeg: crease } : {}), ...(lod !== undefined ? { lodRadiusPx: lod } : {}) } } : {}),
       steps: num('steps', values.steps, SAMPLING.steps),
       cfg: num('cfg', values.cfg, SAMPLING.cfg),

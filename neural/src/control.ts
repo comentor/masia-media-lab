@@ -356,17 +356,19 @@ export const CONTROL_CODECS = ['h264', 'lossless'] as const;
 export type ControlCodec = (typeof CONTROL_CODECS)[number];
 export const isControlCodec = (value: string): value is ControlCodec => (CONTROL_CODECS as readonly string[]).includes(value);
 
+/** The settings every mp4 this chapter writes from piped frames is encoded with, up to the compression (see `ControlCodec`). */
+const ENCODE_TAIL = ['-threads', '1', '-fflags', '+bitexact', '-flags:v', '+bitexact', '-map_metadata', '-1'];
+
 /**
- * Encodes grey frames to an H.264 mp4 (see `ControlCodec`), one thread and no version stamp, so the same frames give the same bytes
- * with the same ffmpeg build (x264's output depends on its thread count and the muxer writes its own version unless told not to).
- * The frames are piped as raw video, so they may be named and numbered however the pack names them.
+ * Pipes `frames` (raw video frames, or the bytes of PNG files) to ffmpeg's stdin, described by `input`, and encodes them to an H.264 mp4:
+ * one thread and no version stamp, so the same frames give the same bytes with the same ffmpeg build (x264's output depends on its
+ * thread count and the muxer writes its own version unless told not to).
  */
-export async function encodeControlVideo(frames: Iterable<Uint8Array> | AsyncIterable<Uint8Array>, width: number, height: number, fps: number, file: string, codec: ControlCodec = 'h264'): Promise<void> {
+async function encodePiped(frames: Iterable<Uint8Array> | AsyncIterable<Uint8Array>, input: readonly string[], file: string, codec: ControlCodec): Promise<void> {
   const args = [
     '-hide_banner', '-v', 'error', '-nostats', '-y',
-    '-f', 'rawvideo', '-pix_fmt', 'gray', '-s', `${width}x${height}`, '-r', String(fps), '-i', '-',
-    '-an', '-c:v', 'libx264', '-preset', 'medium', ...(codec === 'lossless' ? ['-crf', '0', '-pix_fmt', 'yuv444p'] : ['-crf', '10', '-pix_fmt', 'yuv420p']), '-threads', '1',
-    '-fflags', '+bitexact', '-flags:v', '+bitexact', '-map_metadata', '-1', file,
+    ...input, '-i', '-',
+    '-an', '-c:v', 'libx264', '-preset', 'medium', ...(codec === 'lossless' ? ['-crf', '0', '-pix_fmt', 'yuv444p'] : ['-crf', '10', '-pix_fmt', 'yuv420p']), ...ENCODE_TAIL, file,
   ];
   const child = spawn(FFMPEG, args, { stdio: ['pipe', 'ignore', 'pipe'] });
   let err = '';
@@ -384,6 +386,16 @@ export async function encodeControlVideo(frames: Iterable<Uint8Array> | AsyncIte
   child.stdin.end();
   const code = await closed;
   if (code !== 0) throw new Error(`ffmpeg failed encoding ${file} (exit ${code}): ${err.trim().split('\n').slice(-3).join(' | ')}`);
+}
+
+/** Encodes grey frames to an H.264 mp4 (see `ControlCodec`). The frames are piped as raw video, so they may be named and numbered however the pack names them. */
+export async function encodeControlVideo(frames: Iterable<Uint8Array> | AsyncIterable<Uint8Array>, width: number, height: number, fps: number, file: string, codec: ControlCodec = 'h264'): Promise<void> {
+  await encodePiped(frames, ['-f', 'rawvideo', '-pix_fmt', 'gray', '-s', `${width}x${height}`, '-r', String(fps)], file, codec);
+}
+
+/** PNG files (their bytes, in order) to an mp4 the same way, crf 10: the beauty frames of a window, for a model that starts from them. */
+export async function encodePngVideo(pngs: Iterable<Uint8Array> | AsyncIterable<Uint8Array>, fps: number, file: string): Promise<void> {
+  await encodePiped(pngs, ['-f', 'image2pipe', '-c:v', 'png', '-framerate', String(fps)], file, 'h264');
 }
 
 /** The frames of a clip as a numbered PNG sequence become one mp4 (the model's output): crf 12, yuv420p, same bitexact settings. */

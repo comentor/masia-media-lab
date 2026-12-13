@@ -670,6 +670,87 @@ describe.skipIf(!ready)('a real pack, the dry run, and the shape gate on control
     });
   });
 
+  describe('starting from the beauty frames (--init beauty --denoise)', () => {
+    const dir = (): string => join(work, 'init');
+    let started: NeuralReport;
+    let resumed: NeuralReport;
+    let denoised: NeuralReport;
+
+    beforeAll(async () => {
+      await cp(join(work, 'dry', 'prepared'), join(dir(), 'prepared'), { recursive: true });
+      started = await runNeural({ ...options(dir()), init: 'beauty', denoise: 0.3, reuse: true });
+      resumed = await runNeural({ ...options(dir()), init: 'beauty', denoise: 0.3, reuse: true });
+      denoised = await runNeural({ ...options(dir()), init: 'beauty', denoise: 0.4, reuse: true });
+    }, 600_000);
+
+    it('records what it started from, how far it denoises and about where on the noise scale that begins', () => {
+      expect(started.request.init).toEqual({ source: 'beauty', denoise: 0.3, startSigma: 0.774 });
+      expect(run.request.init).toBeNull();
+      expect(started.request.shift).toBe(8);
+      expect(started.files['initVideo']).toBe('prepared/init.mp4');
+      expect(started.controlPack.hash).toBe(first.packHash); // the pack was kept: only the beauty video was added
+    });
+
+    it('makes a video of the clip\'s beauty frames, at the clip\'s size and length, that is the pack\'s own picture', async () => {
+      const file = join(dir(), 'prepared', 'init.mp4');
+      expect(sha(await rel(file))).toBe(started.controlPack.initSha256);
+      const grey = decodeGrey(file);
+      expect(grey.length).toBe(FRAMES * W * H);
+      for (const [k, flight] of first.indexes.entries()) {
+        const beauty = decodePng(new Uint8Array(await rel(first.packDir, 'beauty', pad(flight))));
+        const luma = (i: number): number => 0.299 * beauty.data[i * 4]! + 0.587 * beauty.data[i * 4 + 1]! + 0.114 * beauty.data[i * 4 + 2]!;
+        let [sa, sb, saa, sbb, sab] = [0, 0, 0, 0, 0];
+        const n = W * H;
+        for (let i = 0; i < n; i += 1) {
+          const [a, b] = [luma(i), grey[k * n + i]!];
+          sa += a; sb += b; saa += a * a; sbb += b * b; sab += a * b;
+        }
+        const r = (sab - (sa * sb) / n) / Math.sqrt((saa - (sa * sa) / n) * (sbb - (sb * sb) / n));
+        expect(r).toBeGreaterThan(0.99); // H.264 at crf 10 keeps the picture: the frame is the beauty frame, not another
+      }
+    });
+
+    it('sends a third upload and a graph whose sampler is fed the encoded frames and denoises by the share asked', () => {
+      const wiring = started.dryWiring!;
+      expect(wiring.prompts).toBe(1);
+      expect(wiring.uploads).toHaveLength(3);
+      expect(wiring.uploads.map((u) => u.name.split('.')[1]).sort()).toEqual(['mp4', 'mp4', 'png']);
+      expect(wiring.inputs['initVideo']).toMatch(/^[0-9a-f]{16}\.mp4$/);
+      expect(wiring.uploads.find((u) => u.name === wiring.inputs['initVideo'])!.name).not.toBe(wiring.inputs['video']);
+      expect(wiring.inputs).toMatchObject({ denoise: 0.3, latentFrom: 'VAEEncode', length: FRAMES, shift: 8 });
+      expect(Object.values(wiring.nodes).filter((c) => c === 'LoadVideo')).toHaveLength(2);
+      expect(Object.values(wiring.nodes)).toContain('VAEEncode');
+    });
+
+    it('is still a run: five frames in, the gate read, the control and the reference as before', async () => {
+      expect(started.gate.correlations).toHaveLength(FRAMES);
+      expect(started.pass).toBe(true);
+      expect(started.controlPack.controlSha256).toBe(first.controlSha256);
+      expect(started.controlPack.refSha256).toBe(first.refSha256);
+    });
+
+    it('resumes a run that is the same and runs again when only the denoise changed', () => {
+      expect(resumed.generation.status).toBe('resumed');
+      expect(resumed.dryWiring!.prompts).toBe(0);
+      expect(denoised.generation.status).toBe('ran');
+      expect(denoised.dryWiring!.prompts).toBe(1);
+      expect(denoised.dryWiring!.inputs['denoise']).toBe(0.4);
+    });
+
+    it('keys prepared.json on the beauty video, keeps the pack, and drops a video a later request does not want', async () => {
+      const prep = join(dir(), 'prepared');
+      const asked = { seed: 1, out: prep, frames: FRAMES, width: W, height: H, fps: 16, reuse: true };
+      const same = await prepare({ ...asked, init: true });
+      expect([same.reused, same.packReused, same.init, same.windows[0]!.initFile]).toEqual([true, true, true, join(prep, 'init.mp4')]);
+      const without = await prepare(asked);
+      expect([without.reused, without.packReused, without.init, without.windows[0]!.initFile]).toEqual([false, true, false, null]);
+      await expect(stat(join(prep, 'init.mp4'))).rejects.toThrow();
+      expect(without.controlSha256).toBe(first.controlSha256);
+      const back = await prepare({ ...asked, init: true });
+      expect([back.reused, back.packReused, back.windows[0]!.initSha256]).toEqual([false, true, started.controlPack.initSha256]);
+    });
+  });
+
   describe('the sampler flags (--sampler, --scheduler, --cfg, --shift): what the 5B\'s own template uses can be asked for', () => {
     it('sends them to the worker and records them, on a pack that is kept', async () => {
       const dir = join(work, 'uni');

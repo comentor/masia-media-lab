@@ -3,7 +3,8 @@
  * provider (ComfyUI dialect) with the cost cap, the cache and the generation log working as they do for every other job, fetch the
  * frames, encode them, score them with the shape gate, write a report and a contact image.
  *
- *   <out>/prepared/   pack/ control.mp4 ref.png prepared.json      (prepare.ts; with several windows control.mp4 and ref.png are in window-<j>/)
+ *   <out>/prepared/   pack/ control.mp4 ref.png prepared.json      (prepare.ts; with several windows control.mp4 and ref.png are in window-<j>/; with
+ *                     `init` also init.mp4, the beauty frames)
  *   <out>/gen/        cache, state.json, generation-log.json       (gen's runner: a second run of the same request is a cache hit)
  *   <out>/frames/     f0000.png ...                                the model's output, in order
  *   <out>/output.mp4  contact.png  report.json
@@ -23,7 +24,7 @@ import { createLocalGpuProvider, decodePng, encodePng, Runner, sha256, startFake
 import { contactMoments, contactSheet, greyToRgba, sheetPng } from './contact.ts';
 import { controlFramesOf, planWindows, prepare, type Prepared } from './prepare.ts';
 import { encodeFramesToMp4, type ControlCodec, type ControlKind, type DepthMap, type EdgeOptions } from './control.ts';
-import { loadWorkflow, restyleRequest, type RestyleSpec } from './workflow.ts';
+import { loadWorkflow, restyleRequest, startSigma, withBeautyInit, NODE, type RestyleSpec } from './workflow.ts';
 
 export interface NeuralOptions extends RestyleSpec {
   readonly out: string;
@@ -48,6 +49,12 @@ export interface NeuralOptions extends RestyleSpec {
   /** How the depth becomes grey (default minmax) and how the control video is compressed (default h264): control.ts `DEPTH_MAPS`, `ControlCodec`. */
   readonly depthMap?: DepthMap;
   readonly codec?: ControlCodec;
+  /**
+   * Start the sampler from the window's beauty frames (`beauty`) instead of an empty latent, and denoise `denoise` of the way (above 0, under 1).
+   * The two go together. Not with `framesDir`, which has no sampler.
+   */
+  readonly init?: 'beauty';
+  readonly denoise?: number;
   readonly reuse: boolean;
   /** Every frame's edge correlation must reach this (default: the gate's own). */
   readonly minCorrelation?: number;
@@ -67,6 +74,8 @@ export interface NeuralWindowReport {
   readonly clipDepth: { readonly near: number; readonly far: number } | null;
   readonly controlSha256: string;
   readonly refSha256: string;
+  /** The hash of the window's beauty video (`--init` only). */
+  readonly initSha256?: string;
   readonly generation: { readonly status: 'ran' | 'resumed' | 'skipped'; readonly frames: number; readonly wallTimeS: number | null };
   readonly gate: { readonly frames: number; readonly worstCorrelation: number; readonly worstFrame: number; readonly medianCorrelation: number; readonly failedFrames: number };
 }
@@ -96,6 +105,11 @@ export interface NeuralReport {
       readonly clipDepth: { readonly near: number; readonly far: number } | null;
       readonly codec: ControlCodec;
     };
+    /**
+     * Start from the beauty frames: the share of the denoising done, and about where on the noise scale (1 pure noise, 0 clean) the sampler begins at
+     * the shift asked for. Null: the sampler starts from noise.
+     */
+    readonly init: { readonly source: 'beauty'; readonly denoise: number; readonly startSigma: number } | null;
     /** The clip is made in this many jobs of this many frames each (one window: the whole clip). */
     readonly windows: { readonly count: number; readonly framesEach: number };
     readonly width: number;
@@ -113,7 +127,7 @@ export interface NeuralReport {
   readonly generation: { readonly status: 'ran' | 'resumed' | 'skipped'; readonly outputs: number; readonly costUsd: number };
   /** Frames supplied from disk only: how many, and the sha256 of their sha256s in order (what was scored, without saying where it was). */
   readonly suppliedFrames?: { readonly count: number; readonly sha256: string };
-  readonly controlPack: { readonly hash: string; readonly controlSha256: string; readonly refSha256: string };
+  readonly controlPack: { readonly hash: string; readonly controlSha256: string; readonly refSha256: string; readonly initSha256?: string };
   readonly wallTimeS: { readonly prepare: number; readonly generate: number; readonly encode: number; readonly gate: number; readonly total: number };
   readonly gate: {
     readonly status: GateResult['status'];
@@ -181,6 +195,14 @@ function wiringOf(fake: FakeComfy): NonNullable<NeuralReport['dryWiring']> {
       scheduler: byClass('KSampler')?.['scheduler'],
       shift: byClass('ModelSamplingSD3')?.['shift'],
       prefix: byClass('SaveImage')?.['filename_prefix'],
+      // a graph started from the beauty frames: the file it loads, how far it denoises, and what feeds the sampler's latent
+      ...(graph[NODE.initVideo]
+        ? {
+            initVideo: graph[NODE.initVideo]?.inputs['file'],
+            denoise: byClass('KSampler')?.['denoise'],
+            latentFrom: graph[String((byClass('KSampler')?.['latent_image'] as unknown[] | undefined)?.[0])]?.class_type,
+          }
+        : {}),
     },
   };
 }
@@ -234,6 +256,7 @@ async function viaWorker(opts: NeuralOptions, prepared: Prepared, out: string, s
       requestTimeoutMs: 15 * 60_000, // the output is 81 PNGs fetched one request each, the upload a few MB
     });
     const workflow = await loadWorkflow();
+    const initDenoise = prepared.init ? opts.denoise : undefined;
     const count = prepared.windows.length;
     const took = new Map<number, number>();
     // one stage a window, in order: a window that is done stays done when a later one fails and the command is run again. With one window
@@ -245,15 +268,17 @@ async function viaWorker(opts: NeuralOptions, prepared: Prepared, out: string, s
         id: count === 1 ? 'restyle' : `restyle-w${w.index}`,
         params: {
           seed: opts.seed, width: opts.width, height: opts.height, frames, steps: opts.steps, cfg: opts.cfg, shift: opts.shift, sampler: opts.sampler, scheduler: opts.scheduler, prompt: opts.prompt, negative: opts.negative,
-          models: opts.models, control: w.controlSha256, ref: w.refSha256, workflow: sha256(JSON.stringify(workflow)),
+          models: opts.models, control: w.controlSha256, ref: w.refSha256, workflow: sha256(JSON.stringify(initDenoise === undefined ? workflow : withBeautyInit(workflow))),
           ...(count > 1 ? { window: w.index, windows: count } : {}),
+          ...(initDenoise !== undefined ? { init: w.initSha256, denoise: initDenoise } : {}),
         },
         async run(ctx) {
           const t = Date.now();
           const ref = await ctx.put('ref.png', new Uint8Array(await readFile(w.refFile)));
           const control = await ctx.put('control.mp4', new Uint8Array(await readFile(w.controlFile)));
+          const initVideo = w.initFile && initDenoise !== undefined ? await ctx.put('init.mp4', new Uint8Array(await readFile(w.initFile))) : null;
           say(`submitting${count > 1 ? ` window ${w.index + 1} of ${count}` : ''}: ${frames} frames, ${opts.steps} steps, seed ${opts.seed}${opts.dry ? ' (fake worker)' : ''}`);
-          const out = await ctx.generate(restyleRequest(spec, workflow, ref, control, count > 1 ? w.index : undefined));
+          const out = await ctx.generate(restyleRequest(spec, workflow, ref, control, count > 1 ? w.index : undefined, initVideo && initDenoise !== undefined ? { video: initVideo, denoise: initDenoise } : undefined));
           took.set(w.index, Date.now() - t);
           return Object.fromEntries(out.map((a, k) => [`frame-${String(k).padStart(4, '0')}`, a]));
         },
@@ -296,6 +321,14 @@ const windowFramesOf = (total: number, count: number): number => (count === 1 ? 
 export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
   const say = opts.progress ?? (() => undefined);
   const out = resolve(opts.out);
+  if (opts.init !== undefined && opts.init !== 'beauty') throw new Error(`--init is beauty, got '${String(opts.init)}'`);
+  if (opts.init === 'beauty') {
+    if (opts.denoise === undefined) throw new Error('--init beauty needs --denoise, the share of the way the sampler denoises (above 0, under 1: 0.25 at shift 8, 0.45 at shift 3, begin near sigma 0.7)');
+    if (!(opts.denoise > 0 && opts.denoise < 1)) throw new Error(`--denoise is above 0 and under 1 (1 would ignore the beauty frames), got ${opts.denoise}`);
+    if (opts.framesDir) throw new Error('--init has no effect with --frames-dir, which calls no sampler: drop it');
+  } else if (opts.denoise !== undefined) {
+    throw new Error('--denoise says how far to denoise the beauty frames: give --init beauty with it');
+  }
   if (opts.framesDir) {
     if (opts.dry || opts.url) throw new Error('--frames-dir scores frames that are already on disk and calls no worker: drop --dry and --url');
     if (resolve(opts.framesDir) === join(out, 'frames')) throw new Error(`--frames-dir may not be <out>/frames, which this command writes: give the directory the frames are in now`);
@@ -319,7 +352,8 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
     ...(opts.stride !== undefined ? { stride: opts.stride } : {}), ...(opts.from !== undefined ? { from: opts.from } : {}), ...(opts.windows !== undefined ? { windows: opts.windows } : {}),
     ...(opts.refFrame !== undefined ? { refFrame: opts.refFrame } : {}),
     ...(opts.control !== undefined ? { control: opts.control } : {}), ...(opts.edges !== undefined ? { edges: opts.edges } : {}),
-    ...(opts.depthMap !== undefined ? { depthMap: opts.depthMap } : {}), ...(opts.codec !== undefined ? { codec: opts.codec } : {}), reuse: opts.reuse, progress: say,
+    ...(opts.depthMap !== undefined ? { depthMap: opts.depthMap } : {}), ...(opts.codec !== undefined ? { codec: opts.codec } : {}),
+    ...(opts.init === 'beauty' ? { init: true } : {}), reuse: opts.reuse, progress: say,
   });
   const pack = await readPack(prepared.packDir);
   const tPrepare = Date.now() - t0;
@@ -389,7 +423,7 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
           const made = perWindow?.[j];
           return {
             index: j, clipFrames: [w.first, w.last], flightFrames: [prepared.indexes[w.first]!, prepared.indexes[w.last]!],
-            reference: { position: w.refPosition, flightFrame: w.refFlightFrame }, clipDepth: w.clipDepth, controlSha256: w.controlSha256, refSha256: w.refSha256,
+            reference: { position: w.refPosition, flightFrame: w.refFlightFrame }, clipDepth: w.clipDepth, controlSha256: w.controlSha256, refSha256: w.refSha256, ...(w.initSha256 ? { initSha256: w.initSha256 } : {}),
             generation: made ? { status: made.status, frames: made.frames, wallTimeS: made.wallTimeS } : { status: 'skipped', frames: w.indexes.length, wallTimeS: null },
             gate: { frames: own.length, worstCorrelation: r3(worst), worstFrame: from + own.indexOf(worst), medianCorrelation: r3(sorted[Math.floor(sorted.length / 2)]!), failedFrames: own.filter((c) => c < th.shapeCorrMin).length },
           };
@@ -412,13 +446,14 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
         kind: prepared.control, creaseDeg: prepared.edges?.creaseDeg ?? null, lodRadiusPx: prepared.edges?.lodRadiusPx ?? null,
         depthMap: prepared.depthMap, clipDepth: prepared.clipDepth, codec: prepared.codec,
       },
+      init: opts.init === 'beauty' && opts.denoise !== undefined ? { source: 'beauty', denoise: opts.denoise, startSigma: Math.round(startSigma(opts.shift, opts.denoise) * 1000) / 1000 } : null,
       windows: { count: prepared.windows.length, framesEach: prepared.windows[0]!.indexes.length },
       width: opts.width, height: opts.height, fps: opts.fps, steps: opts.steps, cfg: opts.cfg, shift: opts.shift,
       sampler: opts.sampler, scheduler: opts.scheduler, models: opts.models, prompt: opts.prompt, negativePrompt: opts.negative,
     },
     generation,
     ...(supplied ? { suppliedFrames: supplied } : {}),
-    controlPack: { hash: prepared.packHash, controlSha256: prepared.controlSha256, refSha256: prepared.refSha256 },
+    controlPack: { hash: prepared.packHash, controlSha256: prepared.controlSha256, refSha256: prepared.refSha256, ...(prepared.windows[0]!.initSha256 ? { initSha256: prepared.windows[0]!.initSha256 } : {}) },
     wallTimeS: { prepare: seconds(tPrepare), generate: seconds(tGenerate), encode: seconds(tEncode), gate: seconds(tGate), total: seconds(Date.now() - started) },
     gate: {
       status: verdict.status,
@@ -436,7 +471,8 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
     ...(dryWiring ? { dryWiring } : {}),
     contactFlightFrames: moments.map((k) => prepared.indexes[k]!),
     files: {
-      report: 'report.json', contact: 'contact.png', film: 'output.mp4', frames: 'frames/', ...(prepared.windows.length === 1 ? { controlVideo: 'prepared/control.mp4', reference: 'prepared/ref.png' } : { controlVideo: 'prepared/window-<j>/control.mp4', reference: 'prepared/window-<j>/ref.png' }), pack: 'prepared/pack/',
+      report: 'report.json', contact: 'contact.png', film: 'output.mp4', frames: 'frames/', ...(prepared.windows.length === 1 ? { controlVideo: 'prepared/control.mp4', reference: 'prepared/ref.png' } : { controlVideo: 'prepared/window-<j>/control.mp4', reference: 'prepared/window-<j>/ref.png' }),
+      ...(prepared.init ? { initVideo: prepared.windows.length === 1 ? 'prepared/init.mp4' : 'prepared/window-<j>/init.mp4' } : {}), pack: 'prepared/pack/',
       ...(opts.framesDir ? {} : { generationLog: 'gen/generation-log.json' }),
     },
   };

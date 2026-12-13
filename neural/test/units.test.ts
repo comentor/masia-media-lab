@@ -16,7 +16,7 @@ import { clipDepthOf, combineEdges, CONTROL_CODECS, CONTROL_FLOOR, CONTROL_KINDS
 import { controlClips, describeReading, main as controlsMain } from '../src/controls.ts';
 import { FLIGHT_FRAMES, pickFrames, planWindows, refPosition, windowOfPlace } from '../src/prepare.ts';
 import { joinWindows } from '../src/run.ts';
-import { loadWorkflow, MODEL_FILES, NEGATIVE_PROMPT, PROMPT, restyleRequest, SAMPLING, type RestyleSpec } from '../src/workflow.ts';
+import { loadWorkflow, MODEL_FILES, NEGATIVE_PROMPT, PROMPT, restyleRequest, SAMPLING, startSigma, withBeautyInit, type RestyleSpec } from '../src/workflow.ts';
 
 describe('which flight frames a clip is made of', () => {
   it('spreads 81 frames over the whole flight: first frame 0, last frame 179, strictly increasing', () => {
@@ -413,6 +413,51 @@ describe('the graph and the request that fills it', () => {
     expect(request.provider).toBe('local-gpu');
     expect(request.kind).toBe('video');
     expect(Object.keys(request.inputs ?? {}).sort()).toEqual(['control_video', 'ref_image']);
+    expect(request.params).not.toHaveProperty('denoise'); // the plain graph denoises all the way and says so in the template
+  });
+
+  describe('started from the beauty frames (--init beauty)', () => {
+    type Graph = Record<string, { class_type: string; inputs: Record<string, unknown> }>;
+
+    it('adds a loader, a splitter and an encoder, feeds the sampler the encoded frames, and leaves the plain graph as it was', async () => {
+      const workflow = await loadWorkflow();
+      const before = JSON.stringify(workflow);
+      const graph = withBeautyInit(workflow) as unknown as Graph;
+      expect(JSON.stringify(workflow)).toBe(before);
+      expect(Object.keys(graph).length).toBe(Object.keys(workflow as object).length + 3);
+      expect(graph['14']).toEqual({ class_type: 'LoadVideo', inputs: { file: '{{init_video}}' } });
+      expect(graph['15']).toEqual({ class_type: 'GetVideoComponents', inputs: { video: ['14', 0] } });
+      expect(graph['16']).toEqual({ class_type: 'VAEEncode', inputs: { pixels: ['15', 0], vae: ['4', 0] } });
+      expect(graph['11']!.inputs).toMatchObject({ latent_image: ['16', 0], denoise: '{{denoise}}', positive: ['8', 0], negative: ['8', 1] });
+      // the control and the reference are wired as before
+      expect(graph['8']!.inputs).toMatchObject({ ref_image: ['5', 0], control_video: ['7', 0] });
+      expect(graph['6']).toEqual((workflow as unknown as Graph)['6']);
+      expect(() => withBeautyInit({ '1': { class_type: 'CLIPLoader', inputs: {} } } as unknown as Json)).toThrow(/not the KSampler/);
+      expect(() => withBeautyInit(graph as unknown as Json)).toThrow(/already has a node/);
+    });
+
+    it('asks for a third upload and the denoise, and fills to a graph with no placeholder left', async () => {
+      const workflow = await loadWorkflow();
+      const request = restyleRequest(spec, workflow, artifact('ref.png'), artifact('control.mp4'), undefined, { video: artifact('init.mp4'), denoise: 0.25 });
+      expect(Object.keys(request.inputs ?? {}).sort()).toEqual(['control_video', 'init_video', 'ref_image']);
+      expect(request.params).toMatchObject({ denoise: 0.25, shift: 8, length: 81 });
+      expect(request.id).toBe('restyle-seed7');
+      const values: Record<string, Json> = { prompt: request.prompt ?? '', seed: request.seed ?? 0, ref_image: 'aaaa.png', control_video: 'bbbb.mp4', init_video: 'cccc.mp4' };
+      for (const [k, v] of Object.entries(request.params ?? {})) if (k !== 'workflow') values[k] = v as Json;
+      const filled = fillWorkflow(request.params!['workflow'] as Json, values) as Graph;
+      expect(JSON.stringify(filled)).not.toContain('{{');
+      expect(filled['6']!.inputs['file']).toBe('bbbb.mp4');
+      expect(filled['14']!.inputs['file']).toBe('cccc.mp4');
+      expect(filled['11']!.inputs['denoise']).toBe(0.25);
+    });
+
+    it('says where on the noise scale a denoise starts, at the shift that moves it', () => {
+      expect(startSigma(8, 0.25)).toBeCloseTo(0.727, 3);
+      expect(startSigma(3, 0.45)).toBeCloseTo(0.711, 3);
+      expect(startSigma(8, 1)).toBe(1);
+      expect(startSigma(1, 0.3)).toBeCloseTo(0.3, 10); // no shift: the share is the sigma
+      expect(startSigma(8, 0.1)).toBeLessThan(startSigma(8, 0.2));
+    });
   });
 });
 
@@ -551,6 +596,14 @@ describe('the command line', () => {
     const codec = await call(['--out', dir, '--dry', '--control-codec', 'h265']);
     expect(codec.code).toBe(2);
     expect(codec.err).toContain('--control-codec is one of h264, lossless');
+    // --init and --denoise go together, and denoise 1 would ignore the frames it starts from: refused before anything is rendered
+    expect((await call(['--out', dir, '--dry', '--init', 'beauty'])).err).toContain('--init beauty needs --denoise');
+    expect((await call(['--out', dir, '--dry', '--denoise', '0.3'])).err).toContain('give --init beauty with it');
+    expect((await call(['--out', dir, '--dry', '--init', 'beauty', '--denoise', '1'])).err).toContain('above 0 and under 1');
+    expect((await call(['--out', dir, '--dry', '--init', 'beauty', '--denoise', '0'])).err).toContain('above 0 and under 1');
+    expect((await call(['--out', dir, '--dry', '--init', 'beauty', '--denoise', 'x'])).err).toContain('--denoise wants a number');
+    expect((await call(['--out', dir, '--dry', '--init', 'noise', '--denoise', '0.3'])).err).toContain('--init is beauty');
+    expect((await call(['--out', dir, '--frames-dir', dir, '--init', 'beauty', '--denoise', '0.3'])).err).toContain('--init has no effect with --frames-dir');
     const unknown = await call(['--out', dir, '--bogus']);
     expect(unknown.code).toBe(2);
   });
