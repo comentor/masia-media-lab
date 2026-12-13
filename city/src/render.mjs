@@ -16,6 +16,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
+import { GPU_GL, SOFTWARE_GL } from './gl-flags.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
@@ -35,9 +36,7 @@ const ffmpeg = process.env.FFMPEG || 'ffmpeg';
 const sha = (buf) => createHash('sha256').update(buf).digest('hex');
 
 // Software GL by default: slower, but the same bytes on any machine with the same chromium. --gpu trades that for speed.
-const glArgs = flag('gpu')
-  ? ['--ignore-gpu-blocklist', '--enable-gpu-rasterization']
-  : ['--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+const glArgs = flag('gpu') ? GPU_GL : SOFTWARE_GL;
 
 async function bundle() {
   const r = await build({
