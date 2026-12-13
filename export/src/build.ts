@@ -19,13 +19,15 @@ function newest(path: string): number {
   return m;
 }
 
-/** Everything the capture page is built from: the player, the spec package it imports, and the Vite config. */
+/** Everything the capture page is built from: the player, the spec package and the city (the lazy chunk of a city layer) it imports, and the Vite config. */
 const inputs = [
   join(playerDir, 'src'),
   join(playerDir, 'capture.html'),
   join(playerDir, 'vite.config.ts'),
   join(playerDir, 'package.json'),
   join(repoRoot, 'spec', 'src'),
+  join(repoRoot, 'city', 'src'),
+  join(repoRoot, 'city', 'package.json'),
 ];
 
 export function isStale(): boolean {

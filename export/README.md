@@ -27,7 +27,7 @@ pnpm --filter @masia-media-lab/export film cut export/out/x.mp4 [--out DIR] [--r
 pnpm --filter @masia-media-lab/export film still spec/examples/lore-short.json --at 26.6 --out out/frame.png
 pnpm --filter @masia-media-lab/export film hash spec/examples/lore-short.json --at 1.5 --at 1.5
 pnpm --filter @masia-media-lab/export film cadence --clip-fps 24 --film-fps 30
-pnpm --filter @masia-media-lab/export test                                  # 51 tests, about 25 s, needs the browser and ffmpeg
+pnpm --filter @masia-media-lab/export test                                  # 57 tests, about 35 s, needs the browser and ffmpeg
 ```
 
 `render` also takes `--scale K` (canvas size as a multiple of the spec's, so `--scale 1.5` turns 720p into 1080p),
@@ -38,11 +38,12 @@ pnpm --filter @masia-media-lab/export test                                  # 51
 
 1. The spec is validated (`parseFilmSpec`); the frame grid is `frameAtMs(k, fps)` for the frames of `--from` to `--to`.
 2. `player/capture.html` is built once with `vite build` into `export/.cache/player-dist` and rebuilt only when a
-   source under `player/` or `spec/` is newer than the last build.
+   source under `player/`, `spec/` or `city/src` is newer than the last build (the city is a lazy chunk of the page, fetched only by a film with a `city` layer).
 3. A loopback server serves that build at `/` and the spec's repository, read-only, at `/repo/` (Range requests
    included, which video layers need). It answers only a loopback host name and never serves `.git` or an `.env` file.
 4. Chromium starts with `--force-color-profile=srgb --font-render-hinting=none --disable-lcd-text --disable-gpu`:
-   fixed colour management, glyph placement and a software canvas.
+   fixed colour management, glyph placement and a software canvas. A `city` layer needs WebGL, which falls back to software
+   GL under that flag (SwiftShader here); the flags are the same for it, nothing was added for the 3D layer.
 5. For each frame the page is asked `__MML__.frame(t)`. It runs `prepare(t)` (video decode, async), then `renderAt(t)`
    (sync, pure) and returns the pixels. The next frame is requested while the current one is written to ffmpeg's
    stdin, which applies backpressure. If a frame read a wall clock or `Math.random`, the capture throws.
@@ -99,6 +100,7 @@ On the machine that wrote this (software canvas, one Chromium, one ffmpeg), PNG 
 | `render` the same 1 s excerpt twice | identical mp4 SHA-256 |
 | `hash` the same instant twice, and in a fresh browser | identical frame hash (the test suite asserts both) |
 | `still` of lore-short at 26.6 s | 1280x720 PNG, 128 KB (ffmpeg recompresses the browser's 240 KB) |
+| `render` of `examples/city-flight` (a 3D `city` layer), 1280x720p30, all 360 frames | 140.6 s (2.6 frames/s), 29.59 MB, 19,726 kbit/s (software GL; one run) |
 
 ## How the 268-second film was exported
 
@@ -121,11 +123,11 @@ silent. As an extrapolation, not a measurement: at the 7.5 frames/s of the excer
 - The bundled Chromium decodes H.264 and VP9 here: the video test plays a generated clip of each frame-accurately
   (x1, x0.5, from an offset). On a browser build that cannot open H.264 the layer is reported as missing media and
   drawn as a placeholder, and the H.264 case of that test skips itself.
-- The render tests (the determinism file and the video file) skip themselves on a machine with no ffmpeg or no Chromium, so the
+- The render tests (the determinism file, the video file and the city-layer file) skip themselves on a machine with no ffmpeg or no Chromium, so the
   rest of the suite still runs there. With `MML_REQUIRE_RENDER=1` in the environment, which CI sets, a missing tool fails the run
   instead, and so does an H.264 clip the browser cannot decode.
 - A missing image or clip never fails a render; it is drawn as a placeholder and listed as a warning.
 - The capture build in `export/.cache/player-dist` is not locked across processes. Two renders started together right
-  after a change under `player/` or `spec/` can both rebuild it, and one can empty the folder while the other's page
+  after a change under `player/`, `spec/` or `city/src` can both rebuild it, and one can empty the folder while the other's page
   loads from it; that render then fails with "the capture page did not define its API: not loaded: 404 …". Start the
   second one after the first has opened its page, or run one render first. The tests build it once, before they start.
