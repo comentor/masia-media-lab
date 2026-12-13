@@ -31,6 +31,11 @@ export interface CaptureOptions {
   masia?: boolean;
   /** A system browser channel ("chrome") instead of the bundled Chromium, for H.264 decode of source clips. */
   channel?: string;
+  /**
+   * More Chromium flags, after `CHROMIUM_ARGS`. For a test of what the export does when the browser lacks something (WebGL, say);
+   * a render made with them is not the export's render.
+   */
+  args?: readonly string[];
 }
 
 export interface CaptureSession {
@@ -54,7 +59,7 @@ export async function openCapture(opts: CaptureOptions): Promise<CaptureSession>
   };
   try {
     server = await startServer({ distDir, root });
-    browser = await chromium.launch({ headless: true, args: CHROMIUM_ARGS, ...(opts.channel ? { channel: opts.channel } : {}) });
+    browser = await chromium.launch({ headless: true, args: [...CHROMIUM_ARGS, ...(opts.args ?? [])], ...(opts.channel ? { channel: opts.channel } : {}) });
     const context: BrowserContext = await browser.newContext({ viewport: { width: 640, height: 360 }, deviceScaleFactor: 1, serviceWorkers: 'block' });
     const page: Page = await context.newPage();
     page.setDefaultTimeout(120_000);

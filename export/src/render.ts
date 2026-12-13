@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writ
 import { dirname, resolve } from 'node:path';
 import { frameAtMs, framesBefore, readSpec } from '@masia-media-lab/player/engine';
 import { totalDurationMs, type FilmSpec } from '@masia-media-lab/spec';
-import { openCapture, type CaptureOptions, type CaptureSession } from './browser.ts';
+import { openCapture, type CaptureOptions, type CaptureSession, type LoadInfo } from './browser.ts';
 import { buildCues, type CueSidecar } from './cues.ts';
 import { bedFilter, masterArgs, type FrameFormat } from './encode.ts';
 import { run, startFrameSink, type FrameSink } from './ffmpeg.ts';
@@ -57,6 +57,17 @@ export function frameRange(totalMs: number, fps: number, fromS?: number, toS?: n
   return { first, count: end - first, fromMs, toMs };
 }
 
+/**
+ * A `city` layer has no picture without its 3D world. Where the world could not be made (no WebGL, or the chunk did not load) the
+ * player draws a placeholder card in its place, which is right for a preview and wrong for a master or a still that someone will
+ * take for the film: so the export stops, before it writes a frame. A missing picture or clip is different, and stays a warning.
+ */
+export function requireWorld(info: Pick<LoadInfo, 'cityWorld'>): void {
+  if (info.cityWorld) {
+    throw new Error(`the film has a city layer, but its 3D world could not be made here: ${info.cityWorld}. The export stops here, because a render would draw a placeholder card where the city should be.`);
+  }
+}
+
 /** Read and validate a spec file; the warnings come back with it. */
 export function loadSpecFile(file: string): { spec: FilmSpec; warnings: string[] } {
   const { spec, warnings } = readSpec(JSON.parse(readFileSync(file, 'utf8')));
@@ -107,6 +118,7 @@ export async function renderFilm(opts: RenderOptions): Promise<RenderResult> {
   const started = Date.now();
   const session = await openCapture({ ...opts, specFile: opts.specFile });
   try {
+    requireWorld(session.info);
     const { width, height } = session.info;
     if (session.info.missing.length) warnings.push(`missing media drawn as placeholders: ${session.info.missing.join(', ')}`);
     // ffmpeg writes `<out>.part`; `out` is replaced only by a finished file, so a render that fails (or is killed) leaves
@@ -167,6 +179,7 @@ export async function renderStill(opts: StillOptions): Promise<{ out: string; tM
   mkdirSync(dirname(out), { recursive: true });
   const session = await openCapture(opts);
   try {
+    requireWorld(session.info);
     const png = await session.frame(tMs, 'png');
     // The browser's PNG is lossless but lightly compressed; ffmpeg's deflate at level 100 with adaptive
     // filters gives the same pixels in a smaller file (about 240 KB to 131 KB for the lore-short still).

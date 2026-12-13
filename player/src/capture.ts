@@ -2,6 +2,7 @@ import { totalReads } from './guard.ts';
 import { loadCityWorld } from './city.ts';
 import { loadSpec } from './load.ts';
 import { FilmPlayer } from './player.ts';
+import { CITY_MISSING } from './render/assets.ts';
 
 /**
  * The page API the export drives (`window.__MML__`). The export never touches the DOM: it asks for frame k's instant
@@ -14,6 +15,12 @@ export interface CaptureApi {
     height: number;
     fps: number;
     missing: string[];
+    /**
+     * Why the 3D world of a `city` layer could not be made here (all of the reasons, one string), or null when it was made or the
+     * film has no such layer. `missing` lists the same entries among the files that did not load; this one is kept apart because
+     * a missing picture is drawn as a placeholder and the export goes on, and a missing world is not allowed to.
+     */
+    cityWorld: string | null;
     webCodecs: boolean;
   }>;
   /** Prepare + draw `tMs` and return its pixels: base64 raw RGBA (`raw`) or a PNG (`png`), plus the guard's verdict. */
@@ -43,6 +50,7 @@ const api: CaptureApi = {
       height: player.surface.height,
       fps: spec.fps,
       missing: [...player.assets.missing],
+      cityWorld: [...player.assets.missing].filter((m) => m.startsWith(CITY_MISSING)).join('; ') || null,
       webCodecs: typeof VideoDecoder !== 'undefined',
     };
   },

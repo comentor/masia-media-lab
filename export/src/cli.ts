@@ -4,7 +4,7 @@ import { openCapture } from './browser.ts';
 import { cutLadder } from './cut.ts';
 import { RUNGS } from './ladder.ts';
 import { fromInvocation } from './paths.ts';
-import { loadSpecFile, renderFilm, renderStill } from './render.ts';
+import { loadSpecFile, renderFilm, renderStill, requireWorld } from './render.ts';
 
 const USAGE = [
   'film render <spec.json> --out <file.mp4> [--fps N] [--from S] [--to S] [--scale K] [--lang L]',
@@ -131,6 +131,7 @@ async function main(argv: string[]): Promise<number> {
     const times = (values.at?.length ? values.at : ['0']).map((s) => num(s, 'at')!);
     const session = await openCapture({ specFile, scale: num(values.scale, 'scale'), lang: values.lang, root: values.root ? fromInvocation(values.root) : undefined, channel: values.channel });
     try {
+      requireWorld(session.info);
       for (const s of times) {
         const ms = frameAtMs(Math.round(s * spec.fps), spec.fps);
         console.log(`${s} s (${ms} ms)  ${await session.hash(ms)}`);

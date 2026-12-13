@@ -42,16 +42,20 @@ pnpm --filter @masia-media-lab/export test                                  # 57
 3. A loopback server serves that build at `/` and the spec's repository, read-only, at `/repo/` (Range requests
    included, which video layers need). It answers only a loopback host name and never serves `.git` or an `.env` file.
 4. Chromium starts with `--force-color-profile=srgb --font-render-hinting=none --disable-lcd-text --disable-gpu`:
-   fixed colour management, glyph placement and a software canvas. A `city` layer needs WebGL, which falls back to software
-   GL under that flag (SwiftShader here); the flags are the same for it, nothing was added for the 3D layer.
-5. For each frame the page is asked `__MML__.frame(t)`. It runs `prepare(t)` (video decode, async), then `renderAt(t)`
+   fixed colour management, glyph placement and a software canvas. A `city` layer needs WebGL. Under those flags Chromium reported
+   `ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)` for its WebGL renderer on the Windows machine this was measured on (one reading), so the
+   3D layer is drawn in software too; the flags are the same for it, nothing was added for it. A browser that cannot make a WebGL context cannot draw the city: see the next step.
+5. If the film has a `city` layer and the page could not make its 3D world (no WebGL context, or the city's chunk did not load), `render`, `still` and `hash` stop with the reason
+   before they write a frame: a master with a placeholder card where the city should be would pass for a finished film. (A missing picture or clip stays a warning.) `test/city-layer.test.ts`
+   runs this in a real browser started with `--disable-3d-apis`, and `test/render-output.test.ts` checks the policy with the browser mocked.
+6. For each frame the page is asked `__MML__.frame(t)`. It runs `prepare(t)` (video decode, async), then `renderAt(t)`
    (sync, pure) and returns the pixels. The next frame is requested while the current one is written to ffmpeg's
    stdin, which applies backpressure. If a frame read a wall clock or `Math.random`, the capture throws.
-6. Master: libx264 CRF 16, preset medium, yuv420p, BT.709 tagged, a keyframe every 2 s, `+faststart`,
+7. Master: libx264 CRF 16, preset medium, yuv420p, BT.709 tagged, a keyframe every 2 s, `+faststart`,
    `-fflags +bitexact -map_metadata -1` (no encode date in the file). A spec `bed` is mixed in with its gain and fades.
    ffmpeg writes `<out>.part`, and the master takes its name only when ffmpeg has finished, so a render that fails
    leaves the previous master as it was.
-7. The master is read back with ffprobe (size, rate, frame count, audio); a mismatch is printed as a warning.
+8. The master is read back with ffprobe (size, rate, frame count, audio); a mismatch is printed as a warning.
 
 PNG is the default capture format: lossless, so the mp4 equals the raw one, and 5x faster at 1080p. Measured on 3 s of
 1080p60: raw 7.8 frames/s, PNG 38.4 frames/s, identical mp4 SHA-256. `--capture raw` stays for the byte-equality test.
@@ -126,7 +130,7 @@ silent. As an extrapolation, not a measurement: at the 7.5 frames/s of the excer
 - The render tests (the determinism file, the video file and the city-layer file) skip themselves on a machine with no ffmpeg or no Chromium, so the
   rest of the suite still runs there. With `MML_REQUIRE_RENDER=1` in the environment, which CI sets, a missing tool fails the run
   instead, and so does an H.264 clip the browser cannot decode.
-- A missing image or clip never fails a render; it is drawn as a placeholder and listed as a warning.
+- A missing image or clip never fails a render; it is drawn as a placeholder and listed as a warning. A `city` layer whose 3D world cannot be made does fail it, before any frame is written.
 - The capture build in `export/.cache/player-dist` is not locked across processes. Two renders started together right
   after a change under `player/`, `spec/` or `city/src` can both rebuild it, and one can empty the folder while the other's page
   loads from it; that render then fails with "the capture page did not define its API: not loaded: 404 …". Start the

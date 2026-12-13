@@ -1,12 +1,13 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { FilmSpec } from '@masia-media-lab/spec';
 import { openCapture } from '../src/browser.ts';
+import { renderFilm, renderStill } from '../src/render.ts';
 import { renderReady, whyNoRender } from './render-env.ts';
 
 /**
@@ -49,6 +50,7 @@ describe.skipIf(!ready)('a city layer, end to end', () => {
   it('loads with its world prepared, and draws a city rather than the placeholder', async () => {
     const s = await openCapture({ specFile: example });
     expect(s.info.missing).toEqual([]);
+    expect(s.info.cityWorld).toBeNull();
     expect(s.info).toMatchObject({ width: 1280, height: 720, fps: 30, totalMs: 12_000 });
     const raw = await s.frame(2500, 'raw');
     await s.close();
@@ -56,6 +58,23 @@ describe.skipIf(!ready)('a city layer, end to end', () => {
     expect(px.length).toBe(1280 * 720);
     // a placeholder is a flat plate with a line of text; a city is shaded spheres, sky and fog
     expect(new Set(px).size).toBeGreaterThan(5000);
+  });
+
+  it('a browser with no WebGL cannot make the world: the load says so, and a render or a still stops without writing a file', async () => {
+    // --disable-3d-apis is a Chromium switch that leaves no WebGL context, which is what a machine without software GL looks like.
+    const noGl = ['--disable-3d-apis'];
+    const s = await openCapture({ specFile: example, args: noGl });
+    try {
+      expect(s.info.cityWorld).toMatch(/^the 3D world of a city layer \(.+\)$/);
+    } finally {
+      await s.close();
+    }
+    const mp4 = join(work, 'no-webgl.mp4');
+    const png = join(work, 'no-webgl.png');
+    await expect(renderFilm({ specFile: example, out: mp4, args: noGl, toS: 1 })).rejects.toThrow(/3D world could not be made here/);
+    await expect(renderStill({ specFile: example, out: png, atS: 1, args: noGl })).rejects.toThrow(/3D world could not be made here/);
+    expect(existsSync(mp4)).toBe(false);
+    expect(existsSync(png)).toBe(false);
   });
 
   it('the same t gives the same frame hash, in one browser (asked in reverse) and in a fresh one', async () => {
