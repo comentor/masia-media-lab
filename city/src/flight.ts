@@ -1,7 +1,7 @@
 /**
  * The flight: one continuous camera move, a pure function of time. `cameraAt(t)` never reads a clock, so any frame can be
- * rendered on its own, in any order, twice. This is the film's flight, one to one in its law; what differs is listed in the
- * README ("The flight").
+ * rendered on its own, in any order, twice. Two laws: the film's (`zoomout`, `short`; one to one, what differs is listed in the
+ * README, "The flight") and the first one, the miniature's (`mini`; below). `FlightVariant.law` says which a variant flies.
  *
  *  - DISTANCE is exponential. The scale grows about x10,000 from one home to the whole city and on out into space, so ln D is
  *    what moves evenly. ln D at the rungs is joined by a monotone cubic (PCHIP), so the zoom speed has no kink at a rung.
@@ -17,9 +17,16 @@
  *    rolls half a turn.
  *  - DETOURS (optional, `detour.ts`): the eye steps aside from node centres and thick tubes on top of the nominal path.
  * Three variants are named: `zoomout` (40 s, the default), `short` (22.5 s, with the floor) and `mini` (6 s, four rungs).
+ *
+ * THE FIRST LAW (`mini`, and the film layers and the example, which fly four rungs in 6 s to 20 s) is the flight as it was before
+ * the film's law came: the same times and keys, and the same blend, with four differences, all in how the framing follows ln D.
+ * The rung index is linear in ln D between rungs (not the inverse of the monotone cubic), the orbit is one eased 0.3 rad turn
+ * over the flight (not a speed that settles to a cruise), "up" is not turned into one hemisphere, and every middle rung is a stop,
+ * even with a beat of 0 s. On four rungs the film's law turns the camera faster (README, "The flight"), so the miniature keeps
+ * the first; its frames are the same as they were, to the pixel.
  */
 import { detourOffset, planDetours, tubeClearanceM, tubeViewCone, type Bump, type Obstacle, type Tube } from './detour';
-import { add, cross, dot, len, lerp, mul, norm, slerp, sub, type Vec3 } from './vec3';
+import { add, dot, len, lerp, mul, norm, rotateAround, slerp, sub, type Vec3 } from './vec3';
 
 export const FLIGHT_FOCAL_MM = 35;
 /** Vertical field of view of a 35 mm lens on a full-frame sensor (24 mm high), degrees. */
@@ -39,16 +46,26 @@ export interface Rung {
   readonly distance: number;
 }
 
+/** `film`: the film's law. `first`: the first law, the miniature's, kept as it was (see the head of this file). */
+export type FlightLaw = 'film' | 'first';
+
 export interface FlightVariant {
   /** Its name: what `--flight` and `?flight=` take. */
   readonly id: string;
+  /** The law it flies. */
+  readonly law: FlightLaw;
+  /**
+   * Whether the viewer offers it for `?flight=`. The bake, the control pack and the measure fly every flight; `short` is not offered
+   * because its turn to the floor's "up" rolls the picture at up to 183 deg/s (README, "How smooth it is").
+   */
+  readonly inViewer: boolean;
   readonly seconds: number;
   readonly fps: number;
   /** The rungs it flies, in order; the last is the one it arrives at and drifts on. */
   readonly rungs: readonly RungId[];
   /** Hold on the first rung, seconds. */
   readonly holdS: number;
-  /** Length of the beat of each middle rung that has one; a middle rung with no entry is a pass-through. */
+  /** Length of the beat of each middle rung that has one; a middle rung with no entry is a pass-through (the first law: a stop of 0 s). */
   readonly beatS: Readonly<Partial<Record<RungId, number>>>;
   /** From arrival on the last rung to the end, seconds. */
   readonly finalS: number;
@@ -80,21 +97,21 @@ export const FLIGHT_FINAL_S = 3.5;
 
 /** The zoom-out: sphere, grono, node, dandelions, city, then out into space. 40 s at 30 fps = 1200 frames. */
 export const ZOOMOUT_FLIGHT: FlightVariant = {
-  id: 'zoomout', seconds: 40, fps: 30, rungs: ['sphere', 'grono', 'node', 'dandelions', 'city', 'max'],
+  id: 'zoomout', law: 'film', inViewer: true, seconds: 40, fps: 30, rungs: ['sphere', 'grono', 'node', 'dandelions', 'city', 'max'],
   holdS: FLIGHT_HOLD_S, beatS: { grono: FLIGHT_BEAT_S, node: FLIGHT_BEAT_S, dandelions: FLIGHT_WIDE_S, city: FLIGHT_CITY_S },
   finalS: FLIGHT_FINAL_S, finalDriftLn: 0.05, endPace: 0.2, gronoAir: 1.35, blendSpreadS: 0,
 };
 
 /** The short one: 20 s and the floor's 2.5 s, ends on the whole city; the dandelions are only passed. 22.5 s = 675 frames. */
 export const SHORT_FLIGHT: FlightVariant = {
-  id: 'short', seconds: 20 + FLIGHT_FLOOR_S, fps: 30, rungs: ['sphere', 'grono', 'node', 'floor', 'dandelions', 'city'],
+  id: 'short', law: 'film', inViewer: false, seconds: 20 + FLIGHT_FLOOR_S, fps: 30, rungs: ['sphere', 'grono', 'node', 'floor', 'dandelions', 'city'],
   holdS: 1.5, beatS: { grono: FLIGHT_BEAT_S, node: FLIGHT_BEAT_S, floor: FLIGHT_FLOOR_S },
   finalS: 4, finalDriftLn: 0.1, endPace: 0, gronoAir: 1.2, blendSpreadS: 1, nodeClearanceM: 600, tubeFrameFraction: 0.15,
 };
 
-/** The miniature: four rungs in 6 s at 30 fps = 180 frames, for tests and for a quick look. */
+/** The miniature: four rungs in 6 s at 30 fps = 180 frames, for tests and for a quick look; the first law. */
 export const MINI_FLIGHT: FlightVariant = {
-  id: 'mini', seconds: 6, fps: 30, rungs: ['sphere', 'grono', 'node', 'city'], holdS: 0.6, beatS: { grono: 0.5, node: 0.5 },
+  id: 'mini', law: 'first', inViewer: true, seconds: 6, fps: 30, rungs: ['sphere', 'grono', 'node', 'city'], holdS: 0.6, beatS: { grono: 0.5, node: 0.5 },
   finalS: 1.2, finalDriftLn: 0.06, endPace: 0, gronoAir: 1, blendSpreadS: 0,
 };
 
@@ -110,6 +127,15 @@ export function flightNamed(name: string): FlightVariant {
   const v = FLIGHTS[name];
   if (!v) throw new Error(`unknown flight "${name}"; the flights are ${Object.keys(FLIGHTS).join(', ')}`);
   return v;
+}
+
+/**
+ * The flight the viewer plays for `?flight=<name>`: the named one, or the default one when the name is unknown, as an unknown size
+ * is, or when the flight is one the viewer does not offer (`short`).
+ */
+export function viewerFlight(name: string | null): FlightVariant {
+  const v = name !== null && Object.hasOwn(FLIGHTS, name) ? FLIGHTS[name] : undefined;
+  return v?.inViewer ? v : DEFAULT_FLIGHT;
 }
 
 export interface FlightBeat {
@@ -197,6 +223,8 @@ const BLEND_SAMPLES = 9;
 /** Orbit speed about "up", radians per second: quick in the hold, then easing to the cruise speed between 1.5 s and 4.5 s. */
 export const FLIGHT_ORBIT_HOLD = 0.035;
 export const FLIGHT_ORBIT_CRUISE = 0.012;
+/** The first law's orbit about "up": this many radians over the whole flight, eased out, so it shows in the hold and has settled by the end. */
+const ORBIT_TOTAL_FIRST = 0.3;
 
 export const smoother = (x: number): number => {
   const c = Math.min(1, Math.max(0, x));
@@ -253,8 +281,9 @@ function pchipSlopes(y: readonly number[]): number[] {
  * ln D as a smooth function of the rung index u, and its inverse. Past the last rung ln D goes on with the last slope, so
  * the camera can drift on beyond it and the index stays defined.
  */
-function ladder(lnD: readonly number[]): { readonly lnDAt: (u: number) => number; readonly uAt: (L: number) => number } {
+function ladder(lnD: readonly number[], law: FlightLaw): { readonly uAt: (L: number) => number } {
   const last = lnD.length - 1;
+  if (law === 'first') return { uAt: (L) => linearIndexAt(lnD, L) };
   const slope = pchipSlopes(lnD);
   const lnDAt = (u: number): number => {
     const uc = Math.min(last, Math.max(0, u));
@@ -281,13 +310,23 @@ function ladder(lnD: readonly number[]): { readonly lnDAt: (u: number) => number
     }
     return (lo + hi) / 2;
   };
-  return { lnDAt, uAt };
+  return { uAt };
 }
 
-/** Indices of the middle rungs that have a beat: the stops. A middle rung without one is passed through. */
+/** The first law's rung index: linear in ln D between neighbours, 0 below the first rung and the last index above the last. */
+function linearIndexAt(lnD: readonly number[], L: number): number {
+  const last = lnD.length - 1;
+  if (L <= (lnD[0] as number)) return 0;
+  if (L >= (lnD[last] as number)) return last;
+  let i = 0;
+  while (i < last - 1 && L >= (lnD[i + 1] as number)) i += 1;
+  return i + (L - (lnD[i] as number)) / ((lnD[i + 1] as number) - (lnD[i] as number));
+}
+
+/** Indices of the middle rungs that have a beat: the stops. A middle rung without one is passed through (the first law: all are stops). */
 function stopRungs(v: FlightVariant): number[] {
   const stops: number[] = [];
-  for (let i = 1; i < v.rungs.length - 1; i += 1) if ((v.beatS[v.rungs[i] as RungId] ?? 0) > 0) stops.push(i);
+  for (let i = 1; i < v.rungs.length - 1; i += 1) if (v.law === 'first' || (v.beatS[v.rungs[i] as RungId] ?? 0) > 0) stops.push(i);
   return stops;
 }
 
@@ -361,14 +400,14 @@ export function flightPath(rungsIn: readonly Rung[], variant: FlightVariant = DE
   const anchors = framingAnchors(variant);
   let refUp: Vec3 | undefined;
   const rungs: readonly Rung[] = picked.map((r, i) => {
-    if (!anchors.includes(i)) return r;
+    if (variant.law === 'first' || !anchors.includes(i)) return r;
     const out = refUp && dot(refUp, r.up) < 0 ? { ...r, up: mul(r.up, -1) } : r;
     refUp = out.up;
     return out;
   });
 
   const last = rungs.length - 1;
-  const lad = ladder(lnD);
+  const lad = ladder(lnD, variant.law);
   const tl = timeline(lnD, variant);
   const frames = Math.round(variant.seconds * variant.fps);
   const frameOf = (s: number): number => Math.min(frames - 1, Math.max(0, Math.round(s * variant.fps)));
@@ -403,7 +442,9 @@ export function flightPath(rungsIn: readonly Rung[], variant: FlightVariant = DE
     const target = lerp(a.target, b.target, w);
     const up = norm(lerp(a.up, b.up, w));
     const d = Math.exp(lnDistanceAt(s));
-    const dir = rotate(slerp(a.dir, b.dir, w), up, orbitAngle(s));
+    const x = Math.min(1, Math.max(0, s / variant.seconds));
+    const orbit = variant.law === 'first' ? ORBIT_TOTAL_FIRST * x * (2 - x) : orbitAngle(s);
+    const dir = rotateAround(slerp(a.dir, b.dir, w), up, orbit);
     const position = add(target, mul(dir, d));
     return { position, target, up, fovDeg: FOV_DEG, ...clipPlanes(d), distance: len(sub(position, target)), rung: u };
   };
@@ -453,20 +494,14 @@ export function flightPath(rungsIn: readonly Rung[], variant: FlightVariant = DE
   };
 }
 
-/** Rodrigues rotation of `v` about the unit axis `k` by `angle`. */
-function rotate(v: Vec3, k: Vec3, angle: number): Vec3 {
-  const c = Math.cos(angle);
-  const s = Math.sin(angle);
-  return add(add(mul(v, c), mul(cross(k, v), s)), mul(k, dot(k, v) * (1 - c)));
-}
-
 /**
- * Fractional rung index at ln D `L`, given the rungs' ln D in order: the inverse of the smooth curve the flight draws ln D
- * through the rungs (so a rung's own ln D is its own index), 0 below the first, past the last index above the last. The
- * flight blends its framing by it; the viewer names the rung by it.
+ * Fractional rung index at ln D `L`, given the rungs' ln D in order. The film's law: the inverse of the smooth curve the flight
+ * draws ln D through the rungs (so a rung's own ln D is its own index), 0 below the first, past the last index above the last.
+ * The first law: linear between neighbours, the last index above the last. The flight blends its framing by it; the viewer
+ * names the rung by it.
  */
-export function rungIndexAt(lnD: readonly number[], L: number): number {
-  return ladder(lnD).uAt(L);
+export function rungIndexAt(lnD: readonly number[], L: number, law: FlightLaw = 'film'): number {
+  return ladder(lnD, law).uAt(L);
 }
 
 /** Near and far planes for an eye `distance` metres from what it looks at, so depth keeps its precision from 57 m to 500 km. */

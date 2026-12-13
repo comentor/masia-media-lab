@@ -69,6 +69,18 @@ describe('timeline: time, frames and rungs', () => {
     expect(rungAtDistance(path.rungs, 1e9)).toBeGreaterThan(path.rungs.length - 1);
   });
 
+  it('the miniature names its rungs by its own law: a distance halfway in ln D between two rungs is 0.5 further on, and past the last stays on it', () => {
+    const l = mini.rungs.map((r) => Math.log(r.distance));
+    const half = Math.exp((l[1]! + l[2]!) / 2);
+    expect(rungAtDistance(mini.rungs, half, MINI_FLIGHT.law)).toBeCloseTo(1.5, 9);
+    expect(rungAtDistance(mini.rungs, half)).not.toBeCloseTo(1.5, 3);
+    for (let i = 0; i < mini.frames; i += 7) {
+      const cam = mini.cameraAt(mini.frameTime(i));
+      expect(rungAtDistance(mini.rungs, cam.distance, mini.variant.law)).toBeCloseTo(cam.rung, 6);
+    }
+    expect(rungAtDistance(mini.rungs, 1e9, MINI_FLIGHT.law)).toBe(mini.rungs.length - 1);
+  });
+
   it('a fractional rung index is named after the nearest rung', () => {
     expect(rungName(path, 0)).toBe('sphere');
     expect(rungName(path, 1.49)).toBe('grono');

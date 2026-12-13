@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { clipPlanes, DEFAULT_FLIGHT, FLIGHTS, FOV_DEG, type FlightCamera, type FlightVariant } from './flight';
+import { clipPlanes, DEFAULT_FLIGHT, FOV_DEG, viewerFlight, type FlightCamera, type FlightVariant } from './flight';
 import { applyTone, buildStage, drawFrame, frameTarget, glRendererName, renderFrame, type FrameTarget, type Stage } from './frame';
 import { frameAtTime, rungAtDistance, rungName, timelineMarkers, type Marker } from './timeline';
 import { add, mul, type Vec3 } from './vec3';
@@ -53,8 +53,8 @@ const params = new URLSearchParams(location.search);
 const seedParam = Number(params.get('seed'));
 const seed = params.has('seed') && Number.isInteger(seedParam) ? seedParam : 1;
 let size = Object.hasOwn(SIZES, params.get('size') ?? '') ? (params.get('size') as string) : DEFAULT_SIZE;
-/** The flight by name (?flight=short, ?flight=mini); an unknown name is the default one, as an unknown size is. */
-const flight: FlightVariant = Object.hasOwn(FLIGHTS, params.get('flight') ?? '') ? (FLIGHTS[params.get('flight') as string] as FlightVariant) : DEFAULT_FLIGHT;
+/** The flight by name (?flight=mini); see `viewerFlight`. */
+const flight: FlightVariant = viewerFlight(params.get('flight'));
 
 const maxDistance = (): number => Math.max(MIN_MAX_DISTANCE_M, (stage.path.rungs.at(-1)?.distance ?? 0) * 1.5);
 
@@ -144,7 +144,7 @@ function orbitSample(): FlightCamera {
   const p = orbitCam.position;
   const q = controls.target;
   const distance = p.distanceTo(q);
-  return { position: [p.x, p.y, p.z], target: [q.x, q.y, q.z], up: UP, fovDeg: FOV_DEG, ...clipPlanes(distance), distance, rung: rungAtDistance(stage.path.rungs, distance) };
+  return { position: [p.x, p.y, p.z], target: [q.x, q.y, q.z], up: UP, fovDeg: FOV_DEG, ...clipPlanes(distance), distance, rung: rungAtDistance(stage.path.rungs, distance, stage.path.variant.law) };
 }
 
 function placeOrbit(cam: { position: Vec3; target: Vec3 }): void {
