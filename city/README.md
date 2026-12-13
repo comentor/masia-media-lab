@@ -100,7 +100,7 @@ panels are about 80 m, not 3.2 m. The clearance planner turns the first three ru
 ```
 pnpm install
 pnpm --filter @masia-media-lab/city exec playwright install chromium   # once; ffmpeg must be on PATH (or set FFMPEG)
-pnpm --filter @masia-media-lab/city test              # 109 tests, 9 files, about 35 s (the viewer and control-pack proofs need Chromium)
+pnpm --filter @masia-media-lab/city test              # 109 tests, 9 files, about 30 s (the viewer and control-pack proofs need Chromium)
 pnpm --filter @masia-media-lab/city typecheck
 pnpm --filter @masia-media-lab/city render            # 6 s, 1280x720 -> city/out/ (not committed): city-mini.mp4, contact.png,
                                           # beats.json, diag.json, frames/; about 80 s on software GL
@@ -156,8 +156,8 @@ about 24 s on software GL.
 
 ## The control pack
 
-The flight is deterministic, so everything a video model would have to guess about this shot can be handed to it exactly
-instead. `control` exports, per frame, the signals the geometry already knows: the frame itself, the depth of every pixel in
+The flight is deterministic, so the geometry and the camera of this shot, which a video model would otherwise have to guess, can be handed
+to it exactly instead. Materials and light are not in the pack. `control` exports, per frame, the signals the geometry already knows: the frame itself, the depth of every pixel in
 metres, the view-space normal of every surface, an object-ID mask, and the camera that produced them. Deterministic 3D does the
 exact half; what is left over is the neural pass. And because the geometry is known, a model's output can later be scored
 against these files rather than judged by eye.
@@ -230,7 +230,10 @@ fails instead of skipping when `MML_REQUIRE_RENDER` is set, which is how CI runs
 | Ids are a legend, not a picture | every pixel is a value the legend names, and `blendedPixels` is 0: no pixel's id came back between two ids. The legend check alone would not catch that, because a blend of home (7) and sky (0) rounds to an ordinary hoop (4) |
 | Ids are registered | the hero body's mask centroid within 1.5 px of where the camera projects its centre (1.09 px at frame 9: the ember cap sits at 1.01 R) |
 
-Measured on this machine, software GL, 1280x720: about 0.98 s per frame, and about 2.0 MB per frame on disk (beauty 0.55 MB,
+The percentages, metres and pixels quoted in the table are one run's measurements; the tests assert bounds around them (the
+depth bound comes from the facet's sagitta, the normal bound from the facet's cone), not the figures themselves.
+
+Measured once on a 12-core laptop, software GL, 1280x720: about 0.98 s per frame, and about 2.0 MB per frame on disk (beauty 0.55 MB,
 depth 0.23 MB, normals 0.95 MB, ids 0.03 MB at frame 9).
 
 No model has consumed this pack from this repository yet: it is the exact half, written and checked, and nothing downstream of

@@ -69,10 +69,10 @@ export const NOT_SOLID: readonly string[] = ['sky', 'stars', 'aurora-north', 'au
 /**
  * Depth is logarithmic between the frame's own near and far, in 16 bits, and code 0 is reserved for "no geometry here".
  *
- * Why log and not linear: one flight spans five orders of magnitude (the first frame frames a 33 m sphere from 57 m, the
- * last one a 28 km city from 51 km, with far at 154 km). Linear 16-bit metres over that far plane would step 2.35 m, which
- * loses the whole Masia sphere. A log code steps by a constant FRACTION of z instead — `depthRelativeStep` below, about
- * 2.0e-4 on the widest frame — so a millimetre matters where the picture is millimetres and a metre matters where it is
+ * Why log and not linear: one flight crosses three decades (an early beat holds a 33 m sphere at 41.5 m, the last
+ * one the whole city 50 km away, with far at 151,748 m). Linear 16-bit metres over that far plane would step 2.31 m, which
+ * leaves fourteen codes across the Masia sphere. A log code steps by a constant FRACTION of z instead — `depthRelativeStep` below, about
+ * 1.8e-4 on the widest frame — so a millimetre matters where the picture is millimetres and a metre matters where it is
  * kilometres. Why not float: a single-channel 16-bit grey PNG is a picture every tool already opens, and the tests measure
  * the quantisation (the analytic ray-sphere check) instead of leaving it as a claim.
  */

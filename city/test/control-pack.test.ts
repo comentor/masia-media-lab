@@ -17,7 +17,8 @@ import { controlReady, whyNoControl } from './control-env';
 
 /**
  * The pixels half of the control pack: a real run of the shipped command, in a real browser, judged against the geometry
- * it came from. Every number the README states about the pack is measured here. When no Chromium starts the file skips,
+ * it came from. Every claim the README makes about the pack is asserted here as a bound; the figures it quotes are one run's
+ * measurements inside those bounds. When no Chromium starts the file skips,
  * unless MML_REQUIRE_RENDER is set (CI sets it), in which case it fails: see control-env.ts.
  *
  * Two beats are enough and 640x360 keeps it quick: frame 9 holds the Masia sphere across 300 pixels (the silhouette, the
@@ -223,7 +224,10 @@ describe.skipIf(!ready)('normals', () => {
     let worst = 0;
     let n = 0;
     for (let p = 0; p < s.width * s.height; p += 1) {
-      if (s.idAt(p) === ID.sky) { expect(s.normals.samples[p * 3]).toBe(NORMAL_CODE_ZERO); continue; }
+      if (s.idAt(p) === ID.sky) {
+        for (let c = 0; c < 3; c += 1) expect(s.normals.samples[p * 3 + c]).toBe(NORMAL_CODE_ZERO);
+        continue;
+      }
       worst = Math.max(worst, Math.abs(Math.hypot(...s.nAt(p)) - 1));
       n += 1;
     }
