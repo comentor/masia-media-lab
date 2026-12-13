@@ -279,6 +279,133 @@ export function correlation(a: Float32Array, b: Float32Array): number {
   return saa > 1e-12 && sbb > 1e-12 ? sab / Math.sqrt(saa * sbb) : 0;
 }
 
+// -- two more readings of an output frame, never judged ---------------------------------------------------------------------------
+
+/**
+ * How hard the picture's edges are drawn where the geometry has a silhouette: the mean gradient magnitude (`gradient`) along the
+ * geometry's edge pixels (where one body meets another or the sky, or the depth jumps), in the output and in the pack's own render of
+ * the same frame, and their ratio. The correlation says whether the edges are where the geometry puts them; this says whether they
+ * are as hard as the render's there. A model that keeps the layout and paints every sphere as a soft blob keeps the correlation longer
+ * than it keeps this. Unitless; 1 is as hard as the render, which a copy of the render reads exactly.
+ */
+export interface EdgeStrength {
+  readonly output: number;
+  readonly pack: number;
+  readonly ratio: number;
+  readonly pixels: number;
+}
+
+export function edgeStrength(output: Uint8Array, packLuma: Uint8Array, geometryEdges: Uint8Array, width: number, height: number): EdgeStrength {
+  const go = gradient(output, width, height);
+  const gp = gradient(packLuma, width, height);
+  let [so, sp, n] = [0, 0, 0];
+  for (let p = 0; p < geometryEdges.length; p += 1) {
+    if (!geometryEdges[p]) continue;
+    so += go[p]!;
+    sp += gp[p]!;
+    n += 1;
+  }
+  const [mo, mp] = n > 0 ? [so / n, sp / n] : [0, 0];
+  return { output: mo, pack: mp, ratio: mp > 0 ? mo / mp : 0, pixels: n };
+}
+
+/** The bodies of a pack frame: every connected set of solid pixels of one id with no depth jump inside it, labelled 1..count (0 is sky). */
+export interface Bodies {
+  readonly width: number;
+  readonly height: number;
+  readonly labels: Int32Array;
+  readonly count: number;
+  /** Pixels of each body, indexed by label (index 0 unused). */
+  readonly areas: Int32Array;
+}
+
+export function bodiesOf(input: TruthInput, depthJump: number): Bodies {
+  const { width, height, ids, skyId } = input;
+  const apart = apartTest(input, depthJump);
+  const parent = new Int32Array(width * height);
+  for (let p = 0; p < parent.length; p += 1) parent[p] = p;
+  const find = (p: number): number => {
+    let r = p;
+    while (parent[r] !== r) r = parent[r]!;
+    while (parent[p] !== r) {
+      const next = parent[p]!;
+      parent[p] = r;
+      p = next;
+    }
+    return r;
+  };
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const p = y * width + x;
+      if (ids[p] === skyId) continue;
+      for (const q of [x + 1 < width ? p + 1 : -1, y + 1 < height ? p + width : -1]) {
+        if (q < 0 || ids[q] === skyId || apart(p, q)) continue;
+        const [a, b] = [find(p), find(q)];
+        if (a !== b) parent[Math.max(a, b)] = Math.min(a, b);
+      }
+    }
+  }
+  const labels = new Int32Array(width * height);
+  const label = new Map<number, number>();
+  const areas: number[] = [0];
+  for (let p = 0; p < labels.length; p += 1) {
+    if (ids[p] === skyId) continue;
+    const root = find(p);
+    let l = label.get(root);
+    if (l === undefined) {
+      l = areas.length;
+      label.set(root, l);
+      areas.push(0);
+    }
+    labels[p] = l;
+    areas[l] = areas[l]! + 1;
+  }
+  return { width, height, labels, count: areas.length - 1, areas: Int32Array.from(areas) };
+}
+
+/**
+ * Per body: the share of its outline (the body's pixels that touch another body or the sky) that has an output edge within the
+ * tolerance. Of the bodies at least `minPx` across (an area of a disc of that diameter or more), how many were kept (half their outline
+ * or more) and how well the median and the worst were. The correlation pools every body of a frame; a model that loses one sphere in
+ * a hundred loses almost none of the correlation, and this names it.
+ */
+export interface BodyRecall {
+  readonly minPx: number;
+  /** Bodies of the frame that are at least `minPx` across. */
+  readonly count: number;
+  /** Of those, how many have half their outline or more within the tolerance of an output edge. */
+  readonly kept: number;
+  readonly medianRecall: number | null;
+  readonly worstRecall: number | null;
+}
+
+export function bodyRecall(bodies: Bodies, outputEdges: Uint8Array, minPx: number, tolPx: number): BodyRecall {
+  const { width, height, labels, areas } = bodies;
+  const tol = Math.round(tolPx * 3);
+  const toOutput = chamfer(outputEdges, width, height);
+  const minArea = (Math.PI / 4) * minPx * minPx;
+  const outline = new Int32Array(areas.length);
+  const near = new Int32Array(areas.length);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const p = y * width + x;
+      const l = labels[p]!;
+      if (l === 0 || areas[l]! < minArea) continue;
+      const edge = (x > 0 && labels[p - 1] !== l) || (x + 1 < width && labels[p + 1] !== l) || (y > 0 && labels[p - width] !== l) || (y + 1 < height && labels[p + width] !== l);
+      if (!edge) continue;
+      outline[l] = outline[l]! + 1;
+      if (toOutput[p]! <= tol) near[l] = near[l]! + 1;
+    }
+  }
+  const recalls: number[] = [];
+  for (let l = 1; l < areas.length; l += 1) if (areas[l]! >= minArea && outline[l]! > 0) recalls.push(near[l]! / outline[l]!);
+  recalls.sort((a, b) => a - b);
+  return {
+    minPx, count: recalls.length, kept: recalls.filter((r) => r >= 0.5).length,
+    medianRecall: recalls.length > 0 ? recalls[Math.floor(recalls.length / 2)]! : null, worstRecall: recalls.length > 0 ? recalls[0]! : null,
+  };
+}
+
 // -- one frame, and the clip ----------------------------------------------------------------------------------------------------
 
 /** A pack frame next to the one a frame answers, `offset` places away in the clip (-1 is the one before, 2 the second after). */
@@ -309,6 +436,16 @@ export interface FrameShape {
   readonly edges: EdgeScore;
   /** Only when neighbouring pack frames were given: see TemporalReading. Not judged. */
   readonly temporal?: TemporalReading;
+  /** Only when the pack's own render was given: see EdgeStrength. Not judged. */
+  readonly strength?: EdgeStrength;
+  /** Only when the pack's bodies were given: see BodyRecall. Not judged. */
+  readonly bodies?: BodyRecall;
+}
+
+/** What a frame is read against besides its own geometry edges: the diagnostics that are not the gate's number. */
+export interface FrameExtras {
+  readonly strength?: { readonly packLuma: Uint8Array };
+  readonly bodies?: { readonly bodies: Bodies; readonly minPx: number };
 }
 
 /** Pixels of the box the edge maps are softened by, and of the tolerance recall and precision use: shares of the width, at least 1. */
@@ -329,13 +466,17 @@ function softTruth(truth: Truth, r: number): Float32Array {
  * Scores one output frame (its luma) against one pack frame. With `neighbours` it also reads the same frame against those pack
  * frames, for the temporal diagnostic; the number that is judged is always the one against `truth`.
  */
-export function scoreFrame(frame: number, truth: Truth, luma: Uint8Array, th: Thresholds = DEFAULTS, neighbours: readonly Neighbour[] = []): FrameShape {
+export function scoreFrame(frame: number, truth: Truth, luma: Uint8Array, th: Thresholds = DEFAULTS, neighbours: readonly Neighbour[] = [], extras: FrameExtras = {}): FrameShape {
   const { width, height } = truth;
   const out = lumaEdges(luma, width, height, th.shapeMinStep, th.shapeRelativeStep);
   const r = softRadius(width, th);
   const softOut = soften(out, width, height, r);
   const own = correlation(softTruth(truth, r), softOut);
-  const result: FrameShape = { frame, correlation: own, edges: compareEdges(truth.edges, out, width, height, tolerancePx(width, th)) };
+  const result: FrameShape = {
+    frame, correlation: own, edges: compareEdges(truth.edges, out, width, height, tolerancePx(width, th)),
+    ...(extras.strength ? { strength: edgeStrength(luma, extras.strength.packLuma, truth.edges, width, height) } : {}),
+    ...(extras.bodies ? { bodies: bodyRecall(extras.bodies.bodies, out, extras.bodies.minPx, tolerancePx(width, th)) } : {}),
+  };
   if (neighbours.length === 0) return result;
   const byOffset = [{ offset: 0, correlation: own }, ...neighbours.map((n) => ({ offset: n.offset, correlation: correlation(softTruth(n.truth, r), softOut) }))].sort((a, b) => a.offset - b.offset);
   const nearestFirst = [...byOffset].sort((a, b) => Math.abs(a.offset) - Math.abs(b.offset) || a.offset - b.offset);
@@ -379,6 +520,25 @@ export function gateShape(input: ShapeInput, th: Thresholds = DEFAULTS): GateRes
     );
   }
 
+  const hard = frames.filter((f) => f.strength !== undefined);
+  const lowest = hard.length > 0 ? hard.reduce((a, b) => (b.strength!.ratio < a.strength!.ratio ? b : a)) : undefined;
+  if (lowest) {
+    detail.push(
+      `edge strength, not judged: along the geometry's edges the output's gradient is ${round(median(hard.map((f) => f.strength!.ratio)), 2)} of the pack render's ` +
+        `(median of ${hard.length} frames; lowest ${round(lowest.strength!.ratio, 2)} at frame ${lowest.frame})`,
+    );
+  }
+  const bodied = frames.filter((f) => f.bodies !== undefined);
+  const bodiesSeen = bodied.reduce((n, f) => n + f.bodies!.count, 0);
+  const bodiesKept = bodied.reduce((n, f) => n + f.bodies!.kept, 0);
+  const fewest = bodied.filter((f) => f.bodies!.count > 0).reduce<FrameShape | undefined>((a, b) => (a === undefined || b.bodies!.kept / b.bodies!.count < a.bodies!.kept / a.bodies!.count ? b : a), undefined);
+  if (bodied.length > 0) {
+    detail.push(
+      `bodies of ${bodied[0]!.bodies!.minPx} px or more, not judged: ${bodiesKept} of ${bodiesSeen} (frame by frame, ${bodied.length} frames) keep half their outline or more` +
+        (fewest ? `; the frame that keeps the fewest, ${fewest.frame}, keeps ${fewest.bodies!.kept} of ${fewest.bodies!.count}` : ''),
+    );
+  }
+
   return {
     id: 'shape',
     status: bad.length === 0 ? 'PASS' : 'FAIL',
@@ -402,7 +562,28 @@ export function gateShape(input: ShapeInput, th: Thresholds = DEFAULTS): GateRes
         precision: round(f.edges.precision, 4),
         f1: round(f.edges.f1, 4),
         ...(f.temporal ? { bestOffset: f.temporal.bestOffset, bestCorrelation: round(f.temporal.bestCorrelation, 4) } : {}),
+        ...(f.strength ? { strengthRatio: round(f.strength.ratio, 4) } : {}),
+        ...(f.bodies ? { bodies: f.bodies.count, bodiesKept: f.bodies.kept, bodiesWorstRecall: f.bodies.worstRecall === null ? null : round(f.bodies.worstRecall, 4) } : {}),
       })),
+      ...(lowest
+        ? {
+            strength: {
+              medianRatio: round(median(hard.map((f) => f.strength!.ratio)), 4),
+              lowestRatio: round(lowest.strength!.ratio, 4),
+              lowestFrame: lowest.frame,
+            },
+          }
+        : {}),
+      ...(bodied.length > 0
+        ? {
+            bodies: {
+              minPx: bodied[0]!.bodies!.minPx,
+              seen: bodiesSeen,
+              kept: bodiesKept,
+              ...(fewest ? { fewestKeptFrame: fewest.frame, fewestKeptOf: fewest.bodies!.count, fewestKept: fewest.bodies!.kept } : {}),
+            },
+          }
+        : {}),
       ...(read.length > 0
         ? {
             temporal: {

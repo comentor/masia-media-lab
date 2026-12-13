@@ -5,12 +5,12 @@
  * behaviour, not a reading, so they leave a wide margin either side of DEFAULTS.shapeCorrMin.
  */
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { run } from '../src/cli.ts';
-import { apartTest, correlation, gateShape, lumaEdges, scoreFrame, soften, truthOf, type FrameShape } from '../src/gates/shape.ts';
+import { apartTest, bodiesOf, bodyRecall, correlation, edgeStrength, gateShape, lumaEdges, scoreFrame, soften, truthOf, type FrameShape } from '../src/gates/shape.ts';
 import { checkShape, readPack } from '../src/shape-check.ts';
 import { DEFAULTS } from '../src/thresholds.ts';
 import { blurred, FAR, grayPng, H, mirrored, NEAR, noise, regraded, scene, shifted, W, writePack } from './shape-scene.ts';
@@ -194,6 +194,120 @@ describe('the temporal diagnostic: the same shapes at another frame', () => {
   });
 });
 
+describe('two diagnostics that are not judged: how hard the edges are, and which bodies were lost', () => {
+  const inputOf = (s: ReturnType<typeof scene>) => ({ width: W, height: H, depth: s.depth, ids: s.ids, near: NEAR, far: FAR, skyId: 0 });
+  const code = (z: number): number => 1 + Math.round((Math.log(z / NEAR) / Math.log(FAR / NEAR)) * 65534);
+
+  it('cuts a pack frame into bodies: one id and no depth jump, the sky never one, a step inside one id two', () => {
+    const w = 12;
+    const h = 4;
+    const ids = new Uint8Array(w * h);
+    const depth = new Uint16Array(w * h);
+    for (let y = 0; y < h; y += 1) {
+      for (let x = 2; x < 10; x += 1) {
+        ids[y * w + x] = 5;
+        depth[y * w + x] = x < 6 ? code(10 * 1.01 ** x) : code(100 * 1.01 ** x); // a gentle slope, then a tenfold step at x = 6
+      }
+    }
+    const b = bodiesOf({ width: w, height: h, depth, ids, near: NEAR, far: FAR, skyId: 0 }, 0.25);
+    expect(b.count).toBe(2);
+    expect([b.labels[0], b.labels[1]]).toEqual([0, 0]);
+    expect(b.labels[1 * w + 2]).not.toBe(b.labels[1 * w + 6]);
+    expect([...b.areas.slice(1)].sort()).toEqual([16, 16]);
+    expect(b.labels[1 * w + 2]).toBe(b.labels[2 * w + 5]);
+  });
+
+  it('reads the render itself as hard as the render, and a flatter, blurrier or slid picture as less so', () => {
+    for (const seed of SEEDS) {
+      const s = scene(seed);
+      const { edges } = truthOfScene(s);
+      const at = (luma: Uint8Array): number => edgeStrength(luma, s.luma, edges, W, H).ratio;
+      expect(at(s.luma), `own, seed ${seed}`).toBeCloseTo(1, 6);
+      expect(edgeStrength(s.luma, s.luma, edges, W, H).pixels).toBe(edges.reduce((a, b) => a + b, 0));
+      expect(at(regraded(s.luma, seed)), `regraded to 0.6 of the contrast, seed ${seed}`).toBeGreaterThan(0.5);
+      expect(at(regraded(s.luma, seed)), `regraded, seed ${seed}`).toBeLessThan(0.7);
+      expect(at(blurred(s.luma, 2)), `blurred, seed ${seed}`).toBeLessThan(0.55);
+      expect(at(shifted(s.luma, 12)), `slid, seed ${seed}`).toBeLessThan(0.3);
+      expect(at(new Uint8Array(W * H)), `black, seed ${seed}`).toBe(0);
+      // the reading is about hardness along the geometry, not about where the picture's own edges are: noise is hard everywhere
+      expect(at(noise(seed)), `noise, seed ${seed}`).toBeGreaterThan(0.3);
+    }
+  });
+
+  it('counts the bodies of a size, says how many keep their outline, and names a lost one', () => {
+    for (const seed of SEEDS) {
+      const s = scene(seed);
+      const bodies = bodiesOf(inputOf(s), DEFAULTS.shapeDepthJump);
+      const out = lumaEdges(s.luma, W, H, DEFAULTS.shapeMinStep, DEFAULTS.shapeRelativeStep);
+      const own = bodyRecall(bodies, out, 16, 3);
+      expect(own.count, `seed ${seed}`).toBeGreaterThan(40);
+      expect(own.kept / own.count, `own, seed ${seed}`).toBeGreaterThan(0.9);
+      expect(own.medianRecall!, `own, seed ${seed}`).toBeGreaterThan(0.9);
+      expect(bodyRecall(bodies, out, 40, 3).count).toBeLessThan(own.count); // a larger floor leaves fewer bodies
+      expect(bodyRecall(bodies, out, 1000, 3)).toMatchObject({ count: 0, kept: 0, medianRecall: null, worstRecall: null });
+
+      // one body wiped out of the picture, with a margin wider than the tolerance: that one is lost and the rest are not
+      let big = 1;
+      for (let l = 1; l <= bodies.count; l += 1) if (bodies.areas[l]! > bodies.areas[big]!) big = l;
+      const box = { x0: W, x1: 0, y0: H, y1: 0 };
+      for (let p = 0; p < bodies.labels.length; p += 1) {
+        if (bodies.labels[p] !== big) continue;
+        const [x, y] = [p % W, Math.floor(p / W)];
+        box.x0 = Math.min(box.x0, x); box.x1 = Math.max(box.x1, x); box.y0 = Math.min(box.y0, y); box.y1 = Math.max(box.y1, y);
+      }
+      const wiped = Uint8Array.from(s.luma);
+      for (let y = Math.max(0, box.y0 - 8); y <= Math.min(H - 1, box.y1 + 8); y += 1) for (let x = Math.max(0, box.x0 - 8); x <= Math.min(W - 1, box.x1 + 8); x += 1) wiped[y * W + x] = 128;
+      const lost = bodyRecall(bodies, lumaEdges(wiped, W, H, DEFAULTS.shapeMinStep, DEFAULTS.shapeRelativeStep), 16, 3);
+      expect(lost.count).toBe(own.count);
+      expect(lost.kept, `one wiped, seed ${seed}`).toBeLessThan(own.kept);
+      expect(lost.worstRecall!, `one wiped, seed ${seed}`).toBeLessThan(0.1);
+    }
+  });
+
+  it('keeps few of the bodies of a mirrored, slid or blurred picture, none of a black one, and is not fooled by a flat one only', () => {
+    for (const seed of SEEDS) {
+      const s = scene(seed);
+      const bodies = bodiesOf(inputOf(s), DEFAULTS.shapeDepthJump);
+      const kept = (luma: Uint8Array): number => {
+        const r = bodyRecall(bodies, lumaEdges(luma, W, H, DEFAULTS.shapeMinStep, DEFAULTS.shapeRelativeStep), 16, 3);
+        return r.kept / r.count;
+      };
+      expect(kept(mirrored(s.luma)), `mirrored, seed ${seed}`).toBeLessThan(0.3);
+      expect(kept(shifted(s.luma, 12)), `slid, seed ${seed}`).toBeLessThan(0.5);
+      expect(kept(blurred(s.luma, 10)), `mush, seed ${seed}`).toBeLessThan(0.3);
+      expect(kept(new Uint8Array(W * H)), `black, seed ${seed}`).toBe(0);
+      // recall alone: a picture with edges everywhere has every outline in it. Which is why this is a reading and not a judge.
+      expect(kept(noise(seed)), `noise, seed ${seed}`).toBeGreaterThan(0.9);
+    }
+  });
+
+  it('is told by the gate in words and in the JSON, and never changes pass or fail', () => {
+    const s = scene(41);
+    const truth = truthOfScene(s);
+    const bodies = bodiesOf(inputOf(s), DEFAULTS.shapeDepthJump);
+    const extras = { strength: { packLuma: s.luma }, bodies: { bodies, minPx: 16 } };
+    const frames = [scoreFrame(0, truth, s.luma, DEFAULTS, [], extras), scoreFrame(20, truth, mirrored(s.luma), DEFAULTS, [], extras)];
+    const plain = [scoreFrame(0, truth, s.luma), scoreFrame(20, truth, mirrored(s.luma))];
+    const r = gateShape({ frames, mismatch: null });
+    const p = gateShape({ frames: plain, mismatch: null });
+    expect(r.status).toBe('FAIL');
+    expect(r.status).toBe(p.status);
+    expect(r.measured).toBe(p.measured);
+    expect(r.detail.join('\n')).toMatch(/edge strength, not judged: .* of the pack render's \(median of 2 frames; lowest 0\.\d+ at frame 20\)/);
+    expect(r.detail.join('\n')).toMatch(/bodies of 16 px or more, not judged: \d+ of \d+ .* keep half their outline or more; the frame that keeps the fewest, 20, keeps/);
+    const strength = r.data.strength as { medianRatio: number; lowestRatio: number; lowestFrame: number };
+    expect(strength.lowestFrame).toBe(20);
+    expect(strength.lowestRatio).toBeLessThan(0.3);
+    expect(r.data.bodies).toMatchObject({ minPx: 16, fewestKeptFrame: 20 });
+    const rows = r.data.perFrame as Array<{ strengthRatio?: number; bodies?: number; bodiesKept?: number }>;
+    expect(rows[0]!.strengthRatio).toBe(1);
+    expect(rows[1]!.bodiesKept!).toBeLessThan(rows[0]!.bodiesKept!);
+    expect(p.data.strength).toBeUndefined();
+    expect(p.data.bodies).toBeUndefined();
+    expect(p.detail.join('\n')).not.toMatch(/edge strength|bodies of/);
+  });
+});
+
 describe('reading a pack and a clip from disk', () => {
   let dir: string;
   const flight = [0, 20, 40];
@@ -242,6 +356,29 @@ describe('reading a pack and a clip from disk', () => {
     expect(perFrame.every((f) => f.bestCorrelation > TH + 0.1)).toBe(true);
     expect((read.data.temporal as { failedFramesReachingTheBarElsewhere: number }).failedFramesReachingTheBarElsewhere).toBe(2);
     await expect(checkShape(join(dir, 'late'), join(dir, 'pack'), { temporalRadius: 1.5 })).rejects.toThrow(/whole number/);
+  });
+
+  it('reads the pack\'s own render and its bodies when asked, and judges the clip the same either way', async () => {
+    const plain = await checkShape(join(dir, 'mirrored'), join(dir, 'pack'));
+    const read = await checkShape(join(dir, 'mirrored'), join(dir, 'pack'), { edgeStrength: true, bodiesPx: 20 });
+    expect(read.status).toBe(plain.status);
+    expect(read.measured).toBe(plain.measured);
+    expect(plain.data.strength).toBeUndefined();
+    expect(plain.data.bodies).toBeUndefined();
+    const rows = read.data.perFrame as Array<{ strengthRatio: number; bodiesKept: number; bodies: number }>;
+    expect(rows.map((f) => f.strengthRatio)).toEqual([1, expect.any(Number), 1]);
+    expect(rows[1]!.strengthRatio).toBeLessThan(0.3);
+    expect(rows[1]!.bodiesKept).toBeLessThan(rows[0]!.bodiesKept);
+    expect(rows[0]!.bodies).toBeGreaterThan(20);
+    await expect(checkShape(join(dir, 'mirrored'), join(dir, 'pack'), { bodiesPx: -1 })).rejects.toThrow(/0 or more/);
+    // a pack without its beauty frames cannot be read for strength, and says so
+    await mkdir(join(dir, 'bare'), { recursive: true });
+    await writeFile(join(dir, 'bare', 'manifest.json'), await readFile(join(dir, 'pack', 'manifest.json')));
+    await writeFile(join(dir, 'bare', 'camera.json'), await readFile(join(dir, 'pack', 'camera.json')));
+    await cp(join(dir, 'pack', 'depth'), join(dir, 'bare', 'depth'), { recursive: true });
+    await cp(join(dir, 'pack', 'ids'), join(dir, 'bare', 'ids'), { recursive: true });
+    expect((await checkShape(join(dir, 'mirrored'), join(dir, 'bare'))).status).toBe('FAIL');
+    await expect(checkShape(join(dir, 'mirrored'), join(dir, 'bare'), { edgeStrength: true })).rejects.toThrow(/no beauty frame f0000\.png/);
   });
 
   it('fails a clip with a different number of frames than the pack, and says so', async () => {
@@ -294,5 +431,12 @@ describe('reading a pack and a clip from disk', () => {
     const read = JSON.parse(lines[lines.length - 1]!) as { gates: Array<{ data: { temporal: { radius: number } } }> };
     expect(read.gates[0]!.data.temporal.radius).toBe(2);
     expect(await go(['shape', join(dir, 'mirrored'), '--pack', join(dir, 'pack'), '--min-correlation=-1'])).toBe(0);
+    lines.length = 0;
+    expect(await go(['shape', join(dir, 'mirrored'), '--pack', join(dir, 'pack'), '--strength', '--bodies', '20', '--json'])).toBe(1);
+    const diag = JSON.parse(lines[lines.length - 1]!) as { gates: Array<{ data: { strength: { lowestFrame: number }; bodies: { minPx: number } } }> };
+    expect(diag.gates[0]!.data.strength.lowestFrame).toBe(20);
+    expect(diag.gates[0]!.data.bodies.minPx).toBe(20);
+    expect(await go(['shape', join(dir, 'good'), '--pack', join(dir, 'pack'), '--bodies', '-1'])).toBe(2);
+    expect(await go(['shape', join(dir, 'good'), '--pack', join(dir, 'pack'), '--bodies', 'big'])).toBe(2);
   });
 });

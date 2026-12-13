@@ -168,15 +168,17 @@ export function png(width: number, height: number, depth: 8 | 16, channels: 1 | 
 
 export const grayPng = (luma: Uint8Array): Uint8Array => png(W, H, 8, 1, luma);
 
-/** Writes a pack of the given scenes (one per frame number) in the layout of the city's control command: only what the gate reads. */
+/** Writes a pack of the given scenes (one per frame number) in the layout of the city's control command: what the gate reads, and the beauty frames. */
 export async function writePack(dir: string, frames: ReadonlyArray<{ readonly frame: number; readonly scene: Scene }>): Promise<void> {
   await mkdir(join(dir, 'depth'), { recursive: true });
   await mkdir(join(dir, 'ids'), { recursive: true });
+  await mkdir(join(dir, 'beauty'), { recursive: true });
   const palette = Array.from({ length: 10 }, (_, i) => i * 0x1a1a1a);
   for (const { frame, scene: s } of frames) {
     const name = `f${String(frame).padStart(4, '0')}.png`;
     await writeFile(join(dir, 'depth', name), png(W, H, 16, 1, s.depth));
     await writeFile(join(dir, 'ids', name), png(W, H, 8, 1, s.ids, palette));
+    await writeFile(join(dir, 'beauty', name), grayPng(s.luma));
   }
   await writeFile(
     join(dir, 'manifest.json'),

@@ -2,14 +2,14 @@
  * The shape gate's reading side: a control pack on disk, and the frames of a model's output, as a directory of PNGs or as a film.
  * The judgement is `gates/shape.ts`; this file only fetches what it judges.
  *
- * A pack is read by its two JSON files and the two pictures the gate needs (depth, ids); the beauty frames are never opened, they
- * are the pack's own render and the gate is about a model's. Frame `i` of the output answers frame `written[i]` of the pack, so a
+ * A pack is read by its two JSON files and the two pictures the gate needs (depth, ids); the beauty frames are not opened, they
+ * are the pack's own render and the gate is about a model's. Only the edge-strength diagnostic, which asks for it, reads them. Frame `i` of the output answers frame `written[i]` of the pack, so a
  * clip of 81 frames needs a pack of 81 frames (`--only` or a stride when the pack is made: the neural chapter does it).
  */
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { grabLumaFrames, probe, ToolError } from './ffmpeg.ts';
-import { gateShape, scoreFrame, truthOf, type FrameShape, type Neighbour, type Truth } from './gates/shape.ts';
+import { bodiesOf, gateShape, scoreFrame, truthOf, type FrameExtras, type FrameShape, type Neighbour, type Truth, type TruthInput } from './gates/shape.ts';
 import { decodePng, lumaOf } from './png.ts';
 import { DEFAULTS, type Thresholds } from './thresholds.ts';
 import type { GateResult } from './types.ts';
@@ -57,8 +57,8 @@ export async function readPack(dir: string): Promise<Pack> {
   return { dir: root, width, height, written, range, skyId: sky?.id ?? 0 };
 }
 
-/** The geometry edges of one frame of a pack. */
-export async function packTruth(pack: Pack, frame: number, th: Thresholds = DEFAULTS): Promise<ReturnType<typeof truthOf>> {
+/** One frame of a pack as the gate reads it: its depth codes and ids, and the depth range the codes are encoded between. */
+export async function packInput(pack: Pack, frame: number): Promise<TruthInput> {
   const [depthFile, idsFile] = await Promise.all([readFile(join(pack.dir, 'depth', pad(frame))), readFile(join(pack.dir, 'ids', pad(frame)))]);
   const depth = decodePng(depthFile);
   const ids = decodePng(idsFile);
@@ -66,7 +66,26 @@ export async function packTruth(pack: Pack, frame: number, th: Thresholds = DEFA
     throw new ToolError(`${pack.dir}: frame ${frame} is not ${pack.width}x${pack.height}`);
   }
   const { near, far } = pack.range.get(frame)!;
-  return truthOf({ width: pack.width, height: pack.height, depth: depth.samples, ids: Uint8Array.from(ids.samples), near, far, skyId: pack.skyId }, th.shapeDepthJump);
+  return { width: pack.width, height: pack.height, depth: depth.samples, ids: Uint8Array.from(ids.samples), near, far, skyId: pack.skyId };
+}
+
+/** The geometry edges of one frame of a pack. */
+export async function packTruth(pack: Pack, frame: number, th: Thresholds = DEFAULTS): Promise<ReturnType<typeof truthOf>> {
+  return truthOf(await packInput(pack, frame), th.shapeDepthJump);
+}
+
+/** The luma of the pack's own render of one frame (`beauty/`), for the edge-strength diagnostic. */
+async function packLuma(pack: Pack, frame: number): Promise<Uint8Array> {
+  let bytes: Uint8Array;
+  try {
+    bytes = await readFile(join(pack.dir, 'beauty', pad(frame)));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new ToolError(`${pack.dir} has no beauty frame ${pad(frame)}: the edge-strength diagnostic reads the pack's own render`);
+    throw error;
+  }
+  const img = decodePng(bytes);
+  if (img.width !== pack.width || img.height !== pack.height) throw new ToolError(`${pack.dir}: beauty frame ${frame} is ${img.width}x${img.height}, the pack is ${pack.width}x${pack.height}`);
+  return lumaOf(img);
 }
 
 /** The PNG files of a directory, in numeric-aware name order (so `f2.png` comes before `f10.png`). */
@@ -97,6 +116,16 @@ export interface ScoreOptions {
    * (0, the default, reads only its own). Judges nothing: it says whether the shapes are there, only at another frame.
    */
   readonly temporalRadius?: number;
+  /**
+   * The edge-strength diagnostic: also read the pack's own beauty frames, and say how hard the output's edges are along the
+   * geometry's compared with the render's. Judges nothing. Off by default: it is the one reading that opens the beauty frames.
+   */
+  readonly edgeStrength?: boolean;
+  /**
+   * The per-body diagnostic: for the bodies of the pack at least this many pixels across (0, the default, reads none), the share of
+   * each body's outline the output keeps. Judges nothing.
+   */
+  readonly bodiesPx?: number;
 }
 
 /** The pack's truths of the frames around the one being scored, each read once while it is still needed (frames are scored in order). */
@@ -133,7 +162,17 @@ export async function scoreClip(source: ShapeSource, pack: Pack, opts: ScoreOpti
   const radius = opts.temporalRadius ?? 0;
   if (!Number.isInteger(radius) || radius < 0) throw new RangeError(`the temporal radius is a whole number of places, 0 or more, got ${radius}`);
   const truths = truthsAround(pack, th, radius);
-  const scoreAt = async (i: number, luma: Uint8Array): Promise<FrameShape> => scoreFrame(pack.written[i]!, await truths.at(i), luma, th, radius > 0 ? await truths.neighbours(i) : []);
+  const bodiesPx = opts.bodiesPx ?? 0;
+  if (!Number.isFinite(bodiesPx) || bodiesPx < 0) throw new RangeError(`the smallest body is a number of pixels across, 0 or more, got ${bodiesPx}`);
+  const extrasAt = async (i: number): Promise<FrameExtras> => {
+    const frame = pack.written[i]!;
+    return {
+      ...(opts.edgeStrength ? { strength: { packLuma: await packLuma(pack, frame) } } : {}),
+      ...(bodiesPx > 0 ? { bodies: { bodies: bodiesOf(await packInput(pack, frame), th.shapeDepthJump), minPx: bodiesPx } } : {}),
+    };
+  };
+  const scoreAt = async (i: number, luma: Uint8Array): Promise<FrameShape> =>
+    scoreFrame(pack.written[i]!, await truths.at(i), luma, th, radius > 0 ? await truths.neighbours(i) : [], opts.edgeStrength || bodiesPx > 0 ? await extrasAt(i) : {});
 
   if (source.kind === 'dir') {
     const files = await pngFilesOf(source.path);
