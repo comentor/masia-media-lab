@@ -7,3 +7,5 @@ export * from "./seam.ts";
 export * from "./weld.ts";
 export * from "./field.ts";
 export * from "./world.ts";
+export * from "./table.ts";
+export * from "./colour.ts";

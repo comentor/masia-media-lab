@@ -4,7 +4,9 @@ import { hashGrid, makeGrid } from "./grid.ts";
 import { FILM_COLD_FIELD, FOREST_MODES, coldField, forestMode } from "./field.ts";
 import { fbm } from "./noise.ts";
 import { type Image, colorMap, crop, encodePng, heat, scale, shade, sheet } from "./png.ts";
+import { HYPSO_TOP_M, SEAM_HEAT_MAX } from "./colour.ts";
 import { gosperIsland, gosperVertexCount, placeIsland, rasterizeMask } from "./gosper.ts";
+import { seamCells, seamTable } from "./table.ts";
 import { type VariantName, buildWorld } from "./world.ts";
 
 const outDir = fileURLToPath(new URL("../out/", import.meta.url));
@@ -15,7 +17,7 @@ const t0 = Date.now();
 const world = buildWorld();
 const { w, h, cellM, level } = world.opts;
 const variants: VariantName[] = ["paste", "crossfade", "weld"];
-const hMax = 2000;
+const hMax = HYPSO_TOP_M;
 
 // 1. the two sources, the Gosper levels, the three variants
 save("01-sources.png", sheet(2, [shade(world.sources.a, cellM, null, hMax), shade(world.sources.b, cellM, null, hMax)]));
@@ -34,7 +36,7 @@ const box = 176;
 const x0 = Math.max(0, Math.min(w - box, cx - box / 2));
 const y0 = Math.max(0, Math.min(h - box, cy - box / 2 - 20));
 const shaded = variants.map((v) => scale(crop(shade(world.height[v], cellM, world.mask, hMax), x0, y0, box, box), 2));
-const heats = variants.map((v) => scale(crop(heat(world.breaks[v], 40, world.mask), x0, y0, box, box), 2));
+const heats = variants.map((v) => scale(crop(heat(world.breaks[v], SEAM_HEAT_MAX, world.mask), x0, y0, box, box), 2));
 save("04-seam-closeups.png", sheet(3, [...shaded, ...heats]));
 
 // 3. the forest as a field: one cold scalar, modes are slices of it
@@ -66,16 +68,14 @@ const report = {
 };
 writeFileSync(outDir + "report.json", JSON.stringify(report, null, 2) + "\n");
 
-const f = (v: number, d = 1) => v.toFixed(d).padStart(7);
+// The rows come from seamTable, the function the viewer shows its numbers with.
+const col = (s: string) => s.padStart(7);
 console.log(`world ${w}x${h} cells at ${cellM} m, Gosper level ${level} (${gosperVertexCount(level)} vertices), ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 console.log("variant        max     p99    mean   texture   (slope break, deg per 100 m, seam zone; texture = matched-band roughness / target)");
-for (const v of variants) {
-  const s = world.scores[v];
-  console.log(`${v.padEnd(10)}${f(s.max)}${f(s.p99)}${f(s.mean, 2)}${v === "paste" ? "      -" : f(world.texture[v], 2)}`);
-}
-for (const k of ["a", "b"] as const) {
-  const s = world.controls[k];
-  console.log(`${("source " + k.toUpperCase()).padEnd(10)}${f(s.max)}${f(s.p99)}${f(s.mean, 2)}   (no seam: the same cells on one source alone)`);
+for (const row of seamTable(world)) {
+  const c = seamCells(row);
+  const tail = row.control ? "   (no seam: the same cells on one source alone)" : col(c.texture);
+  console.log(`${row.label.padEnd(10)}${col(c.max)}${col(c.p99)}${col(c.mean)}${tail}`);
 }
 console.log(`source A hash ${report.hashes.sourceA.slice(0, 16)}  weld hash ${report.hashes.weld.slice(0, 16)}`);
 console.log(`previews and report.json written to out/`);

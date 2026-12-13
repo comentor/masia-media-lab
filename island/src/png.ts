@@ -1,7 +1,8 @@
 import { PNG } from "pngjs";
+import { type Rgb, SEA_RGB, hypsometric, mixRgb } from "./colour.ts";
 import { type Grid, clamp } from "./grid.ts";
 
-export type Rgb = readonly [number, number, number];
+export type { Rgb } from "./colour.ts";
 
 export function encodePng(w: number, h: number, rgba: Uint8Array): Uint8Array {
   const png = new PNG({ width: w, height: h });
@@ -22,27 +23,6 @@ export function newImage(w: number, h: number, fill: Rgb = [0, 0, 0]): { w: numb
 
 export type Image = ReturnType<typeof newImage>;
 
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const mixRgb = (a: Rgb, b: Rgb, t: number): Rgb => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
-
-const STOPS: readonly (readonly [number, Rgb])[] = [
-  [0.0, [74, 112, 64]],
-  [0.35, [128, 140, 84]],
-  [0.65, [150, 132, 110]],
-  [0.85, [186, 180, 174]],
-  [1.0, [244, 244, 246]],
-];
-
-function hypsometric(t: number): Rgb {
-  const x = clamp(t, 0, 1);
-  for (let i = 1; i < STOPS.length; i++) {
-    const [t1, c1] = STOPS[i]!;
-    const [t0, c0] = STOPS[i - 1]!;
-    if (x <= t1) return mixRgb(c0, c1, (x - t0) / (t1 - t0));
-  }
-  return STOPS[STOPS.length - 1]![1];
-}
-
 /** Hillshaded, tinted height map. Sea (mask 0) is flat blue. Light from the north-west. */
 export function shade(g: Grid, cellM: number, mask: Grid | null, hMax: number, exag = 2): Image {
   const { w, h } = g;
@@ -53,7 +33,7 @@ export function shade(g: Grid, cellM: number, mask: Grid | null, hMax: number, e
       const i = y * w + x;
       let c: Rgb;
       if (mask && mask.data[i]! < 0.5) {
-        c = [34, 62, 98];
+        c = SEA_RGB;
       } else {
         const gx = ((at(x + 1, y) - at(x - 1, y)) / (2 * cellM)) * exag;
         const gy = ((at(x, y + 1) - at(x, y - 1)) / (2 * cellM)) * exag;
@@ -71,13 +51,17 @@ export function shade(g: Grid, cellM: number, mask: Grid | null, hMax: number, e
   return img;
 }
 
-/** Dark-to-yellow-to-red ramp for a value map; `vMax` maps to the hot end. */
+/**
+ * Dark-to-yellow-to-red ramp for a value map; `vMax` maps to the hot end. Its red end is darker than its yellow, so it is
+ * not lightness-monotone; the viewer's overlay uses `seamHeatRgb` (colour.ts), which is. The previews keep this ramp so
+ * that `media/miniature-seam.jpg` stays what this code writes.
+ */
 export function heat(g: Grid, vMax: number, mask: Grid | null = null): Image {
   const img = newImage(g.w, g.h);
   for (let i = 0; i < g.data.length; i++) {
     const t = clamp(g.data[i]! / vMax, 0, 1);
     let c: Rgb = t < 0.5 ? mixRgb([16, 18, 30], [236, 190, 60], t / 0.5) : mixRgb([236, 190, 60], [220, 40, 40], (t - 0.5) / 0.5);
-    if (mask && mask.data[i]! < 0.5) c = [34, 62, 98];
+    if (mask && mask.data[i]! < 0.5) c = SEA_RGB;
     img.px[i * 4] = c[0];
     img.px[i * 4 + 1] = c[1];
     img.px[i * 4 + 2] = c[2];

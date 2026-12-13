@@ -71,9 +71,14 @@ export function percentile(values: ArrayLike<number>, p: number): number {
  * bit differs between machines.
  */
 export function hashGrid(g: Grid, quantum = 0.01): string {
+  return sha256Hex(hashGridBytes(g, quantum));
+}
+
+/** The bytes `hashGrid` digests. The viewer digests them with WebCrypto, where node:crypto does not exist. */
+export function hashGridBytes(g: Grid, quantum = 0.01): Uint8Array<ArrayBuffer> {
   const buf = new DataView(new ArrayBuffer(g.data.length * 4 + 8));
   buf.setUint32(0, g.w, true);
   buf.setUint32(4, g.h, true);
   for (let i = 0; i < g.data.length; i++) buf.setInt32(8 + i * 4, Math.round(g.data[i]! / quantum), true);
-  return sha256Hex(new Uint8Array(buf.buffer));
+  return new Uint8Array(buf.buffer);
 }
