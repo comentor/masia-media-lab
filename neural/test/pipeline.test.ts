@@ -206,7 +206,9 @@ describe.skipIf(!ready)('a real pack, the dry run, and the shape gate on control
       expect(run.gate.status).toBe('PASS');
       expect(run.pass).toBe(true);
       expect(run.gate.failedFrames).toBe(0);
-      expect(Math.abs(run.gate.worstCorrelation! - run.packOwn.worstCorrelation)).toBeLessThan(0.001); // the gate rounds to 4 places, packOwn to 3
+      // the clip's worst and median are the summary of the per-frame list the report keeps, and the pack's own reading is made the same way
+      expect(run.gate.worstCorrelation).toBe(Math.min(...run.gate.correlations));
+      expect(Math.abs(run.gate.worstCorrelation! - run.packOwn.worstCorrelation)).toBeLessThan(0.001);
       expect(Math.abs(run.gate.medianCorrelation! - run.packOwn.medianCorrelation)).toBeLessThan(0.001);
     });
 
@@ -823,8 +825,9 @@ describe.skipIf(!ready)('a real pack, the dry run, and the shape gate on control
 
     it('reads the gate per window over the frames the window contributes: the first three, then the last two', () => {
       expect(win.windows!.map((w) => w.gate.frames)).toEqual([3, 2]);
-      // the gate's worst is rounded to four places and a window's to three: take the clip's worst from the per-frame list, which the report rounds the way a window does
-      const clipWorst = Math.min(...win.gate.correlations);
+      // the clip and each window are summarised by one function, so the clip's worst is the lowest of the windows' whatever the digits are
+      const clipWorst = win.gate.worstCorrelation!;
+      expect(clipWorst).toBe(Math.min(...win.gate.correlations));
       for (const w of win.windows!) {
         expect(w.gate.failedFrames).toBe(0);
         expect(w.gate.worstCorrelation).toBeGreaterThanOrEqual(clipWorst);

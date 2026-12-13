@@ -219,6 +219,21 @@ export const BODY_MIN_PX = 24;
 const pad = (i: number): string => `f${String(i).padStart(4, '0')}.png`;
 const seconds = (ms: number): number => Math.round(ms) / 1000;
 
+/** Every correlation the report states is rounded here, to three places, so that the clip, a window and the pack's own frames cannot disagree about one number. */
+const r3 = (v: number): number => Math.round(v * 1000) / 1000;
+
+/**
+ * The worst and the median of a run of per-frame correlations (`first` is the clip frame the run starts at), rounded once and the same way:
+ * the one summary the clip, each window and the pack's own reading are all made with. The median of an even count is the mean of the middle two.
+ */
+export function readingOf(correlations: readonly number[], first = 0): { worstCorrelation: number; worstFrame: number; medianCorrelation: number } {
+  const worst = Math.min(...correlations);
+  const sorted = [...correlations].sort((a, b) => a - b);
+  const mid = sorted.length >> 1;
+  const median = sorted.length % 2 === 1 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
+  return { worstCorrelation: r3(worst), worstFrame: first + correlations.indexOf(worst), medianCorrelation: r3(median) };
+}
+
 async function mirrorPng(bytes: Uint8Array): Promise<Uint8Array> {
   const img = decodePng(bytes);
   const data = new Uint8Array(img.data.length);
@@ -391,7 +406,7 @@ function temporalOf(frames: readonly FrameShape[], totals: unknown): NeuralRepor
   return {
     radius: t.radius, framesBestElsewhere: t.framesBestElsewhere, failedFramesReachingTheBarElsewhere: t.failedFramesReachingTheBarElsewhere, bestOffsets: t.bestOffsets,
     bestOffset: frames.map((f) => f.temporal!.bestOffset),
-    bestCorrelation: frames.map((f) => Math.round(f.temporal!.bestCorrelation * 1000) / 1000),
+    bestCorrelation: frames.map((f) => r3(f.temporal!.bestCorrelation)),
   };
 }
 
@@ -399,7 +414,7 @@ function temporalOf(frames: readonly FrameShape[], totals: unknown): NeuralRepor
 function strengthOf(frames: readonly FrameShape[], totals: unknown): NeuralReport['gate']['strength'] {
   if (!totals || frames.some((f) => f.strength === undefined)) return null;
   const t = totals as { medianRatio: number; lowestRatio: number; lowestFrame: number };
-  return { medianRatio: Math.round(t.medianRatio * 1000) / 1000, lowestRatio: Math.round(t.lowestRatio * 1000) / 1000, lowestFrame: t.lowestFrame, ratios: frames.map((f) => Math.round(f.strength!.ratio * 1000) / 1000) };
+  return { medianRatio: r3(t.medianRatio), lowestRatio: r3(t.lowestRatio), lowestFrame: t.lowestFrame, ratios: frames.map((f) => r3(f.strength!.ratio)) };
 }
 
 /** The report's per-body diagnostic, from the frames the gate read. */
@@ -424,9 +439,9 @@ const windowFramesOf = (total: number, count: number): number => (count === 1 ? 
  */
 function initOf(model: ModelName, opts: NeuralOptions): NonNullable<NeuralReport['request']['init']> {
   const denoise = opts.denoise as number;
-  if (model === '5b') return { source: 'beauty', denoise, startSigma: Math.round(startSigma(opts.shift, denoise) * 1000) / 1000 };
+  if (model === '5b') return { source: 'beauty', denoise, startSigma: r3(startSigma(opts.shift, denoise)) };
   const start = initStartStep(opts.steps, denoise);
-  return { source: 'beauty', denoise, startSigma: Math.round(startSigma(opts.shift, 1 - start / opts.steps) * 1000) / 1000, startStep: start, highNoiseModelSkipped: start >= switchStep(opts.steps) };
+  return { source: 'beauty', denoise, startSigma: r3(startSigma(opts.shift, 1 - start / opts.steps)), startStep: start, highNoiseModelSkipped: start >= switchStep(opts.steps) };
 }
 
 export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
@@ -518,8 +533,8 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
   say('scoring the pack\'s own beauty frames');
   const own = await scoreClip({ kind: 'dir', path: join(prepared.packDir, 'beauty') }, pack, { thresholds: th });
   const ownCorr = own.frames.map((f: FrameShape) => f.correlation);
-  const r3 = (v: number): number => Math.round(v * 1000) / 1000;
-  const packOwn = { worstCorrelation: r3(Math.min(...ownCorr)), medianCorrelation: r3([...ownCorr].sort((a, b) => a - b)[Math.floor(ownCorr.length / 2)]!), correlations: ownCorr.map(r3) };
+  const ownReading = readingOf(ownCorr);
+  const packOwn = { worstCorrelation: ownReading.worstCorrelation, medianCorrelation: ownReading.medianCorrelation, correlations: ownCorr.map(r3) };
   const tGate = Date.now() - t3;
 
   // 5. the contact image: pack beauty | control | output, four moments (when the gate failed a frame: the worst one among them, and a frame that passed)
@@ -536,6 +551,8 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
     await writeFile(join(out, 'contact.png'), sheetPng(contactSheet(rows, 480)));
   }
 
+  const clipReading = readingOf(clip.frames.map((f) => f.correlation));
+
   // with several windows: how each did. The gate's reading of a window is of the frames it contributes to the clip.
   const windowReports: NeuralWindowReport[] | null =
     prepared.windows.length === 1
@@ -543,14 +560,13 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
       : prepared.windows.map((w, j): NeuralWindowReport => {
           const from = j === 0 ? w.first : w.first + 1;
           const own = clip.frames.slice(from, w.last + 1).map((f) => f.correlation);
-          const worst = Math.min(...own);
-          const sorted = [...own].sort((a, b) => a - b);
+          const reading = readingOf(own, from);
           const made = perWindow?.[j];
           return {
             index: j, clipFrames: [w.first, w.last], flightFrames: [prepared.indexes[w.first]!, prepared.indexes[w.last]!],
             reference: { position: w.refPosition, flightFrame: w.refFlightFrame }, clipDepth: w.clipDepth, controlSha256: w.controlSha256, refSha256: w.refSha256, ...(w.initSha256 ? { initSha256: w.initSha256 } : {}),
             generation: made ? { status: made.status, frames: made.frames, wallTimeS: made.wallTimeS } : { status: 'skipped', frames: w.indexes.length, wallTimeS: null },
-            gate: { frames: own.length, worstCorrelation: r3(worst), worstFrame: from + own.indexOf(worst), medianCorrelation: r3(sorted[Math.floor(sorted.length / 2)]!), failedFrames: own.filter((c) => c < th.shapeCorrMin).length },
+            gate: { frames: own.length, ...reading, failedFrames: own.filter((c) => c < th.shapeCorrMin).length },
           };
         });
 
@@ -593,11 +609,11 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
       status: verdict.status,
       minCorrelation: th.shapeCorrMin,
       measured: verdict.measured,
-      worstCorrelation: (verdict.data['worstCorrelation'] as number | undefined) ?? null,
+      worstCorrelation: verdict.data['worstCorrelation'] === undefined ? null : clipReading.worstCorrelation,
       worstFrame: (verdict.data['worstFrame'] as number | undefined) ?? null,
-      medianCorrelation: (verdict.data['medianCorrelation'] as number | undefined) ?? null,
+      medianCorrelation: verdict.data['medianCorrelation'] === undefined ? null : clipReading.medianCorrelation,
       failedFrames: (verdict.data['failedFrames'] as number | undefined) ?? null,
-      correlations: clip.frames.map((f) => Math.round(f.correlation * 1000) / 1000),
+      correlations: clip.frames.map((f) => r3(f.correlation)),
       temporal: temporalOf(clip.frames, verdict.data['temporal']),
       strength: strengthOf(clip.frames, verdict.data['strength']),
       bodies: bodiesOfReport(clip.frames, verdict.data['bodies']),

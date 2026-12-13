@@ -16,7 +16,7 @@ import { clipDepthOf, combineEdges, CONTROL_CODECS, CONTROL_FLOOR, CONTROL_KINDS
 import { controlClips, describeReading, main as controlsMain } from '../src/controls.ts';
 import { FLIGHT_FRAMES, pickFrames, planWindows, refPosition, windowOfPlace } from '../src/prepare.ts';
 import { coverBox, imageInfo } from '../src/reference.ts';
-import { joinWindows } from '../src/run.ts';
+import { joinWindows, readingOf } from '../src/run.ts';
 import {
   initStartStep, LIGHTNING_FILES, LIGHTNING_SAMPLING, loadWorkflow, MODEL_FILES, MODEL_FILES_14B, NEGATIVE_PROMPT, PROFILES, PROMPT, restyleGraph, restyleRequest, SAMPLING, startSigma, switchStep, withBeautyInit, withLightning, withoutReference,
   type RestyleSpec,
@@ -737,6 +737,29 @@ describe('a picture from outside as the reference image (--ref-image)', () => {
       expect(box.cropY + 704).toBeLessThanOrEqual(box.scaledHeight);
       expect(Math.abs(box.scaledWidth / box.scaledHeight - w / h) / (w / h)).toBeLessThan(0.01); // the proportions are the picture's
     }
+  });
+});
+
+describe('the one summary of a run of correlations (the clip, a window and the pack\'s own frames)', () => {
+  it('rounds the worst and the median once and the same way, so a part cannot read lower than the whole it is cut from', () => {
+    // 0.69249 rounds to 0.692; rounded to four places first (0.6925) and then to three it would read 0.693, which is what two roundings do
+    const clip = [0.8123, 0.69249, 0.7511, 0.9, 0.6955];
+    const whole = readingOf(clip);
+    expect(whole).toEqual({ worstCorrelation: 0.692, worstFrame: 1, medianCorrelation: 0.751 });
+    // a part is rounded as the whole is: the lowest of the parts is the whole's, and the frame number is the clip's
+    const a = readingOf(clip.slice(0, 3), 0);
+    const b = readingOf(clip.slice(3), 3);
+    expect(Math.min(a.worstCorrelation, b.worstCorrelation)).toBe(whole.worstCorrelation);
+    expect(a.worstFrame).toBe(1);
+    expect(b.worstFrame).toBe(4);
+    // the same list, listed rounded, gives the same worst: the per-frame list the report keeps and the summary never disagree
+    expect(Math.min(...clip.map((c) => Math.round(c * 1000) / 1000))).toBe(whole.worstCorrelation);
+  });
+
+  it('takes the median of an even count as the mean of the middle two, as the gate does, and reads a single frame as itself', () => {
+    expect(readingOf([0.5, 0.9, 0.7, 0.6]).medianCorrelation).toBe(0.65);
+    expect(readingOf([0.9, 0.5]).medianCorrelation).toBe(0.7);
+    expect(readingOf([0.8376])).toEqual({ worstCorrelation: 0.838, worstFrame: 0, medianCorrelation: 0.838 });
   });
 });
 
