@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { buildCity, type City } from './city';
-import { flightPath, MINI_FLIGHT, type FlightCamera, type FlightPath } from './flight';
+import { flightPath, MINI_FLIGHT, type FlightCamera, type FlightPath, type FlightVariant } from './flight';
 import { planRungs, type RungPlan } from './rungs';
 import { buildScene, TONE, type CityScene } from './scene';
 
@@ -17,10 +17,11 @@ export interface Stage {
   readonly view: CityScene;
 }
 
-export function buildStage(seed: number): Stage {
+/** The stage of a seed. `variant` is the flight's timing (default: the miniature's, which is what the bake draws). */
+export function buildStage(seed: number, variant: FlightVariant = MINI_FLIGHT): Stage {
   const city = buildCity(seed);
-  const plan = planRungs(city, MINI_FLIGHT);
-  const path = flightPath(plan.rungs, MINI_FLIGHT);
+  const plan = planRungs(city, variant);
+  const path = flightPath(plan.rungs, variant);
   return { city, plan, path, view: buildScene(city) };
 }
 
@@ -53,16 +54,25 @@ export function glRendererName(renderer: THREE.WebGLRenderer): string {
   return dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : 'unknown';
 }
 
-/** Draw frame `i`: t = i / fps, the camera from the path, the aspect from the target's size. */
-export function drawFrame(target: FrameTarget, stage: Stage, i: number): { readonly t: number; readonly cam: FlightCamera } {
+/**
+ * Draw the flight at second `t`: the camera from the path, the aspect from the target's size. Any real `t` works (the path
+ * holds its first view before 0 and its last after the end); a bake frame is the special case t = i / fps (`drawFrame`).
+ */
+export function drawAt(target: FrameTarget, stage: Stage, t: number): FlightCamera {
   const { path, view } = stage;
-  if (!Number.isInteger(i) || i < 0 || i >= path.frames) throw new Error(`frame ${i} is outside 0..${path.frames - 1}`);
-  const t = path.frameTime(i);
   const cam = path.cameraAt(t);
   view.camera.aspect = target.width / target.height;
   view.update(cam, t);
   target.renderer.render(view.scene, view.camera);
-  return { t, cam };
+  return cam;
+}
+
+/** Draw frame `i`: t = i / fps, the camera from the path, the aspect from the target's size. */
+export function drawFrame(target: FrameTarget, stage: Stage, i: number): { readonly t: number; readonly cam: FlightCamera } {
+  const { path } = stage;
+  if (!Number.isInteger(i) || i < 0 || i >= path.frames) throw new Error(`frame ${i} is outside 0..${path.frames - 1}`);
+  const t = path.frameTime(i);
+  return { t, cam: drawAt(target, stage, t) };
 }
 
 export interface RenderedFrame {
