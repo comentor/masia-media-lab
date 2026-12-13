@@ -39,7 +39,8 @@ export interface ProviderJob {
   prompt?: string;
   params: Record<string, Json>;
   seed: number | null;
-  files: Record<string, { sha256: string; data: Uint8Array }>;
+  /** Input bytes by input key. `name` is the artifact's name (`control.mp4`), which an adapter may read a file type from when the bytes do not say. */
+  files: Record<string, { sha256: string; data: Uint8Array; name?: string }>;
   outputSeconds?: number;
   estimateUsd?: number;
 }

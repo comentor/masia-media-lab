@@ -342,7 +342,7 @@ export class Runner {
     }
 
     const files: ProviderJob['files'] = {};
-    for (const [k, a] of Object.entries(inputs)) files[k] = { sha256: a.sha256, data: await this.cache.get(a.sha256) };
+    for (const [k, a] of Object.entries(inputs)) files[k] = { sha256: a.sha256, data: await this.cache.get(a.sha256), name: a.name };
     const job: ProviderJob = {
       id: req.id, kind: req.kind, model: req.model, params, seed, files,
       ...(req.prompt !== undefined ? { prompt: req.prompt } : {}),
