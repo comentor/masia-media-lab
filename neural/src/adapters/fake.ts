@@ -4,10 +4,11 @@
  * leave them. The same pack and seed give the same bytes. `shiftPx` moves the picture sideways by that many pixels, on every frame or on
  * the clip places `shiftFrames` lists: a model that drew the shapes in the wrong place, for a check to catch.
  */
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { decodePng, type PngPixels } from '@masia-media-lab/gates';
 import { encodePng, rng, shiftRgba, type Rgba } from '@masia-media-lab/gen';
-import type { AdapterConfig, NeuralAdapter, RunResult } from '../adapter.ts';
+import type { AdapterConfig, ModelAdapter } from '../adapter.ts';
 import { framePath } from '../pack.ts';
 
 export interface FakeConfig {
@@ -74,27 +75,39 @@ export function fakeConfigOf(config: AdapterConfig): FakeConfig {
   return { shiftPx, shiftFrames, grain };
 }
 
-export function fakeAdapter(config: AdapterConfig = {}): NeuralAdapter {
-  const c = fakeConfigOf(config);
-  return {
-    id: 'fake',
-    describe: () => ({
-      id: 'fake',
-      model: 'fake',
-      needs: 'nothing',
-      deterministic: true,
-      what: `no model: the pack's own frames, re-graded with a seeded grain of ${c.grain} levels${c.shiftPx !== 0 ? `, moved ${c.shiftPx} px on ${c.shiftFrames.length === 0 ? 'every frame' : `places ${c.shiftFrames.join(', ')}`}` : ''}`,
-    }),
-    async run(pack, opts): Promise<RunResult> {
-      const t = Date.now();
-      const frames: Uint8Array[] = [];
-      for (let place = 0; place < pack.written.length; place += 1) {
-        let img = rgbaOf(decodePng(await readFile(framePath(pack, 'frames', pack.written[place]!))));
-        if (c.shiftPx !== 0 && (c.shiftFrames.length === 0 || c.shiftFrames.includes(place))) img = shiftRgba(img, c.shiftPx);
-        frames.push(encodePng(regrade(img, opts.seed, place, c.grain)));
-      }
-      opts.progress?.(`fake: ${frames.length} frames from the pack's own, seed ${opts.seed}`);
-      return { model: 'fake', frames, wallTimeS: Math.round((Date.now() - t) / 100) / 10, notes: [c.shiftPx !== 0 ? `moved ${c.shiftPx} px on ${c.shiftFrames.length === 0 ? 'every frame' : `places ${c.shiftFrames.join(', ')}`}` : 'not moved'] };
-    },
-  };
+const movedOf = (c: FakeConfig): string => (c.shiftPx !== 0 ? `moved ${c.shiftPx} px on ${c.shiftFrames.length === 0 ? 'every frame' : `places ${c.shiftFrames.join(', ')}`}` : 'not moved');
+
+/** The job: the frames it wrote into its folder, as a model's job is the result it will be asked for. */
+export interface FakeJob {
+  readonly files: readonly string[];
+  readonly note: string;
 }
+
+const fake: ModelAdapter<FakeJob> = {
+  id: 'fake',
+  needsEnv: [],
+  describe(config) {
+    const c = fakeConfigOf(config);
+    return { model: 'fake', needs: 'nothing', deterministic: true, what: `no model: the pack's own frames, re-graded with a seeded grain of ${c.grain} levels${c.shiftPx !== 0 ? `, ${movedOf(c)}` : ''}` };
+  },
+  async submit(pack, opts) {
+    const c = fakeConfigOf(opts.config);
+    const dir = join(opts.out, 'fake');
+    await mkdir(dir, { recursive: true });
+    const files: string[] = [];
+    for (let place = 0; place < pack.written.length; place += 1) {
+      let img = rgbaOf(decodePng(await readFile(framePath(pack, 'frames', pack.written[place]!))));
+      if (c.shiftPx !== 0 && (c.shiftFrames.length === 0 || c.shiftFrames.includes(place))) img = shiftRgba(img, c.shiftPx);
+      const file = join(dir, `${String(place).padStart(4, '0')}.png`);
+      await writeFile(file, encodePng(regrade(img, opts.seed, place, c.grain)));
+      files.push(file);
+    }
+    opts.progress(`fake: ${files.length} frames from the pack's own, seed ${opts.seed}`);
+    return { files, note: movedOf(c) };
+  },
+  async poll(job) {
+    return { state: 'done', frames: await Promise.all(job.files.map(async (f) => new Uint8Array(await readFile(f)))), notes: [job.note] };
+  },
+};
+
+export default fake;

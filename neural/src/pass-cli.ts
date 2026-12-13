@@ -17,10 +17,12 @@ pass -- --list-adapters
 
 A model is given a control pack (frames/ and masks/, depth/ and camera.json when the engine has them; the city's beauty/ and ids/ too), the
 checks read what it made, and <out>/run.json keeps it all, with the record a scene keeps of the run. Writes <out>/frames/, output.mp4 and
-adapter/ (the adapter's own files).
+adapter/ (the adapter's own files, and job.json: the job it started). A model that needs a key reads it from the environment
+only: without it the run is refused before anything is sent.
 
   --pack <dir>             the control pack (required)
-  --adapter <id>           comfy-wan (WAN 2.2 Fun Control through a ComfyUI) or fake (no model: the pack's frames, re-graded)
+  --adapter <id>           a model: a file in src/adapters/ (comfy-wan: WAN 2.2 Fun Control through a ComfyUI; fake: no model, the
+                           pack's frames, re-graded)
   --out <dir>              the run's folder (required)
   --seed <n>               the sampler's seed (default 1)
   --run-id <id>            the run's id in the record (default <adapter>-s<seed>)
@@ -32,9 +34,12 @@ adapter/ (the adapter's own files).
   --json                   print the record as JSON, and nothing else
   --record <dir>           print the record of a run already made: a pass's run.json or a neural:run's report.json
   --video <src>            with --record: the video as the film reaches it (a path relative to the film file or an https URL)
-  --list-adapters          the adapters this build has
+  --list-adapters          the adapters this build has, and the environment variables each needs
+  --set <key=value>        a setting of the adapter's own, for one that has no flag here (again for more)
+  --poll-ms <n>            how often the job is asked about (default 3000)
 
-comfy-wan:  --url <address> (default http://127.0.0.1:8188), --model 5b|14b, --steps <n>, --timeout-min <n>, --no-free (leave the models
+any:        --timeout-min <n> (default 45): the job is cancelled when it has not answered by then
+comfy-wan:  --url <address> (default http://127.0.0.1:8188), --model 5b|14b, --steps <n>, --no-free (leave the models
             loaded; by default the worker is asked to free the card after the run). The pack has 4k + 1 frames.
 fake:       --shift-px <n> moves the picture sideways, on every frame or on the clip places --shift-frames <i,j,...> lists; --grain <levels>.`;
 
@@ -61,7 +66,7 @@ export async function passMain(argv: readonly string[], out: (line: string) => v
       options: {
         pack: { type: 'string' }, adapter: { type: 'string' }, out: { type: 'string' }, seed: { type: 'string' }, 'run-id': { type: 'string' }, fps: { type: 'string' },
         prompt: { type: 'string' }, 'min-correlation': { type: 'string' }, 'own-margin': { type: 'string' }, 'no-video': { type: 'boolean' }, json: { type: 'boolean' },
-        record: { type: 'string' }, video: { type: 'string' }, 'list-adapters': { type: 'boolean' },
+        record: { type: 'string' }, video: { type: 'string' }, 'list-adapters': { type: 'boolean' }, set: { type: 'string', multiple: true }, 'poll-ms': { type: 'string' },
         url: { type: 'string' }, model: { type: 'string' }, steps: { type: 'string' }, 'timeout-min': { type: 'string' }, 'no-free': { type: 'boolean' },
         'shift-px': { type: 'string' }, 'shift-frames': { type: 'string' }, grain: { type: 'string' }, help: { type: 'boolean', short: 'h' },
       },
@@ -76,9 +81,10 @@ export async function passMain(argv: readonly string[], out: (line: string) => v
   }
   try {
     if (values['list-adapters']) {
-      for (const id of adapterIds()) {
-        const info = adapterOf(id).describe();
-        out(`${id}: ${info.what} (needs ${info.needs === 'nothing' ? 'nothing' : 'a GPU worker'}${info.deterministic ? ', deterministic' : ''})`);
+      for (const id of await adapterIds()) {
+        const info = (await adapterOf(id)).describe();
+        const needs = info.needs === 'nothing' ? 'nothing' : info.needs === 'gpu-worker' ? 'a GPU worker' : 'a key';
+        out(`${id}: ${info.what} (needs ${needs}${info.needsEnv.length > 0 ? `: ${info.needsEnv.join(', ')} in the environment` : ''}${info.deterministic ? ', deterministic' : ''})`);
       }
       return 0;
     }
@@ -88,7 +94,7 @@ export async function passMain(argv: readonly string[], out: (line: string) => v
       return 0;
     }
     if (!values.pack) throw new UsageError('--pack <dir> is required');
-    if (!values.adapter) throw new UsageError(`--adapter <id> is required: ${adapterIds().join(', ')}`);
+    if (!values.adapter) throw new UsageError(`--adapter <id> is required: ${(await adapterIds()).join(', ')}`);
     if (!values.out) throw new UsageError('--out <dir> is required');
     const own = values['own-margin'];
     const ownMargin = own === undefined ? undefined : own === 'none' ? null : real(own, '--own-margin');
@@ -96,10 +102,16 @@ export async function passMain(argv: readonly string[], out: (line: string) => v
     const set = (key: string, v: string | number | boolean | undefined): void => {
       if (v !== undefined) config[key] = v;
     };
+    for (const kv of values.set ?? []) {
+      const at = kv.indexOf('=');
+      if (at < 1) throw new UsageError(`--set takes key=value, got '${kv}'`);
+      config[kv.slice(0, at)] = kv.slice(at + 1);
+    }
     set('url', values.url);
     set('model', values.model);
     set('steps', int(values.steps, '--steps', 1));
     set('timeoutMin', real(values['timeout-min'], '--timeout-min'));
+    set('pollMs', int(values['poll-ms'], '--poll-ms', 1));
     if (values['no-free']) set('free', false);
     set('shiftPx', real(values['shift-px'], '--shift-px'));
     set('shiftFrames', values['shift-frames']);

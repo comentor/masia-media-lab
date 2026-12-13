@@ -1,21 +1,26 @@
 /**
  * The neural pass over any engine's pack, with no model and no GPU: packs drawn here (three discs that move, in 2D with masks alone and
  * with depth and a camera), the `fake` adapter end to end (pack, run, checks, record, iteration table), a picture moved off its shapes
- * that the shape gate must catch, the pack contract's checks, the adapter registry, and `comfy-wan` against a fake ComfyUI in this process
- * (gen's), which must be asked to free the card after the run. The last needs ffmpeg for the control video: it skips without it unless
- * MML_REQUIRE_RENDER is set.
+ * that the shape gate must catch, the pack contract's checks, the adapter registry, `comfy-wan` against a fake ComfyUI in this process
+ * (gen's), which must be asked to free the card after the run, and a model plugged in as one file (test/fixtures/adapters/) on recorded
+ * answers: refused without its key, run with it, the key kept off the record. The comfy-wan test needs ffmpeg for the control video: it
+ * skips without it unless MML_REQUIRE_RENDER is set.
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { deflateSync, crc32 } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { decodePng } from '@masia-media-lab/gates';
-import { encodePng, startFakeComfy } from '@masia-media-lab/gen';
-import { adapterIds, adapterOf, registerAdapter } from '../src/adapter.ts';
+import { encodePng, packFakeClip, startFakeComfy } from '@masia-media-lab/gen';
+import { adapterIds, adapterOf, loadAdapters, registerAdapter } from '../src/adapter.ts';
 import { controlFramesOfPack } from '../src/adapters/comfy-wan.ts';
+import fakeModel, { rgbaOf } from '../src/adapters/fake.ts';
 import { iterationTable, neuralProblems, runProblems, type SceneWithNeural } from '../src/contract.ts';
 import { FFMPEG } from '../src/control.ts';
 import { gateView, grey8Png, maskIds, PackError, readControlPack, writeControlPack, type PackInput } from '../src/pack.ts';
@@ -161,14 +166,17 @@ describe('the control pack', () => {
 });
 
 describe('the adapters', () => {
-  it('are picked by id, and an id is registered once', () => {
-    expect(adapterIds()).toEqual(['comfy-wan', 'fake']);
-    expect(() => adapterOf('nope')).toThrow(/no adapter "nope": the adapters are comfy-wan, fake/);
-    expect(() => registerAdapter('fake', () => adapterOf('fake'))).toThrow(/registered already/);
-    expect(adapterOf('fake').describe()).toMatchObject({ id: 'fake', needs: 'nothing', deterministic: true });
-    expect(adapterOf('comfy-wan').describe()).toMatchObject({ id: 'comfy-wan', needs: 'gpu-worker', model: PROFILES['5b'].id });
-    expect(() => adapterOf('comfy-wan', { model: '7b' })).toThrow(/5b or 14b/);
-    expect(() => adapterOf('fake', { shiftFrames: 'a' })).toThrow(/shiftFrames/);
+  it('are a file each, picked by id, and an id is registered once', async () => {
+    expect(await adapterIds()).toEqual(['comfy-wan', 'fake']);
+    await expect(adapterOf('nope')).rejects.toThrow(/no adapter "nope": the adapters are comfy-wan, fake/);
+    expect(() => registerAdapter(fakeModel)).toThrow(/the adapter "fake" is registered already/);
+    expect(() => registerAdapter({ ...fakeModel, id: 'Fake' })).toThrow(/short and lower-case/);
+    expect(() => registerAdapter({ ...fakeModel, id: 'fake-2', needsEnv: ['a key'] })).toThrow(/needsEnv/);
+    expect((await adapterOf('fake')).describe()).toMatchObject({ id: 'fake', needs: 'nothing', deterministic: true, needsEnv: [] });
+    expect((await adapterOf('comfy-wan')).describe()).toMatchObject({ id: 'comfy-wan', needs: 'gpu-worker', model: PROFILES['5b'].id, needsEnv: [] });
+    await expect(adapterOf('comfy-wan', { model: '7b' })).rejects.toThrow(/5b or 14b/);
+    await expect(adapterOf('fake', { shiftFrames: 'a' })).rejects.toThrow(/shiftFrames/);
+    await expect(adapterOf('fake', { pollMs: 0 })).rejects.toThrow(/pollMs/);
   });
 });
 
@@ -309,5 +317,73 @@ describe.skipIf(why !== null)('comfy-wan against a fake ComfyUI', () => {
     const eight = join(root, 'pack-8');
     await writeControlPack(eight, pack2d(8));
     await expect(runPass({ pack: eight, adapter: 'comfy-wan', adapterConfig: { url: 'http://127.0.0.1:9' }, out: join(root, 'run-8'), seed: 1, video: false })).rejects.toThrow(/4k \+ 1 frames/);
+  });
+});
+
+/** A service that answers from a recording: each request gets the next answer recorded for it (the last one again when they run out). */
+async function recorded(answers: Record<string, ReadonlyArray<{ readonly status: number; readonly json?: unknown; readonly body?: Uint8Array }>>) {
+  const asked: Array<{ readonly what: string; readonly auth: string | undefined }> = [];
+  const served = new Map<string, number>();
+  const server = createServer((req, res) => {
+    const what = `${req.method} ${req.url}`;
+    asked.push({ what, auth: req.headers.authorization });
+    req.resume();
+    req.on('end', () => {
+      const list = answers[what];
+      if (!list) return void res.writeHead(404).end();
+      const k = served.get(what) ?? 0;
+      served.set(what, k + 1);
+      const a = list[Math.min(k, list.length - 1)]!;
+      if (a.body) return void res.writeHead(a.status, { 'content-type': 'video/mp4' }).end(a.body);
+      res.writeHead(a.status, { 'content-type': 'application/json' }).end(JSON.stringify(a.json));
+    });
+  });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
+  return { url, asked, close: () => new Promise<void>((done) => server.close(() => done())) };
+}
+
+describe('a model plugged in as one file', () => {
+  const KEY = 'EXAMPLE_VIDEO_KEY';
+  const secret = 'recorded-test-key-0001';
+  afterAll(() => {
+    delete process.env[KEY];
+  });
+
+  it('is refused without its key, runs on recorded answers with it, and keeps the key off the record', async () => {
+    expect(await loadAdapters(fileURLToPath(new URL('./fixtures/adapters/', import.meta.url)))).toEqual(['example-cloud']);
+    expect((await adapterOf('example-cloud')).describe()).toMatchObject({ needs: 'api-key', needsEnv: [KEY] });
+    const p = await readControlPack(flat);
+    const clip = packFakeClip(await Promise.all(p.written.map(async (n) => rgbaOf(decodePng(await readFile(join(flat, 'frames', `f${String(n).padStart(4, '0')}.png`)))))));
+    const service = await recorded({
+      'POST /v1/jobs': [{ status: 201, json: { id: 'job-7' } }],
+      'GET /v1/jobs/job-7': [{ status: 200, json: { status: 'queued' } }, { status: 200, json: { status: 'running' } }, { status: 200, json: { status: 'done', video: '/v1/files/job-7.mp4' } }],
+      'GET /v1/files/job-7.mp4': [{ status: 200, body: clip }],
+    });
+    try {
+      delete process.env[KEY];
+      const out = join(root, 'run-cloud');
+      await expect(runPass({ pack: flat, adapter: 'example-cloud', adapterConfig: { url: service.url, pollMs: 5 }, out, seed: 5, video: false })).rejects.toThrow(/example-cloud: no key: set EXAMPLE_VIDEO_KEY in the environment/);
+      expect(service.asked).toEqual([]);
+
+      process.env[KEY] = secret;
+      const j = await runPass({ pack: flat, adapter: 'example-cloud', adapterConfig: { url: service.url, pollMs: 5 }, out, seed: 5, video: false });
+      expect(service.asked.map((a) => a.what)).toEqual(['POST /v1/jobs', 'GET /v1/jobs/job-7', 'GET /v1/jobs/job-7', 'GET /v1/jobs/job-7', 'GET /v1/files/job-7.mp4']);
+      expect(service.asked.every((a) => a.auth === `Bearer ${secret}`)).toBe(true);
+      expect(j.record).toMatchObject({ id: 'example-cloud-s5', model: 'example-video-1', seed: 5 });
+      expect(j.record.gates.shape.status).toBe('PASS');
+      expect(j.adapter).toMatchObject({ id: 'example-cloud', needsEnv: [KEY] });
+      expect(JSON.parse(await readFile(join(out, 'adapter', 'job.json'), 'utf8'))).toMatchObject({ adapter: 'example-cloud', job: { id: 'job-7' } });
+      for (const file of [join(out, 'run.json'), join(out, 'adapter', 'job.json')]) expect(await readFile(file, 'utf8')).not.toContain(secret);
+    } finally {
+      await service.close();
+    }
+
+    const failing = await recorded({ 'POST /v1/jobs': [{ status: 201, json: { id: 'job-8' } }], 'GET /v1/jobs/job-8': [{ status: 200, json: { status: 'failed', error: 'the prompt was refused' } }] });
+    try {
+      await expect(runPass({ pack: flat, adapter: 'example-cloud', adapterConfig: { url: failing.url, pollMs: 5 }, out: join(root, 'run-cloud-failed'), seed: 5, video: false })).rejects.toThrow(/example-cloud: the job failed: the prompt was refused/);
+    } finally {
+      await failing.close();
+    }
   });
 });

@@ -143,7 +143,7 @@ export async function runPass(opts: PassOptions): Promise<PassJournal> {
 
   const pack = await readControlPack(opts.pack);
   say(`pack: ${pack.engine}, ${pack.written.length} frames at ${pack.width}x${pack.height}, ${pack.reads === 'masks' ? 'no depth: the shape gate reads the outlines of the masks' : 'depth and masks'}`);
-  const adapter = adapterOf(opts.adapter, opts.adapterConfig ?? {});
+  const adapter = await adapterOf(opts.adapter, opts.adapterConfig ?? {});
   const info = adapter.describe();
   say(`adapter: ${info.id} (${info.what})`);
 
