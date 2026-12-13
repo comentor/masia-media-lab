@@ -50,6 +50,9 @@ describe.skipIf(!ready)('viewer: exact-frame mode draws the bake bytes', () => {
     const files = await buildViewer({ write: false });
     browser = await chromium.launch({ args: SOFTWARE_GL });
     page = await browser.newPage({ viewport: { width: 900, height: 640 }, deviceScaleFactor: 1 });
+    // A software-GL runner draws the flight at a few frames a second and the page is busy between them: a click can wait longer than
+    // Playwright's 30 s, so the actions here get the same two minutes the tests do.
+    page.setDefaultTimeout(120_000);
     page.on('pageerror', (e) => errors.push(e.message));
     // Everything the page asks for is answered here; a request outside the sub-path is recorded and refused.
     await page.route('**/*', async (route) => {
