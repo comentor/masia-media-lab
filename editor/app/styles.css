@@ -125,6 +125,7 @@ main { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
 .params .sub, .sentence code { color: var(--muted); font-size: 11px; margin-bottom: 4px; display: block; }
 .params .note { color: var(--warn); }
 .param { display: flex; align-items: center; gap: 4px; }
+.params .field span { width: auto; min-width: 56px; }
 .param.is-default .field span { font-style: italic; }
 .row-actions { display: flex; gap: 6px; justify-content: flex-end; }
 .add-row { margin-top: 6px; padding: 6px; border: 1px dashed var(--line); border-radius: 6px; align-items: center; }
@@ -155,6 +156,8 @@ main { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
   .field span, .key-row .field span { width: 76px; flex: none; }
   .field input, .field select, .key-row .field input, .key-row .field select { flex: 1; width: auto; min-width: 0; min-height: 44px; font-size: 16px; }
   .field.check input { flex: none; width: 24px; min-height: 24px; }
+  .param .field { flex: 1; min-width: 0; }
+  .params .field span { min-width: 76px; }
   button, button.mini { min-height: 44px; min-width: 44px; padding: 8px 14px; font-size: 14px; }
   .layer-head { min-height: 44px; align-items: center; flex-wrap: wrap; }
   .row-actions { justify-content: stretch; }
