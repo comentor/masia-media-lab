@@ -12,8 +12,9 @@ cleanupTmp();
 /**
  * The comfy dialect over a real socket, against `startFakeComfy`: the requests are the ones the provider really sends (a
  * multipart upload, a JSON prompt, a history poll, a view per frame), so what a worker would receive is pinned here instead of
- * being read off a hand-written fetch stub. The fake worker was written from ComfyUI's API as the author knows it. A live
- * ComfyUI has since accepted this provider's uploads and graph; the frames have never been fetched from one by this code.
+ * being read off a hand-written fetch stub. The fake worker was written from ComfyUI's API as the author knows it. Two live
+ * ComfyUI runs have since accepted this provider's uploads and graph, and the second fetched its 81 frames back over `/view` with
+ * this code; nothing here has been compared with a live worker beyond that.
  */
 const sha = (b: Uint8Array): string => createHash('sha256').update(b).digest('hex');
 const PNG_HEAD = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
@@ -91,18 +92,51 @@ describe('the comfy dialect against a fake worker over HTTP', () => {
     expect(decodePng(frames[0]!.data)).toMatchObject({ width: 64, height: 36 });
   });
 
-  it('puts a sequence in file order even when the history lists it out of order', async () => {
-    const out = await startFakeComfy({ frames: () => Array.from({ length: 12 }, (_, i) => png(i)) });
+  it('puts a sequence in frame order whatever order the history lists it in and however the names are padded', async () => {
+    const ref = png(5);
+    const expected = Array.from({ length: 12 }, (_, i) => i + 1);
+    const orders = [
+      { listing: 'reversed', padNames: true },
+      { listing: 'shuffled', padNames: true },
+      { listing: 'reversed', padNames: false },
+      { listing: 'shuffled', padNames: false },
+    ] as const;
+    for (const order of orders) {
+      // the frames differ from each other, so the order of the bytes says which frame is where
+      const out = await startFakeComfy({ ...order, frames: () => Array.from({ length: 12 }, (_, i) => png(i)) });
+      try {
+        const p = createLocalGpuProvider({ live: true, url: out.url, dialect: 'comfy' });
+        const handle = await p.submit({ id: 'order', kind: 'video', model: 'm', params: { workflow, width: 1, height: 1, length: 12, steps: 1, cfg: 1, filename_prefix: 'o' }, seed: 1, files: { ref_image: { sha256: sha(ref), data: ref }, control_video: { sha256: 'c', data: mp4(1) } } });
+        await p.poll(handle);
+        const done = await p.poll(handle);
+        const listed = (done.outputs ?? []).map((o) => o.name);
+        const numberOf = (name: string): number => Number(/_(\d+)_\.png$/.exec(name)![1]);
+        expect(listed.map(numberOf), JSON.stringify(order)).toEqual(expected);
+        if (order.padNames === false) {
+          expect(listed[1]).toBe('9-o_2_.png'); // 2 after 1 and before 10: the listing is numeric, not alphabetical
+          expect(listed.some((n) => n === '9-o_10_.png')).toBe(true);
+        }
+        const frames = await p.fetch(handle, done);
+        expect(frames.map((f) => numberOf(f.name)), JSON.stringify(order)).toEqual(expected);
+        expect(frames.map((f) => Buffer.from(f.data).toString('hex')), JSON.stringify(order)).toEqual(Array.from({ length: 12 }, (_, i) => Buffer.from(png(i)).toString('hex')));
+      } finally {
+        await out.close();
+      }
+    }
+  });
+
+  it('lists out of order for real: the fake\'s history is not in frame order unless asked to be', async () => {
+    const out = await startFakeComfy({ listing: 'shuffled', padNames: false, pollsUntilDone: 0, frames: () => Array.from({ length: 12 }, (_, i) => png(i)) });
     try {
-      const p = createLocalGpuProvider({ live: true, url: out.url, dialect: 'comfy' });
-      const ref = png(5);
-      const handle = await p.submit({ id: 'order', kind: 'video', model: 'm', params: { workflow, width: 1, height: 1, length: 12, steps: 1, cfg: 1, filename_prefix: 'o' }, seed: 1, files: { ref_image: { sha256: sha(ref), data: ref }, control_video: { sha256: 'c', data: mp4(1) } } });
-      await p.poll(handle);
-      const done = await p.poll(handle);
-      const names = (done.outputs ?? []).map((o) => o.name);
-      expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'en', { numeric: true })));
+      const form = new FormData();
+      form.set('image', new File([png(1)], 'r.png'));
+      expect((await fetch(`${out.url}/upload/image`, { method: 'POST', body: form })).status).toBe(200);
+      const queued = (await (await fetch(`${out.url}/prompt`, { method: 'POST', body: JSON.stringify({ prompt: { '1': { class_type: 'LoadImage', inputs: { image: 'r.png' } }, '9': { class_type: 'SaveImage', inputs: { images: ['1', 0], filename_prefix: 'o' } } } }) })).json()) as { prompt_id: string };
+      const history = (await (await fetch(`${out.url}/history/${queued.prompt_id}`)).json()) as Record<string, { outputs: Record<string, { images: { filename: string }[] }> }>;
+      const names = history[queued.prompt_id]!.outputs['9']!.images.map((i) => i.filename);
       expect(names).toHaveLength(12);
-      expect(names[9]).toBe('9-o_00010_.png'); // 10 after 9, not after 1
+      expect(names).not.toEqual([...names].sort((a, b) => a.localeCompare(b, 'en', { numeric: true })));
+      expect(names).not.toEqual([...names].sort());
     } finally {
       await out.close();
     }
@@ -116,6 +150,19 @@ describe('the comfy dialect against a fake worker over HTTP', () => {
     expect(err).toMatchObject({ retryable: false, status: 400 });
     expect(err.message).toMatch(/value_not_in_list/);
     expect(err.message).toMatch(/never-uploaded\.mp4/);
+  });
+
+  it('a run the worker reports as interrupted is a cancel and not a failure, and it is not retried', async () => {
+    const stopped = await startFakeComfy({ interrupted: true, pollsUntilDone: 0 });
+    try {
+      const p = createLocalGpuProvider({ live: true, url: stopped.url, dialect: 'comfy' });
+      const handle = await p.submit({ id: 'stop', kind: 'video', model: 'm', params: { workflow: { '9': { class_type: 'SaveImage', inputs: { images: ['9', 0], filename_prefix: 'x' } } } }, seed: 1, files: {} });
+      const result = await p.poll(handle);
+      expect(result).toMatchObject({ state: 'canceled', retryable: false, error: expect.stringMatching(/execution_interrupted/) });
+      expect(result.outputs ?? []).toHaveLength(0);
+    } finally {
+      await stopped.close();
+    }
   });
 
   it('a run the worker reports as failed is a failure, a finished run with nothing saved is one too, and cancel interrupts and clears', async () => {

@@ -19,8 +19,11 @@ import { ridgeFrame } from '../synthetic.ts';
  * What a 400 from /prompt is made of mirrors what ComfyUI checks before it queues: a link to a node that is not there, a graph
  * with no output node, a loader (`LoadImage.image`, `LoadVideo.file`) naming a file that was never uploaded, and, because this
  * is the template's own mistake, a `{{placeholder}}` that was never filled. What it does NOT check is anything a model would:
- * the sampler, the shapes, the weights. It is the author's reading of ComfyUI's API. One live run has since accepted this dialect's
- * uploads and graph; this worker's answers on /history and /view have still never been compared with a live one's.
+ * the sampler, the shapes, the weights. It is the author's reading of ComfyUI's API. Two live runs have since accepted this dialect's
+ * uploads and graph, and the second fetched its 81 frames back over /view through the client; this worker's answers have not been
+ * compared with a live one's line by line beyond that. Two options make it awkward on purpose, where a real worker may be: the
+ * history can list the saved files in any order (`listing`) and name them without zero padding (`padNames: false`), so a client that
+ * trusts the listing's order or a plain string sort fails against it.
  */
 export interface FakeComfyUpload {
   /** The multipart file's own name, which is the name the worker will list the file under. */
@@ -46,6 +49,18 @@ export interface FakeComfyOptions {
   pollsUntilDone?: number;
   /** Make the run fail: the history entry carries `status_str: "error"` and this message. */
   failWith?: string;
+  /**
+   * Make the run end as ComfyUI reports a run that was interrupted (`POST /interrupt` while it ran): `status_str: "error"` and an
+   * `execution_interrupted` message, which is a cancel and not a failure.
+   */
+  interrupted?: boolean;
+  /**
+   * The order the history lists the saved files in: `saved` (the order they were written, the default), `reversed`, or `shuffled` (a fixed
+   * order that has nothing to do with the names). A client has to sort them by the number in the name.
+   */
+  listing?: 'saved' | 'reversed' | 'shuffled';
+  /** Zero-pad the frame number of the saved names (`run_00010_.png`, the default) or not (`run_10_.png`, which a string sort puts before `run_2_.png`). */
+  padNames?: boolean;
 }
 
 export interface FakeComfy {
@@ -62,6 +77,9 @@ export interface FakeComfy {
 
 const LOADERS: Readonly<Record<string, string>> = { LoadImage: 'image', LoadVideo: 'file' };
 const OUTPUT_NODES = new Set(['SaveImage', 'PreviewImage', 'SaveAnimatedWEBP', 'SaveVideo']);
+
+/** A fixed order that has nothing to do with a name's number: the order of the names' hashes. */
+const scramble = (name: string): string => createHash('sha1').update(name).digest('hex');
 
 const isLink = (v: unknown): v is [string, number] => Array.isArray(v) && v.length === 2 && typeof v[0] === 'string' && typeof v[1] === 'number';
 
@@ -166,7 +184,7 @@ export async function startFakeComfy(options: FakeComfyOptions = {}): Promise<Fa
       const slash = prefix.lastIndexOf('/');
       const [subfolder, stem] = slash >= 0 ? [prefix.slice(0, slash), prefix.slice(slash + 1)] : ['', prefix];
       const frames = await (options.frames ?? defaultFrames)(prompt);
-      saved.set(id, frames.map((data, i) => ({ filename: `${stem}_${String(i + 1).padStart(5, '0')}_.png`, subfolder, data })));
+      saved.set(id, frames.map((data, i) => ({ filename: `${stem}_${options.padNames === false ? String(i + 1) : String(i + 1).padStart(5, '0')}_.png`, subfolder, data })));
       pollsLeft.set(id, options.pollsUntilDone ?? 1);
       return sendJson(res, 200, { prompt_id: id, number: prompts.length, node_errors: {} });
     }
@@ -182,7 +200,11 @@ export async function startFakeComfy(options: FakeComfyOptions = {}): Promise<Fa
       if (options.failWith !== undefined) {
         return sendJson(res, 200, { [id]: { status: { status_str: 'error', completed: false, messages: [['execution_error', { exception_message: options.failWith }]] }, outputs: {} } });
       }
-      const images = (saved.get(id) ?? []).map((f) => ({ filename: f.filename, subfolder: f.subfolder, type: 'output' }));
+      if (options.interrupted) {
+        return sendJson(res, 200, { [id]: { status: { status_str: 'error', completed: false, messages: [['execution_interrupted', { prompt_id: id, node_id: '11', node_type: 'KSampler', executed: [] }]] }, outputs: {} } });
+      }
+      const listed = (saved.get(id) ?? []).map((f) => ({ filename: f.filename, subfolder: f.subfolder, type: 'output' }));
+      const images = options.listing === 'reversed' ? listed.reverse() : options.listing === 'shuffled' ? listed.sort((a, b) => scramble(a.filename).localeCompare(scramble(b.filename))) : listed;
       const saveNode = Object.entries(prompts.find((p) => p.id === id)?.graph ?? {}).find(([, n]) => n.class_type === 'SaveImage')?.[0] ?? '9';
       return sendJson(res, 200, { [id]: { status: { status_str: 'success', completed: true, messages: [] }, outputs: { [saveNode]: { images } } } });
     }
