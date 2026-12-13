@@ -38,7 +38,7 @@ export const PROMPT =
 
 export const NEGATIVE_PROMPT =
   'buildings, skyscrapers, streets, windows, roofs, people, cars, trees, text, letters, logo, watermark, blurry, distorted, ' +
-  'deformed shapes, flicker, jitter, low quality';
+  'deformed shapes, flicker, jitter, low quality, soft, out of focus, blobs, melted shapes';
 
 /** The model name the request carries in the generation log (the provider does not read it: the graph names the weights). */
 export const MODEL_ID = 'wan2.2-fun-control-5b';

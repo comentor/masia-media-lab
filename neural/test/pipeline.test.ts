@@ -382,6 +382,19 @@ describe.skipIf(!ready)('a real pack, the dry run, and the shape gate on control
     });
   });
 
+  describe('the sampler flags (--sampler, --scheduler, --cfg, --shift): what the 5B\'s own template uses can be asked for', () => {
+    it('sends them to the worker and records them, on a pack that is kept', async () => {
+      const dir = join(work, 'uni');
+      await cp(join(work, 'dry', 'prepared'), join(dir, 'prepared'), { recursive: true });
+      const code = await main(['--dry', '--out', dir, '--frames', String(FRAMES), '--reuse', '--sampler', 'uni_pc', '--scheduler', 'simple', '--cfg', '5', '--shift', '8'], () => undefined, () => undefined);
+      expect(code).toBe(0);
+      const report = JSON.parse(await readFile(join(dir, 'report.json'), 'utf8')) as NeuralReport;
+      expect(report.request).toMatchObject({ sampler: 'uni_pc', scheduler: 'simple', cfg: 5, shift: 8 });
+      expect(report.dryWiring!.inputs).toMatchObject({ sampler: 'uni_pc', scheduler: 'simple', cfg: 5, shift: 8 });
+      expect(report.request.negativePrompt).toBe(NEGATIVE_PROMPT);
+    });
+  });
+
   describe('the shape gate on controls made from the pack\'s own frames (one machine\'s readings are in the README)', () => {
     const verdict = (name: string) => gateShape(clips.get(name)!);
     const worst = (name: string) => Math.min(...correlations(name));

@@ -38,6 +38,16 @@ describe('which flight frames a clip is made of', () => {
     expect(pickFrames(81, FLIGHT_FRAMES, 2).at(-1)).toBe(160);
   });
 
+  it('spreads 121 frames, what the 5B was trained at, over the flight: every flight frame different, 1 or 2 apart', () => {
+    const picked = pickFrames(121);
+    expect(picked).toHaveLength(121);
+    expect(picked[0]).toBe(0);
+    expect(picked[120]).toBe(FLIGHT_FRAMES - 1);
+    expect(picked.every((v, i) => i === 0 || v > picked[i - 1]!)).toBe(true);
+    expect(new Set(picked.slice(1).map((v, i) => v - picked[i]!))).toEqual(new Set([1, 2]));
+    expect((121 - 1) % 4).toBe(0); // 4k + 1
+  });
+
   it('refuses what the flight cannot give', () => {
     expect(() => pickFrames(0)).toThrow(/at least one frame/);
     expect(() => pickFrames(2.5)).toThrow(/at least one frame/);
@@ -175,6 +185,7 @@ describe('the graph and the request that fills it', () => {
     expect(PROMPT).toMatch(/sphere/i);
     expect(PROMPT).not.toMatch(/building|skyscraper|street/i);
     expect(NEGATIVE_PROMPT).toMatch(/building/);
+    expect(NEGATIVE_PROMPT).toMatch(/out of focus.*blobs.*melted shapes/); // what a soft restyle of spheres turns into
   });
 
   it('is one request per seed and carries the two inputs', async () => {
@@ -291,6 +302,12 @@ describe('the command line', () => {
     const size = await call(['--out', dir, '--dry', '--size', '1280']);
     expect(size.code).toBe(2);
     expect(size.err).toContain('WxH');
+    const sampler = await call(['--out', dir, '--dry', '--sampler', 'Uni PC']);
+    expect(sampler.code).toBe(2);
+    expect(sampler.err).toContain('--sampler wants a name as ComfyUI spells it');
+    const scheduler = await call(['--out', dir, '--dry', '--scheduler', '']);
+    expect(scheduler.code).toBe(2);
+    expect(scheduler.err).toContain('--scheduler wants a name');
     const unknown = await call(['--out', dir, '--bogus']);
     expect(unknown.code).toBe(2);
   });

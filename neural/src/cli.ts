@@ -24,7 +24,7 @@ and gen/ (cache, state, generation log: a repeated run with the same request doe
                          not called. Give the same --seed, --frames, --stride and --size the frames were made for, and --reuse to keep a pack already in <out>/prepared.
   --out <dir>            where everything goes (required)
   --seed <n>             the city's seed and the sampler's seed (default 1)
-  --frames <n>           frames in the clip, 4k + 1 for Wan (default 81)
+  --frames <n>           frames in the clip, 4k + 1 for Wan (default 81; 121 is what the 5B was trained at, with --fps 24)
   --size <WxH>           the picture (default 1280x704)
   --fps <n>              frame rate of the control and output videos (default 16)
   --stride <n>           take every n-th flight frame from the start, instead of spreading the clip over the whole 180-frame flight
@@ -33,6 +33,8 @@ and gen/ (cache, state, generation log: a repeated run with the same request doe
   --steps <n>            sampler steps (default ${SAMPLING.steps})
   --cfg <x>              guidance (default ${SAMPLING.cfg})
   --shift <x>            ModelSamplingSD3 shift (default ${SAMPLING.shift})
+  --sampler <name>       the KSampler's sampler_name, as ComfyUI spells it (default ${SAMPLING.sampler}; the 5B template uses uni_pc)
+  --scheduler <name>     the KSampler's scheduler (default ${SAMPLING.scheduler})
   --prompt <text>        the restyle prompt (default: a painterly flight through a cluster of glowing spheres)
   --negative <text>      the negative prompt
   --unet <file>          UNET file name in ComfyUI's models (default ${MODEL_FILES.unet})
@@ -54,6 +56,13 @@ const num = (name: string, raw: string | undefined, fallback: number): number =>
   return n;
 };
 
+/** A sampler or scheduler name as ComfyUI spells them: lower-case words joined by underscores (euler, uni_pc, dpmpp_2m, simple, karras). */
+const name = (flag: string, raw: string | undefined, fallback: string): string => {
+  if (raw === undefined) return fallback;
+  if (!/^[a-z][a-z0-9_]*$/.test(raw)) throw new UsageError(`--${flag} wants a name as ComfyUI spells it (euler, uni_pc, simple, ...), got '${raw}'`);
+  return raw;
+};
+
 /** `pnpm run neural:run -- --flag` hands the script a leading `--` on some pnpm versions: it is not an argument. */
 export const withoutLeadingDashes = (argv: readonly string[]): string[] => (argv[0] === '--' ? argv.slice(1) : [...argv]);
 
@@ -64,7 +73,7 @@ export async function main(argv: readonly string[], out: (line: string) => void 
       args: withoutLeadingDashes(argv),
       options: {
         url: { type: 'string' }, dry: { type: 'boolean' }, 'frames-dir': { type: 'string' }, out: { type: 'string' }, seed: { type: 'string' }, frames: { type: 'string' }, size: { type: 'string' },
-        fps: { type: 'string' }, stride: { type: 'string' }, 'ref-frame': { type: 'string' }, steps: { type: 'string' }, cfg: { type: 'string' }, shift: { type: 'string' }, prompt: { type: 'string' },
+        fps: { type: 'string' }, stride: { type: 'string' }, 'ref-frame': { type: 'string' }, steps: { type: 'string' }, cfg: { type: 'string' }, shift: { type: 'string' }, sampler: { type: 'string' }, scheduler: { type: 'string' }, prompt: { type: 'string' },
         negative: { type: 'string' }, unet: { type: 'string' }, clip: { type: 'string' }, vae: { type: 'string' }, 'min-correlation': { type: 'string' },
         'timeout-min': { type: 'string' }, reuse: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
       },
@@ -97,8 +106,8 @@ export async function main(argv: readonly string[], out: (line: string) => void 
       steps: num('steps', values.steps, SAMPLING.steps),
       cfg: num('cfg', values.cfg, SAMPLING.cfg),
       shift: num('shift', values.shift, SAMPLING.shift),
-      sampler: SAMPLING.sampler,
-      scheduler: SAMPLING.scheduler,
+      sampler: name('sampler', values.sampler, SAMPLING.sampler),
+      scheduler: name('scheduler', values.scheduler, SAMPLING.scheduler),
       prompt: values.prompt ?? PROMPT,
       negative: values.negative ?? NEGATIVE_PROMPT,
       models: { unet: values.unet ?? MODEL_FILES.unet, clip: values.clip ?? MODEL_FILES.clip, vae: values.vae ?? MODEL_FILES.vae },
