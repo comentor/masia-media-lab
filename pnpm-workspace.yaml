@@ -9,6 +9,8 @@ packages:
   - "island"
   - "city"
   - "sphere"
+  - "comic-flip"
+  - "papyrus"
   - "site"
   - "examples/*"
 onlyBuiltDependencies:

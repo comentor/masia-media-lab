@@ -1,0 +1,197 @@
+[
+ {
+  "id": "comic-flip",
+  "kind": "engine",
+  "title": "Comic-flip engine",
+  "src": "../../comic-flip/src/index.ts",
+  "note": "generator \"comic-flip\"; knobs: comic-flip/src/params.ts"
+ },
+ {
+  "id": "page-before",
+  "kind": "image",
+  "title": "The page at frame 0, before any flip",
+  "src": "../../comic-flip/media/page-before.png",
+  "sha256": "4a46990ea8d5ea4378927589e21f06d5b60dd5c33ff995cdce7d84d89f57f855",
+  "bytes": 2855137,
+  "note": "cut-en at 196.700 s"
+ },
+ {
+  "id": "layout",
+  "kind": "data",
+  "title": "Page geometry: panel frames and picture windows, Masia box",
+  "src": "../../comic-flip/media/layout.json",
+  "sha256": "c13982b8d34cc1542aa5af39d29e0cb3b247032ec982d36930b4cd1401d7e3d2",
+  "bytes": 1836
+ },
+ {
+  "id": "before-s1",
+  "kind": "image",
+  "title": "Panel s1 before",
+  "src": "../../comic-flip/media/before-s1.png",
+  "sha256": "f4cda6ac48161ba99607ba9653ae0c0911276e2250d6cbb89fffe7594c0396ee",
+  "bytes": 201736,
+  "note": "crop of page-before at the panel window"
+ },
+ {
+  "id": "after-s1",
+  "kind": "image",
+  "title": "Panel s1 after",
+  "src": "../../comic-flip/media/after-s1.png",
+  "sha256": "54cc96d0d92e70decc09c4f72bc7e7b4e811bc34d577e7c607c36a404fed7444",
+  "bytes": 166578,
+  "note": "cut-en at 221.533 s, the panel window"
+ },
+ {
+  "id": "before-s2",
+  "kind": "image",
+  "title": "Panel s2 before",
+  "src": "../../comic-flip/media/before-s2.png",
+  "sha256": "7ba5c7ccd796ca714b6ddf0683a3444fee44a7b3b43920d00434cac36e0a7221",
+  "bytes": 380561,
+  "note": "crop of page-before at the panel window"
+ },
+ {
+  "id": "after-s2",
+  "kind": "image",
+  "title": "Panel s2 after",
+  "src": "../../comic-flip/media/after-s2.png",
+  "sha256": "29b6b6c7f2daa3a2dfaddb08d2461f9b29c202b19274e927ba1aa921766e080c",
+  "bytes": 341461,
+  "note": "cut-en at 221.533 s, the panel window"
+ },
+ {
+  "id": "before-s3",
+  "kind": "image",
+  "title": "Panel s3 before",
+  "src": "../../comic-flip/media/before-s3.png",
+  "sha256": "39c447c4322ae7571f29664bc68c872f213156a7eb6d70e559f1fd2093700442",
+  "bytes": 200223,
+  "note": "crop of page-before at the panel window"
+ },
+ {
+  "id": "after-s3",
+  "kind": "image",
+  "title": "Panel s3 after",
+  "src": "../../comic-flip/media/after-s3.png",
+  "sha256": "4a629bf8bdd2c45b3168df3e8c937b81bbd6ad84c5ef83a6e372ae44d43f08bd",
+  "bytes": 204716,
+  "note": "cut-en at 221.533 s, the panel window"
+ },
+ {
+  "id": "before-s4",
+  "kind": "image",
+  "title": "Panel s4 before",
+  "src": "../../comic-flip/media/before-s4.png",
+  "sha256": "a3e77a927bbe6043279c44299ed78b03546489bdce35fd57f89ee6265fc66b1a",
+  "bytes": 326067,
+  "note": "crop of page-before at the panel window"
+ },
+ {
+  "id": "after-s4",
+  "kind": "image",
+  "title": "Panel s4 after",
+  "src": "../../comic-flip/media/after-s4.png",
+  "sha256": "a156127592b4ca3138cbc765077746cebd472da93fc2d6c4f1c8d2ab970b9b6f",
+  "bytes": 291318,
+  "note": "cut-en at 221.533 s, the panel window"
+ },
+ {
+  "id": "before-s5",
+  "kind": "image",
+  "title": "Panel s5 before",
+  "src": "../../comic-flip/media/before-s5.png",
+  "sha256": "489566ab9cdc7ee4e913bd5b395a34818e3d4b9f26d313fcc3a43598368295a9",
+  "bytes": 326360,
+  "note": "crop of page-before at the panel window"
+ },
+ {
+  "id": "after-s5",
+  "kind": "image",
+  "title": "Panel s5 after",
+  "src": "../../comic-flip/media/after-s5.png",
+  "sha256": "19408cd0faa16022a6be8822e04802f05f83f40dfd129b0155af17ac8598d71c",
+  "bytes": 324830,
+  "note": "cut-en at 221.533 s, the panel window"
+ },
+ {
+  "id": "before-s6",
+  "kind": "image",
+  "title": "Panel s6 before",
+  "src": "../../comic-flip/media/before-s6.png",
+  "sha256": "e54aeeb62bad7cbd170f5507c34553934f61154197a281631baad2bd4d711f0b",
+  "bytes": 192829,
+  "note": "crop of page-before at the panel window"
+ },
+ {
+  "id": "after-s6",
+  "kind": "image",
+  "title": "Panel s6 after",
+  "src": "../../comic-flip/media/after-s6.png",
+  "sha256": "c8c5176e0d1466d3bc81f763954447e9a64325a3f2d4ffc7bc4296f35c24782d",
+  "bytes": 172186,
+  "note": "cut-en at 221.533 s, the panel window"
+ },
+ {
+  "id": "before-s7",
+  "kind": "image",
+  "title": "Panel s7 before",
+  "src": "../../comic-flip/media/before-s7.png",
+  "sha256": "dc150ae4ce4f8ebbb6af4fe8a1b3b4feec301daf6415f82357b6b9c31c9e3160",
+  "bytes": 448881,
+  "note": "crop of page-before at the panel window"
+ },
+ {
+  "id": "after-s7",
+  "kind": "image",
+  "title": "Panel s7 after",
+  "src": "../../comic-flip/media/after-s7.png",
+  "sha256": "e62e19ac010ecce6e291ec3a872bfb18c2d1f8d161ed6d48574087570c63c8f2",
+  "bytes": 341974,
+  "note": "cut-en at 221.533 s, the panel window"
+ },
+ {
+  "id": "pieces",
+  "kind": "image",
+  "title": "Pieces mask: one colour per Gosper-island piece, still pieces dimmed",
+  "src": "../../comic-flip/media/pieces.png",
+  "sha256": "4bfe0d12e3295d5746c55f758114101c257a72c8a2024c545dabbfad2e651240",
+  "bytes": 73137,
+  "note": "made from the default knobs; the engine does not read it"
+ },
+ {
+  "id": "words-en",
+  "kind": "data",
+  "title": "Narration words of scene 10 (en)",
+  "src": "../../comic-flip/media/words-en.json",
+  "sha256": "2145ecb2d5adb24f57900c8ce883997b5037130d31802577f25d5280dd6a0134",
+  "bytes": 5416,
+  "note": "https://media.masia.to/landing-video/story/cut-en.2026-11-21c.json"
+ },
+ {
+  "id": "words-uk",
+  "kind": "data",
+  "title": "Narration words of scene 10 (uk)",
+  "src": "../../comic-flip/media/words-uk.json",
+  "sha256": "fb663765434da071cc3d63daee36fe50af90728f86de9a6052c44a91c981d902",
+  "bytes": 3202,
+  "note": "https://media.masia.to/landing-video/story/cut-ua.2026-11-21c.json"
+ },
+ {
+  "id": "words-de",
+  "kind": "data",
+  "title": "Narration words of scene 10 (de)",
+  "src": "../../comic-flip/media/words-de.json",
+  "sha256": "134b1259f2fa82302c6ee2a27d54d9efc65b5b19d21ababf3f85af55c1bead3a",
+  "bytes": 5740,
+  "note": "https://media.masia.to/landing-video/story/cut-de.2026-11-21c.json"
+ },
+ {
+  "id": "source-video",
+  "kind": "video",
+  "title": "The published English cut the frames come from",
+  "src": "https://media.masia.to/landing-video/story/cut-en.2026-11-21c.1080p.mp4",
+  "sha256": "f026fb99dc786ca24e2a1bddf5a49d72138c1c5f4d4f1923b8199aaac2c542a9",
+  "bytes": 234683293,
+  "note": "scene 10 = 196.700 s .. 221.533 s"
+ }
+]
