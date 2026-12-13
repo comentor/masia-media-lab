@@ -4,7 +4,7 @@
  *   free    orbit, zoom and pan with mouse or touch (OrbitControls), on requestAnimationFrame
  *   flight  the camera from `flightPath` at t: play, pause, scrub, a marker per beat
  *   exact   frame i drawn by the bake's own `renderFrame`, on a renderer made by the bake's `frameTarget` (fixed size, pixel
- *           ratio 1), with the sha256 of the PNG; on the same GL it is the hash the bake writes for frame i
+ *           ratio 1), with the sha256 of the PNG; on the same GL in the same browser build it is the hash the bake writes for frame i
  * Free and flight mode read the clock to move; an exact frame is a function of its index alone, as in the bake.
  */
 import * as THREE from 'three';
@@ -222,7 +222,7 @@ function exactTarget(): FrameTarget {
   exactGl = glRendererName(exact.renderer);
   el('exact-gl').textContent = /SwiftShader/i.test(exactGl)
     ? `GL: ${exactGl} (software GL, as the bake draws by default)`
-    : `GL: ${exactGl}. The bake draws on software GL (SwiftShader) by default; hashes match only on the same GL.`;
+    : `GL: ${exactGl}. The bake draws on software GL (SwiftShader) by default; hashes match only on the same GL in the same browser build.`;
   return exact;
 }
 

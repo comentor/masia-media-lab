@@ -108,7 +108,7 @@ pnpm --filter @masia-media-lab/city render:check      # the four beat frames in 
 ```
 
 Options: `--gpu` (faster, pixels may differ), `--size 640x360`, `--only 0,60,120` (frames only), `--seed 7`.
-Measured here: the geometry hash of seed 1 is `8bb53039830db463` in node and in Chromium; three full renders gave the same
+Measured here: the geometry hash of seed 1 is `8bb53039830db463` in node 22 and in the Chromium that Playwright 1.60 installs; three full renders gave the same
 render hash (`ce04a99c21d0...`) with 0 of 180 frames different; `render:check` matched 4 of 4. The tests pin the numbers of the
 world (846, 42, 2520, 10152, 9936, 99360), same seed same hash, different seed different hash, beats on `round(at x fps)`,
 a quarter-speed beat, monotone zoom, under 2.5 degrees of turn per frame, and 10 m of clearance on every frame.
@@ -242,5 +242,8 @@ it has been run here.
   rule and the numbers, not the code or the look.
 - Pixel identity is claimed for software GL (SwiftShader) with the Chromium that Playwright 1.60 installs; `--gpu` is for speed.
   The same holds for the viewer's exact-frame hash: on a GPU it is that GPU's bytes, not the bake's.
+- The geometry hash is pinned for that Chromium and for node, not for every browser: a system Edge 159 gave
+  `0b93aa92760dbdb9` for seed 1 here. The city is computed in JavaScript, so a visitor's browser may show another
+  geometry hash and other frame hashes than this page quotes; within one browser build they repeat.
 - The stills are today's engine with flora off, not cut frames; the 22.5 s to 19.5 s fit is not traced; the cut's in-between
   frames come from RIFE (interpolated, not rendered).
