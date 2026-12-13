@@ -49,7 +49,7 @@ const tabs = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"][data
 const params = new URLSearchParams(location.search);
 const seedParam = Number(params.get('seed'));
 const seed = params.has('seed') && Number.isInteger(seedParam) ? seedParam : 1;
-let size = SIZES[params.get('size') ?? ''] ? (params.get('size') as string) : DEFAULT_SIZE;
+let size = Object.hasOwn(SIZES, params.get('size') ?? '') ? (params.get('size') as string) : DEFAULT_SIZE;
 
 let stage: Stage;
 let markers: Marker[];
@@ -414,7 +414,7 @@ function wire(): void {
   frameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') commitFrameInput(); });
   sizeSelect.value = size;
   sizeSelect.addEventListener('change', () => {
-    size = SIZES[sizeSelect.value] ? sizeSelect.value : DEFAULT_SIZE;
+    size = Object.hasOwn(SIZES, sizeSelect.value) ? sizeSelect.value : DEFAULT_SIZE;
     showExact(frame, true);
   });
   for (const m of markers) {

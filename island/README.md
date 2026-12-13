@@ -169,7 +169,8 @@ heights as a lit mesh: one vertex per cell, true vertical scale, a triangle wher
   The PNG close-ups keep the demo's earlier ramp, which does not, so `media/miniature-seam.jpg` stays what the
   code writes.
 - **Numbers.** The table on screen is the one `demo` prints, from the same function (`seamTable`). The page also
-  hashes the weld grid with WebCrypto and shows the hash `demo` prints (221ee80de59d0e12 for seed 1).
+  hashes the weld grid with WebCrypto and shows the hash `demo` prints (221ee80de59d0e12 for seed 1 in node 22 and in Playwright's Chromium;
+  the terrain is computed in JavaScript, so another browser build may print another hash).
 - **Camera.** Overview, top-down, along the seam. Drag to orbit, right-drag or two fingers to pan, wheel or pinch
   to zoom; keys B, C, H and 1 to 3.
 - **Film island.** A second subject behind its own button: a 2.65 MB GLB of a 56 x 60 km window of the film's
@@ -177,7 +178,7 @@ heights as a lit mesh: one vertex per cell, true vertical scale, a triangle wher
   repository and not stored in it; the page downloads it from media.masia.to only when it is chosen and shows the
   elevation credit from [`NOTICE`](../NOTICE) beside it. The weld and heat controls apply to the miniature only and
   are disabled while the film island is shown. If the download fails, the page says so and the miniature keeps working.
-- **URL.** `subject=film`, `weld=before|crossfade|after`, `heat=1`, `view=top|seam`, `seed=N`, `fps=1`; the page
+- **URL.** `subject=film`, `weld=paste|crossfade|weld` (`before` and `after` are accepted too), `heat=1`, `view=top|seam`, `seed=N`, `fps=1`; the page
   keeps the URL in step with what it shows.
 
 Tests: `test/mesh.test.ts` (every vertex at its cell's height for all three variants, the swap gives the weld's

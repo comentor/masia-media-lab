@@ -125,6 +125,7 @@ async function chooseSubject(s: Subject): Promise<void> {
       document.body.dataset.film = "error";
       state.subject = "mini";
       stage.setSubject("mini");
+      stage.view(state.view, false);
       sync();
       return;
     }
