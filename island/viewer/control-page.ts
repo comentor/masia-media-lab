@@ -12,7 +12,7 @@
  */
 import * as THREE from "three";
 import { ID, ID_PALETTE, ISLAND_ID_TABLES, cellIds } from "../src/classes.ts";
-import { FOV_DEG, ISLAND_FLIGHT, type IslandFlight, islandFlight } from "../src/flight.ts";
+import { FOV_DEG, ISLAND_FLIGHT, type FlightCamera, type IslandFlight, islandFlight } from "../src/flight.ts";
 import { hashGridBytes } from "../src/grid.ts";
 import { DEFAULT_WORLD, type VariantName, buildWorld } from "../src/world.ts";
 import { intrinsicsOf } from "@masia-media-lab/city/pack";
@@ -61,19 +61,29 @@ const SEA_SEGMENTS = (2 * SEA_HALF_KM) / SEA_CELL_KM;
 /** The scene is in metres (the viewer's km, scaled by this). */
 const M_PER_KM = 1000;
 
-interface State {
-  renderer: THREE.WebGLRenderer;
-  scene: THREE.Scene;
-  camera: THREE.PerspectiveCamera;
-  passes: Passes;
-  flight: IslandFlight;
-  quantise: ReturnType<typeof quantiser>;
-  width: number;
-  height: number;
+/**
+ * Everything one seed and one size build: the renderer, the scene, the pass renderer and the flight, plus what `init` reports.
+ * `islandStage` and `drawIsland` are the page's two halves, exported so another harness (the paired dataset) can draw the
+ * same scene from a camera of its own; `init` and `frame` below are this pack's use of them.
+ */
+export interface IslandStage {
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene: THREE.Scene;
+  readonly camera: THREE.PerspectiveCamera;
+  readonly passes: Passes;
+  readonly flight: IslandFlight;
+  readonly quantise: ReturnType<typeof quantiser>;
+  readonly width: number;
+  readonly height: number;
+  readonly info: IslandInfo;
 }
-let state: State | null = null;
 
-function init(cfg: IslandConfig): IslandInfo {
+/** The camera one frame is drawn from: the flight's `cameraAt`, or any other camera of the same shape. */
+export type IslandCamera = Pick<FlightCamera, "position" | "target" | "up" | "fovDeg" | "near" | "far" | "distance">;
+
+let state: IslandStage | null = null;
+
+export function islandStage(cfg: IslandConfig): IslandStage {
   const world = buildWorld({ ...DEFAULT_WORLD, seed: cfg.seed });
   const data = viewPayload(world);
   const ids = cellIds(world, cfg.weld);
@@ -116,10 +126,9 @@ function init(cfg: IslandConfig): IslandInfo {
   if (maxId >= ID_PALETTE.length) throw new Error(`control: id ${maxId} has no palette entry`);
   for (const id of new Set(ids)) if (id < ID.shore) throw new Error(`control: a cell carries id ${id}, which is no land id`);
 
-  state = { renderer, scene, camera, passes, flight, quantise: quantiser(cfg.width, cfg.height), width: cfg.width, height: cfg.height };
   let landCells = 0;
   for (let i = 0; i < data.mask.length; i++) if (data.mask[i]! > 0.5) landCells++;
-  return {
+  const info: IslandInfo = {
     seed: cfg.seed,
     weld: cfg.weld,
     heightsHash,
@@ -133,13 +142,23 @@ function init(cfg: IslandConfig): IslandInfo {
     triangles: mini.triangles,
     flight: { seconds: flight.spec.seconds, fps: flight.spec.fps, clearanceFloorM: Math.min(...flight.keys.map((k) => k.clearance)) },
   };
+  return { renderer, scene, camera, passes, flight, quantise: quantiser(cfg.width, cfg.height), width: cfg.width, height: cfg.height, info };
+}
+
+function init(cfg: IslandConfig): IslandInfo {
+  state = islandStage(cfg);
+  return state.info;
 }
 
 function frame(i: number): IslandFrame {
   if (!state) throw new Error("control: frame() before init()");
-  const { renderer, scene, camera, passes, flight, quantise } = state;
-  const t = flight.frameTime(i);
-  const cam = flight.cameraAt(t);
+  const t = state.flight.frameTime(i);
+  return drawIsland(state, i, t, state.flight.cameraAt(t));
+}
+
+/** Draw frame `i` (at `t` seconds) from `cam`: beauty first, then the three passes of the same objects, quantised. */
+export function drawIsland(stage: IslandStage, i: number, t: number, cam: IslandCamera): IslandFrame {
+  const { renderer, scene, camera, passes, quantise } = stage;
   camera.fov = cam.fovDeg;
   camera.near = cam.near;
   camera.far = cam.far;
