@@ -64,7 +64,7 @@ Watch the [full English cut](https://media.masia.to/landing-video/story/cut-en.2
 | Programmatic and procedural animation | A player in which every frame is a pure function of `t`: one clock, camera paths, transitions, seeded generators | [`player/`](player/), [`examples/hello-film`](examples/hello-film/) |
 | Deterministic rendering: the same frame every time | Export that steps a virtual clock one frame at a time, with a test that the same instant hashes the same in a fresh browser; a city miniature that gave identical bytes in three renders on one machine (software GL, pinned Chromium; not checked across machines) | [`export/`](export/), [`city/`](city/), [`docs/rendering.md`](docs/rendering.md) |
 | Procedural 3D environments | An island: real elevation (Copernicus GLO-30, USGS 3DEP) pasted into a synthetic terrain inside a Gosper outline, with a meter for the seams; a seeded city of 99,360 spheres flown by a camera path. Both ship as miniatures with 3D viewers: the island's draws the seam meter on the terrain, the city's draws any frame of the flight as the city render does, to the byte in the same Chromium on the same GL. The city is also a layer of a film: a `city` layer in the spec (seed, flight length, where in the flight it starts), drawn by the player from the city's own stage code and retuned by a typed tool ([`examples/city-flight`](examples/city-flight/)) | [`island/`](island/), [`city/`](city/), [viewers](https://comentor.github.io/masia-media-lab/) |
-| Exact geometry as control signals for a video model | Per frame of the city flight: the frame, 16-bit depth that decodes to metres, view-space normals, an id mask with a legend, and the camera, with depth and normals checked against the analytic sphere at two beats of the flight and the ids against the camera's projection ([contact sheet](city/media/05-control-pack.jpg)). No model has consumed the pack in this repository yet | [`city/`](city/README.md#the-control-pack) |
+| Exact geometry as control signals for a video model | Per frame of the city flight: the frame, 16-bit depth that decodes to metres, view-space normals, an id mask with a legend, and the camera, with depth and normals checked against the analytic sphere at two beats of the flight and the ids against the camera's projection ([contact sheet](city/media/05-control-pack.jpg)). No model has consumed the pack in this repository yet. What would is built and tested without one, and not yet run: a depth control video, a ComfyUI workflow for a local video model and a gate that scores the model's frames against the pack's shapes | [`city/`](city/README.md#the-control-pack), [`neural/`](neural/) |
 | Compositing and camera movement | Layered scenes with painted plates, baked clips, live painters and per-frame occluders. The film's 12 scene harnesses are documented scene by scene; their code is private | [`examples/lore-film`](examples/lore-film/) |
 | Structured editing that an agent can drive | A film as one validated JSON spec; 19 typed tools over a prompt box, scripts or MCP; dry runs and version checks | [`spec/`](spec/), [`tools/`](tools/), [`editor/`](editor/) |
 | Generation and automatic evaluation of the output | Capped, resumable, logged generation: a dollar cap, a content-addressed cache and a call log (model outputs themselves do not reproduce); eight PASS/FAIL gates over a finished mp4 | [`gen/`](gen/), [`gates/`](gates/) |
@@ -73,14 +73,14 @@ Neural video generation has been explored only a little. Model-generated clips a
 (1, 4, 5 and 6). For slow motion, asking video models for it in the prompt was compared with interpolating normal-speed
 clips; the final look is set by a code clock. The neural passes tried on the island were all rejected for the final film. [`gen/README.md`](gen/README.md) records the models,
 the costs and what failed; its two provider adapters are tested against a fake `fetch` and have not been run live from this
-repository. This is the area most open for further work.
+repository. The [`neural/`](neural/) chapter is the next step, written and not yet run: a local Wan 2.2 Fun Control model restyling a city flight under depth control, scored by a shape gate. This is the area most open for further work.
 
 ## What is public and what is not
 
 | Part | Where it lives | State |
 |---|---|---|
 | Masia's production tools | Masia's private repository | Made the published film: the 12 scene harnesses, the studio tools over Postgres, the Blender island pipeline and 3.3 GB of island render data. The docs describe them and cite their private paths (`apps/...`, `tools/...`); none of that code is here. |
-| The public packages | `spec`, `tools`, `player`, `export`, `gates`, `gen`, `island`, `city` | New code written for this repository. It rebuilds the production ideas at a smaller scale, runs from a clone, and its tests run offline. `island` and `city` ship runnable miniatures and their 3D viewers, not the film-scale renders. |
+| The public packages | `spec`, `tools`, `player`, `export`, `gates`, `gen`, `island`, `city`, `neural` | New code written for this repository. It rebuilds the production ideas at a smaller scale, runs from a clone, and its tests run offline. `island` and `city` ship runnable miniatures and their 3D viewers, not the film-scale renders. |
 | The experimental editor | [`editor/`](editor/) | A local page and an MCP server over the public packages. One film, one machine, no accounts, no undo. |
 | Masia's private studio | Masia's private repository | Still runs its earlier copy of the tools. Moving it onto this core through a `FilmStore` adapter over its Postgres tables is planned; it does not run on it today. |
 
@@ -111,9 +111,10 @@ pnpm --filter @masia-media-lab/island dev      # the island viewer -> http://loc
 pnpm --filter @masia-media-lab/city render     # a 6 s seeded city flight -> city/out/
 pnpm --filter @masia-media-lab/island demo     # the terrain weld and its seam meter -> island/out/
 pnpm --filter @masia-media-lab/gen demo        # a capped, resumable generation run against a fake provider
+pnpm neural:run -- --dry --out neural/out/dry  # a city flight's depth control video, a fake ComfyUI and the shape gate: the wiring, no model
 ```
 
-CI runs the tests on Ubuntu (Node 22 and 24) and on Windows (all but the export, the gates and the browser tests of the city viewer, the control pack and the site),
+CI runs the tests on Ubuntu (Node 22 and 24) and on Windows (all but the export, the gates and the browser tests of the city viewer, the control pack, the neural chapter and the site),
 plus a secret scan.
 
 ## The editor

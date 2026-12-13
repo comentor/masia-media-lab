@@ -240,6 +240,10 @@ depth 0.23 MB, normals 0.95 MB, ids 0.03 MB at frame 9).
 No model has consumed this pack from this repository yet: it is the exact half, written and checked, and nothing downstream of
 it has been run here.
 
+What would consume it is written, and tested without a model: [`neural/`](../neural/README.md) turns a flight's depth into a control
+video for a local video model, ships the ComfyUI workflow and one command for the live pass, and scores the model's frames against this
+pack with [`gates shape`](../gates/README.md#the-shape-gate-did-the-model-keep-the-geometry). It has not been run on a model.
+
 ## In a film
 
 A film spec can place the flight as a layer: the `city` generator of [`spec/`](../spec/README.md#the-model) (a seed, the flight's length and four timings, and the second of the flight the
