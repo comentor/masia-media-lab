@@ -336,6 +336,10 @@ A pass on such a pack says that the outlines held, not that the geometry did, an
 
 **The adapter** (`src/adapter.ts`, `src/adapters/`) is the only part that changes with the model. Its interface is `{ id, describe(), run(pack, options) }`, and `run` gives back one PNG per frame. `fake` answers with the pack's own frames, re-graded: 0.85 of the level, lifted by 12, with a grain of 6 levels drawn from the seed. The same pack and seed give the same bytes. `--shift-px n --shift-frames i,j` moves the picture off its shapes on those frames, for the gate to catch. A new model is a file in `src/adapters/` and one `registerAdapter` line.
 
+![Nine frames of the fake adapter on a 2D pack of three discs; the middle frame is moved 48 px to the right](media/pass-fake-moved.jpg)
+
+The fake adapter on a pack of three discs drawn in 2D (masks, no depth), 384x224 at seed 3, with `--shift-px 48 --shift-frames 4`. The eight frames left in place read about 0.98 against the outlines of the masks. The middle frame, moved off them, reads 0.006, and the shape gate fails the run on it alone.
+
 **What is recorded.** `run.json` holds both gates' answers in full. Its `record` is what a scene keeps of the run (`src/contract.ts`): `{ id, model, seed, video, gates: { shape, sky, flicker } }`. Its shape numbers are:
 - the bar;
 - the margin against the pack's own reading (0.10, unless `--own-margin none`);
