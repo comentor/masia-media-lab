@@ -200,7 +200,11 @@ export function createLocalGpuProvider(opts: LocalGpuOptions): Provider {
     const files: { name: string; url: string }[] = [];
     for (const [node, out] of Object.entries(entry.outputs ?? {})) {
       // one output node may save a whole sequence (a SaveImage over 81 frames): all of it, in file order
-      const saved = [...(out.images ?? []), ...(out.gifs ?? []), ...(out.videos ?? [])].sort((a, b) => byNumberedName(a.filename, b.filename));
+      // A loader's preview of what we uploaded (newer ComfyUI lists it among the outputs, with type "input") echoes an input, not a
+      // result: fetching it as one would fail the run after the model is done.
+      const saved = [...(out.images ?? []), ...(out.gifs ?? []), ...(out.videos ?? [])]
+        .filter((f) => f.type !== 'input')
+        .sort((a, b) => byNumberedName(a.filename, b.filename));
       for (const f of saved) {
         const q = new URLSearchParams({ filename: f.filename, subfolder: f.subfolder ?? '', type: f.type ?? 'output' });
         files.push({ name: `${node}-${f.filename}`, url: `/view?${q.toString()}` });

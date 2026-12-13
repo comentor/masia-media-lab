@@ -59,6 +59,11 @@ export interface FakeComfyOptions {
    * order that has nothing to do with the names). A client has to sort them by the number in the name.
    */
   listing?: 'saved' | 'reversed' | 'shuffled';
+  /**
+   * List a loader's UI preview of each file it was given among the outputs, with type `input`, as newer ComfyUI does: it echoes an
+   * input and is not a result, and a client that fetches it as one fails after the model is done.
+   */
+  loaderPreviews?: boolean;
   /** Zero-pad the frame number of the saved names (`run_00010_.png`, the default) or not (`run_10_.png`, which a string sort puts before `run_2_.png`). */
   padNames?: boolean;
 }
@@ -206,7 +211,16 @@ export async function startFakeComfy(options: FakeComfyOptions = {}): Promise<Fa
       const listed = (saved.get(id) ?? []).map((f) => ({ filename: f.filename, subfolder: f.subfolder, type: 'output' }));
       const images = options.listing === 'reversed' ? listed.reverse() : options.listing === 'shuffled' ? listed.sort((a, b) => scramble(a.filename).localeCompare(scramble(b.filename))) : listed;
       const saveNode = Object.entries(prompts.find((p) => p.id === id)?.graph ?? {}).find(([, n]) => n.class_type === 'SaveImage')?.[0] ?? '9';
-      return sendJson(res, 200, { [id]: { status: { status_str: 'success', completed: true, messages: [] }, outputs: { [saveNode]: { images } } } });
+      const previews: Record<string, { images: { filename: string; subfolder: string; type: string }[]; animated: boolean[] }> = {};
+      if (options.loaderPreviews) {
+        for (const [node, n] of Object.entries(prompts.find((p) => p.id === id)?.graph ?? {})) {
+          const named = n.class_type.startsWith('Load') ? Object.values(n.inputs).find((v): v is string => typeof v === 'string' && stored.has(v)) : undefined;
+          if (named === undefined) continue;
+          const slash = named.lastIndexOf('/');
+          previews[node] = { images: [{ filename: named.slice(slash + 1), subfolder: slash >= 0 ? named.slice(0, slash) : '', type: 'input' }], animated: [named.endsWith('.mp4')] };
+        }
+      }
+      return sendJson(res, 200, { [id]: { status: { status_str: 'success', completed: true, messages: [] }, outputs: { ...previews, [saveNode]: { images } } } });
     }
 
     if (req.method === 'GET' && url.pathname === '/view') {

@@ -142,6 +142,41 @@ describe('the comfy dialect against a fake worker over HTTP', () => {
     }
   });
 
+  it('leaves out a loader\'s preview of an uploaded file: it echoes an input, it is not a result, and a run that saved nothing is still one', async () => {
+    const ref = png(4);
+    const control = mp4(4, 4);
+    const files = { ref_image: { sha256: sha(ref), data: ref }, control_video: { sha256: sha(control), data: control, name: 'control.mp4' } };
+    const withPreviews = await startFakeComfy({ loaderPreviews: true, pollsUntilDone: 0 });
+    try {
+      const p = createLocalGpuProvider({ live: true, url: withPreviews.url, dialect: 'comfy' });
+      const handle = await p.submit({ id: 'previews', kind: 'video', model: 'm', params, seed: 1, files });
+      // the history does list the two loaders' previews next to the saved frames, typed "input"
+      const history = (await (await fetch(`${withPreviews.url}/history/${handle.id}`)).json()) as Record<string, { outputs: Record<string, { images: { type: string }[] }> }>;
+      const outputs = history[handle.id]!.outputs;
+      expect(Object.keys(outputs).sort()).toEqual(['1', '2', '9']);
+      expect(outputs['1']!.images.map((i) => i.type)).toEqual(['input']);
+      expect(outputs['2']!.images.map((i) => i.type)).toEqual(['input']);
+      // and the client takes the five frames only
+      const done = await p.poll(handle);
+      expect(done.state).toBe('succeeded');
+      expect(done.outputs).toHaveLength(5);
+      expect(done.outputs!.every((o) => o.name.startsWith('9-') && (o.url ?? '').includes('type=output'))).toBe(true);
+      const frames = await p.fetch(handle, done);
+      expect(frames.map((f) => f.name)).toEqual([1, 2, 3, 4, 5].map((n) => `9-run_${String(n).padStart(5, '0')}_.png`));
+    } finally {
+      await withPreviews.close();
+    }
+    // a run that saved nothing but lists a preview is a run that saved nothing
+    const nothing = await startFakeComfy({ loaderPreviews: true, frames: () => [], pollsUntilDone: 0 });
+    try {
+      const p = createLocalGpuProvider({ live: true, url: nothing.url, dialect: 'comfy' });
+      const handle = await p.submit({ id: 'previews-only', kind: 'video', model: 'm', params, seed: 1, files });
+      expect(await p.poll(handle)).toMatchObject({ state: 'failed', retryable: false, error: expect.stringMatching(/no output/) });
+    } finally {
+      await nothing.close();
+    }
+  });
+
   it('a graph the worker refuses is a final failure that names the node, and a loader that names a file nobody uploaded is one', async () => {
     const unfilled = { '5': { class_type: 'KSampler', inputs: { seed: '{{seed}}', steps: '{{not_filled}}' } }, '9': { class_type: 'SaveImage', inputs: { images: ['5', 0], filename_prefix: 'x' } } };
     await expect(provider.submit({ id: 'bad', kind: 'video', model: 'm', params: { workflow: unfilled }, seed: 1, files: {} })).rejects.toThrow(/not_filled/); // fillWorkflow, before any request
