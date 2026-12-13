@@ -88,7 +88,8 @@ Same rule, same constants (the table above), a fraction of the detail. `src/`:
 | `flight.ts` | the ln D flight: Hermite timeline, beats with frames, smootherstep framing |
 | `clearance.ts`, `rungs.ts` | distance to every surface; picks the side the camera leaves from |
 | `scene.ts` | three.js scene from the arrays: instanced meshes, sky, membrane, aurora, lights, ember |
-| `frame.ts` | one frame as the bake draws it: the stage (city, rungs, flight, scene), a renderer at pixel ratio 1, frame i, its PNG |
+| `frame.ts` | one frame as the bake draws it: the stage (city, rungs, flight, scene; `buildStage(seed, variant)`), a renderer at pixel ratio 1, `drawAt` any second of the flight, `drawFrame` frame i, its PNG |
+| `world.ts` | the one export (`@masia-media-lab/city/world`): the city as a layer of a film, built from the same `buildStage` and `drawAt` (below) |
 | `page.ts`, `render.mjs` | browser entry of the bake; Playwright with a virtual clock, PNG frames, ffmpeg, contact sheet |
 | `timeline.ts`, `viewer.ts`, `viewer-build.mjs` | the viewer (below): beat markers from the flight, the page, the esbuild build and dev server |
 
@@ -239,6 +240,24 @@ depth 0.23 MB, normals 0.95 MB, ids 0.03 MB at frame 9).
 No model has consumed this pack from this repository yet: it is the exact half, written and checked, and nothing downstream of
 it has been run here.
 
+## In a film
+
+A film spec can place the flight as a layer: the `city` generator of [`spec/`](../spec/README.md#the-model) (a seed, the flight's length and four timings, and the second of the flight the
+layer starts at), drawn by the player of [`player/`](../player/README.md#the-city-layer), changed by the tool `studio_city_flight_set` and shown in
+[`examples/city-flight`](../examples/city-flight/README.md). This package is the 3D side of that. `src/world.ts` is its only export, `@masia-media-lab/city/world`, which the player loads
+lazily, so a film without a city layer never fetches three.js. There is no second scene builder: `cityWorld.shot(flight, width, height)` calls `buildStage(seed, variantOf(flight))`,
+and `frame(flightS)` calls `drawAt`, the function `drawFrame` calls too.
+
+- **The flight is the miniature's with five seconds changed.** `variantOf` takes the length, the first hold, the two near-stops and the final drift from the layer and keeps everything else of
+  `MINI_FLIGHT`: four rungs, the framing, the camera's orbit. A layer with no params flies the miniature itself (a test in `player/` checks that the spec's defaults are `MINI_FLIGHT`).
+- **One renderer, a few stages.** A WebGL context is scarce and building a stage is the slow part of a first frame, so the world keeps one renderer (recreated when the size changes) and the
+  last three stages. A shot draws one frame when it is made: the first draw of a stage makes three's helper objects, which take UUIDs from `Math.random`, and the export's tripwire refused
+  such a frame (8 reads, measured). A UUID reaches no pixel; a frame that reads `Math.random` is refused all the same.
+- **Software GL, like the bake.** The export starts Chromium with `--disable-gpu`; three.js then falls back to the same SwiftShader the bake asks for by name.
+- **A film frame is the bake's frame.** One scene, a `city` layer with no params and a still camera, rendered by the export at 1280x720, gave PNG bytes identical to this package's bake for frames
+  0, 30, 60, 90, 120, 150 and 179 (7 of 7, one run, one machine); a fresh browser gave the same bytes again. `export/test/city-layer.test.ts` asserts it for frames 0, 90 and 150, so the claim is
+  re-measured wherever that test runs. A caption, another layer or a moving scene camera changes the pixels of course; only the city's own part is the bake's.
+
 ## Limits
 
 - The miniature is not the engine: no flora, no light orchestra, no focus dimming, one fixed detail level. It shares the
@@ -248,5 +267,8 @@ it has been run here.
 - The geometry hash is pinned for that Chromium and for node, not for every browser: a system Edge 159 gave
   `0b93aa92760dbdb9` for seed 1 here. The city is computed in JavaScript, so a visitor's browser may show another
   geometry hash and other frame hashes than this page quotes; within one browser build they repeat.
+- As a film layer the flight is drawn at the film's aspect and was framed for landscape (the lens is fixed vertically, so a portrait frame sees a narrower slice of the same view); a portrait
+  film was not tried. The planner aims at `MIN_CLEARANCE_M` = 10 m between the eye and every surface, and the spec does not promise it: the test asserts it for seed 1 and the miniature's flight
+  only. In the sweep that set the spec's rule (seeds 1 to 3, flights of 2 to 60 s, one run) the closest the eye came to a surface was 10.6 m on seed 1, 12.4 m on seed 2 and 6.6 m on seed 3.
 - The stills are today's engine with flora off, not cut frames; the 22.5 s to 19.5 s fit is not traced; the cut's in-between
   frames come from RIFE (interpolated, not rendered).
