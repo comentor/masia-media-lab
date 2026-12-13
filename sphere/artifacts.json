@@ -1,0 +1,27 @@
+[
+  {
+    "id": "sphere-engine",
+    "kind": "engine",
+    "title": "sphere: the home sphere with its 2 x 2 nest and the capsule it ejects (generator \"sphere\")",
+    "src": "../../sphere/src/scene.ts",
+    "note": "buildSphere(params) and poseAt(params, t); the knobs are sphereParamsSchema in ../../sphere/src/params.ts."
+  },
+  {
+    "id": "skin-film",
+    "kind": "texture",
+    "title": "Film skin: the uniform albedo atlas, 16 x 10 scutes per tile",
+    "src": "../../sphere/skins/film.jpg",
+    "sha256": "6caeb96a06894236e0b9f1fb91274255bea6a2a7f1436603012042a50ff8f6c0",
+    "bytes": 500046,
+    "note": "Resampled from the public https://media.masia.to/review/2026-11-29-film-sphere-bake-2k/sphere-plate-uniform-albedo-1k.png"
+  },
+  {
+    "id": "skin-contrast",
+    "kind": "texture",
+    "title": "Contrast skin: warm stripes, a yellow equator band and magenta poles",
+    "src": "../../sphere/skins/contrast.jpg",
+    "sha256": "b8acb3beb3cdf777d1deac2f880693c958003790f3600dcb6b1a2936f2fca60b",
+    "bytes": 290067,
+    "note": "Baked from skins/src/contrast-source.png (pnpm skin:contrast-source) to check a skin swap"
+  }
+]

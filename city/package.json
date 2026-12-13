@@ -9,7 +9,12 @@
     "node": ">=22"
   },
   "exports": {
-    "./world": "./src/world.ts"
+    "./world": "./src/world.ts",
+    "./params": "./src/params.ts",
+    "./hash": "./src/hash.ts",
+    "./rng": "./src/rng.ts",
+    "./vec3": "./src/vec3.ts",
+    "./gl-flags": "./src/gl-flags.mjs"
   },
   "scripts": {
     "test": "vitest run",
