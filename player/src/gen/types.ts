@@ -1,4 +1,5 @@
 import type { ParamValue } from '@masia-media-lab/spec';
+import type { CityFlight, CityShot } from './city.ts';
 
 export type Ctx2D = CanvasRenderingContext2D;
 
@@ -17,6 +18,12 @@ export interface GenArea {
   y1: number;
 }
 
+/** What the host gives a generator besides its params: what was prepared for it before drawing. */
+export interface GenEnv {
+  /** The prepared flight for a `city` layer, or null when no world was handed in or it could not be prepared. */
+  readonly cityShot?: (flight: CityFlight) => CityShot | null;
+}
+
 export interface GenInput {
   ctx: Ctx2D;
   area: GenArea;
@@ -24,9 +31,12 @@ export interface GenInput {
   p: Resolved;
   /** Layer-local time, ms (0 at the layer's start), plus the layer's `timeOffsetMs`. */
   tMs: number;
+  /** Absent when a generator is drawn on its own (the unit tests). */
+  env?: GenEnv;
 }
 
-export type Generator = (input: GenInput) => void;
+/** Draws one layer. Returns false when it could not (a generator that needs something the host did not provide); no return is a draw. */
+export type Generator = (input: GenInput) => false | void;
 
 /** How much beyond the frame a generator draws, per side, as a fraction of the frame. The camera reveals it. */
 export const OVERSCAN = 0.3;

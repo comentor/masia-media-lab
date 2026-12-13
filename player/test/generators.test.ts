@@ -166,12 +166,18 @@ describe('the generator table of the spec', () => {
     for (const id of GENERATORS) expect(typeof DRAWERS[id]).toBe('function');
   });
 
-  it('draws every generator with only its defaults, without throwing', () => {
-    for (const id of GENERATORS) {
+  it('draws every generator that needs nothing from the host with only its defaults, without throwing', () => {
+    for (const id of GENERATORS.filter((g) => g !== 'city')) {
       const s = recordingSurface();
       expect(drawGenerator(id, s.ctx, areaOf(1280, 720), undefined, 1234)).toBe(true);
       expect(s.log.length).toBeGreaterThan(0);
     }
+  });
+
+  it('says it could not draw a city layer when the host handed it no world (the city has its own tests: city.test.ts)', () => {
+    const s = recordingSurface();
+    expect(drawGenerator('city', s.ctx, areaOf(1280, 720), undefined, 1234)).toBe(false);
+    expect(s.log).toEqual([]);
   });
 
   it('refuses an unknown id so the caller can draw a placeholder', () => {

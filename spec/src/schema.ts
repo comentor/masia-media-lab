@@ -16,7 +16,7 @@ import { z } from 'zod';
 export const SPEC_VERSION = 1 as const;
 
 /** Procedural layer generators the player must implement. Additive: new ids may be appended. */
-export const GENERATORS = ['starfield', 'gradient', 'gosper', 'traffic', 'solid'] as const;
+export const GENERATORS = ['starfield', 'gradient', 'gosper', 'traffic', 'solid', 'city'] as const;
 export type GeneratorId = (typeof GENERATORS)[number];
 
 /** Numeric limits shared by schema, ops and validate (one home, no copies). */

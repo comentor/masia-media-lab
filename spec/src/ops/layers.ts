@@ -7,7 +7,7 @@
  */
 import { z } from 'zod';
 import { BlendSchema, FitSchema, LIMITS, LayerSchema, SentenceSchema, VideoSegmentSchema, type FilmSpec, type Layer, type Scene } from '../schema.ts';
-import { isGeneratorId, paramProblem } from '../generators.ts';
+import { isGeneratorId, paramProblem, paramsProblems } from '../generators.ts';
 import { videoMaxRate } from '../video.ts';
 import { checkDraft, clone, commit, parseArgs, refuse, roundTo, type Change, type OpResult, type Refusal, type WriteOpts } from './result.ts';
 import { findLayer, findScene, isRefusal, narrationWindow, nextLayerId, sceneErrorsAdded } from './util.ts';
@@ -269,6 +269,8 @@ function layerProblem(layer: Layer): Refusal | null {
       const p = paramProblem(layer.generator, name, value);
       if (p?.severity === 'error') return refuse('LAYER_ILLEGAL', p.message, { param: name });
     }
+    const together = paramsProblems(layer.generator, layer.params).find((p) => p.severity === 'error');
+    if (together) return refuse('LAYER_ILLEGAL', together.message, { generator: layer.generator });
   }
   return null;
 }

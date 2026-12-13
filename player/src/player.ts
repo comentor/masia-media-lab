@@ -1,3 +1,4 @@
+import type { CityWorldLoader } from './gen/city.ts';
 import { countWallReads, type WallReads } from './guard.ts';
 import { Assets } from './render/assets.ts';
 import { FilmRenderer, type FrameInfo } from './render/renderer.ts';
@@ -15,6 +16,11 @@ export interface FilmPlayerOptions {
   lang?: Lang;
   captions?: 'off' | 'sentence' | 'karaoke';
   masia?: boolean;
+  /**
+   * Where the 3D world of a `city` layer comes from (`loadCityWorld` in `./city.ts` is the one that loads the city package). Called
+   * once and only for a film that has such a layer; without it, or where WebGL is missing, the layer draws the placeholder card.
+   */
+  city?: CityWorldLoader;
 }
 
 /**
@@ -44,7 +50,7 @@ export class FilmPlayer {
     } else {
       surface = domSurface(w, h);
     }
-    const assets = new Assets(opts.specUrl);
+    const assets = new Assets(opts.specUrl, { city: opts.city, pixels: { w, h } });
     await assets.load(opts.spec);
     const renderer = new FilmRenderer(opts.spec, {
       surface,

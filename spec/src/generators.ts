@@ -74,7 +74,26 @@ export const GENERATOR_DEFS: Record<GeneratorId, { doc: string; params: Record<s
     doc: 'A single flat color.',
     params: { color: { type: 'string', default: '#000000', doc: 'CSS color.' } },
   },
+  city: {
+    doc: 'A seeded city on a sphere flown by one camera move, from a single home out to the whole city. Layer-local time is the second of the flight (timeOffsetMs is the flight second the layer starts at); after flightS the camera holds its last view. Drawn in WebGL by the city package, so a player needs it.',
+    params: {
+      seed: { type: 'number', default: 1, min: 0, max: 4_294_967_295, integer: true, doc: 'City seed: the same seed grows the same city.' },
+      flightS: { type: 'number', default: 6, min: 1, max: 60, doc: 'Length of the whole flight, seconds.' },
+      holdS: { type: 'number', default: 0.6, min: 0, max: 60, doc: 'Hold on the first view (one home) before the camera pulls back, seconds.' },
+      gronoS: { type: 'number', default: 0.5, min: 0, max: 60, doc: 'The camera nearly parks this long at the family (the grono) around the home, seconds.' },
+      nodeS: { type: 'number', default: 0.5, min: 0, max: 60, doc: 'The camera nearly parks this long at the node, the cluster of families the home belongs to, seconds.' },
+      finalS: { type: 'number', default: 1.2, min: 0.1, max: 60, doc: 'From arrival on the whole city to the end of the flight, a slow drift back, seconds.' },
+    },
+  },
 };
+
+/**
+ * The share of a city flight that must be left for the fly-out once the holds, the two stops and the final are taken out.
+ * Measured on seeds 1 to 3 with each timing in turn taking all it may, in flights of 2 to 60 s: from 47% up the zoom out never
+ * steps backwards; at 45% it does by up to 0.03 (ln of the distance, at 6 s and longer), at 42% by up to 0.16. Half is the round
+ * number above the first failure.
+ */
+export const CITY_MIN_FLY_SHARE = 0.5;
 
 export function isGeneratorId(v: unknown): v is GeneratorId {
   return typeof v === 'string' && (GENERATORS as readonly string[]).includes(v);
@@ -111,4 +130,42 @@ export function paramProblem(
     if (def.max !== undefined && n > def.max) return { severity: 'error', message: `param "${name}" is ${n}, above the maximum ${def.max}` };
   }
   return null;
+}
+
+/**
+ * What is wrong with one generator's params taken together (a rule that spans params), or nothing. `paramProblem` judges each
+ * value alone; this is the rest. `windowMs` is how long the layer plays, when known, for the rules that look at it.
+ *
+ * city: the holds, the two stops and the final must leave `CITY_MIN_FLY_SHARE` of the flight to fly out in (an error: below it
+ * the camera has to cross the whole city in a blink and the zoom stops being monotone), and a layer that plays past the end of
+ * the flight holds the last view for the difference (a warning, like a video layer that outlasts its clip).
+ */
+export function paramsProblems(
+  id: GeneratorId,
+  params: Record<string, ParamValue> | undefined,
+  windowMs?: number,
+): { severity: 'error' | 'warning'; message: string }[] {
+  if (id !== 'city') return [];
+  const p = resolveGeneratorParams(id, params);
+  const n = (name: string): number => p[name] as number;
+  const out: { severity: 'error' | 'warning'; message: string }[] = [];
+  const round = (x: number): number => Math.round(x * 1000) / 1000;
+  const taken = n('holdS') + n('gronoS') + n('nodeS') + n('finalS');
+  const need = CITY_MIN_FLY_SHARE * n('flightS');
+  if (n('flightS') - taken < need - 1e-9) {
+    out.push({
+      severity: 'error',
+      message: `city flight: holdS + gronoS + nodeS + finalS is ${round(taken)} s of a ${round(n('flightS'))} s flight, which leaves ${round(n('flightS') - taken)} s to fly out; at least ${round(need)} s (${CITY_MIN_FLY_SHARE * 100}% of the flight) is needed`,
+    });
+  }
+  if (windowMs !== undefined) {
+    const from = n('timeOffsetMs') / 1000;
+    const to = (n('timeOffsetMs') + windowMs) / 1000;
+    if (from >= n('flightS')) {
+      out.push({ severity: 'warning', message: `city flight: the layer starts at flight second ${round(from)}, after the ${round(n('flightS'))} s flight has ended: it shows one still view` });
+    } else if (to > n('flightS') + 1e-9) {
+      out.push({ severity: 'warning', message: `city flight: the layer plays to flight second ${round(to)} but the flight is ${round(n('flightS'))} s long: the camera holds its last view for the last ${round(to - n('flightS'))} s` });
+    }
+  }
+  return out;
 }

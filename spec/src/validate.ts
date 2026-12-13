@@ -8,7 +8,7 @@
  * Ops refuse inputs that would add errors; they never silently clamp what a person typed.
  */
 import { GENERATORS, LIMITS, FilmSpecSchema, type FilmSpec, type Scene } from './schema.ts';
-import { isGeneratorId, paramProblem } from './generators.ts';
+import { isGeneratorId, paramProblem, paramsProblems } from './generators.ts';
 import { videoMaxRate, videoSegmentsPlayMs } from './video.ts';
 
 export type ProblemKind =
@@ -146,6 +146,9 @@ function validateScene(spec: FilmSpec, scene: Scene, si: number, add: (p: Proble
         for (const [name, value] of Object.entries(l.params ?? {})) {
           const pp = paramProblem(l.generator, name, value);
           if (pp) add({ kind: 'generator-param', severity: pp.severity, path: `${p}.params.${name}`, ...lb, message: pp.message });
+        }
+        for (const pp of paramsProblems(l.generator, l.params, l.endMs - l.startMs)) {
+          add({ kind: 'generator-param', severity: pp.severity, path: `${p}.params`, ...lb, message: pp.message });
         }
       }
     }

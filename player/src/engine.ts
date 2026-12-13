@@ -13,6 +13,7 @@ export * from './time/cadence.ts';
 export * from './render/captions.ts';
 export { fitRect, type Rect } from './render/fit.ts';
 export { DRAWERS, GENERATOR_IDS, drawGenerator } from './gen/index.ts';
+export type { CityFlight, CityShot, CityWorld, CityWorldLoader, GenEnv } from './gen/index.ts';
 export { gosperOutline, gosperCells, gosperBoundary } from './gen/gosper.ts';
 export { makeStars, starAt } from './gen/starfield.ts';
 export { makeTraffic, dotX } from './gen/traffic.ts';

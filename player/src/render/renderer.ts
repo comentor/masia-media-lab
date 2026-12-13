@@ -1,4 +1,5 @@
-import { areaOf, drawGenerator } from '../gen/index.ts';
+import { isGeneratorId } from '@masia-media-lab/spec';
+import { areaOf, drawGenerator, type GenEnv } from '../gen/index.ts';
 import { applyLayerView, layerView, sampleCamera, type CameraState } from '../time/camera.ts';
 import { clamp01 } from '../time/easing.ts';
 import { clipTimeMs } from '../time/retime.ts';
@@ -60,6 +61,7 @@ export class FilmRenderer {
   readonly lang: Lang;
   readonly #frame: { w: number; h: number };
   readonly #sceneById = new Map<string, Scene>();
+  readonly #env: GenEnv;
   #bufferCur: Surface | null = null;
 
   constructor(
@@ -70,6 +72,8 @@ export class FilmRenderer {
     this.lang = opts.lang ?? spec.languages[0] ?? 'en';
     this.#frame = { w: spec.size.w, h: spec.size.h };
     for (const scene of spec.scenes) this.#sceneById.set(scene.id, scene);
+    const { assets } = opts;
+    this.#env = { cityShot: assets.cityShot ? (flight) => assets.cityShot!(flight) : undefined };
   }
 
   /** Where film time `tMs` falls; times outside the film hold its first or last frame. Null for a film that plays nothing. */
@@ -233,8 +237,8 @@ export class FilmRenderer {
     const layerMs = localMs - layer.startMs;
     switch (layer.kind) {
       case 'procedural': {
-        if (!layer.generator || !drawGenerator(layer.generator, ctx, areaOf(w, h), layer.params, layerMs)) {
-          return this.#placeholder(ctx, layer, `unknown generator: ${layer.generator ?? '(none)'}`);
+        if (!layer.generator || !drawGenerator(layer.generator, ctx, areaOf(w, h), layer.params, layerMs, this.#env)) {
+          return this.#placeholder(ctx, layer, isGeneratorId(layer.generator) ? `${layer.generator}: nothing to draw it with` : `unknown generator: ${layer.generator ?? '(none)'}`);
         }
         return true;
       }
