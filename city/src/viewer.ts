@@ -5,12 +5,14 @@
  *   flight  the camera from `flightPath` at t: play, pause, scrub, a marker per beat
  *   exact   frame i drawn by the bake's own `renderFrame`, on a renderer made by the bake's `frameTarget` (fixed size, pixel
  *           ratio 1), with the sha256 of the PNG; on the same GL in the same browser build it is the hash the bake writes for frame i
+ * The look (README, "Looks") is a fourth choice that cuts across the three: `?look=vacuum`, or the Look selector. Only beauty changes.
  * Free and flight mode read the clock to move; an exact frame is a function of its index alone, as in the bake.
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { clipPlanes, FOV_DEG, type FlightCamera } from './flight';
-import { applyTone, buildStage, drawFrame, frameTarget, glRendererName, renderFrame, type FrameTarget, type Stage } from './frame';
+import { clipPlanes, FOV_DEG, MINI_FLIGHT, type FlightCamera } from './flight';
+import { applyTone, buildStage, disposeStage, drawFrame, frameTarget, glRendererName, renderFrame, restyle, type FrameTarget, type Stage } from './frame';
+import { DEFAULT_LOOK, isLook, LOOKS, type Look } from './look.mjs';
 import { frameAtTime, rungAtDistance, rungName, timelineMarkers, type Marker } from './timeline';
 import { add, mul, type Vec3 } from './vec3';
 
@@ -42,6 +44,7 @@ const markersEl = el('markers');
 const playBtn = el<HTMLButtonElement>('play');
 const frameInput = el<HTMLInputElement>('frame');
 const sizeSelect = el<HTMLSelectElement>('size');
+const lookSelect = el<HTMLSelectElement>('look');
 const shaEl = el('sha');
 const hudToggle = el<HTMLButtonElement>('hud-toggle');
 const tabs = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"][data-mode]')];
@@ -50,6 +53,9 @@ const params = new URLSearchParams(location.search);
 const seedParam = Number(params.get('seed'));
 const seed = params.has('seed') && Number.isInteger(seedParam) ? seedParam : 1;
 let size = Object.hasOwn(SIZES, params.get('size') ?? '') ? (params.get('size') as string) : DEFAULT_SIZE;
+const lookParam = params.get('look');
+/** How beauty is lit; anything the URL says that is not a look is the default. */
+let look: Look = isLook(lookParam) ? lookParam : DEFAULT_LOOK;
 
 let stage: Stage;
 let markers: Marker[];
@@ -108,7 +114,7 @@ function frameRate(): string {
 function ensureLive(): THREE.WebGLRenderer {
   if (live) return live;
   live = new THREE.WebGLRenderer({ canvas: liveCanvas, antialias: true, powerPreference: 'high-performance' });
-  applyTone(live);
+  applyTone(live, look);
   live.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   liveGl = glRendererName(live);
   orbitCam = new THREE.PerspectiveCamera(FOV_DEG, 1, 0.3, MAX_DISTANCE_M * 4);
@@ -209,7 +215,7 @@ function togglePlay(): void {
 /** The bake's renderer at the chosen size; a new size gets a new canvas and context, made the way the bake makes its own. */
 function exactTarget(): FrameTarget {
   const [w, h] = SIZES[size] as readonly [number, number];
-  if (exact && exact.width === w && exact.height === h) return exact;
+  if (exact && exact.width === w && exact.height === h && exact.look === look) return exact;
   if (exact) {
     exact.renderer.dispose();
     exact.renderer.forceContextLoss();
@@ -218,7 +224,7 @@ function exactTarget(): FrameTarget {
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-label', `Frame at ${w}x${h}, drawn as the bake draws it`);
   frameBox.append(canvas);
-  exact = frameTarget(canvas, w, h);
+  exact = frameTarget(canvas, w, h, look);
   exactGl = glRendererName(exact.renderer);
   el('exact-gl').textContent = /SwiftShader/i.test(exactGl)
     ? `GL: ${exactGl} (software GL, as the bake draws by default)`
@@ -252,7 +258,7 @@ function showExact(i: number, settle: boolean): void {
   shaEl.removeAttribute('title');
   delete shaEl.dataset.sha256;
   delete shaEl.dataset.frame;
-  el('exact-what').textContent = `frame ${n} · t ${stage.path.frameTime(n).toFixed(3)} s · ${target.width}×${target.height} · pixel ratio 1`;
+  el('exact-what').textContent = `frame ${n} · t ${stage.path.frameTime(n).toFixed(3)} s · ${target.width}×${target.height} · pixel ratio 1${look === DEFAULT_LOOK ? '' : ` · ${look} look`}`;
   settled = settle ? n : -1;
   if (!settle) {
     const { cam } = drawFrame(target, stage, n);
@@ -381,9 +387,24 @@ function setMode(next: Mode): void {
   writeUrl();
 }
 
+/** Light the scene another way: the city, the rungs and the flight are kept, the scene is built again and the old one released. */
+function setLook(next: Look): void {
+  lookSelect.value = next;
+  el('h-look').textContent = next;
+  if (next === look) return;
+  look = next;
+  const old = stage;
+  stage = restyle(stage, look);
+  disposeStage(old);
+  if (live) applyTone(live, look);
+  if (mode === 'exact') showExact(frame, true); // a new renderer of the new look (exactTarget), and the hash of that frame
+  else writeUrl();
+}
+
 function writeUrl(): void {
   const q = new URLSearchParams();
   if (seed !== 1) q.set('seed', String(seed));
+  if (look !== DEFAULT_LOOK) q.set('look', look);
   if (mode !== 'flight') q.set('mode', mode);
   if (mode === 'exact') q.set('frame', String(frame));
   if (size !== DEFAULT_SIZE) q.set('size', size);
@@ -412,6 +433,9 @@ function wire(): void {
   frameInput.max = String(lastFrame());
   frameInput.addEventListener('change', commitFrameInput);
   frameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') commitFrameInput(); });
+  lookSelect.replaceChildren(...LOOKS.map((name) => new Option(name[0]!.toUpperCase() + name.slice(1), name)));
+  lookSelect.value = look;
+  lookSelect.addEventListener('change', () => setLook(isLook(lookSelect.value) ? lookSelect.value : DEFAULT_LOOK));
   sizeSelect.value = size;
   sizeSelect.addEventListener('change', () => {
     size = Object.hasOwn(SIZES, sizeSelect.value) ? sizeSelect.value : DEFAULT_SIZE;
@@ -448,10 +472,11 @@ function wire(): void {
 }
 
 function start(): void {
-  stage = buildStage(seed);
+  stage = buildStage(seed, MINI_FLIGHT, look);
   markers = timelineMarkers(stage.path);
   el('h-seed').textContent = String(seed);
   el('h-hash').textContent = stage.city.hash;
+  el('h-look').textContent = look;
   wire();
   const asked = params.get('mode') as Mode | null;
   const first: Mode = asked && MODES.includes(asked) ? asked : 'flight';

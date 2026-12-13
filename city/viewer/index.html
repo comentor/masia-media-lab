@@ -30,6 +30,7 @@
         <dl id="hud-body">
           <dt>seed</dt><dd id="h-seed"></dd>
           <dt>geometry</dt><dd id="h-hash"></dd>
+          <dt>look</dt><dd id="h-look"></dd>
           <dt>triangles</dt><dd id="h-tris"></dd>
           <dt>draw calls</dt><dd id="h-calls"></dd>
           <dt>frame</dt><dd id="h-ms"></dd>
@@ -47,6 +48,10 @@
           <button type="button" role="tab" data-mode="flight" aria-selected="true">Flight</button>
           <button type="button" role="tab" data-mode="exact" aria-selected="false">Exact frame</button>
         </div>
+
+        <label class="field"><span class="muted">look</span>
+          <select id="look" aria-label="Look"></select>
+        </label>
 
         <div class="transport" data-show="flight">
           <button type="button" class="icon" id="play" aria-label="Play">

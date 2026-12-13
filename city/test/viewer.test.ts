@@ -34,6 +34,7 @@ describe.skipIf(!ready)('viewer: exact-frame mode draws the bake bytes', () => {
   let path: FlightPath;
   let work: string;
   let bake: Map<number, string>;
+  let vacuumBake: Map<number, string>;
   let browser: Browser;
   let page: Page;
   const outside: string[] = [];
@@ -46,6 +47,11 @@ describe.skipIf(!ready)('viewer: exact-frame mode draws the bake bytes', () => {
     await exec(process.execPath, [resolve(import.meta.dirname, '../src/render.mjs'), '--only', frames.join(','), '--size', SIZE, '--out', work]);
     const diag = JSON.parse(readFileSync(join(work, 'diag.json'), 'utf8')) as { perFrame: { frame: number; sha256: string }[] };
     bake = new Map(diag.perFrame.map((f) => [f.frame, f.sha256]));
+    // the same frame in the vacuum look, from the same command with --look
+    const vacuumOut = join(work, 'vacuum');
+    await exec(process.execPath, [resolve(import.meta.dirname, '../src/render.mjs'), '--only', String(TYPED), '--size', SIZE, '--look', 'vacuum', '--out', vacuumOut]);
+    const vdiag = JSON.parse(readFileSync(join(vacuumOut, 'diag.json'), 'utf8')) as { perFrame: { frame: number; sha256: string }[] };
+    vacuumBake = new Map(vdiag.perFrame.map((f) => [f.frame, f.sha256]));
 
     const files = await buildViewer({ write: false });
     browser = await chromium.launch({ args: SOFTWARE_GL });
@@ -114,6 +120,20 @@ describe.skipIf(!ready)('viewer: exact-frame mode draws the bake bytes', () => {
     expect([...seen.keys()].sort(byIndex)).toEqual([...bake.keys()].sort(byIndex));
     for (const [frame, sha] of seen) expect({ frame, sha }).toEqual({ frame, sha: bake.get(frame) });
     expect(new Set(seen.values()).size).toBe(seen.size); // five frames, five different pictures
+    expect(errors).toEqual([]);
+  }, 300_000);
+
+  it('the look is a URL parameter and a menu: ?look=vacuum draws the bake of --look vacuum, and the menu goes back', async () => {
+    await page.goto(`${ORIGIN}${BASE}?size=${SIZE}&look=vacuum&mode=exact&frame=${TYPED}`);
+    await page.locator('#app[data-ready]').waitFor({ timeout: 120_000 });
+    expect(await page.inputValue('#look')).toBe('vacuum');
+    const vacuum = await hashShown(TYPED);
+    expect(vacuum).toBe(vacuumBake.get(TYPED));
+    expect(vacuum).not.toBe(bake.get(TYPED));
+    await page.selectOption('#look', 'default');
+    expect(await hashShown(TYPED)).toBe(bake.get(TYPED));
+    expect(new URL(page.url()).searchParams.has('look')).toBe(false);
+    expect(outside).toEqual([]);
     expect(errors).toEqual([]);
   }, 300_000);
 });
