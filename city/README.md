@@ -4,8 +4,8 @@ A procedural city generator and flight renderer: one seed builds a city of spher
 a camera path flies from a single home out to the whole city, and three.js draws every frame in headless Chromium at t = i / fps. The film used
 it for scene 12, the last scene (4:09 to 4:28 of the 268.5 s cut): a camera that starts on one home, pulls back through
 a family, a node and the city floor, and lands on the whole city under an aurora. This folder explains how, with real numbers, and ships a
-miniature of the same idea that you can run: a seeded city, the film's flight law with three flights flown under it (a 40 s zoom-out by
-default, 1,200 frames), and a deterministic headless render (identical bytes on every run of the 6 s flight, whose 180 frames took about 80 s on software GL; see Determinism for what was checked on the others).
+miniature of the same idea that you can run: a seeded city, three flights (a 40 s zoom-out by default, 1,200 frames, and a 22.5 s one, both under
+the film's flight law, and the first 6 s miniature under its own first law), and a deterministic headless render (identical bytes on every run of the 6 s flight, whose 180 frames took about 80 s on software GL; see Determinism for what was checked on the others).
 
 ![The Masia sphere, first beat](media/01-sphere.jpg) ![The node: three discs and twelve cradles](media/02-node.jpg)
 ![The city floor](media/03-floor.jpg) ![The whole city](media/04-city.jpg)
@@ -65,17 +65,17 @@ The flight of the cut is 22.5 s at 30 fps (675 frames) over six rungs; a rung is
   triangles, draw calls, clamp, GPU ms). Frames show 6.3 million triangles near and 3.0 million at the city; on a desktop
   GPU a warm frame took 3 to 21 ms, and a frame drawn cold after a jump to another rung 0.3 to 8 s.
 
-That is the production engine's flight. `src/flight.ts` has its law, and three flights flown under it.
+That is the production engine's flight. `src/flight.ts` has the film's law and two flights flown under it, and with them the first miniature's own law (the third flight).
 
 ### The flights in this package
 
 | Flight | Length | Frames | Rungs | Beats | What it is |
 |---|---|---|---|---|---|
 | `zoomout` (the default) | 40 s | 1,200 | sphere, grono, node, dandelions, city, max | grono 1 s, node 1 s, dandelions 2.5 s, city 2.5 s; 3 s hold, 3.5 s final | the film's zoom-out: from one home out past the city into space |
-| `short` | 22.5 s | 675 | sphere, grono, node, floor, dandelions (passed, no beat), city | grono 1 s, node 1 s, floor 2.5 s; 1.5 s hold, 4 s final | the flight of the cut above, with the engine's detours for node centres and tubes |
-| `mini` | 6 s | 180 | sphere, grono, node, city | grono 0.5 s, node 0.5 s; 0.6 s hold, 1.2 s final | the first miniature, kept for tests, a quick look and the neural chapter |
+| `short` | 22.5 s | 675 | sphere, grono, node, floor, dandelions (passed, no beat), city | grono 1 s, node 1 s, floor 2.5 s; 1.5 s hold, 4 s final | the flight of the cut above, with the engine's detours for node centres and tubes; the viewer does not offer it (see "How smooth it is") |
+| `mini` | 6 s | 180 | sphere, grono, node, city | grono 0.5 s, node 0.5 s; 0.6 s hold, 1.2 s final | the first miniature, flown under its own first law (below): what a film's `city` layer and the example fly, and what the tests and the neural chapter use |
 
-`--flight <name>` picks one in the bake and the control pack, `?flight=<name>` in the viewer. The rungs sit where this city puts
+`--flight <name>` picks one in the bake, the control pack and `measure`, `?flight=<name>` in the viewer (`zoomout` or `mini`: the viewer does not offer `short`, and takes the name for an unknown one). The rungs sit where this city puts
 them, which is not where the engine's put them (a rung is framed from what the city holds, and this city is a miniature):
 
 | Rung | sphere | grono | node | floor | dandelions | city | max |
@@ -86,7 +86,7 @@ The grono is framed from `gronoAir` times its distance: 1.35 in `zoomout` (423 m
 `dandelions` is the wide view: the whole city's spread in the frame with room round it; `max` is nine times the city's distance, the
 last view of the zoom-out.
 
-The law, which `flight.ts` takes from the film's flight and does not change:
+The film's law (`zoomout` and `short`), which `flight.ts` takes from the film's flight and does not change:
 
 - **Time is laid out in ln D.** Each fly-out between two stops is a cubic Hermite in ln D with slow ends, and all fly-outs
   share one mean zoom speed (`cruise`); a beat keeps a quarter of it (`BEAT_PACE`). The distance through the rungs is a
@@ -95,7 +95,7 @@ The law, which `flight.ts` takes from the film's flight and does not change:
   blended between two neighbouring stops by `smoother(u)`; a rung with no beat (the dandelions in `short`) gives only its
   distance. `blendSpreadS` (1 s in `short`) averages `u` over a window, so a large turn is spread over the neighbouring beats.
 - **The orbit is small.** About "up" the eye turns 0.035 rad/s in the hold and fades to 0.012 rad/s between 1.5 s and 4.5 s (about
-  7 degrees at 4.5 s), in closed form. The first miniature turned 0.3 rad over its six seconds.
+  7 degrees at 4.5 s), in closed form. The first law keeps what the first miniature did: 0.3 rad over its six seconds.
 - **"Up" stays in one hemisphere.** Each stop's up is negated if it points away from the previous stop's, so the blend
   never passes through zero and the frame cannot roll half a turn. The test uses rungs with opposite ups and checks the dot of
   neighbouring frames' ups never goes below zero.
@@ -106,7 +106,16 @@ What differs from the film's flight: no focus dimming, no flora, no light orches
 the city's avenues (the film's world also has hoops and gate pads); the far plane is this package's `max(3 d, 40,000)` m;
 and the planner's fit of the grono, floor, dandelions and max to this city is not the film's, so the distances above differ.
 The `mini` flight needs one guard of this repository's own: its last segment is short in zoom and long in time, so the slopes of the last
-two zoom keys are capped (a Hermite with a slope over three times rise over run overshoots and comes back); the cap never binds in the other two. The rest, the timings, beats, hold, final, drift, end pace, orbit and easing, are the film's numbers.
+two zoom keys are capped (a Hermite with a slope over three times rise over run overshoots and comes back); the cap never binds in the other two. The rest of the film's law, the timings, beats, hold, final, drift, end pace, orbit and easing, are the film's numbers.
+
+**The first law (`mini`).** The 6 s miniature was written before the film's law was taken in, and it keeps its own law as it was, so that its frames, and
+with them those of a film's `city` layer and of the example, are the frames they were. It has the film's timeline (the same keys, beats, hold, drift and cap) and the
+same smoother-step blend, and four differences, all in how the framing follows ln D: (1) the rung index `u` is linear in ln D between rungs, not the inverse of
+the monotone cubic; (2) the orbit about "up" is one eased turn, 0.3 rad over the flight, not a speed that settles to a cruise; (3) "up" is not turned into one
+hemisphere (the four rungs have one "up"); (4) every middle rung is a stop, even with a beat of 0 s (a film layer may ask for that). `FlightVariant.law` is
+`first` or `film`: `MINI_FLIGHT` is `first`, the other two are `film`. Checked against the code as it was before the film's law came: seeds 1, 2, 3 and 7, five timings
+of the four rungs (6, 12 and 20 s, and two with a stop of 0 s), every camera (position, target, "up", planes, rung index) at 120 samples a second equal to the last bit, and the same
+rungs, side, clearance and beats (one run, one machine). `test/flight-first.test.ts` holds what tells it from the film's law and its numbers as bounds. Why it is kept is the next section.
 
 ### How smooth it is
 
@@ -115,9 +124,9 @@ second and its change per second, how fast the target slides across the frame in
 change, the twist of the image about the view axis, and how often "up" jumps to the other hemisphere. `pnpm --filter @masia-media-lab/city measure` prints all three flights
 (seed 1, 30 fps); `test/motion.test.ts` checks the function on cases whose answer is known (a pure turn, a pure zoom, a flip).
 
-| Seed 1, 30 fps | first miniature (6 s) | `mini` now (6 s) | `zoomout` (40 s) | `short` (22.5 s) |
+| Seed 1, 30 fps | `mini`, the first law (6 s) | the same four rungs under the film's law (6 s, not shipped) | `zoomout` (40 s) | `short` (22.5 s) |
 |---|---|---|---|---|
-| Turn of the view, peak (mean), deg/s | 50.6 (9.6) | 65.4 (8.5) | **17.9** (1.6) | 87.4 (9.6) |
+| Turn of the view, peak (mean), deg/s | 50.5 (9.6) | 65.4 (8.5) | **17.9** (1.6) | 87.4 (9.6) |
 | Change of that turn, peak, deg/s per s | 404 | 624 | **41.7** | 278 |
 | Target slide, peak (mean), frame heights/s | 2.18 (0.17) | 2.72 (0.26) | **0.72** (0.03) | 9.06 (0.40) |
 | Zoom speed d(ln D)/dt, peak (mean), 1/s | 2.68 (1.14) | 2.68 (1.14) | **0.44** (0.23) | 0.68 (0.31) |
@@ -133,15 +142,36 @@ holds the camera at each beat: the same peak measures 18 degrees a second, 0.7 f
 order of the gain: 2.8x in the turn, 9.7x in its change, 3x in the slide, 6x in the zoom speed and 26x in its change, from time and from the beats. It is not a
 claim about how it feels; the renders below are for that. Three things the table does not hide:
 
-- Under the film's law the four-rung flight is not smoother than the first miniature at the same length. The peak turn is 65 against 51
-  degrees a second at 6 s, 25 against 19 at 12 s and 14 against 10 at 20 s (the change of the turn: 624 against 404, 96 against 57, 29 against
-  17); the zoom is the same curve in both. The orbit is not the cause (without it: 67 against 54, 26 against 21, 14 against 11). I did not find out
-  what is: the film's law keeps a quarter of the cruise speed at a beat and has the frame move faster between beats, which would
-  turn the same angle in less time, but I did not test that. What smooths the film's flight is its length and its beats, 40 s
-  over about x7,700, not the law taken alone. A film's `city` layer flies this family (below), so a 12 s layer turns up to 25 degrees a second.
-- `short` has the film's floor, and the floor's "up" is the radial of the eye, a quarter turn from the other rungs'. Its twist
-  is 183 degrees a second at the floor beat (the frame rolls 37 degrees in all over the flight) and its turn is 87 degrees a
-  second there (2.9 degrees a frame). That is the weak part of the flight; what it looks like is in the renders below.
+- The film's law is not smoother than the first law on four rungs, and that is why `mini` keeps the first. On the same four rungs (the second column) it
+  turned the camera faster: the peak turn 65 against 51 degrees a second at 6 s, 25 against 19 at 12 s and 14 against 10 at 20 s, and the change of the turn 624 against 404,
+  96 against 57 and 29 against 17; the zoom is the same curve in both. This was found, not assumed: the two laws were compared on the same rungs by switching one
+  difference at a time (seed 1, the same planned side of the avenue and the same timeline in every run, 10.6 m clear in every run; the detours do not come in, the miniature has none,
+  and neither do the hold or the up rule, since the four rungs have one "up"). A scratch experiment, one run, not in the repository, and not repeated on other seeds:
+
+  | Four rungs, seed 1 | peak turn 6 s | change | peak turn 12 s | change | peak turn 20 s | change |
+  |---|---|---|---|---|---|---|
+  | first law | 50.5 | 404 | 18.6 | 57 | 10.1 | 17 |
+  | film's law | 65.4 | 624 | 25.4 | 96 | 13.6 | 29 |
+  | film's law with the first law's rung index (linear in ln D) | 52.3 | 403 | 19.8 | 58 | 10.5 | 17 |
+  | film's law with the first law's orbit | 63.6 | 624 | 24.2 | 96 | 13.1 | 29 |
+  | film's law with both | 50.5 | 404 | 18.6 | 57 | 10.1 | 17 |
+
+  (Peak turn in degrees a second, change in degrees a second per second.) The rung index is the cause: with the first law's index alone the film's law gives 52 against
+  51, 20 against 19 and 11 against 10, and with its orbit alone 64 against 51; switching both gives the first law to every printed digit. The orbit only moves the mean turn and a point or two of the peak.
+  Why the index does it, worked by hand from the formula and matching the measured factor: the film's index is the inverse of a monotone cubic through the rungs' ln D, and at a rung that cubic takes
+  the harmonic mean of the steps either side as its slope. These four rungs have steps of 1.71, 1.00 and 4.04 in ln D, so the middle leg is much the shortest and the cubic is steeper than its own step
+  at both ends of it (slopes 1.26 and 1.60 against 1.00) and shallower in the middle (0.78), where the index therefore advances 1.28 times faster than a linear one. The peak turn is in that leg (2.05 s of 6 s),
+  and it is 1.25, 1.28 and 1.30 times the first law's at the three lengths. The two indices never differ by more than 0.09 of a rung; it is their slope that differs.
+  What was not found: whether the film's own six-rung ladder has the same bulge (its flight measures 18 degrees a second here, so it does no harm there), and a better index for a short ladder like
+  this one (none was tried). The index is the film's, read against its code line by line, so this is the film's law on a short four-rung ladder and not a porting difference.
+  A film's `city` layer and the example fly the first law and are as smooth as they were: 12 s at 18.6 degrees a second, not 25.4.
+- `short` is a faithful port, and it is not offered in the viewer. The floor has the film's own "up", the radial of the eye, a quarter turn from the other rungs'. The
+  frame rolls to it in under a second after the node: the twist is 183 degrees a second at the peak (the frame rolls 37 degrees in all over the flight), and the
+  turn is 87 degrees a second there (2.9 degrees a frame). The `up` handling was read against the film's line by line and does the same (one hemisphere, a blend of the stops'
+  "up", the orbit about it); the film's tests bound the look at 3 degrees a frame and the change of "up" in fixtures whose "up" never changes, so nothing there bounds this
+  roll, and I found nothing in them that says how the film shows it. So this is how the film's law behaves on this city's floor, and a viewer
+  that offers a named flight should not hand out 183 degrees a second: `FlightVariant.inViewer` is false for `short`, `?flight=short` is taken as an unknown name, and the bake,
+  the control pack and `measure` still fly it. What it looks like is in the renders below.
 - Clearance. The `zoomout` has no detours (the film's does not either). `planRungs` turns the first rungs about the seed avenue
   by the angle that keeps the eye furthest from every body: 11.6 m on seed 1, and 8.3 m on seed 3, short of the 10 m the planner
   aims at (`short` and `mini` stay over 10 m on seeds 1 to 8).
@@ -182,7 +212,7 @@ Same rule, same constants (the table above), a fraction of the detail. `src/`:
 |---|---|
 | `geodesic.ts`, `rng.ts`, `hash.ts` | icosphere subdivision with +X a vertex; labelled seeded streams; content hash |
 | `city.ts` | `buildCity(seed)`: layers, avenues, hoops, discs, gronos, skin, hero, stars, one hash |
-| `flight.ts` | the film's flight law: ln D timeline, beats with frames, smoother-step framing; the three named flights (`zoomout`, `short`, `mini`) |
+| `flight.ts` | the flight: ln D timeline, beats with frames, smoother-step framing; the film's law and the first law; the three named flights (`zoomout`, `short`, `mini`) |
 | `clearance.ts`, `rungs.ts` | distance to every surface; the seven rungs, and the side the camera leaves from |
 | `detour.ts` | the eye's detours round node centres and avenue tubes (the `short` flight) |
 | `motion.ts`, `measure.mjs` | the smoothness of a flight, measured frame by frame; `pnpm measure` prints it for the three flights |
@@ -212,13 +242,13 @@ pnpm --filter @masia-media-lab/city render:check      # the six beat frames of t
 
 Options: `--flight zoomout|short|mini`, `--gpu` (faster, pixels may differ), `--size 640x360`, `--only 0,60,120` (frames only), `--seed 7`.
 Measured here: the geometry hash of seed 1 is `8bb53039830db463` in node 22 and in the Chromium that Playwright 1.60 installs; three full renders of the first miniature gave the same
-render hash (`ce04a99c21d0...`) with 0 of 180 frames different, before the flight was changed, and `render:check` matched 4 of 4 on it;
-the new flights were not rendered in full three times: their frames are held to the bake by the viewer test and the control pack's
+render hash (`ce04a99c21d0...`) with 0 of 180 frames different, and `render:check` matched 4 of 4 on it; a fresh render of the miniature at 1280x720 after the first law was restored gave that hash again (one run);
+the film's-law flights were not rendered in full three times: their frames are held to the bake by the viewer test and the control pack's
 reproducibility test (below); `render:check` matched the six beat frames of the zoom-out, 6 of 6, in two fresh browsers and two orders (one run, one machine). The tests pin the numbers of the
 world (846, 42, 2520, 10152, 9936, 99360), same seed same hash, different seed different hash, beats on `round(at x fps)`,
 a quarter-speed beat, monotone zoom, the smoothness numbers of the table above as bounds (the zoom-out under 25 degrees of turn a second,
-under 1 frame height a second of slide, a zoom speed under 1.6 times its mean), the detours of `short`, and 10 m of clearance on every frame
-of the zoom-out on seed 1.
+under 1 frame height a second of slide, a zoom speed under 1.6 times its mean; the first law's 6, 12 and 20 s within 4 % of the numbers above), the detours of `short`,
+and 10 m of clearance on every frame of the zoom-out on seed 1 and of the miniature.
 
 ## The viewer
 
@@ -231,13 +261,13 @@ pnpm --filter @masia-media-lab/city build:viewer   # city/dist/viewer/ (not comm
 ```
 
 The static folder uses relative paths only, so it works from any sub-path such as `/masia-media-lab/city/`. `?seed=7` builds
-another city; `?flight=short` (or `mini`) flies another flight than the 40 s zoom-out; `?mode=exact&frame=120&size=640x360` opens one frame.
+another city; `?flight=mini` flies the 6 s miniature instead of the 40 s zoom-out (`short` is not offered here: it is taken for an unknown name); `?mode=exact&frame=120&size=640x360` opens one frame.
 
 - **Free**: orbit, zoom and pan with mouse or touch (three.js OrbitControls). The eye stays 25 m from what it
   looks at, out to 110 km or 1.5 times the flight's last distance, whichever is larger (about 650 km for the zoom-out), and that point stays within 20 km of the centre. A beat button moves the camera to that rung's framing.
 - **Flight**: the camera from `flightPath` at t. Play, pause, scrub; one marker per beat of the flight, at the beat's time,
-  over its slow window. The zoom-out has six (sphere, grono, node, dandelions, city, max), `short` has five (the floor in place of the
-  dandelions and the max), `mini` four; the timeline follows the flight, and it plays at the flight's length: 40 s for the zoom-out, by the clock. That the 40 s plays in 40 s was read from the code (the time advances by the time that passed) and not timed in a browser.
+  over its slow window. The zoom-out has six (sphere, grono, node, dandelions, city, max), `mini` four (`short` has five, the floor in place of the
+  dandelions and the max, but the viewer does not play it); the timeline follows the flight, and it plays at the flight's length: 40 s for the zoom-out, by the clock. That the 40 s plays in 40 s was read from the code (the time advances by the time that passed) and not timed in a browser.
 - **Exact frame**: frame i drawn by the bake's own `renderFrame` on a renderer made by the bake's `frameTarget` (1280x720 or
   640x360, pixel ratio 1): the code path of `__mml.frame(i)` in `render.mjs`. It shows the frame index and the sha256 of
   the PNG (16 hex digits; hover for all 64). Arrow keys step one frame.
@@ -279,7 +309,7 @@ Options: `--out <dir>`, `--flight zoomout|short|mini`, `--frames a..b` (inclusiv
 
 ![beauty, depth, normals and ids at four frames of the flight](media/05-control-pack.jpg)
 
-Four frames across the first miniature flight (0.30 s, 1.60 s, 2.50 s, 5.30 s, `--flight mini`), written by `--contact`; the picture was made before the flight changed. The depth row is stretched per tile to
+Four frames across the first miniature flight (0.30 s, 1.60 s, 2.50 s, 5.30 s, `--flight mini`), written by `--contact`. The depth row is stretched per tile to
 the codes that frame actually holds, because a frame uses a narrow slice of its own near..far and the honest stretch is black.
 
 | In `<out>/` | What |
@@ -339,8 +369,7 @@ fails instead of skipping when `MML_REQUIRE_RENDER` is set, which is how CI runs
 | Ids are registered | the hero body's mask centroid within 1.5 px of where the camera projects its centre (1.09 px at frame 9: the ember cap sits at 1.01 R) |
 
 The percentages, metres and pixels quoted in the table are one run's measurements, made on the first miniature; the tests assert bounds around them (the
-depth bound comes from the facet's sagitta, the normal bound from the facet's cone), not the figures themselves. The miniature now flies another path, so frames 9 and 48 show other views;
-the bounds held on them, and the figures above were not measured again.
+depth bound comes from the facet's sagitta, the normal bound from the facet's cone), not the figures themselves. The pack of the miniature is asked for by name (`--flight mini`), so frames 9 and 48 are the frames these figures were measured on: the miniature flies the path it always did.
 
 Measured once on a 12-core laptop, software GL, 1280x720: about 0.98 s per frame, and about 2.0 MB per frame on disk (beauty 0.55 MB,
 depth 0.23 MB, normals 0.95 MB, ids 0.03 MB at frame 9).
@@ -362,20 +391,20 @@ lazily (how that is shown is in [`player/`](../player/README.md#the-city-layer))
 and `frame(flightS)` calls `drawAt`, the function `drawFrame` calls too.
 
 - **The flight is the miniature's with five seconds changed.** `variantOf` takes the length, the first hold, the two near-stops and the final drift from the layer and keeps everything else of
-  `MINI_FLIGHT`: four rungs and their framing. A layer with no params flies the miniature itself (a test in `player/` checks that the spec's defaults are `MINI_FLIGHT`). It is flown
-  under the film's law like the others, so its zoom is that law's and its orbit is the small one; but it is the short, four-rung flight, and a film's `city` layer cannot ask for
-  `zoomout` or `short`: the spec allows at most 20 s and has no field for the other rungs, so the film example flies the miniature (its numbers are in [its README](../examples/city-flight/README.md)). Giving the layer a `flight` field
-  is the missing change, and it touches the spec, the player and the tool; it was not made here.
+  `MINI_FLIGHT`: four rungs, their framing and the first law, the camera's orbit included. A layer with no params flies the miniature itself (a test in `player/` checks that the spec's defaults are `MINI_FLIGHT`).
+  A film's `city` layer cannot ask for `zoomout` or `short`: the spec allows at most 20 s and has no field for the other rungs, so the film example flies the miniature, and its frames
+  are the frames they were before the film's law came. Under the film's law the same layer would have turned up to 25 degrees a second at 12 s, not 19 (see "How smooth it is"), which is why it stays on the first.
+  Giving the layer a `flight` field is the missing change, and it touches the spec, the player and the tool; it was not made here.
 - **One renderer, a few stages.** A WebGL context is scarce and building a stage is the slow part of a first frame, so the world keeps one renderer (recreated when the size changes) and the
   last three stages (an evicted stage is disposed, instance buffers included; a shot that still holds one draws it again, which three.js allows: it uploads what was disposed at the next draw. A film of four seeds, one more than the world keeps, gave the same frame for the first seed at 1 s and for the last at 7 s as films of that seed alone, one run, in `export/test/city-layer.test.ts`). A shot draws one frame when it is made: the first draw of a stage makes three's helper objects, which take UUIDs from `Math.random`, and the export's tripwire refused
   such a frame (8 reads, measured). A UUID reaches no pixel; a frame that reads `Math.random` is refused all the same.
 - **What a flight costs to prepare.** Building a stage plans the camera over every frame of the flight, on the thread that loads the film, so it grows with the length. In Node on one
-  machine, three readings each, seed 1, measured on the first miniature: `buildCity` 90 to 116 ms and `buildScene` 10 to 26 ms whatever the flight, and `planRungs` 236 to 270 ms for 6 s, 389 to 400 ms for 10 s, 773 to 784 ms
+  machine, three readings each, seed 1, measured on the first miniature, before the clearance check below: `buildCity` 90 to 116 ms and `buildScene` 10 to 26 ms whatever the flight, and `planRungs` 236 to 270 ms for 6 s, 389 to 400 ms for 10 s, 773 to 784 ms
   for 20 s, 1154 to 1165 ms for 30 s and 2294 to 2399 ms for 60 s: about 40 ms per second of flight. That is why the spec allows no flight over 20 s (about a second of planning); a longer layer
-  holds its last view. With the film's law the planner took 157 ms for 6 s, 362 ms for 12 s, 579 ms for 20 s and 846 ms for the 40 s zoom-out (one reading each, seed 1, the same machine: 20 to 30 ms per second of flight), so planning alone no longer limits the flight to 20 s; the spec's limit stays as it was. In the export's browser (software GL, on the Windows machine of the next bullet), one reading each, a page with no city layer opened in 419 ms (browser start, server and page load), and a one-scene film with a city layer opened in 893 and 902 ms at 6 s, 1084 ms at 10 s and 1446 and 1417 ms at 20 s; the first frame then took 50 ms without a city layer and 844 to 921 ms with one, whatever the flight.
+  holds its last view. The clearance check has since learned to skip the frames that cannot beat the smallest clearance so far (the answer is the same, and a frame out in space costs nothing). After that the planner took 157 ms for 6 s under the first law, and under the film's law 362 ms for 12 s and 579 ms for 20 s on the same four rungs, and 846 ms for the 40 s zoom-out (one reading each, seed 1, the same machine: 20 to 30 ms per second of flight), so planning alone is no longer what limits a flight to 20 s; the spec's limit stays as it was. In the export's browser (software GL, on the Windows machine of the next bullet), one reading each, a page with no city layer opened in 419 ms (browser start, server and page load), and a one-scene film with a city layer opened in 893 and 902 ms at 6 s, 1084 ms at 10 s and 1446 and 1417 ms at 20 s; the first frame then took 50 ms without a city layer and 844 to 921 ms with one, whatever the flight.
 - **Software GL, like the bake.** The export starts Chromium with `--disable-gpu`. On the Windows machine this was measured on, WebGL then reported `ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)` (one reading), which is SwiftShader, the software renderer the bake asks for with `--use-angle=swiftshader`. What the fallback is on another machine was not read. A browser with no WebGL context makes `shot` throw; the player then records the world as missing, and the export stops instead of rendering a placeholder (see [`export/`](../export/README.md#pipeline)).
 - **A film frame is the bake's frame.** One scene, a `city` layer with no params and a still camera, rendered by the export at 1280x720, gave PNG bytes identical to this package's bake for frames
-  0, 30, 60, 90, 120, 150 and 179 (7 of 7, one run, one machine, on the first miniature); a fresh browser gave the same bytes again. `export/test/city-layer.test.ts` asserts it for frames 0, 90 and 150, against the bake of `--flight mini`, since a bare layer flies the miniature. Re-run on the miniature under the film's law it passed on the Windows machine (one run). It ran, and passed, on both Ubuntu jobs of an earlier CI run of this branch (Node 22 and 24, with `MML_REQUIRE_RENDER` set, so it could not skip), before the flight was changed; the change has not been through CI. The Windows CI job does not run the export tests. A caption, another layer or a moving scene camera changes the pixels of course; only the city's own part is the bake's.
+  0, 30, 60, 90, 120, 150 and 179 (7 of 7, one run, one machine, on the first miniature); a fresh browser gave the same bytes again. `export/test/city-layer.test.ts` asserts it for frames 0, 90 and 150, against the bake of `--flight mini`, since a bare layer flies the miniature and the bake plays the zoom-out unless told. It ran, and passed, on both Ubuntu jobs of an earlier CI run of this branch (Node 22 and 24, with `MML_REQUIRE_RENDER` set, so it could not skip), before the film's law was added; it passed again here on the Windows machine after the first law was restored (one run), and the branch has not been through CI since. The Windows CI job does not run the export tests. A caption, another layer or a moving scene camera changes the pixels of course; only the city's own part is the bake's.
 
 ## Limits
 
