@@ -49,7 +49,7 @@ and gen/ (cache, state, generation log: a repeated run with the same request doe
                            minmax  one frame's nearest and farthest pixel are the ends of the scale (inverse depth)
                            frame   per frame again, clamped to the 1st and 99th percentile of its depth, gamma 0.6; sky 0
                            clip    one scale for the whole clip (its 1st and 99th percentile, logarithmic): a grey level means one distance
-  --control-codec <c>    how control.mp4 is compressed: h264 (default, crf 10, 4:2:0) or lossless (x264 crf 0, 4:4:4: several times larger)
+  --control-codec <c>    how control.mp4 is compressed: h264 (default, crf 10, 4:2:0) or lossless (x264 crf 0, 4:4:4: exact, and a different size, not always a larger one)
   --init <what>          start the sampler from the window's beauty frames instead of an empty latent: beauty (needs --denoise). The frames go up as a
                          third file, init.mp4, and are encoded by the VAE (LoadVideo, GetVideoComponents, VAEEncode): standard ComfyUI nodes, not yet run
                          against a live ComfyUI. The control and the reference stay wired as before.

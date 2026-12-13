@@ -378,7 +378,8 @@ export const FFMPEG = process.env['FFMPEG'] || 'ffmpeg';
 /**
  * How the control video is compressed (`--control-codec`): `h264`, the default, is crf 10 at 4:2:0, what a video node reads without
  * a thought; `lossless` is x264 at crf 0 and 4:4:4, so the codec adds nothing to the grey frames (the grey is still put on the
- * limited 16-235 range every H.264 file here uses, as in the default). The file is several times larger.
+ * limited 16-235 range every H.264 file here uses, as in the default). The file is of another size, not always a larger one: a smooth
+ * depth is cheap to code losslessly.
  */
 export const CONTROL_CODECS = ['h264', 'lossless'] as const;
 export type ControlCodec = (typeof CONTROL_CODECS)[number];
