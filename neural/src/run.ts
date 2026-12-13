@@ -19,7 +19,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { scoreClip, readPack, gateShape, pngFilesOf, DEFAULTS, type FrameShape, type GateResult, type Thresholds } from '@masia-media-lab/gates';
+import { scoreClip, readPack, gateShape, barFor, pngFilesOf, DEFAULTS, type FrameShape, type GateResult, type Thresholds } from '@masia-media-lab/gates';
 import { createLocalGpuProvider, decodePng, encodePng, Runner, sha256, startFakeComfy, type FakeComfy, type Stage } from '@masia-media-lab/gen';
 import { contactMoments, contactSheet, greyToRgba, sheetPng } from './contact.ts';
 import { controlFramesOf, planWindows, prepare, type Prepared } from './prepare.ts';
@@ -61,6 +61,11 @@ export interface NeuralOptions extends RestyleSpec {
   readonly reuse: boolean;
   /** Every frame's edge correlation must reach this (default: the gate's own). */
   readonly minCorrelation?: number;
+  /**
+   * The margin of the bar against the pack's own reading (gates/README.md): frame k is judged at the lower of `minCorrelation` and the pack's own
+   * reading of it less this. Default: the gate's own (0.1). `null`: the bar alone on every frame, as before the rule.
+   */
+  readonly ownMargin?: number | null;
   /** How long the worker may take on the one job, minutes. */
   readonly timeoutMin: number;
   /** Tests only: what the fake worker answers with, from the pack's beauty frames (PNG bytes). Default: the beauty frames themselves. */
@@ -82,7 +87,13 @@ export interface NeuralWindowReport {
   /** The hash of the window's beauty video (`--init` only). */
   readonly initSha256?: string;
   readonly generation: { readonly status: 'ran' | 'resumed' | 'skipped'; readonly frames: number; readonly wallTimeS: number | null };
-  readonly gate: { readonly frames: number; readonly worstCorrelation: number; readonly worstFrame: number; readonly medianCorrelation: number; readonly failedFrames: number };
+  readonly gate: {
+    readonly frames: number; readonly worstCorrelation: number; readonly worstFrame: number; readonly medianCorrelation: number;
+    /** Frames of the window under the bar (`gate.minCorrelation`). */
+    readonly failedFrames: number;
+    /** Frames of the window under their own bar (`gate.bars`); null when the bar alone was used. */
+    readonly failedFramesRelative: number | null;
+  };
 }
 
 /**
@@ -178,7 +189,17 @@ export interface NeuralReport {
     readonly worstCorrelation: number | null;
     readonly worstFrame: number | null;
     readonly medianCorrelation: number | null;
+    /** Frames under `minCorrelation`, whatever the margin: the count every earlier run's report holds. */
     readonly failedFrames: number | null;
+    /**
+     * The margin of the rule: frame k's bar is the lower of `minCorrelation` and the pack's own reading of it (`packOwn.correlations[k]`) less this
+     * (gates/README.md); `status` and `pass` follow it. Null: the bar alone on every frame (`--own-margin none`).
+     */
+    readonly ownMargin: number | null;
+    /** Frames under their own bar (`bars`); null with `ownMargin` null, or when the gate could not read the frames at all. */
+    readonly failedFramesRelative: number | null;
+    /** Each frame's bar, in clip order, as `correlations` is (three digits); null with `ownMargin` null. */
+    readonly bars: readonly number[] | null;
     /** Each output frame's correlation, in clip order (frame k answers flightFrames[k]). */
     readonly correlations: readonly number[];
     /**
@@ -499,6 +520,8 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
   }
   if ((opts.cfgHigh !== undefined || opts.cfgLow !== undefined) && model !== '14b') throw new Error('--cfg-high and --cfg-low are the guidance of the two samplers of the 14B pair: they go with --model 14b');
   if (!opts.lightning && (opts.loraStrengthHigh !== undefined || opts.loraStrengthLow !== undefined)) throw new Error('--lora-strength-high and --lora-strength-low are how strongly the LoRAs of --lightning are applied: give --lightning with them');
+  const ownMargin = opts.ownMargin === undefined ? DEFAULTS.shapeOwnMargin : opts.ownMargin;
+  if (ownMargin !== null && !(ownMargin >= 0 && ownMargin <= 1)) throw new Error(`--own-margin is a number from 0 to 1, or none (the bar alone on every frame), got ${String(opts.ownMargin)}`);
   if (opts.init !== undefined && opts.init !== 'beauty') throw new Error(`--init is beauty, got '${String(opts.init)}'`);
   if (opts.init === 'beauty') {
     if (opts.denoise === undefined) throw new Error('--init beauty needs --denoise, the share of the way the sampler denoises (above 0, under 1: 0.25 at shift 8, 0.45 at shift 3, begin near sigma 0.7)');
@@ -565,19 +588,21 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
 
   // 4. the gate, and what the same gate reads on the pack's own frames
   const t3 = Date.now();
-  const th: Thresholds = { ...DEFAULTS, shapeCorrMin: opts.minCorrelation ?? DEFAULTS.shapeCorrMin };
-  say('scoring the output against the pack (shape gate)');
-  const clip = await scoreClip({ kind: 'dir', path: framesDir }, pack, { thresholds: th, temporalRadius: TEMPORAL_RADIUS, edgeStrength: true, bodiesPx: BODY_MIN_PX, sky: true, progress: say });
-  const verdict = gateShape(clip, th);
+  const th: Thresholds = { ...DEFAULTS, shapeCorrMin: opts.minCorrelation ?? DEFAULTS.shapeCorrMin, shapeOwnMargin: ownMargin ?? DEFAULTS.shapeOwnMargin };
+  // the pack's own frames first: the gate judges every frame of the clip against its reading
   say('scoring the pack\'s own beauty frames');
   const own = await scoreClip({ kind: 'dir', path: join(prepared.packDir, 'beauty') }, pack, { thresholds: th, sky: true });
   const ownCorr = own.frames.map((f: FrameShape) => f.correlation);
   const ownReading = readingOf(ownCorr);
   const packOwn = { worstCorrelation: ownReading.worstCorrelation, medianCorrelation: ownReading.medianCorrelation, correlations: ownCorr.map(r3), sky: skyOfReport(own.frames, gateShape(own, th).data['sky']) };
+  say('scoring the output against the pack (shape gate)');
+  const clip = await scoreClip({ kind: 'dir', path: framesDir }, pack, { thresholds: th, temporalRadius: TEMPORAL_RADIUS, edgeStrength: true, bodiesPx: BODY_MIN_PX, sky: true, progress: say });
+  const verdict = gateShape(ownMargin === null ? clip : { ...clip, own: ownCorr }, th);
+  const bars = ownMargin === null || clip.frames.length !== ownCorr.length ? null : ownCorr.map((c) => barFor(c, th));
   const tGate = Date.now() - t3;
 
   // 5. the contact image: pack beauty | control | output, four moments (when the gate failed a frame: the worst one among them, and a frame that passed)
-  const moments = contactMoments(prepared.indexes.length, clip.frames.map((f) => f.correlation), th.shapeCorrMin).filter((k) => k < frameBytes.length);
+  const moments = contactMoments(prepared.indexes.length, clip.frames.map((f) => f.correlation), bars ?? th.shapeCorrMin).filter((k) => k < frameBytes.length);
   if (moments.length > 0) {
     const controls = await controlFramesOf(prepared, moments);
     const rows = await Promise.all(
@@ -605,7 +630,10 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
             index: j, clipFrames: [w.first, w.last], flightFrames: [prepared.indexes[w.first]!, prepared.indexes[w.last]!],
             reference: { position: w.refPosition, flightFrame: w.refFlightFrame }, clipDepth: w.clipDepth, controlSha256: w.controlSha256, refSha256: w.refSha256, ...(w.initSha256 ? { initSha256: w.initSha256 } : {}),
             generation: made ? { status: made.status, frames: made.frames, wallTimeS: made.wallTimeS } : { status: 'skipped', frames: w.indexes.length, wallTimeS: null },
-            gate: { frames: own.length, ...reading, failedFrames: own.filter((c) => c < th.shapeCorrMin).length },
+            gate: {
+              frames: own.length, ...reading, failedFrames: own.filter((c) => c < th.shapeCorrMin).length,
+              failedFramesRelative: bars === null ? null : own.filter((c, i) => !(c >= bars[from + i]!)).length,
+            },
           };
         });
 
@@ -663,6 +691,9 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
       worstFrame: (verdict.data['worstFrame'] as number | undefined) ?? null,
       medianCorrelation: verdict.data['medianCorrelation'] === undefined ? null : clipReading.medianCorrelation,
       failedFrames: (verdict.data['failedFrames'] as number | undefined) ?? null,
+      ownMargin,
+      failedFramesRelative: (verdict.data['failedFramesRelative'] as number | undefined) ?? null,
+      bars: bars === null ? null : bars.map(r3),
       correlations: clip.frames.map((f) => r3(f.correlation)),
       temporal: temporalOf(clip.frames, verdict.data['temporal']),
       strength: strengthOf(clip.frames, verdict.data['strength']),

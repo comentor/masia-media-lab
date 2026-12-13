@@ -849,6 +849,21 @@ describe('which moments the contact image shows', () => {
     expect(contactMoments(5, flat(5, 0.2), 0.65)).toEqual([0, 1, 4]);
   });
 
+  it('takes a bar for every frame: the worst frame is the one furthest under its own bar, and a frame that passed is one over its own', () => {
+    const corr = flat(81, 0.8);
+    const bars = flat(81, 0.65);
+    expect(contactMoments(81, corr, bars)).toEqual([0, 27, 53, 80]); // nothing under its bar
+    corr[10] = 0.55; // under 0.65, but this frame's bar is 0.45: it passed
+    bars[10] = 0.45;
+    expect(contactMoments(81, corr, bars)).toEqual([0, 27, 53, 80]);
+    corr[60] = 0.62; // 0.03 under its bar of 0.65
+    corr[20] = 0.30; // 0.35 under its bar of 0.65: further under, though 60 is not the higher correlation
+    expect(contactMoments(81, corr, bars)).toEqual([0, 20, 27, 40, 80]); // 20 is the worst; 40 the passing frame nearest the middle
+    bars[20] = 0.05; // the bar of frame 20 falls: 60 is now the failing frame
+    expect(contactMoments(81, corr, bars)).toEqual([0, 27, 40, 60, 80]);
+    expect(contactMoments(81, corr, flat(81, 0.65))).toEqual(contactMoments(81, corr, 0.65)); // the same bar for every frame is the one number
+  });
+
   it('counts a frame with no number as the worst, and does not repeat a moment', () => {
     const corr = flat(81, 0.8);
     corr[0] = Number.NaN;
@@ -1114,6 +1129,16 @@ describe('the controls the shape gate is held to', () => {
     expect(read).toContain('edge strength median 0.600 lowest 0.250');
     expect(read).toContain('kept 90/100');
     expect(read).toContain('the fewest in one frame 0.500 of its bodies');
+  });
+
+  it('counts the frames under the pack\'s own bar next to those under the bar, when the reading holds the bar of every frame', () => {
+    const reading = {
+      name: 'shift-6px',
+      frames: [{ frame: 0, correlation: 0.7, bar: 0.65 }, { frame: 60, correlation: 0.5, bar: 0.45 }, { frame: 100, correlation: 0.6, bar: 0.65 }, { frame: 179, correlation: 0.9, bar: 0.65 }],
+    };
+    const line = describeReading(reading, 0.65);
+    expect(line).toContain('under the bar 2/4; under the pack\'s own bar 1/4');
+    expect(describeReading({ ...reading, frames: reading.frames.map(({ frame, correlation }) => ({ frame, correlation })) }, 0.65)).not.toContain('own bar'); // no bars, no count
   });
 
   it('prints its usage for --help and exits 2 without a directory or with a size it cannot read', async () => {

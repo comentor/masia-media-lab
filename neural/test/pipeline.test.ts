@@ -255,15 +255,84 @@ describe.skipIf(!ready)('a real pack, the dry run, and the shape gate on control
       return { code, out: out.join('\n'), err: err.join('\n') };
     };
 
-    it('exits 0 and prints PASS for the dry run, and 1 and FAIL when the bar is set above what any frame can reach', async () => {
+    it('exits 0 and prints PASS for the dry run, and 1 and FAIL when the bar alone is set above what any frame can reach', async () => {
       const dir = join(work, 'dry');
       const pass = await call(['--', '--dry', '--out', dir, '--frames', String(FRAMES), '--reuse']);
       expect(pass.code).toBe(0);
       expect(pass.out).toMatch(/^PASS /);
       expect(pass.out).toContain('dry run: a pass here is the wiring, not a model');
-      const fail = await call(['--dry', '--out', dir, '--frames', String(FRAMES), '--reuse', '--min-correlation=0.99']);
+      const fail = await call(['--dry', '--out', dir, '--frames', String(FRAMES), '--reuse', '--min-correlation=0.99', '--own-margin', 'none']);
       expect(fail.code).toBe(1);
       expect(fail.out).toMatch(/^FAIL /);
+      // with the rule a frame is held to the lower of the bar and its own reading less the margin: the pack's own frames are never under that
+      const ruled = await call(['--dry', '--out', dir, '--frames', String(FRAMES), '--reuse', '--min-correlation=0.99']);
+      expect(ruled.code).toBe(0);
+    });
+  });
+
+  describe('the bar against the pack\'s own reading', () => {
+    let plain: NeuralReport; // the dry run on the bar alone
+    let wide: NeuralReport; // the pack mirrored, every frame held to its own reading less 0.5
+    const call = async (argv: string[]): Promise<{ code: number; out: string; err: string }> => {
+      const out: string[] = [];
+      const err: string[] = [];
+      const code = await main(argv, (l) => out.push(l), (l) => err.push(l));
+      return { code, out: out.join('\n'), err: err.join('\n') };
+    };
+
+    beforeAll(async () => {
+      await cp(join(work, 'dry', 'prepared'), join(work, 'plain', 'prepared'), { recursive: true });
+      plain = await runNeural({ ...options(join(work, 'plain')), reuse: true, ownMargin: null });
+      await cp(join(work, 'dry', 'prepared'), join(work, 'wide', 'prepared'), { recursive: true });
+      wide = await runNeural({ ...options(join(work, 'wide')), reuse: true, dryFrames: mirroredBeauty, ownMargin: 0.5 });
+    }, 300_000);
+
+    it('judges a frame at the lower of the bar and the pack\'s own reading of it less 0.1, and records the margin, every bar and both counts', () => {
+      expect(run.gate.ownMargin).toBe(DEFAULTS.shapeOwnMargin);
+      expect(DEFAULTS.shapeOwnMargin).toBe(0.1);
+      expect(run.gate.bars).toHaveLength(FRAMES);
+      run.gate.bars!.forEach((bar, k) => expect(Math.abs(bar - Math.min(TH, run.packOwn.correlations[k]! - 0.1))).toBeLessThan(0.002));
+      expect(run.gate.failedFrames).toBe(0);
+      expect(run.gate.failedFramesRelative).toBe(0);
+      expect(run.gate.measured).toContain('below the lower of that and the pack\'s own reading less 0.1');
+    });
+
+    it('with the margin none judges every frame at the bar, as before the rule, and says so in the report', () => {
+      expect(plain.gate.ownMargin).toBeNull();
+      expect(plain.gate.bars).toBeNull();
+      expect(plain.gate.failedFramesRelative).toBeNull();
+      expect(plain.gate.measured).not.toContain('own reading');
+      expect(plain.gate.correlations).toEqual(run.gate.correlations);
+      expect(plain.packOwn).toEqual(run.packOwn); // the pack's own frames are read either way
+      expect(plain.pass).toBe(true);
+    });
+
+    it('lets the verdict follow the count under each frame\'s own bar, which is never more than the count under the bar', () => {
+      expect(wide.gate.ownMargin).toBe(0.5);
+      expect(wide.gate.failedFrames!).toBeGreaterThan(0);
+      expect(wide.gate.failedFramesRelative!).toBeLessThanOrEqual(wide.gate.failedFrames!);
+      expect(wide.pass).toBe(wide.gate.failedFramesRelative === 0);
+      expect(wide.gate.status).toBe(wide.pass ? 'PASS' : 'FAIL');
+      wide.gate.bars!.forEach((bar, k) => expect(bar).toBeLessThanOrEqual(Math.min(TH, wide.packOwn.correlations[k]! - 0.5 + 0.002)));
+      expect(mirroredRun.gate.ownMargin).toBe(0.1); // the same frames at the default margin: a wider margin lowers every bar, so it fails no more of them
+      expect(wide.gate.failedFramesRelative!).toBeLessThanOrEqual(mirroredRun.gate.failedFramesRelative!);
+    });
+
+    it('reads the margin from the command line, prints the rule when it is on, and refuses a margin that is not a number from 0 to 1 or none', async () => {
+      const dir = join(work, 'dry');
+      const base = ['--dry', '--out', dir, '--frames', String(FRAMES), '--reuse'];
+      const on = await call([...base, '--own-margin', '0.25']);
+      expect(on.code).toBe(0);
+      expect(on.out).toContain('the bar is the lower of 0.65 and the pack\'s own reading of the frame less 0.25');
+      const off = await call([...base, '--own-margin', 'none']);
+      expect(off.code).toBe(0);
+      expect(off.out).not.toContain('the bar is the lower of');
+      const nan = await call([...base, '--own-margin', 'wide']);
+      expect(nan.code).toBe(2);
+      expect(nan.err).toContain('--own-margin wants a number');
+      const big = await call([...base, '--own-margin', '2']);
+      expect(big.code).toBe(2);
+      expect(big.err).toContain('--own-margin is a number from 0 to 1');
     });
   });
 
@@ -830,6 +899,7 @@ describe.skipIf(!ready)('a real pack, the dry run, and the shape gate on control
       expect(clipWorst).toBe(Math.min(...win.gate.correlations));
       for (const w of win.windows!) {
         expect(w.gate.failedFrames).toBe(0);
+        expect(w.gate.failedFramesRelative).toBe(0);
         expect(w.gate.worstCorrelation).toBeGreaterThanOrEqual(clipWorst);
       }
       expect(win.windows![1]!.gate.worstFrame).toBeGreaterThanOrEqual(3);

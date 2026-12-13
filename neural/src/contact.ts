@@ -51,23 +51,25 @@ export function greyToRgba(grey: Uint8Array, width: number, height: number): Rgb
 }
 
 /**
- * Which clip positions the contact image shows: the first frame, a third in, the last, and the worst frame when it is under the bar
+ * Which clip positions the contact image shows: the first frame, a third in, the last, and the worst frame when it is under its bar
  * (two thirds in otherwise), so a failing run shows where it failed. A failing run also shows the frame that passed nearest the middle
  * of the clip, to read the failing one against what the model made when it kept the shapes (none when no frame passed). Ascending,
- * without repeats.
+ * without repeats. `bar` is one number for every frame, or one per frame (the gate's bar against the pack's own reading differs from
+ * frame to frame): "worst" is then the frame furthest under its own bar.
  */
-export function contactMoments(count: number, correlations: readonly number[], bar: number): number[] {
+export function contactMoments(count: number, correlations: readonly number[], bar: number | readonly number[]): number[] {
   if (count < 1) return [];
   const last = count - 1;
-  const key = (c: number): number => (Number.isNaN(c) ? Number.NEGATIVE_INFINITY : c);
+  const barAt = (k: number): number => (typeof bar === 'number' ? bar : (bar[k] ?? Number.NaN));
+  const key = (k: number): number => (Number.isNaN(correlations[k]!) ? Number.NEGATIVE_INFINITY : correlations[k]! - barAt(k));
   let worst = -1;
-  for (let k = 0; k < Math.min(count, correlations.length); k += 1) if (worst < 0 || key(correlations[k]!) < key(correlations[worst]!)) worst = k;
-  const failing = worst >= 0 && !(correlations[worst]! >= bar);
+  for (let k = 0; k < Math.min(count, correlations.length); k += 1) if (worst < 0 || key(k) < key(worst)) worst = k;
+  const failing = worst >= 0 && !(correlations[worst]! >= barAt(worst));
   const moments = new Set([0, Math.round(last / 3), failing ? worst : Math.round((2 * last) / 3), last]);
   if (failing) {
     let passing = -1;
     for (let k = 0; k < Math.min(count, correlations.length); k += 1) {
-      if (!(correlations[k]! >= bar) || moments.has(k)) continue;
+      if (!(correlations[k]! >= barAt(k)) || moments.has(k)) continue;
       if (passing < 0 || Math.abs(k - last / 2) < Math.abs(passing - last / 2)) passing = k;
     }
     if (passing >= 0) moments.add(passing);

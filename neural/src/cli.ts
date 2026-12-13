@@ -81,7 +81,11 @@ and gen/ (cache, state, generation log: a repeated run with the same request doe
   --lora-strength-high <x>  --lightning: how strongly the high-noise LoRA is applied, -100 to 100 (default 1); --lora-strength-low <x> is the low-noise one's
   --clip <file>          text encoder file name (default ${MODEL_FILES.clip})
   --vae <file>           VAE file name (default ${MODEL_FILES.vae}; with --model 14b ${MODEL_FILES_14B.vae})
-  --min-correlation <x>  every frame's edge correlation must reach this (default ${DEFAULTS.shapeCorrMin})
+  --min-correlation <x>  every frame's edge correlation must reach this (default ${DEFAULTS.shapeCorrMin}), or the lower bar below
+  --own-margin <x|none>  the shape gate also reads the pack's own beauty frames and judges frame k at the lower of the bar and its own reading less this
+                         (default ${DEFAULTS.shapeOwnMargin}: a frame the pack's own render reads at 0.61 is held to 0.51, one it reads at 0.75 or more to ${DEFAULTS.shapeCorrMin}).
+                         The report keeps both counts: failedFrames under the bar, failedFramesRelative under each frame's own; the verdict follows the second.
+                         none: the bar on every frame, as before the rule (what a pass or a fail of runs 1 to 21 meant)
   --timeout-min <n>      how long the worker may take, minutes (default 45)
   --reuse                keep the pack in <out>/prepared when it is already there for the same request
   -h, --help
@@ -122,7 +126,7 @@ export async function main(argv: readonly string[], out: (line: string) => void 
       options: {
         url: { type: 'string' }, dry: { type: 'boolean' }, 'frames-dir': { type: 'string' }, out: { type: 'string' }, seed: { type: 'string' }, frames: { type: 'string' }, size: { type: 'string' },
         fps: { type: 'string' }, stride: { type: 'string' }, 'ref-frame': { type: 'string' }, 'ref-image': { type: 'string' }, from: { type: 'string' }, window: { type: 'string' }, windows: { type: 'string' }, control: { type: 'string' }, 'facet-px': { type: 'string' }, model: { type: 'string' }, lightning: { type: 'boolean' }, 'unet-low': { type: 'string' }, 'lora-high': { type: 'string' }, 'lora-low': { type: 'string' }, 'lora-strength-high': { type: 'string' }, 'lora-strength-low': { type: 'string' }, 'cfg-high': { type: 'string' }, 'cfg-low': { type: 'string' }, crease: { type: 'string' }, lod: { type: 'string' }, 'depth-map': { type: 'string' }, 'control-codec': { type: 'string' }, init: { type: 'string' }, denoise: { type: 'string' }, steps: { type: 'string' }, cfg: { type: 'string' }, shift: { type: 'string' }, sampler: { type: 'string' }, scheduler: { type: 'string' }, prompt: { type: 'string' },
-        negative: { type: 'string' }, unet: { type: 'string' }, clip: { type: 'string' }, vae: { type: 'string' }, 'min-correlation': { type: 'string' },
+        negative: { type: 'string' }, unet: { type: 'string' }, clip: { type: 'string' }, vae: { type: 'string' }, 'min-correlation': { type: 'string' }, 'own-margin': { type: 'string' },
         'timeout-min': { type: 'string' }, reuse: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
       },
     }));
@@ -219,11 +223,16 @@ export async function main(argv: readonly string[], out: (line: string) => void 
         ...(lightning ? { loraHigh: values['lora-high'] ?? LIGHTNING_FILES.high, loraLow: values['lora-low'] ?? LIGHTNING_FILES.low } : {}),
       },
       ...(values['min-correlation'] !== undefined ? { minCorrelation: num('min-correlation', values['min-correlation'], DEFAULTS.shapeCorrMin) } : {}),
+      ...(values['own-margin'] !== undefined ? { ownMargin: values['own-margin'] === 'none' ? null : num('own-margin', values['own-margin'], DEFAULTS.shapeOwnMargin) } : {}),
       timeoutMin: num('timeout-min', values['timeout-min'], 45),
       reuse: Boolean(values.reuse),
       progress: (line) => err(`... ${line}`),
     });
     out(`${report.pass ? 'PASS' : 'FAIL'}  ${report.gate.measured}`);
+    if (report.gate.ownMargin !== null) {
+      const g = report.gate;
+      out(`the bar is the lower of ${g.minCorrelation} and the pack's own reading of the frame less ${g.ownMargin}: ${g.bars ? g.bars.filter((b) => b < g.minCorrelation).length : 0} of ${report.request.frames} frames are held to less than ${g.minCorrelation}; ${g.failedFrames ?? 'no'} frames are under ${g.minCorrelation}, ${g.failedFramesRelative ?? 'no'} under their own bar (--own-margin none for the bar alone)`);
+    }
     out(`the pack's own beauty frames, read by the same gate: worst ${report.packOwn.worstCorrelation}, median ${report.packOwn.medianCorrelation}`);
     out(
       `${report.source === 'disk' ? 'frames supplied from disk, worker not called' : `generate ${report.wallTimeS.generate} s`}; wall time ${report.wallTimeS.total} s; report: ${report.files['report']}, contact image: ${report.files['contact']}, in ${values.out}`,
