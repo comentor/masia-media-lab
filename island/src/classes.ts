@@ -1,3 +1,4 @@
+import type { IdTables } from "@masia-media-lab/city/passes";
 import { FOREST_MODES, forestGrid } from "./field.ts";
 import { COAST_RAMP_M, type VariantName, type World } from "./world.ts";
 
@@ -51,6 +52,12 @@ export const objectName = (id: number): string => (id === ID.sea ? "sea" : `land
 export const ID_OF_OBJECT: Readonly<Record<string, number>> = Object.fromEntries(
   ID_LEGEND.filter((e) => e.id !== ID.sky).map((e) => [objectName(e.id), e.id]),
 );
+
+/**
+ * The tables the city's pass renderer classifies the scene by, for the miniature: the names above, and no drawable that is
+ * left out of the ids (the scene has none: the sky is the background). `home` is the file its error messages point at.
+ */
+export const ISLAND_ID_TABLES: IdTables = { idOfObject: ID_OF_OBJECT, notSolid: [], home: "classes.ts" };
 
 /** The land ids: what the terrain's cells and triangles can carry. */
 export const LAND_IDS: readonly number[] = ID_LEGEND.filter((e) => e.id >= ID.shore).map((e) => e.id);

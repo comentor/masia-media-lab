@@ -14,11 +14,26 @@ import { noNodeCrypto } from './node-crypto-stub.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
-const outArg = args.indexOf('--out');
-const out = outArg >= 0 ? resolve(args[outArg + 1]) : resolve(here, '..', 'dist', 'viewer');
+/** The value after a flag, or a plain message when the flag is the last word. */
+function valueOf(flag) {
+  const at = args.indexOf(flag);
+  if (at < 0) return undefined;
+  const value = args[at + 1];
+  if (value === undefined || value.startsWith('--')) {
+    console.error(`island viewer: ${flag} wants a value, such as ${flag} ${flag === '--out' ? 'some/folder' : '5181'}`);
+    process.exit(2);
+  }
+  return value;
+}
+const outValue = valueOf('--out');
+const out = outValue !== undefined ? resolve(outValue) : resolve(here, '..', 'dist', 'viewer');
 const serve = args.includes('--serve');
-const portArg = args.indexOf('--port');
-const port = portArg >= 0 ? Number(args[portArg + 1]) : 5180;
+const portValue = valueOf('--port');
+const port = portValue !== undefined ? Number(portValue) : 5180;
+if (!Number.isInteger(port) || port < 0 || port > 65535) {
+  console.error(`island viewer: --port wants a whole number from 0 to 65535, not "${portValue}"`);
+  process.exit(2);
+}
 
 const options = {
   entryPoints: [join(here, 'main.ts'), join(here, 'worker.ts'), join(here, 'viewer.css')],

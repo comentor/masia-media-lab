@@ -11,7 +11,7 @@
  * the geometry pass writes its depth from `gl_FragCoord.w` and has no log-depth chunks.
  */
 import * as THREE from "three";
-import { ID, ID_OF_OBJECT, ID_PALETTE, cellIds } from "../src/classes.ts";
+import { ID, ID_PALETTE, ISLAND_ID_TABLES, cellIds } from "../src/classes.ts";
 import { FOV_DEG, ISLAND_FLIGHT, type IslandFlight, islandFlight } from "../src/flight.ts";
 import { hashGridBytes } from "../src/grid.ts";
 import { DEFAULT_WORLD, type VariantName, buildWorld } from "../src/world.ts";
@@ -111,7 +111,7 @@ function init(cfg: IslandConfig): IslandInfo {
   const flight = islandFlight({ w: data.w, h: data.h, cellM: data.cellM, height: data.heights[cfg.weld], mask: data.mask, centre: data.centre }, ISLAND_FLIGHT);
   const camera = new THREE.PerspectiveCamera(FOV_DEG, cfg.width / cfg.height, 1, 1000);
 
-  const passes = makePasses(renderer, scene, camera, cfg.width, cfg.height, classify(scene, { idOfObject: ID_OF_OBJECT, notSolid: [], home: "classes.ts" }));
+  const passes = makePasses(renderer, scene, camera, cfg.width, cfg.height, classify(scene, ISLAND_ID_TABLES));
   const maxId = Math.max(...Object.values(passes.classified));
   if (maxId >= ID_PALETTE.length) throw new Error(`control: id ${maxId} has no palette entry`);
   for (const id of new Set(ids)) if (id < ID.shore) throw new Error(`control: a cell carries id ${id}, which is no land id`);

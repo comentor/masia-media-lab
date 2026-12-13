@@ -1,7 +1,7 @@
 /**
  * SHA-256 in plain JavaScript, for the one place a browser page has to hash bytes and WebCrypto is not there: the control
  * pack's page is set into a blank document, which is not a secure context, so `crypto.subtle` does not exist in it. The
- * bytes are the quantised height grid (`hashGridBytes`, about 800 KB), so speed does not matter. `test/view.test.ts`
+ * bytes are the quantised height grid (`hashGridBytes`, about 800 KB), so speed does not matter. `test/sha256.test.ts`
  * checks it against `node:crypto` on awkward lengths.
  */
 const K = Uint32Array.from([
