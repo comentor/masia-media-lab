@@ -8,6 +8,7 @@
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { DEFAULTS } from '@masia-media-lab/gates';
+import { CONTROL_KINDS, EDGE_DEFAULTS, isControlKind } from './control.ts';
 import { runNeural, type NeuralReport } from './run.ts';
 import { MODEL_FILES, NEGATIVE_PROMPT, PROMPT, SAMPLING } from './workflow.ts';
 
@@ -30,6 +31,14 @@ and gen/ (cache, state, generation log: a repeated run with the same request doe
   --stride <n>           take every n-th flight frame from the start, instead of spreading the clip over the whole 180-frame flight
   --ref-frame <which>    the frame of the clip that is the model's reference image: first (default), mid (45 % through the clip), k<n> (the
                          n-th frame of the clip, from 0) or a flight frame number the clip holds. The reference is an appearance donor.
+  --control <kind>       what the control video shows (default depth):
+                           depth             the depth, near bright (the chosen first control)
+                           edges             white lines on black: the outline of every body (id boundary or depth jump: the edges the gate holds the
+                                             output to) and the creases of the flat-shaded facets; a body under --lod pixels is a filled dot
+                           depth-edges       the larger of the edges and 0.6 x the depth
+                           edges-over-depth  the depth with the edges drawn black over it
+  --crease <deg>         edges: a surface turning by more than this between two pixels is a crease (default ${EDGE_DEFAULTS.creaseDeg})
+  --lod <px>             edges: a body whose screen radius is under this is a dot, not outlined (default ${EDGE_DEFAULTS.lodRadiusPx}; 0 = no dots)
   --steps <n>            sampler steps (default ${SAMPLING.steps})
   --cfg <x>              guidance (default ${SAMPLING.cfg})
   --shift <x>            ModelSamplingSD3 shift (default ${SAMPLING.shift})
@@ -73,7 +82,7 @@ export async function main(argv: readonly string[], out: (line: string) => void 
       args: withoutLeadingDashes(argv),
       options: {
         url: { type: 'string' }, dry: { type: 'boolean' }, 'frames-dir': { type: 'string' }, out: { type: 'string' }, seed: { type: 'string' }, frames: { type: 'string' }, size: { type: 'string' },
-        fps: { type: 'string' }, stride: { type: 'string' }, 'ref-frame': { type: 'string' }, steps: { type: 'string' }, cfg: { type: 'string' }, shift: { type: 'string' }, sampler: { type: 'string' }, scheduler: { type: 'string' }, prompt: { type: 'string' },
+        fps: { type: 'string' }, stride: { type: 'string' }, 'ref-frame': { type: 'string' }, control: { type: 'string' }, crease: { type: 'string' }, lod: { type: 'string' }, steps: { type: 'string' }, cfg: { type: 'string' }, shift: { type: 'string' }, sampler: { type: 'string' }, scheduler: { type: 'string' }, prompt: { type: 'string' },
         negative: { type: 'string' }, unet: { type: 'string' }, clip: { type: 'string' }, vae: { type: 'string' }, 'min-correlation': { type: 'string' },
         'timeout-min': { type: 'string' }, reuse: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
       },
@@ -90,6 +99,11 @@ export async function main(argv: readonly string[], out: (line: string) => void 
     if (!values.out) throw new UsageError('--out <dir> is required');
     const size = values.size ? /^(\d+)x(\d+)$/.exec(values.size) : null;
     if (values.size && !size) throw new UsageError(`--size wants WxH, got '${values.size}'`);
+    if (values.control !== undefined && !isControlKind(values.control)) throw new UsageError(`--control is one of ${CONTROL_KINDS.join(', ')}, got '${values.control}'`);
+    const crease = values.crease === undefined ? undefined : num('crease', values.crease, EDGE_DEFAULTS.creaseDeg);
+    const lod = values.lod === undefined ? undefined : num('lod', values.lod, EDGE_DEFAULTS.lodRadiusPx);
+    if (crease !== undefined && !(crease > 0 && crease < 180)) throw new UsageError(`--crease is an angle in degrees, above 0 and under 180, got '${values.crease}'`);
+    if (lod !== undefined && !(lod >= 0)) throw new UsageError(`--lod is a size in pixels, 0 or more, got '${values.lod}'`);
     const stride = values.stride === undefined ? undefined : num('stride', values.stride, 1);
     const report: NeuralReport = await runNeural({
       out: values.out,
@@ -103,6 +117,8 @@ export async function main(argv: readonly string[], out: (line: string) => void 
       fps: num('fps', values.fps, 16),
       ...(stride !== undefined ? { stride } : {}),
       ...(values['ref-frame'] !== undefined ? { refFrame: values['ref-frame'] } : {}),
+      ...(values.control !== undefined ? { control: values.control } : {}),
+      ...(crease !== undefined || lod !== undefined ? { edges: { ...(crease !== undefined ? { creaseDeg: crease } : {}), ...(lod !== undefined ? { lodRadiusPx: lod } : {}) } } : {}),
       steps: num('steps', values.steps, SAMPLING.steps),
       cfg: num('cfg', values.cfg, SAMPLING.cfg),
       shift: num('shift', values.shift, SAMPLING.shift),

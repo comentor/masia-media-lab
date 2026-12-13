@@ -7,12 +7,12 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { DEPTH_CODE_NONE, decodeDepth } from '@masia-media-lab/city/pack';
+import { DEPTH_CODE_NONE, decodeDepth, encodeNormalComponent } from '@masia-media-lab/city/pack';
 import { fillWorkflow, type Artifact, type Json, type Rgba } from '@masia-media-lab/gen';
 import { main, USAGE, withoutLeadingDashes } from '../src/cli.ts';
 import { mirrored, shifted } from '../src/clips.ts';
 import { contactMoments, contactSheet, greyToRgba, resizeArea } from '../src/contact.ts';
-import { CONTROL_FLOOR, controlFrame } from '../src/control.ts';
+import { combineEdges, CONTROL_FLOOR, CONTROL_KINDS, controlFrame, edgeFrame, geometryEdges, isControlKind } from '../src/control.ts';
 import { controlClips, describeReading, main as controlsMain } from '../src/controls.ts';
 import { FLIGHT_FRAMES, pickFrames, refPosition } from '../src/prepare.ts';
 import { loadWorkflow, MODEL_FILES, NEGATIVE_PROMPT, PROMPT, restyleRequest, SAMPLING, type RestyleSpec } from '../src/workflow.ts';
@@ -54,6 +54,85 @@ describe('which flight frames a clip is made of', () => {
     expect(() => pickFrames(181)).toThrow(/cannot be made of distinct/);
     expect(() => pickFrames(81, FLIGHT_FRAMES, 3)).toThrow(/run past/);
     expect(() => pickFrames(5, FLIGHT_FRAMES, 0)).toThrow(/stride/);
+  });
+});
+
+describe('the edges a control video can show: outlines, creases of flat facets, and dots for what is too small to outline', () => {
+  const [w, h] = [100, 64];
+  const NEAR = 1;
+  const FAR = 1000;
+  const code = (z: number): number => 1 + Math.round((Math.log(z / NEAR) / Math.log(FAR / NEAR)) * 65534);
+  interface Disc { cx: number; cy: number; r: number; z: number; id: number; left: [number, number, number]; right: [number, number, number] }
+  const tilt = (deg: number): [number, number, number] => [Math.sin((deg * Math.PI) / 180), 0, Math.cos((deg * Math.PI) / 180)];
+
+  /** Discs of one id each, flat in depth, with the normal of the left half and the one of the right half: a crease down the middle. */
+  const frameOf = (discs: Disc[]) => {
+    const depth = new Uint16Array(w * h);
+    const ids = new Uint8Array(w * h);
+    const normals = new Uint16Array(w * h * 3).fill(32768);
+    for (const d of discs) {
+      for (let y = 0; y < h; y += 1) {
+        for (let x = 0; x < w; x += 1) {
+          if ((x + 0.5 - d.cx) ** 2 + (y + 0.5 - d.cy) ** 2 > d.r * d.r) continue;
+          const p = y * w + x;
+          depth[p] = code(d.z);
+          ids[p] = d.id;
+          const n = x + 0.5 < d.cx ? d.left : d.right;
+          for (let c = 0; c < 3; c += 1) normals[p * 3 + c] = encodeNormalComponent(n[c]!);
+        }
+      }
+    }
+    return { width: w, height: h, depth, ids, normals, near: NEAR, far: FAR, skyId: 0 };
+  };
+  const big45: Disc = { cx: 28, cy: 32, r: 20, z: 50, id: 7, left: [0, 0, 1], right: tilt(45) };
+  const big10: Disc = { cx: 70, cy: 32, r: 20, z: 50, id: 7, left: [0, 0, 1], right: tilt(10) };
+  const tiny: Disc = { cx: 94, cy: 8, r: 3, z: 200, id: 7, left: [0, 0, 1], right: tilt(60) };
+  const inBox = (edges: Uint8Array, x0: number, x1: number, y0: number, y1: number): number => {
+    let n = 0;
+    for (let y = y0; y <= y1; y += 1) for (let x = x0; x <= x1; x += 1) n += edges[y * w + x]!;
+    return n;
+  };
+
+  it('outlines a body, draws the crease where a facet turns by more than the angle, and not where it turns by less', () => {
+    const edges = geometryEdges(frameOf([big45, big10]), { creaseDeg: 20, lodRadiusPx: 6 });
+    expect(edges[32 * w + 8]! + edges[32 * w + 7]!).toBeGreaterThan(0); // the left rim of the first disc
+    expect([edges[32 * w + 27], edges[32 * w + 28]]).toEqual([1, 1]); // the 45 degree crease down its middle, two pixels wide
+    expect([edges[20 * w + 27], edges[44 * w + 28]]).toEqual([1, 1]);
+    expect([edges[32 * w + 69], edges[32 * w + 70]]).toEqual([0, 0]); // 10 degrees is under the angle: no line
+    expect([edges[32 * w + 60], edges[32 * w + 80]]).toEqual([0, 0]); // the inside of a facet is empty
+    expect(edges[2 * w + 2]).toBe(0); // so is the sky
+    const strict = geometryEdges(frameOf([big45, big10]), { creaseDeg: 5, lodRadiusPx: 6 });
+    expect([strict[32 * w + 69], strict[32 * w + 70]]).toEqual([1, 1]); // a lower angle draws it
+  });
+
+  it('draws a body of a few pixels as a filled dot of 3 to 5 pixels, with no facets and no outline', () => {
+    const frame = frameOf([big45, tiny]);
+    const edges = geometryEdges(frame, { creaseDeg: 20, lodRadiusPx: 6 });
+    const dot = inBox(edges, 86, 99, 0, 16);
+    expect(dot).toBeGreaterThanOrEqual(7); // 3 pixels across
+    expect(dot).toBeLessThanOrEqual(21); // 5 pixels across
+    expect(edges[8 * w + 94]).toBe(1); // at its centre, filled
+    expect(inBox(edges, 86, 91, 0, 16) + inBox(edges, 97, 99, 0, 16)).toBe(0); // and nothing around it
+    const bare = geometryEdges(frame, { creaseDeg: 20, lodRadiusPx: 0 });
+    expect(inBox(bare, 86, 99, 0, 16)).toBeGreaterThan(0); // without the dots it is the outline and the crease it has
+    expect(inBox(bare, 8, 48, 12, 52)).toBe(inBox(edges, 8, 48, 12, 52)); // and the big disc is the same either way
+  });
+
+  it('refuses normals that are not the frame\'s size', () => {
+    const frame = frameOf([big45]);
+    expect(() => geometryEdges({ ...frame, normals: new Uint16Array(9) })).toThrow(/needs/);
+  });
+
+  it('is white lines on black alone, 0.6 of the depth with the lines at full white, or the depth with the lines black', () => {
+    const edges = Uint8Array.from([0, 1, 0, 1]);
+    const depth = Uint8Array.from([200, 200, 100, 100]);
+    expect([...edgeFrame(edges)]).toEqual([0, 255, 0, 255]);
+    expect([...combineEdges('depth-edges', depth, edges)]).toEqual([120, 255, 60, 255]);
+    expect([...combineEdges('edges-over-depth', depth, edges)]).toEqual([200, 0, 100, 0]);
+    expect(() => combineEdges('depth-edges', depth, new Uint8Array(3))).toThrow(/pixels/);
+    expect(CONTROL_KINDS).toEqual(['depth', 'edges', 'depth-edges', 'edges-over-depth']);
+    expect(isControlKind('edges')).toBe(true);
+    expect(isControlKind('canny')).toBe(false);
   });
 });
 
@@ -308,6 +387,11 @@ describe('the command line', () => {
     const scheduler = await call(['--out', dir, '--dry', '--scheduler', '']);
     expect(scheduler.code).toBe(2);
     expect(scheduler.err).toContain('--scheduler wants a name');
+    const control = await call(['--out', dir, '--dry', '--control', 'canny']);
+    expect(control.code).toBe(2);
+    expect(control.err).toContain('--control is one of depth, edges, depth-edges, edges-over-depth');
+    expect((await call(['--out', dir, '--dry', '--crease', '0'])).err).toContain('--crease is an angle');
+    expect((await call(['--out', dir, '--dry', '--lod=-2'])).err).toContain('--lod is a size');
     const unknown = await call(['--out', dir, '--bogus']);
     expect(unknown.code).toBe(2);
   });

@@ -3,7 +3,8 @@
  *
  *   <out>/pack/           the control pack of the chosen frames (city: beauty, depth, normals, ids, camera.json, manifest.json): the
  *                         ground truth the shape gate holds the model's output against
- *   <out>/control.mp4     the pack's depth as an 8-bit video, near bright (control.ts), at the model's frame rate
+ *   <out>/control.mp4     the control video at the model's frame rate: the pack's depth as 8 bits, near bright, or its geometry's edges,
+ *                         or both (control.ts)
  *   <out>/ref.png         one of the pack's beauty frames, byte for byte (the first unless `refFrame` says another): the model's reference
  *   <out>/prepared.json   what was asked and the hashes of what came out
  *
@@ -17,7 +18,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { decodePng, readPack, type Pack } from '@masia-media-lab/gates';
-import { controlFrame, CONTROL_FLOOR, encodeControlVideo } from './control.ts';
+import { combineEdges, controlFrame, CONTROL_FLOOR, EDGE_DEFAULTS, edgeFrame, encodeControlVideo, geometryEdges, type ControlKind, type EdgeOptions } from './control.ts';
 
 /** Frames in the city's flight. Checked against the pack's own manifest after the render, so a change in the city is an error here, not a silent one. */
 export const FLIGHT_FRAMES = 180;
@@ -33,6 +34,10 @@ export interface PrepareOptions {
   readonly stride?: number;
   /** Which frame of the clip is the model's reference image: see `refPosition` (default: the first). */
   readonly refFrame?: string;
+  /** What the control video shows (default: the depth). */
+  readonly control?: ControlKind;
+  /** For the controls that draw edges: the crease angle and the size under which a body is a dot (default: control.ts EDGE_DEFAULTS). */
+  readonly edges?: Partial<EdgeOptions>;
   /** Keep a pack already prepared in `out` for the same request instead of rendering it again. */
   readonly reuse?: boolean;
   readonly progress?: (line: string) => void;
@@ -52,6 +57,9 @@ export interface Prepared {
   readonly refSha256: string;
   /** The pack's own content hash (city's manifest): the same seed and size give the same one. */
   readonly packHash: string;
+  /** What the control video shows, and for the controls that draw edges, how. */
+  readonly control: ControlKind;
+  readonly edges: EdgeOptions | null;
   /** The place in the clip of the frame `ref.png` is (0 is the first), and that frame's number in the flight. */
   readonly refPosition: number;
   readonly refFlightFrame: number;
@@ -147,7 +155,15 @@ interface MappingRequest {
   readonly fps: number;
   /** The place in the clip of the reference frame. */
   readonly ref: number;
+  /** Absent in a prepared.json written before the control could be chosen: the depth. */
+  readonly control?: ControlKind;
+  /** Only for the controls that draw edges. */
+  readonly edges?: EdgeOptions;
 }
+
+/** A mapping as one string, with what a file written before a knob existed did by default filled in: two mappings make the same files when their keys are equal. */
+const mappingKey = (m: MappingRequest): string =>
+  JSON.stringify([m.floor, m.fps, m.ref, m.control ?? 'depth', (m.control ?? 'depth') === 'depth' ? null : [m.edges?.creaseDeg ?? null, m.edges?.lodRadiusPx ?? null]]);
 
 interface PreparedFile {
   readonly request: PackRequest;
@@ -175,18 +191,29 @@ function readPrepared(raw: string): PreparedFile {
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
-/** The depth control video and the reference frame, made from the pack. */
-async function makeFiles(dir: string, pack: Pack, indexes: readonly number[], fps: number, ref: number, say: (line: string) => void): Promise<{ controlFile: string; refFile: string; controlSha256: string; refSha256: string }> {
+/** One 8-bit control frame of the pack, of the kind asked for. */
+async function controlGrey(kind: ControlKind, edges: EdgeOptions, pack: Pack, frame: number): Promise<Uint8Array> {
+  const depth = decodePng(await readFile(join(pack.dir, 'depth', pad(frame))));
+  const range = pack.range.get(frame)!;
+  const grey = controlFrame(depth.samples, range.near, range.far);
+  if (kind === 'depth') return grey;
+  const ids = decodePng(await readFile(join(pack.dir, 'ids', pad(frame))));
+  const normals = decodePng(await readFile(join(pack.dir, 'normals', pad(frame))));
+  if (normals.channels !== 3 || normals.depth !== 16) throw new Error(`${pack.dir}: the normals of frame ${frame} are not a 16-bit RGB picture`);
+  const lines = geometryEdges({ width: pack.width, height: pack.height, depth: depth.samples, ids: Uint8Array.from(ids.samples), normals: normals.samples, near: range.near, far: range.far, skyId: pack.skyId }, edges);
+  return kind === 'edges' ? edgeFrame(lines) : combineEdges(kind, grey, lines);
+}
+
+async function* controlGreys(kind: ControlKind, edges: EdgeOptions, pack: Pack, frames: readonly number[]): AsyncGenerator<Uint8Array> {
+  for (const frame of frames) yield await controlGrey(kind, edges, pack, frame);
+}
+
+/** The control video and the reference frame, made from the pack. */
+async function makeFiles(dir: string, pack: Pack, indexes: readonly number[], fps: number, ref: number, kind: ControlKind, edges: EdgeOptions, say: (line: string) => void): Promise<{ controlFile: string; refFile: string; controlSha256: string; refSha256: string }> {
   const controlFile = join(dir, 'control.mp4');
   const refFile = join(dir, 'ref.png');
-  say('making the depth control video');
-  const greys: Uint8Array[] = [];
-  for (const i of indexes) {
-    const depth = decodePng(await readFile(join(pack.dir, 'depth', pad(i))));
-    const range = pack.range.get(i)!;
-    greys.push(controlFrame(depth.samples, range.near, range.far));
-  }
-  await encodeControlVideo(greys, pack.width, pack.height, fps, controlFile);
+  say(`making the ${kind} control video`);
+  await encodeControlVideo(controlGreys(kind, edges, pack, indexes), pack.width, pack.height, fps, controlFile);
   await copyFile(join(pack.dir, 'beauty', pad(indexes[ref]!)), refFile);
   return { controlFile, refFile, controlSha256: sha(await readFile(controlFile)), refSha256: sha(await readFile(refFile)) };
 }
@@ -212,14 +239,18 @@ export async function prepare(opts: PrepareOptions): Promise<Prepared> {
   const say = opts.progress ?? (() => undefined);
   const indexes = pickFrames(opts.frames, FLIGHT_FRAMES, opts.stride);
   const ref = refPosition(opts.refFrame, indexes);
+  const kind: ControlKind = opts.control ?? 'depth';
+  const edges: EdgeOptions = { ...EDGE_DEFAULTS, ...opts.edges };
+  if (!(edges.creaseDeg > 0 && edges.creaseDeg < 180)) throw new RangeError(`the crease angle is in degrees, above 0 and under 180, got ${edges.creaseDeg}`);
+  if (!(edges.lodRadiusPx >= 0)) throw new RangeError(`the size under which a body is a dot is 0 or more pixels, got ${edges.lodRadiusPx}`);
   const dir = resolve(opts.out);
   const packDir = join(dir, 'pack');
   const request: PackRequest = { seed: opts.seed, indexes, width: opts.width, height: opts.height };
-  const mapping: MappingRequest = { floor: CONTROL_FLOOR, fps: opts.fps, ref };
+  const mapping: MappingRequest = { floor: CONTROL_FLOOR, fps: opts.fps, ref, control: kind, ...(kind === 'depth' ? {} : { edges }) };
   await mkdir(dir, { recursive: true });
 
   const result = (files: { controlFile: string; refFile: string; controlSha256: string; refSha256: string }, packHash: string, reused: boolean, packReused: boolean): Prepared => ({
-    dir, packDir, ...files, indexes, width: opts.width, height: opts.height, fps: opts.fps, seed: opts.seed, packHash, refPosition: ref, refFlightFrame: indexes[ref]!, reused, packReused,
+    dir, packDir, ...files, indexes, width: opts.width, height: opts.height, fps: opts.fps, seed: opts.seed, packHash, control: kind, edges: kind === 'depth' ? null : edges, refPosition: ref, refFlightFrame: indexes[ref]!, reused, packReused,
   });
   const write = async (files: { controlSha256: string; refSha256: string }, packHash: string): Promise<void> => {
     const file: PreparedFile = { request, mapping, controlSha256: files.controlSha256, refSha256: files.refSha256, packHash };
@@ -240,7 +271,7 @@ export async function prepare(opts: PrepareOptions): Promise<Prepared> {
       const controlFile = join(dir, 'control.mp4');
       const refFile = join(dir, 'ref.png');
       const unchanged = await Promise.all([readFile(controlFile), readFile(refFile)]).then(
-        ([c, r]) => same(had!.mapping, mapping) && sha(c) === had!.controlSha256 && sha(r) === had!.refSha256,
+        ([c, r]) => mappingKey(had!.mapping) === mappingKey(mapping) && sha(c) === had!.controlSha256 && sha(r) === had!.refSha256,
         () => false,
       );
       if (unchanged) {
@@ -248,7 +279,7 @@ export async function prepare(opts: PrepareOptions): Promise<Prepared> {
         return result({ controlFile, refFile, controlSha256: had.controlSha256, refSha256: had.refSha256 }, had.packHash, true, true);
       }
       say('the pack of this request is already here: kept; making the control video and the reference frame again');
-      const files = await makeFiles(dir, await readPack(packDir), indexes, opts.fps, ref, say);
+      const files = await makeFiles(dir, await readPack(packDir), indexes, opts.fps, ref, kind, edges, say);
       await write(files, had.packHash);
       return result(files, had.packHash, false, true);
     }
@@ -264,21 +295,16 @@ export async function prepare(opts: PrepareOptions): Promise<Prepared> {
   const manifest = JSON.parse(await readFile(join(packDir, 'manifest.json'), 'utf8')) as { flightFrames?: number; contentHash?: string };
   if (manifest.flightFrames !== FLIGHT_FRAMES) throw new Error(`the city's flight has ${String(manifest.flightFrames)} frames, this chapter was written for ${FLIGHT_FRAMES}: update FLIGHT_FRAMES`);
 
-  const files = await makeFiles(dir, pack, indexes, opts.fps, ref, say);
+  const files = await makeFiles(dir, pack, indexes, opts.fps, ref, kind, edges, say);
   const packHash = manifest.contentHash ?? '';
   await write(files, packHash);
   return result(files, packHash, false, false);
 }
 
-/** The 8-bit control frames of a prepared pack, recomputed from its depth: for the contact sheet, which shows what the model was given. */
+/** The 8-bit control frames of a prepared pack, recomputed from it: for the contact sheet, which shows what the model was given. */
 export async function controlFramesOf(prepared: Prepared, positions: readonly number[]): Promise<Uint8Array[]> {
   const pack = await readPack(prepared.packDir);
   const out: Uint8Array[] = [];
-  for (const k of positions) {
-    const i = prepared.indexes[k]!;
-    const depth = decodePng(await readFile(join(prepared.packDir, 'depth', pad(i))));
-    const range = pack.range.get(i)!;
-    out.push(controlFrame(depth.samples, range.near, range.far));
-  }
+  for (const k of positions) out.push(await controlGrey(prepared.control, prepared.edges ?? EDGE_DEFAULTS, pack, prepared.indexes[k]!));
   return out;
 }

@@ -18,7 +18,7 @@ import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DEFAULTS, gateShape, readPack, scoreClip, type Pack, type ScoredClip } from '@masia-media-lab/gates';
+import { DEFAULTS, gateShape, packTruth, readPack, scoreClip, type Pack, type ScoredClip } from '@masia-media-lab/gates';
 import { decodePng } from '@masia-media-lab/gen';
 import { main } from '../src/cli.ts';
 import { FFMPEG } from '../src/control.ts';
@@ -379,6 +379,94 @@ describe.skipIf(!ready)('a real pack, the dry run, and the shape gate on control
       await writeFile(join(dir, 'pack', 'notes.txt'), 'mine');
       await expect(prepare({ seed: 1, out: dir, frames: FRAMES, width: W, height: H, fps: 16 })).rejects.toThrow(/holds no control pack/);
       expect(await readFile(join(dir, 'pack', 'notes.txt'), 'utf8')).toBe('mine');
+    });
+  });
+
+  describe('the control kinds (--control): what the model is shown instead of the depth', () => {
+    const kinds = ['edges', 'depth-edges', 'edges-over-depth'] as const;
+    const runs = new Map<string, NeuralReport>();
+    const frames = new Map<string, Buffer>();
+    let truthEdges: Uint8Array; // the shape gate's own edges of the flight frame at place 2 (flight frame 90)
+
+    beforeAll(async () => {
+      for (const kind of kinds) {
+        const dir = join(work, `kind-${kind}`);
+        await cp(join(work, 'dry', 'prepared'), join(dir, 'prepared'), { recursive: true });
+        runs.set(kind, await runNeural({ ...options(dir), control: kind, reuse: true }));
+        frames.set(kind, decodeGrey(join(dir, 'prepared', 'control.mp4')));
+      }
+      truthEdges = (await packTruth(pack, 90)).edges;
+    }, 600_000);
+
+    const frame2 = (kind: string): Buffer => frames.get(kind)!.subarray(2 * W * H, 3 * W * H);
+
+    it('records the kind in the report and keeps the pack: only the control video is made again', () => {
+      for (const kind of kinds) {
+        expect(runs.get(kind)!.request.control).toEqual({ kind, creaseDeg: 20, lodRadiusPx: 6 });
+        expect(runs.get(kind)!.controlPack.hash).toBe(first.packHash);
+        expect(runs.get(kind)!.controlPack.controlSha256).not.toBe(first.controlSha256);
+        expect(runs.get(kind)!.gate.status).toBe('PASS'); // the fake worker answers with beauty frames whatever the control
+      }
+      expect(run.request.control).toEqual({ kind: 'depth', creaseDeg: null, lodRadiusPx: null });
+      expect(new Set(kinds.map((k) => runs.get(k)!.controlPack.controlSha256)).size).toBe(3);
+    });
+
+    it('draws the edges alone as white lines on black: the gate\'s own outline is on, and the inside of a body is not', () => {
+      const edges = frame2('edges');
+      let on = 0;
+      let lit = 0;
+      let bright = 0;
+      for (let p = 0; p < W * H; p += 1) {
+        if (edges[p]! > 160) bright += 1;
+        if (truthEdges[p]) {
+          on += 1;
+          if (edges[p]! > 160) lit += 1;
+        }
+      }
+      expect(on).toBeGreaterThan(10_000);
+      expect(lit / on).toBeGreaterThan(0.8); // the outline the shape gate asks for is in the control (a few small bodies become dots instead)
+      expect(bright / (W * H)).toBeGreaterThan(0.01);
+      expect(bright / (W * H)).toBeLessThan(0.5); // lines, not a filled picture
+      const levels = new Set<number>();
+      for (let p = 0; p < W * H; p += 997) levels.add(edges[p]! >> 5);
+      expect(levels.size).toBeLessThanOrEqual(3); // black, white and what H.264 leaves between
+    });
+
+    it('draws the edges at full white over 0.6 of the depth, or black over the depth', async () => {
+      const [depth, both, over] = [decodeGrey(first.controlFile).subarray(2 * W * H, 3 * W * H), frame2('depth-edges'), frame2('edges-over-depth')];
+      const lines = frame2('edges');
+      let [bothOn, overOn, depthOn, n] = [0, 0, 0, 0];
+      let [bothOff, depthOff, offN] = [0, 0, 0];
+      for (let p = 0; p < W * H; p += 1) {
+        if (lines[p]! > 200) {
+          n += 1;
+          bothOn += both[p]!;
+          overOn += over[p]!;
+          depthOn += depth[p]!;
+        } else if (lines[p]! < 20 && depth[p]! > 60) {
+          offN += 1;
+          bothOff += both[p]!;
+          depthOff += depth[p]!;
+        }
+      }
+      expect(bothOn / n).toBeGreaterThan(200); // white on the lines
+      expect(overOn / n).toBeLessThan(0.6 * (depthOn / n)); // darker than the depth under it
+      expect(offN).toBeGreaterThan(10_000);
+      expect(bothOff / depthOff).toBeGreaterThan(0.5); // away from the lines, a little under 0.6 of the depth
+      expect(bothOff / depthOff).toBeLessThan(0.7);
+    });
+
+    it('keys prepared.json on the kind: another kind makes the video again on the kept pack, and the depth control comes back as the same bytes', async () => {
+      const dir = join(work, 'kind-edges', 'prepared');
+      const asked = { seed: 1, out: dir, frames: FRAMES, width: W, height: H, fps: 16, reuse: true };
+      const same = await prepare({ ...asked, control: 'edges' });
+      expect([same.reused, same.packReused]).toEqual([true, true]);
+      const stricter = await prepare({ ...asked, control: 'edges', edges: { creaseDeg: 8 } });
+      expect([stricter.reused, stricter.packReused]).toEqual([false, true]);
+      expect(stricter.edges).toEqual({ creaseDeg: 8, lodRadiusPx: 6 });
+      const back = await prepare(asked);
+      expect([back.reused, back.packReused, back.control]).toEqual([false, true, 'depth']);
+      expect(back.controlSha256).toBe(first.controlSha256);
     });
   });
 

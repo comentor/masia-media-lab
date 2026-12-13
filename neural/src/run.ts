@@ -22,7 +22,7 @@ import { scoreClip, readPack, gateShape, pngFilesOf, DEFAULTS, type FrameShape, 
 import { createLocalGpuProvider, decodePng, encodePng, Runner, sha256, startFakeComfy, type FakeComfy, type Stage } from '@masia-media-lab/gen';
 import { contactMoments, contactSheet, greyToRgba, sheetPng } from './contact.ts';
 import { controlFramesOf, prepare, type Prepared } from './prepare.ts';
-import { encodeFramesToMp4 } from './control.ts';
+import { encodeFramesToMp4, type ControlKind, type EdgeOptions } from './control.ts';
 import { loadWorkflow, restyleRequest, type RestyleSpec } from './workflow.ts';
 
 export interface NeuralOptions extends RestyleSpec {
@@ -35,6 +35,9 @@ export interface NeuralOptions extends RestyleSpec {
   readonly stride?: number;
   /** Which frame of the clip is the reference image: `first` (default), `mid`, `k<n>` or a flight frame number (prepare.ts `refPosition`). */
   readonly refFrame?: string;
+  /** What the control video shows (default: the depth); `edges` sets how the controls that draw edges draw them. */
+  readonly control?: ControlKind;
+  readonly edges?: Partial<EdgeOptions>;
   readonly reuse: boolean;
   /** Every frame's edge correlation must reach this (default: the gate's own). */
   readonly minCorrelation?: number;
@@ -57,6 +60,8 @@ export interface NeuralReport {
     readonly flightFrames: readonly number[];
     /** The reference image: what was asked for, and the frame it came to (its place in the clip, and its number in the flight). */
     readonly reference: { readonly asked: string; readonly position: number; readonly flightFrame: number };
+    /** What the control video shows; for the controls that draw edges, the crease angle and the size under which a body is a dot (else null). */
+    readonly control: { readonly kind: ControlKind; readonly creaseDeg: number | null; readonly lodRadiusPx: number | null };
     readonly width: number;
     readonly height: number;
     readonly fps: number;
@@ -224,7 +229,8 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
   const t0 = Date.now();
   const prepared: Prepared = await prepare({
     seed: opts.seed, out: join(out, 'prepared'), frames: opts.frames, width: opts.width, height: opts.height, fps: opts.fps,
-    ...(opts.stride !== undefined ? { stride: opts.stride } : {}), ...(opts.refFrame !== undefined ? { refFrame: opts.refFrame } : {}), reuse: opts.reuse, progress: say,
+    ...(opts.stride !== undefined ? { stride: opts.stride } : {}), ...(opts.refFrame !== undefined ? { refFrame: opts.refFrame } : {}),
+    ...(opts.control !== undefined ? { control: opts.control } : {}), ...(opts.edges !== undefined ? { edges: opts.edges } : {}), reuse: opts.reuse, progress: say,
   });
   const pack = await readPack(prepared.packDir);
   const tPrepare = Date.now() - t0;
@@ -295,6 +301,7 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
     request: {
       frames: opts.frames, flightFrames: prepared.indexes,
       reference: { asked: opts.refFrame ?? 'first', position: prepared.refPosition, flightFrame: prepared.refFlightFrame },
+      control: { kind: prepared.control, creaseDeg: prepared.edges?.creaseDeg ?? null, lodRadiusPx: prepared.edges?.lodRadiusPx ?? null },
       width: opts.width, height: opts.height, fps: opts.fps, steps: opts.steps, cfg: opts.cfg, shift: opts.shift,
       sampler: opts.sampler, scheduler: opts.scheduler, models: opts.models, prompt: opts.prompt, negativePrompt: opts.negative,
     },
