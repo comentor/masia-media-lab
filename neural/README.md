@@ -43,14 +43,15 @@ pnpm neural:run -- --frames-dir <folder of 81 PNGs> --seed 1 --out neural/out/se
 `--out` takes any directory. The live command is the whole pass: it renders the pack (81 frames at about a second each), makes the
 control video and the reference frame, uploads both, queues the graph, polls, fetches the 81 frames, encodes them, runs the shape gate
 and writes the report. It exits 0 when every frame's score reached the bar, 1 when the gate failed, 2 on bad usage or a broken run.
-`pnpm neural:run -- --help` lists the options: `--frames` (4k + 1, default 81), `--size` (default 1280x704), `--fps` (16), `--stride`,
-`--steps` (20), `--cfg` (3.5), `--shift` (8), `--prompt`, `--negative`, `--unet`, `--clip`, `--vae`, `--min-correlation` (0.65),
-`--timeout-min` (45), `--reuse` (keep a pack already rendered for the same request). `--seed` is both the city's seed and the
+`pnpm neural:run -- --help` lists the options: `--frames` (4k + 1, default 81), `--size` (default 1280x704), `--fps` (16), `--steps` (20),
+`--cfg` (3.5), `--shift` (8), `--prompt`, `--negative`, `--unet`, `--clip`, `--vae`, `--min-correlation` (0.65), `--timeout-min` (45), `--reuse`
+(keep a pack already rendered for the same request), and the [experiment knobs](#experiment-knobs) (the reference frame, the control, the
+sampler, where the clip starts and how it is cut, starting from the beauty frames). `--seed` is both the city's seed and the
 sampler's. A second run of the same request into the same `--out` is a cache hit in `gen`: the worker is not called again.
 `--frames-dir <dir>` calls no worker at all: the PNGs in `<dir>` (as many as `--frames`, in name order) are copied to `<out>/frames`, encoded and
 scored against the pack, and `report.json` says `"source": "disk"`, `"generation": "skipped"`, carries a hash of the frames and says in words that
 the worker was not called and that its request section holds the command's arguments, not a record of what made the frames. Give it the
-same `--seed`, `--frames`, `--stride` and `--size` the frames were made for; `--reuse` keeps a pack already in `<out>/prepared`.
+same `--seed`, `--frames`, `--stride`, `--from`, `--window`, `--windows` and `--size` the frames were made for; `--reuse` keeps a pack already in `<out>/prepared`.
 
 A dry run of the full 81-frame clip took 164 s on the machine this was written on (software GL, one run): 101 s rendering the pack and
 making the control video, 7 s encoding, 43 s in the gate, the rest the fake worker; `control.mp4` came to 7.5 MB. A live run adds the
@@ -69,7 +70,7 @@ What a run leaves in `--out`:
 | `contact.png` | four moments of the clip, one row each: the pack's beauty frame, the depth control the model was given, the model's output. The moments are the first frame, a third in, the last, and the worst-scoring frame when the gate failed one (two thirds in otherwise); `report.json` lists their flight frames |
 | `output.mp4` | the model's frames as H.264 (crf 12) at `--fps` |
 | `frames/f0000.png` ... | the model's frames, in order, as the worker returned them (or as `--frames-dir` supplied them) |
-| `prepared/` | `pack/` (the control pack of the chosen flight frames, kept as ground truth), `control.mp4`, `ref.png`, `prepared.json` |
+| `prepared/` | `pack/` (the control pack of the chosen flight frames, kept as ground truth), `control.mp4`, `ref.png`, `prepared.json`; with `--init` also `init.mp4`; with `--windows` the three files are in `window-<j>/` |
 | `gen/` | `generation-log.json`, `state.json` and the content-addressed cache of the runner (not written by `--frames-dir`) |
 
 **Where ComfyUI's input files end up.** Nothing is copied by hand. `gen`'s ComfyUI dialect uploads the reference frame and the control video
@@ -82,6 +83,46 @@ were accepted by a real ComfyUI on the live run below. The fetch over `/view` ha
 them; its version was not recorded, so which release is the first to have them is not known here), and these files in its models folders:
 `wan2.2_fun_control_5B_bf16.safetensors` (`diffusion_models`; capital B: a worker matches names exactly), `umt5_xxl_fp8_e4m3fn_scaled.safetensors`
 (`text_encoders`) and `wan2.2_vae.safetensors` (`vae`). The names are the defaults of `--unet`, `--clip` and `--vae`.
+
+## Experiment knobs
+
+Two live runs have failed the gate, both with their worst frame at flight frame 119, and the second changed only the prompt: the prompt is not the
+lever. The knobs below change what is handed to the model, one thing at a time: the reference frame, the control, how the control is drawn
+and stored, the sampler, where the clip starts and how it is cut, and where the sampler starts. The defaults are what the live runs
+used, except the negative prompt, which gained four phrases. Every knob is a flag, is recorded in `report.json` under `request`, is keyed in `prepared.json` (so `--reuse` makes again only the files
+a changed knob touches, and keeps the rendered pack), and has a test on the dry path. **None of them has been run against a model.** The "why"
+column is the reasoning that suggested the knob, taken from the model's published description and from reading the control, not a result
+of this repository's.
+
+| Flag | What it changes | Why it might help | `report.json` |
+|---|---|---|---|
+| `--ref-frame first\|mid\|k<n>\|<flight frame>` | which frame of the clip is the reference image. `first` (default), `mid` (45 % of the way in), the n-th frame, or a flight frame the clip holds. | The reference is an appearance donor: the model was trained with a frame from elsewhere in the same clip, and this flight's first frame is a close-up of one sphere. | `request.reference` |
+| `--sampler`, `--scheduler`, `--cfg`, `--shift`, `--steps` | the KSampler's numbers and the model-sampling shift | ComfyUI's own template for the 5B uses `uni_pc` / `simple`, cfg 5, shift 8, 20 steps; the defaults here (`euler`, cfg 3.5) are what the first runs used | `request.sampler` ... |
+| `--frames 121 --fps 24` | the length and rate of the clip | the 5B was trained at 121 frames and 24 fps; 121 is 4 x 30 + 1 | `request.frames`, `fps` |
+| `--negative` | the negative prompt, which now also names `soft, out of focus, blobs, melted shapes` | what a soft restyle of spheres turns into | `request.negativePrompt` |
+| `--control depth\|edges\|depth-edges\|edges-over-depth` | what the control video draws: the depth (default), the outline of every body and the creases of its facets, the larger of the two, or the depth with the edges drawn dark over it | the model was trained on edge, line and depth controls; the depth of a sphere is a smooth disc with no edge in it, and a thin strut is a few grey levels. The edges are the gate's own geometry edges (an id changes between neighbours, depth jumps by a quarter of itself, the sky silhouette) plus creases | `request.control` |
+| `--crease <deg>`, `--lod <px>` | for the edge controls: the angle at which a surface turning is a crease (default 20), and the screen radius under which a body is drawn as a filled dot, not outlined (default 6; 0 = no dots) | a body of a few pixels has no outline to draw | `request.control` |
+| `--depth-map minmax\|frame\|clip` | how the depth becomes grey. `minmax` (default): one frame's nearest and farthest pixel are the ends of an inverse-depth scale. `frame`: the same per frame, clamped to the 1st and 99th percentile and gamma 0.6. `clip`: one logarithmic scale for the whole clip (its 1st and 99th percentile), so a grey level means one distance | the per-frame scale pumps where the nearest surface jumps; `clip` removes the pumping and puts the far field under the floor, so a frame can come out nearly black | `request.control.depthMap`, `clipDepth` |
+| `--control-codec h264\|lossless` | how `control.mp4` is compressed: crf 10, 4:2:0 (default), or x264 crf 0 in 4:4:4 (several times larger) | 8-bit 4:2:0 H.264 crushes small, low-contrast spheres | `request.control.codec` |
+| `--from <frame>`, `--stride <n>`, `--window a..b` | where the clip starts and how far apart its frames are. `--window a..b` is the stretch from a to b at the stride (1 unless given), and sets the frame count itself | a clip of the stretch where the first run failed (flight frames 101 to 128) is 28 flight frames, not the whole flight | `request.flightFrames` |
+| `--windows <n>` | the clip is n windows of `--frames` frames that share their boundary frame, each its own job with its own control video and reference (default: the middle of the window), the same seed. The clip is the windows joined without the first frame of every window after the first, 1 + n x (frames - 1) frames | the model makes a few seconds well and a whole flight badly; a window's reference is a frame from inside it | `request.windows`, `windows[]` |
+| `--init beauty --denoise <x>` | the sampler starts from the window's beauty frames (a third upload, `init.mp4`, encoded by the VAE) and denoises the share x of the way, 0 < x < 1, with the control and the reference wired as before. Where it starts: sigma = shift x / (1 + (shift - 1) x), so shift 8 and x 0.25 begin near 0.73, shift 3 and x 0.45 near 0.71 | the layout is then already the pack's, and the model restyles it. The control is still followed but no longer has to make the layout from noise | `request.init` |
+
+Every window is its own stage in `gen`, so a run that stops after window 2 of 3 resumes there. With windows, `report.json` gets `windows[]`: each
+window's frames and flight frames, its reference, its control and reference hashes, how it ran, and the gate's reading of the frames
+it contributes. The first frame of a window after the first is the previous window's last, and is dropped when they are joined: the gate sees the clip once.
+
+**The temporal diagnostic.** Not a knob: every run also reads each frame against the pack frames up to two places before and after its own
+(`gates shape --temporal`), and `report.gate.temporal` holds, per frame, the offset of the pack frame it correlates with best and that correlation,
+and the totals: how many frames read best elsewhere, and how many of the frames under the bar would reach it against a neighbour. The gate
+has no tolerance in time, so a model that draws the right shapes a few frames early or late fails; this says that is what happened. It is
+never judged. On the 81-frame pack with the beauty frames each one place late, 70 of 81 frames read best one place on.
+
+**What is verified, and what is not.** The flags are parsed and refused when they contradict each other; the pack is kept and only the files a knob touches are
+made again; the control frames, the windows' arithmetic, the request and the graph are unit tested; and the dry run exercises every flag through the
+ComfyUI dialect against the fake worker, which checks every link and loaded file of the graph it is sent. Nothing says a model does better with any of them, and
+the `--init` graph (three more core nodes: `LoadVideo`, `GetVideoComponents`, `VAEEncode`) has not been queued against a real ComfyUI. The edge control draws what the gate
+measures, so a model that follows it is being asked to draw the gate's own answer: a pass with `--control edges` is a weaker claim than one with the depth.
 
 ## The control video
 
