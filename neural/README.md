@@ -70,7 +70,7 @@ from the bytes, so the video stays a video), and writes the stored names into th
 fetched back over `/view`; the copies ComfyUI wrote to its own output folder (under `neural/`) stay there.
 
 **What the worker needs.** A ComfyUI recent enough to have the `Wan22FunControlToVideo`, `LoadVideo` and `GetVideoComponents` nodes (which
-release that is has not been checked here), and these files in its models folders: `wan2.2_fun_control_5b_bf16.safetensors`
+release that is has not been checked here), and these files in its models folders: `wan2.2_fun_control_5B_bf16.safetensors`
 (`diffusion_models`), `umt5_xxl_fp8_e4m3fn_scaled.safetensors` (`text_encoders`) and `wan2.2_vae.safetensors` (`vae`). The names are
 the defaults of `--unet`, `--clip` and `--vae`.
 
@@ -113,7 +113,7 @@ output is not deterministic by contract; `gen` records the seed and the inputs' 
 | `VAELoader` | `wan2.2_vae.safetensors` |
 | `LoadImage`, `LoadVideo` → `GetVideoComponents` | the reference frame and the control video |
 | `Wan22FunControlToVideo` | 1280 x 704, 81 frames, batch 1, with the reference as `ref_image` and the control's frames as `control_video` |
-| `UNETLoader` → `ModelSamplingSD3` | `wan2.2_fun_control_5b_bf16.safetensors`, shift 8 |
+| `UNETLoader` → `ModelSamplingSD3` | `wan2.2_fun_control_5B_bf16.safetensors`, shift 8 |
 | `KSampler` | seed, 20 steps, cfg 3.5, `euler`, `simple`, denoise 1 |
 | `VAEDecode` → `SaveImage` | a PNG per frame |
 

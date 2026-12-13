@@ -19,7 +19,7 @@ import { readFile } from 'node:fs/promises';
 import type { Artifact, GenRequest, Json } from '@masia-media-lab/gen';
 
 export const MODEL_FILES = {
-  unet: 'wan2.2_fun_control_5b_bf16.safetensors',
+  unet: 'wan2.2_fun_control_5B_bf16.safetensors',
   clip: 'umt5_xxl_fp8_e4m3fn_scaled.safetensors',
   vae: 'wan2.2_vae.safetensors',
 } as const;

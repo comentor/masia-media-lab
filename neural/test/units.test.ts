@@ -143,7 +143,7 @@ describe('the graph and the request that fills it', () => {
     expect(byClass('Wan22FunControlToVideo')).toMatchObject({ width: 1280, height: 704, length: 81, batch_size: 1 });
     expect(byClass('LoadImage')['image']).toBe('aaaa.png');
     expect(byClass('LoadVideo')['file']).toBe('bbbb.mp4');
-    expect(byClass('UNETLoader')['unet_name']).toBe('wan2.2_fun_control_5b_bf16.safetensors');
+    expect(byClass('UNETLoader')['unet_name']).toBe('wan2.2_fun_control_5B_bf16.safetensors');
     expect(byClass('CLIPLoader')).toMatchObject({ clip_name: 'umt5_xxl_fp8_e4m3fn_scaled.safetensors', type: 'wan' });
     expect(byClass('VAELoader')['vae_name']).toBe('wan2.2_vae.safetensors');
   });
