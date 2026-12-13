@@ -37,6 +37,13 @@ practical way into the code, not the point of the repository.
 Watch the [full English cut](https://media.masia.to/landing-video/story/cut-en.2026-11-21c.1080p.mp4) (4:28, 1080p) or the
 [50-second trailer](examples/lore-film/media/trailer.mp4).
 
+The island and the city also run as 3D viewers in the browser, at
+[comentor.github.io/masia-media-lab](https://comentor.github.io/masia-media-lab/). The city viewer plays the flight and shows
+any frame as the city render draws it, with the same PNG hash in the same Chromium on the same GL. The island viewer draws the
+seam meter on the terrain: p99 31.9 degrees per 100 m before the weld, 10.9 after.
+
+![The city viewer plays the flight from one home out to the whole city](city/media/viewer-flight.webp)
+
 ## What is explored here
 
 | Question | What is here | Where |
@@ -64,7 +71,7 @@ repository. This is the area most open for further work.
 | Masia's private studio | Masia's private repository | Still runs its earlier copy of the tools. Moving it onto this core through a `FilmStore` adapter over its Postgres tables is planned; it does not run on it today. |
 
 Every image and video here is a frame or an excerpt of the published film, a still from the production tools, a render made by
-the code in this repository, or a screen recording of the editor.
+the code in this repository, or a screen recording of the editor or the city viewer.
 
 ## Run it
 
