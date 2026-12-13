@@ -3,7 +3,7 @@
  * provider (ComfyUI dialect) with the cost cap, the cache and the generation log working as they do for every other job, fetch the
  * frames, encode them, score them with the shape gate, write a report and a contact image.
  *
- *   <out>/prepared/   pack/ control.mp4 ref.png prepared.json      (prepare.ts)
+ *   <out>/prepared/   pack/ control.mp4 ref.png prepared.json      (prepare.ts; with several windows control.mp4 and ref.png are in window-<j>/)
  *   <out>/gen/        cache, state.json, generation-log.json       (gen's runner: a second run of the same request is a cache hit)
  *   <out>/frames/     f0000.png ...                                the model's output, in order
  *   <out>/output.mp4  contact.png  report.json
@@ -21,7 +21,7 @@ import { join, resolve } from 'node:path';
 import { scoreClip, readPack, gateShape, pngFilesOf, DEFAULTS, type FrameShape, type GateResult, type Thresholds } from '@masia-media-lab/gates';
 import { createLocalGpuProvider, decodePng, encodePng, Runner, sha256, startFakeComfy, type FakeComfy, type Stage } from '@masia-media-lab/gen';
 import { contactMoments, contactSheet, greyToRgba, sheetPng } from './contact.ts';
-import { controlFramesOf, prepare, type Prepared } from './prepare.ts';
+import { controlFramesOf, planWindows, prepare, type Prepared } from './prepare.ts';
 import { encodeFramesToMp4, type ControlCodec, type ControlKind, type DepthMap, type EdgeOptions } from './control.ts';
 import { loadWorkflow, restyleRequest, type RestyleSpec } from './workflow.ts';
 
@@ -33,6 +33,13 @@ export interface NeuralOptions extends RestyleSpec {
   /** PNG frames already on disk, one per frame of the clip, in order: the worker is not called. Not allowed with `dry` or `url`. */
   readonly framesDir?: string;
   readonly stride?: number;
+  /** The flight frame the clip starts at (prepare.ts `pickFrames`). */
+  readonly from?: number;
+  /**
+   * Cut the clip into this many windows that share their boundary frames, each its own job (default 1). `frames` is the whole clip then:
+   * 1 + windows * (a window's frames - 1); the windows' frames are joined without the first frame of every window but the first.
+   */
+  readonly windows?: number;
   /** Which frame of the clip is the reference image: `first` (default), `mid`, `k<n>` or a flight frame number (prepare.ts `refPosition`). */
   readonly refFrame?: string;
   /** What the control video shows (default: the depth); `edges` sets how the controls that draw edges draw them. */
@@ -49,6 +56,19 @@ export interface NeuralOptions extends RestyleSpec {
   /** Tests only: what the fake worker answers with, from the pack's beauty frames (PNG bytes). Default: the beauty frames themselves. */
   readonly dryFrames?: (beauty: Uint8Array[]) => Uint8Array[] | Promise<Uint8Array[]>;
   readonly progress?: (line: string) => void;
+}
+
+/** One window of a clip made in several jobs. Places are places in the whole clip; the gate's reading leaves out the first frame of every window but the first, which is the previous window's last. */
+export interface NeuralWindowReport {
+  readonly index: number;
+  readonly clipFrames: readonly [number, number];
+  readonly flightFrames: readonly [number, number];
+  readonly reference: { readonly position: number; readonly flightFrame: number };
+  readonly clipDepth: { readonly near: number; readonly far: number } | null;
+  readonly controlSha256: string;
+  readonly refSha256: string;
+  readonly generation: { readonly status: 'ran' | 'resumed' | 'skipped'; readonly frames: number; readonly wallTimeS: number | null };
+  readonly gate: { readonly frames: number; readonly worstCorrelation: number; readonly worstFrame: number; readonly medianCorrelation: number; readonly failedFrames: number };
 }
 
 export interface NeuralReport {
@@ -76,6 +96,8 @@ export interface NeuralReport {
       readonly clipDepth: { readonly near: number; readonly far: number } | null;
       readonly codec: ControlCodec;
     };
+    /** The clip is made in this many jobs of this many frames each (one window: the whole clip). */
+    readonly windows: { readonly count: number; readonly framesEach: number };
     readonly width: number;
     readonly height: number;
     readonly fps: number;
@@ -105,6 +127,8 @@ export interface NeuralReport {
     /** Each output frame's correlation, in clip order (frame k answers flightFrames[k]). */
     readonly correlations: readonly number[];
   };
+  /** Only when the clip was made in several windows: each one's frames, reference, generation and the gate's reading of what it contributed. */
+  readonly windows?: readonly NeuralWindowReport[];
   /** The pack's own beauty frames, scored by the same gate: the highest a frame can read, whatever a model does. */
   readonly ceiling: { readonly worstCorrelation: number; readonly medianCorrelation: number };
   readonly pass: boolean;
@@ -163,8 +187,19 @@ function wiringOf(fake: FakeComfy): NonNullable<NeuralReport['dryWiring']> {
 
 interface Generated {
   readonly generation: NeuralReport['generation'];
+  /** The clip's frames: every window's, joined. */
   readonly frameBytes: Uint8Array[];
+  /** Per window, from the worker: how it went and how long it took (null for a window that was resumed from the cache). */
+  readonly perWindow?: readonly { readonly status: 'ran' | 'resumed'; readonly frames: number; readonly wallTimeS: number | null }[];
   readonly dryWiring?: NeuralReport['dryWiring'];
+}
+
+/**
+ * The windows' frames as the clip: the first window whole, then each next window without its first frame, which is the frame the
+ * window before it ended on (the two jobs were given the same control frame and the same boundary, and the earlier one's is kept). Pure.
+ */
+export function joinWindows<T>(windows: readonly (readonly T[])[]): T[] {
+  return windows.flatMap((w, j) => (j === 0 ? [...w] : w.slice(1)));
 }
 
 /** The job: the worker (the real one, or the fake answering with the pack's beauty frames), the runner, one stage. */
@@ -174,7 +209,16 @@ async function viaWorker(opts: NeuralOptions, prepared: Prepared, out: string, s
   if (opts.dry) {
     const beauty = await Promise.all(prepared.indexes.map(async (i) => new Uint8Array(await readFile(join(prepared.packDir, 'beauty', pad(i))))));
     const answer = opts.dryFrames ? await opts.dryFrames(beauty) : beauty;
-    fake = await startFakeComfy({ frames: () => answer, pollsUntilDone: 1 });
+    // a window's job is told by the suffix of its output prefix (restyle.ts): the fake answers it with that window's share of the clip
+    fake = await startFakeComfy({
+      frames: (p) => {
+        const prefix = String(Object.values(p.graph).find((n) => n.class_type === 'SaveImage')?.inputs['filename_prefix'] ?? '');
+        const at = /-w(\d+)$/.exec(prefix);
+        const w = at ? prepared.windows[Number(at[1])] : undefined;
+        return w ? answer.slice(w.first, w.last + 1) : answer;
+      },
+      pollsUntilDone: 1,
+    });
     url = fake.url;
     say('dry run: the worker is a fake one in this process; it answers with the pack\'s own beauty frames');
   }
@@ -190,26 +234,49 @@ async function viaWorker(opts: NeuralOptions, prepared: Prepared, out: string, s
       requestTimeoutMs: 15 * 60_000, // the output is 81 PNGs fetched one request each, the upload a few MB
     });
     const workflow = await loadWorkflow();
-    const spec: RestyleSpec = opts;
-    const stage: Stage = {
-      id: 'restyle',
-      params: { seed: opts.seed, width: opts.width, height: opts.height, frames: opts.frames, steps: opts.steps, cfg: opts.cfg, shift: opts.shift, sampler: opts.sampler, scheduler: opts.scheduler, prompt: opts.prompt, negative: opts.negative, models: opts.models, control: prepared.controlSha256, ref: prepared.refSha256, workflow: sha256(JSON.stringify(workflow)) },
-      async run(ctx) {
-        const ref = await ctx.put('ref.png', new Uint8Array(await readFile(prepared.refFile)));
-        const control = await ctx.put('control.mp4', new Uint8Array(await readFile(prepared.controlFile)));
-        say(`submitting: ${opts.frames} frames, ${opts.steps} steps, seed ${opts.seed}${opts.dry ? ' (fake worker)' : ''}`);
-        const frames = await ctx.generate(restyleRequest(spec, workflow, ref, control));
-        return Object.fromEntries(frames.map((a, k) => [`frame-${String(k).padStart(4, '0')}`, a]));
-      },
-    };
-    const report = await runner.run([stage]);
-    const stageReport = report.stages[0]!;
-    const outputs = runner.outputsOf('restyle');
-    const names = Object.keys(outputs).sort();
-    const frameBytes = await Promise.all(names.map((n) => runner.cache.get(outputs[n]!.sha256)));
+    const count = prepared.windows.length;
+    const took = new Map<number, number>();
+    // one stage a window, in order: a window that is done stays done when a later one fails and the command is run again. With one window
+    // the stage, its key and the request are what they were before windows existed, so a state already on disk still matches.
+    const stages: Stage[] = prepared.windows.map((w): Stage => {
+      const frames = w.indexes.length;
+      const spec: RestyleSpec = { ...opts, frames };
+      return {
+        id: count === 1 ? 'restyle' : `restyle-w${w.index}`,
+        params: {
+          seed: opts.seed, width: opts.width, height: opts.height, frames, steps: opts.steps, cfg: opts.cfg, shift: opts.shift, sampler: opts.sampler, scheduler: opts.scheduler, prompt: opts.prompt, negative: opts.negative,
+          models: opts.models, control: w.controlSha256, ref: w.refSha256, workflow: sha256(JSON.stringify(workflow)),
+          ...(count > 1 ? { window: w.index, windows: count } : {}),
+        },
+        async run(ctx) {
+          const t = Date.now();
+          const ref = await ctx.put('ref.png', new Uint8Array(await readFile(w.refFile)));
+          const control = await ctx.put('control.mp4', new Uint8Array(await readFile(w.controlFile)));
+          say(`submitting${count > 1 ? ` window ${w.index + 1} of ${count}` : ''}: ${frames} frames, ${opts.steps} steps, seed ${opts.seed}${opts.dry ? ' (fake worker)' : ''}`);
+          const out = await ctx.generate(restyleRequest(spec, workflow, ref, control, count > 1 ? w.index : undefined));
+          took.set(w.index, Date.now() - t);
+          return Object.fromEntries(out.map((a, k) => [`frame-${String(k).padStart(4, '0')}`, a]));
+        },
+      };
+    });
+    const report = await runner.run(stages);
+    const perWindowFrames: Uint8Array[][] = [];
+    for (const w of prepared.windows) {
+      const outputs = runner.outputsOf(stages[w.index]!.id);
+      const names = Object.keys(outputs).sort();
+      const got = await Promise.all(names.map((n) => runner.cache.get(outputs[n]!.sha256)));
+      if (count > 1 && got.length !== w.indexes.length) throw new Error(`window ${w.index + 1} of ${count} came back with ${got.length} frames, ${w.indexes.length} were asked for`);
+      perWindowFrames.push(got);
+    }
+    const frameBytes = joinWindows(perWindowFrames);
+    const perWindow = prepared.windows.map((w) => {
+      const status: 'ran' | 'resumed' = report.stages[w.index]!.status === 'resumed' ? 'resumed' : 'ran';
+      return { status, frames: perWindowFrames[w.index]!.length, wallTimeS: status === 'ran' ? seconds(took.get(w.index) ?? 0) : null };
+    });
     return {
-      generation: { status: stageReport.status === 'resumed' ? 'resumed' : 'ran', outputs: frameBytes.length, costUsd: report.totalUsd },
+      generation: { status: perWindow.every((p) => p.status === 'resumed') ? 'resumed' : 'ran', outputs: frameBytes.length, costUsd: report.totalUsd },
       frameBytes,
+      ...(count > 1 ? { perWindow } : {}),
       ...(fake ? { dryWiring: wiringOf(fake) } : {}), // what the fake worker was sent, read before it is closed
     };
   } finally {
@@ -223,6 +290,9 @@ async function framesOnDisk(dir: string): Promise<Uint8Array[]> {
   return Promise.all(files.map(async (f) => new Uint8Array(await readFile(f))));
 }
 
+/** The frames of one window of a clip of `total` frames cut into `count` windows (prepare.ts `planWindows` throws when it cannot be cut). */
+const windowFramesOf = (total: number, count: number): number => (count === 1 ? total : planWindows(total, count)[0]!.last + 1);
+
 export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
   const say = opts.progress ?? (() => undefined);
   const out = resolve(opts.out);
@@ -234,7 +304,10 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
   } else {
     if (opts.dry && opts.url) throw new Error('--dry answers from a fake worker of its own; drop --url (or drop --dry to use the worker at that address)');
     if (!opts.dry && !opts.url) throw new Error('--url <worker address> is required (a ComfyUI server, e.g. http://127.0.0.1:8188), or --dry for a run against a fake one, or --frames-dir <dir> for frames already on disk');
-    if (!opts.dry && (opts.frames - 1) % 4 !== 0) throw new Error(`Wan makes 4k + 1 frames (81, 49, 33, ...), not ${opts.frames}; --frames ${Math.round((opts.frames - 1) / 4) * 4 + 1} is the nearest`);
+    const each = windowFramesOf(opts.frames, opts.windows ?? 1);
+    if (!opts.dry && (each - 1) % 4 !== 0) {
+      throw new Error(`Wan makes 4k + 1 frames (81, 49, 33, ...), not ${each}${(opts.windows ?? 1) > 1 ? ' to a window' : ''}; --frames ${Math.round((each - 1) / 4) * 4 + 1} is the nearest`);
+    }
   }
   const started = Date.now();
   await mkdir(out, { recursive: true });
@@ -243,7 +316,8 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
   const t0 = Date.now();
   const prepared: Prepared = await prepare({
     seed: opts.seed, out: join(out, 'prepared'), frames: opts.frames, width: opts.width, height: opts.height, fps: opts.fps,
-    ...(opts.stride !== undefined ? { stride: opts.stride } : {}), ...(opts.refFrame !== undefined ? { refFrame: opts.refFrame } : {}),
+    ...(opts.stride !== undefined ? { stride: opts.stride } : {}), ...(opts.from !== undefined ? { from: opts.from } : {}), ...(opts.windows !== undefined ? { windows: opts.windows } : {}),
+    ...(opts.refFrame !== undefined ? { refFrame: opts.refFrame } : {}),
     ...(opts.control !== undefined ? { control: opts.control } : {}), ...(opts.edges !== undefined ? { edges: opts.edges } : {}),
     ...(opts.depthMap !== undefined ? { depthMap: opts.depthMap } : {}), ...(opts.codec !== undefined ? { codec: opts.codec } : {}), reuse: opts.reuse, progress: say,
   });
@@ -263,7 +337,7 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
   } else {
     generated = await viaWorker(opts, prepared, out, say);
   }
-  const { generation, frameBytes, dryWiring } = generated;
+  const { generation, frameBytes, dryWiring, perWindow } = generated;
   const tGenerate = Date.now() - t1;
 
   // 3. the frames, in order, and the film
@@ -303,6 +377,24 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
     await writeFile(join(out, 'contact.png'), sheetPng(contactSheet(rows, 480)));
   }
 
+  // with several windows: how each did. The gate's reading of a window is of the frames it contributes to the clip.
+  const windowReports: NeuralWindowReport[] | null =
+    prepared.windows.length === 1
+      ? null
+      : prepared.windows.map((w, j): NeuralWindowReport => {
+          const from = j === 0 ? w.first : w.first + 1;
+          const own = clip.frames.slice(from, w.last + 1).map((f) => f.correlation);
+          const worst = Math.min(...own);
+          const sorted = [...own].sort((a, b) => a - b);
+          const made = perWindow?.[j];
+          return {
+            index: j, clipFrames: [w.first, w.last], flightFrames: [prepared.indexes[w.first]!, prepared.indexes[w.last]!],
+            reference: { position: w.refPosition, flightFrame: w.refFlightFrame }, clipDepth: w.clipDepth, controlSha256: w.controlSha256, refSha256: w.refSha256,
+            generation: made ? { status: made.status, frames: made.frames, wallTimeS: made.wallTimeS } : { status: 'skipped', frames: w.indexes.length, wallTimeS: null },
+            gate: { frames: own.length, worstCorrelation: r3(worst), worstFrame: from + own.indexOf(worst), medianCorrelation: r3(sorted[Math.floor(sorted.length / 2)]!), failedFrames: own.filter((c) => c < th.shapeCorrMin).length },
+          };
+        });
+
   const report: NeuralReport = {
     kind: 'neural-run',
     dry: opts.dry,
@@ -315,11 +407,12 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
     seed: opts.seed,
     request: {
       frames: opts.frames, flightFrames: prepared.indexes,
-      reference: { asked: opts.refFrame ?? 'first', position: prepared.refPosition, flightFrame: prepared.refFlightFrame },
+      reference: { asked: opts.refFrame ?? (prepared.windows.length > 1 ? 'mid' : 'first'), position: prepared.refPosition, flightFrame: prepared.refFlightFrame },
       control: {
         kind: prepared.control, creaseDeg: prepared.edges?.creaseDeg ?? null, lodRadiusPx: prepared.edges?.lodRadiusPx ?? null,
         depthMap: prepared.depthMap, clipDepth: prepared.clipDepth, codec: prepared.codec,
       },
+      windows: { count: prepared.windows.length, framesEach: prepared.windows[0]!.indexes.length },
       width: opts.width, height: opts.height, fps: opts.fps, steps: opts.steps, cfg: opts.cfg, shift: opts.shift,
       sampler: opts.sampler, scheduler: opts.scheduler, models: opts.models, prompt: opts.prompt, negativePrompt: opts.negative,
     },
@@ -337,12 +430,13 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
       failedFrames: (verdict.data['failedFrames'] as number | undefined) ?? null,
       correlations: clip.frames.map((f) => Math.round(f.correlation * 1000) / 1000),
     },
+    ...(windowReports ? { windows: windowReports } : {}),
     ceiling,
     pass: verdict.status === 'PASS',
     ...(dryWiring ? { dryWiring } : {}),
     contactFlightFrames: moments.map((k) => prepared.indexes[k]!),
     files: {
-      report: 'report.json', contact: 'contact.png', film: 'output.mp4', frames: 'frames/', controlVideo: 'prepared/control.mp4', reference: 'prepared/ref.png', pack: 'prepared/pack/',
+      report: 'report.json', contact: 'contact.png', film: 'output.mp4', frames: 'frames/', ...(prepared.windows.length === 1 ? { controlVideo: 'prepared/control.mp4', reference: 'prepared/ref.png' } : { controlVideo: 'prepared/window-<j>/control.mp4', reference: 'prepared/window-<j>/ref.png' }), pack: 'prepared/pack/',
       ...(opts.framesDir ? {} : { generationLog: 'gen/generation-log.json' }),
     },
   };

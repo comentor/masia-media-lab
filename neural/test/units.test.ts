@@ -14,7 +14,8 @@ import { mirrored, shifted } from '../src/clips.ts';
 import { contactMoments, contactSheet, greyToRgba, resizeArea } from '../src/contact.ts';
 import { clipDepthOf, combineEdges, CONTROL_CODECS, CONTROL_FLOOR, CONTROL_KINDS, controlFrame, controlFrameClamped, controlFrameClip, DEPTH_MAPS, depthGrey, edgeFrame, geometryEdges, isControlCodec, isControlKind, isDepthMap } from '../src/control.ts';
 import { controlClips, describeReading, main as controlsMain } from '../src/controls.ts';
-import { FLIGHT_FRAMES, pickFrames, refPosition } from '../src/prepare.ts';
+import { FLIGHT_FRAMES, pickFrames, planWindows, refPosition, windowOfPlace } from '../src/prepare.ts';
+import { joinWindows } from '../src/run.ts';
 import { loadWorkflow, MODEL_FILES, NEGATIVE_PROMPT, PROMPT, restyleRequest, SAMPLING, type RestyleSpec } from '../src/workflow.ts';
 
 describe('which flight frames a clip is made of', () => {
@@ -54,6 +55,44 @@ describe('which flight frames a clip is made of', () => {
     expect(() => pickFrames(181)).toThrow(/cannot be made of distinct/);
     expect(() => pickFrames(81, FLIGHT_FRAMES, 3)).toThrow(/run past/);
     expect(() => pickFrames(5, FLIGHT_FRAMES, 0)).toThrow(/stride/);
+  });
+});
+
+describe('where in the flight a clip starts, and how it is cut into windows', () => {
+  it('starts at --from with a stride of 1, or at --from with the stride given, and says when the clip would run past the flight', () => {
+    expect(pickFrames(5, FLIGHT_FRAMES, undefined, 100)).toEqual([100, 101, 102, 103, 104]);
+    expect(pickFrames(3, FLIGHT_FRAMES, 10, 100)).toEqual([100, 110, 120]);
+    expect(pickFrames(3, FLIGHT_FRAMES, 4)).toEqual([0, 4, 8]);
+    expect(pickFrames(81, FLIGHT_FRAMES, 1, 99).at(-1)).toBe(179);
+    expect(() => pickFrames(81, FLIGHT_FRAMES, 1, 100)).toThrow(/run past the 180-frame flight \(the last would be frame 180\)/);
+    expect(() => pickFrames(3, FLIGHT_FRAMES, 1, 180)).toThrow(/--from is a flight frame, 0 to 179/);
+    expect(() => pickFrames(3, FLIGHT_FRAMES, 1, 1.5)).toThrow(/--from/);
+    expect(() => pickFrames(3, FLIGHT_FRAMES, 0, 5)).toThrow(/stride/);
+  });
+
+  it('cuts a clip into windows that share their boundary frame, and refuses a cut that does not come out whole', () => {
+    expect(planWindows(81, 1)).toEqual([{ first: 0, last: 80 }]);
+    expect(planWindows(161, 2)).toEqual([{ first: 0, last: 80 }, { first: 80, last: 160 }]);
+    expect(planWindows(5, 2)).toEqual([{ first: 0, last: 2 }, { first: 2, last: 4 }]);
+    const w = planWindows(145, 3);
+    expect(w.map((x) => x.last - x.first + 1)).toEqual([49, 49, 49]);
+    expect(w[1]!.first).toBe(w[0]!.last);
+    expect(() => planWindows(100, 2)).toThrow(/multiple of 2/);
+    expect(() => planWindows(5, 0)).toThrow(/--windows/);
+    expect(() => planWindows(2, 2)).toThrow(/too short/);
+  });
+
+  it('joins the windows without the first frame of every one after the first, which is the one before it ended on', () => {
+    const joined = joinWindows([['a0', 'a1', 'a2'], ['b0', 'b1', 'b2'], ['c0', 'c1', 'c2']]);
+    expect(joined).toEqual(['a0', 'a1', 'a2', 'b1', 'b2', 'c1', 'c2']);
+    expect(joined).toHaveLength(1 + 3 * 2); // 1 + windows * (a window's frames - 1)
+    expect(joinWindows([['x']])).toEqual(['x']);
+    expect(joinWindows([])).toEqual([]);
+  });
+
+  it('puts a place in the clip in the window whose frame it is: a boundary frame is the earlier window\'s', () => {
+    const windows = planWindows(9, 2); // 0..4 and 4..8
+    expect([0, 1, 4, 5, 8].map((k) => windowOfPlace(windows, k))).toEqual([0, 0, 0, 1, 1]);
   });
 });
 
@@ -333,6 +372,15 @@ describe('the graph and the request that fills it', () => {
     expect([...supplied].filter((k) => !named.has(k))).toEqual([]);
   });
 
+  it('names a window\'s job and its output files after the window, and leaves the one-window request as it was', async () => {
+    const workflow = await loadWorkflow();
+    const whole = restyleRequest(spec, workflow, artifact('ref.png'), artifact('control.mp4'));
+    expect([whole.id, whole.params?.['filename_prefix']]).toEqual(['restyle-seed7', 'neural/seed7']);
+    const second = restyleRequest({ ...spec, frames: 49 }, workflow, artifact('ref.png'), artifact('control.mp4'), 1);
+    expect([second.id, second.params?.['filename_prefix'], second.params?.['length']]).toEqual(['restyle-seed7-w1', 'neural/seed7-w1', 49]);
+    expect(second.outputSeconds).toBeCloseTo(49 / 16);
+  });
+
   it('fills to a graph with no placeholder left, numbers as numbers and the two uploads by the names the worker gave them', async () => {
     const workflow = await loadWorkflow();
     const request = restyleRequest(spec, workflow, artifact('ref.png'), artifact('control.mp4'));
@@ -483,6 +531,20 @@ describe('the command line', () => {
     expect(control.err).toContain('--control is one of depth, edges, depth-edges, edges-over-depth');
     expect((await call(['--out', dir, '--dry', '--crease', '0'])).err).toContain('--crease is an angle');
     expect((await call(['--out', dir, '--dry', '--lod=-2'])).err).toContain('--lod is a size');
+    expect((await call(['--out', dir, '--dry', '--window', '10..5'])).err).toContain('--window a..b wants two flight frames');
+    expect((await call(['--out', dir, '--dry', '--window', '10..200'])).err).toContain('--window a..b wants two flight frames');
+    expect((await call(['--out', dir, '--dry', '--window', '10-20'])).err).toContain('--window wants a..b');
+    expect((await call(['--out', dir, '--dry', '--window', '0..40', '--from', '3'])).err).toContain('--window and --from');
+    expect((await call(['--out', dir, '--dry', '--window', '0..40', '--frames', '9'])).err).toContain('--window sets the number of frames');
+    expect((await call(['--out', dir, '--dry', '--from', '2.5'])).err).toContain('--from is a whole number');
+    expect((await call(['--out', dir, '--dry', '--windows', '0'])).err).toContain('--windows is a whole number');
+    // a window of the stretch that does not divide: refused before anything is rendered
+    const notAll = await call(['--out', dir, '--dry', '--window', '0..40', '--windows', '3']);
+    expect(notAll.code).toBe(2);
+    expect(notAll.err).toContain('multiple of 3');
+    const notFour = await call(['--out', dir, '--url', 'http://127.0.0.1:9', '--frames', '50', '--windows', '2']);
+    expect(notFour.err).toContain('4k + 1');
+    expect(notFour.err).toContain('to a window');
     const map = await call(['--out', dir, '--dry', '--depth-map', 'clamp']);
     expect(map.code).toBe(2);
     expect(map.err).toContain('--depth-map is one of minmax, frame, clip');

@@ -9,8 +9,12 @@
  *   <out>/prepared.json   what was asked and the hashes of what came out
  *
  * The flight has 180 frames at 30 fps; a clip of N frames takes N of them evenly spaced over the whole flight (so it ends on the
- * city under its aurora, as the film does), or every `stride`-th from the start. Frame i of the clip is `indexes[i]` of the flight and
- * the gate answers frame i of the output with frame `indexes[i]` of the pack.
+ * city under its aurora, as the film does), or every `stride`-th from `from` (the start unless said). Frame i of the clip is
+ * `indexes[i]` of the flight and the gate answers frame i of the output with frame `indexes[i]` of the pack.
+ *
+ * A clip can be cut into `windows` consecutive windows that share their boundary frame (`planWindows`): the model makes a few seconds
+ * at a time, each window is its own job with its own control video and reference frame, and the clip is the windows joined. With more than
+ * one window those two files are in `<out>/window-<j>/` instead of `<out>/`.
  */
 import { spawn } from 'node:child_process';
 import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
@@ -30,9 +34,13 @@ export interface PrepareOptions {
   readonly width: number;
   readonly height: number;
   readonly fps: number;
-  /** Take every stride-th flight frame from 0 instead of spreading `frames` over the whole flight. */
+  /** Take every stride-th flight frame instead of spreading `frames` over the whole flight (1 when only `from` is given). */
   readonly stride?: number;
-  /** Which frame of the clip is the model's reference image: see `refPosition` (default: the first). */
+  /** The flight frame the clip starts at (default 0); with it the frames are `from`, `from` + stride, ... */
+  readonly from?: number;
+  /** Cut the clip into this many consecutive windows sharing their boundary frames (default 1); `frames` is then the whole clip: 1 + n * (a window's frames - 1). */
+  readonly windows?: number;
+  /** Which frame of a window is the model's reference image: see `refPosition` (default: the first; the middle one when there are several windows). */
   readonly refFrame?: string;
   /** What the control video shows (default: the depth). */
   readonly control?: ControlKind;
@@ -46,9 +54,31 @@ export interface PrepareOptions {
   readonly progress?: (line: string) => void;
 }
 
+/** One window of the clip: the job's own control video and reference frame, and which frames of the clip it is. */
+export interface PreparedWindow {
+  readonly index: number;
+  /** The places in the whole clip of the window's first and last frame (the next window's first is this one's last). */
+  readonly first: number;
+  readonly last: number;
+  /** The flight frames of the window. */
+  readonly indexes: readonly number[];
+  readonly dir: string;
+  readonly controlFile: string;
+  readonly refFile: string;
+  readonly controlSha256: string;
+  readonly refSha256: string;
+  /** The place in the window of the frame `refFile` is, and that frame's number in the flight. */
+  readonly refPosition: number;
+  readonly refFlightFrame: number;
+  /** For the `clip` depth map: the depths this window's scale ends at. */
+  readonly clipDepth: ClipDepth | null;
+}
+
 export interface Prepared {
   readonly dir: string;
   readonly packDir: string;
+  /** The windows; with one, the files below are its files. With several, the first window's (see `windows` for the others). */
+  readonly windows: readonly PreparedWindow[];
   readonly controlFile: string;
   readonly refFile: string;
   readonly indexes: readonly number[];
@@ -67,7 +97,7 @@ export interface Prepared {
   readonly depthMap: DepthMap | null;
   readonly codec: ControlCodec;
   readonly clipDepth: ClipDepth | null;
-  /** The place in the clip of the frame `ref.png` is (0 is the first), and that frame's number in the flight. */
+  /** The place in its window of the frame `ref.png` is (0 is the first), and that frame's number in the flight. */
   readonly refPosition: number;
   readonly refFlightFrame: number;
   /** True when the pack, the control video and the reference frame of this request were all in `out` and were kept. */
@@ -76,13 +106,21 @@ export interface Prepared {
   readonly packReused: boolean;
 }
 
-/** Which flight frames a clip of `count` frames is made of. Pure. */
-export function pickFrames(count: number, flightFrames: number = FLIGHT_FRAMES, stride?: number): number[] {
+/**
+ * Which flight frames a clip of `count` frames is made of: spread evenly over the whole flight; or, with a `stride` or a `from`, every
+ * stride-th frame (1 if only `from` is given) starting at `from` (0 if only the stride is). Pure.
+ */
+export function pickFrames(count: number, flightFrames: number = FLIGHT_FRAMES, stride?: number, from?: number): number[] {
   if (!Number.isInteger(count) || count < 1) throw new RangeError(`a clip needs at least one frame, got ${count}`);
-  if (stride !== undefined) {
-    if (!Number.isInteger(stride) || stride < 1) throw new RangeError(`the stride is a whole number of frames, 1 or more, got ${stride}`);
-    if ((count - 1) * stride >= flightFrames) throw new RangeError(`${count} frames at a stride of ${stride} run past the ${flightFrames}-frame flight`);
-    return Array.from({ length: count }, (_, k) => k * stride);
+  if (from !== undefined && (!Number.isInteger(from) || from < 0 || from >= flightFrames)) throw new RangeError(`--from is a flight frame, 0 to ${flightFrames - 1}, got ${from}`);
+  if (stride !== undefined || from !== undefined) {
+    const step = stride ?? 1;
+    const start = from ?? 0;
+    if (!Number.isInteger(step) || step < 1) throw new RangeError(`the stride is a whole number of frames, 1 or more, got ${step}`);
+    if (start + (count - 1) * step >= flightFrames) {
+      throw new RangeError(`${count} frames at a stride of ${step} from frame ${start} run past the ${flightFrames}-frame flight (the last would be frame ${start + (count - 1) * step})`);
+    }
+    return Array.from({ length: count }, (_, k) => start + k * step);
   }
   if (count > flightFrames) throw new RangeError(`the flight has ${flightFrames} frames, a clip of ${count} cannot be made of distinct ones`);
   if (count === 1) return [0];
@@ -113,6 +151,19 @@ export function refPosition(spec: string | undefined, indexes: readonly number[]
     throw new RangeError(`flight frame ${text} is not one of this clip's frames; the nearest are ${near.map((n) => `${n} (k${indexes.indexOf(n)})`).join(' and ')}`);
   }
   throw new RangeError(`--ref-frame wants first, mid, k<n> (a place in the clip) or a flight frame number, got '${text}'`);
+}
+
+/**
+ * Cuts a clip of `total` frames into `count` consecutive windows that share their boundary frame: window j runs from place
+ * j * each to (j + 1) * each of the clip, `each` + 1 frames, so (total - 1) must be a multiple of `count`. Joined without the first
+ * frame of every window after the first, they give the clip again. Pure.
+ */
+export function planWindows(total: number, count: number): { first: number; last: number }[] {
+  if (!Number.isInteger(count) || count < 1) throw new RangeError(`--windows is a number of windows, 1 or more, got ${count}`);
+  if (!Number.isInteger(total) || total < 1 + count) throw new RangeError(`a clip of ${total} frames is too short to cut into ${count} windows of two frames or more`);
+  if ((total - 1) % count !== 0) throw new RangeError(`a clip of ${total} frames does not cut into ${count} windows that share their boundary frame: (frames - 1) must be a multiple of ${count}`);
+  const each = (total - 1) / count;
+  return Array.from({ length: count }, (_, j) => ({ first: j * each, last: (j + 1) * each }));
 }
 
 const sha = (bytes: Uint8Array | string): string => createHash('sha256').update(bytes).digest('hex');
@@ -160,7 +211,7 @@ interface PackRequest {
 interface MappingRequest {
   readonly floor: number;
   readonly fps: number;
-  /** The place in the clip of the reference frame. */
+  /** The place in a window of the reference frame. */
   readonly ref: number;
   /** Absent in a prepared.json written before the control could be chosen: the depth. */
   readonly control?: ControlKind;
@@ -169,6 +220,8 @@ interface MappingRequest {
   /** Absent in a prepared.json written before these could be chosen: minmax and h264. */
   readonly depthMap?: DepthMap;
   readonly codec?: ControlCodec;
+  /** Absent: one window. */
+  readonly windows?: number;
 }
 
 /** A mapping as one string, with what a file written before a knob existed did by default filled in: two mappings make the same files when their keys are equal. */
@@ -179,17 +232,28 @@ const mappingKey = (m: MappingRequest): string => {
     kind === 'depth' ? null : [m.edges?.creaseDeg ?? null, m.edges?.lodRadiusPx ?? null],
     kind === 'edges' ? null : (m.depthMap ?? 'minmax'), // the control that draws no depth has no use for its map
     m.codec ?? 'h264',
+    m.windows ?? 1,
   ]);
 };
+
+/** What came out for one window. */
+interface WindowFile {
+  readonly controlSha256: string;
+  readonly refSha256: string;
+  /** The depths a `clip` depth map ends at: derived from the pack, kept so the contact sheet need not read the whole window again. */
+  readonly clipDepth?: ClipDepth;
+}
 
 interface PreparedFile {
   readonly request: PackRequest;
   readonly mapping: MappingRequest;
+  /** The first (or only) window's files, as the first version of this file had them. */
   readonly controlSha256: string;
   readonly refSha256: string;
   readonly packHash: string;
-  /** The depths a `clip` depth map ends at: derived from the pack, kept so the contact sheet need not read the whole clip again. */
   readonly clipDepth?: ClipDepth;
+  /** With more than one window: every window's files, the first included. */
+  readonly windowFiles?: readonly WindowFile[];
 }
 
 /**
@@ -197,7 +261,7 @@ interface PreparedFile {
  * frame was the reference (the first). A directory prepared by an earlier version reads as the request it was made for.
  */
 function readPrepared(raw: string): PreparedFile {
-  const had = JSON.parse(raw) as { request: PackRequest & { fps: number; floor: number }; mapping?: MappingRequest; controlSha256: string; refSha256: string; packHash: string; clipDepth?: ClipDepth };
+  const had = JSON.parse(raw) as { request: PackRequest & { fps: number; floor: number }; mapping?: MappingRequest; controlSha256: string; refSha256: string; packHash: string; clipDepth?: ClipDepth; windowFiles?: WindowFile[] };
   const { seed, indexes, width, height } = had.request;
   return {
     request: { seed, indexes, width, height },
@@ -206,6 +270,7 @@ function readPrepared(raw: string): PreparedFile {
     refSha256: had.refSha256,
     packHash: had.packHash,
     ...(had.clipDepth ? { clipDepth: had.clipDepth } : {}),
+    ...(had.windowFiles ? { windowFiles: had.windowFiles } : {}),
   };
 }
 
@@ -237,7 +302,7 @@ async function* controlGreys(spec: ControlSpec, pack: Pack, frames: readonly num
   for (const frame of frames) yield await controlGrey(spec, pack, frame);
 }
 
-/** The depths a clip-wide depth map ends at: read from every frame of the clip. */
+/** The depths a clip-wide depth map ends at: read from every frame of the window. */
 function clipDepthOfPack(pack: Pack, indexes: readonly number[]): Promise<ClipDepth> {
   return clipDepthOf(
     indexes.map((frame) => pack.range.get(frame)!),
@@ -245,10 +310,11 @@ function clipDepthOfPack(pack: Pack, indexes: readonly number[]): Promise<ClipDe
   );
 }
 
-/** The control video and the reference frame, made from the pack. */
+/** The control video and the reference frame of one window, made from the pack. */
 async function makeFiles(dir: string, pack: Pack, indexes: readonly number[], fps: number, ref: number, spec: Omit<ControlSpec, 'clip'>, codec: ControlCodec, say: (line: string) => void): Promise<{ controlFile: string; refFile: string; controlSha256: string; refSha256: string; clipDepth: ClipDepth | null }> {
   const controlFile = join(dir, 'control.mp4');
   const refFile = join(dir, 'ref.png');
+  await mkdir(dir, { recursive: true });
   let clipDepth: ClipDepth | null = null;
   if (spec.kind !== 'edges' && spec.depthMap === 'clip') {
     say('reading the whole clip for the scale of its depth');
@@ -279,29 +345,58 @@ async function clearPackDir(packDir: string): Promise<void> {
 
 export async function prepare(opts: PrepareOptions): Promise<Prepared> {
   const say = opts.progress ?? (() => undefined);
-  const indexes = pickFrames(opts.frames, FLIGHT_FRAMES, opts.stride);
-  const ref = refPosition(opts.refFrame, indexes);
+  const indexes = pickFrames(opts.frames, FLIGHT_FRAMES, opts.stride, opts.from);
+  const count = opts.windows ?? 1;
+  const spans = count === 1 ? [{ first: 0, last: indexes.length - 1 }] : planWindows(indexes.length, count); // one window is the whole clip, even of one frame
+  const windowIndexes = (j: number): number[] => indexes.slice(spans[j]!.first, spans[j]!.last + 1);
+  const askedRef = opts.refFrame ?? (count > 1 ? 'mid' : 'first');
+  if (count > 1 && /^\d+$/.test(askedRef.trim())) throw new RangeError(`with --windows the reference is chosen in each window: --ref-frame first, mid or k<n>, not a flight frame number (${askedRef})`);
+  const ref = refPosition(askedRef, windowIndexes(0));
   const kind: ControlKind = opts.control ?? 'depth';
   const edges: EdgeOptions = { ...EDGE_DEFAULTS, ...opts.edges };
-  const depthMap: DepthMap = opts.depthMap ?? 'minmax';
-  const codec: ControlCodec = opts.codec ?? 'h264';
   if (!(edges.creaseDeg > 0 && edges.creaseDeg < 180)) throw new RangeError(`the crease angle is in degrees, above 0 and under 180, got ${edges.creaseDeg}`);
   if (!(edges.lodRadiusPx >= 0)) throw new RangeError(`the size under which a body is a dot is 0 or more pixels, got ${edges.lodRadiusPx}`);
+  const depthMap: DepthMap = opts.depthMap ?? 'minmax';
+  const codec: ControlCodec = opts.codec ?? 'h264';
   const dir = resolve(opts.out);
   const packDir = join(dir, 'pack');
   const request: PackRequest = { seed: opts.seed, indexes, width: opts.width, height: opts.height };
-  const mapping: MappingRequest = { floor: CONTROL_FLOOR, fps: opts.fps, ref, control: kind, ...(kind === 'depth' ? {} : { edges }), ...(kind === 'edges' ? {} : { depthMap }), codec };
+  const mapping: MappingRequest = {
+    floor: CONTROL_FLOOR, fps: opts.fps, ref, control: kind, ...(kind === 'depth' ? {} : { edges }), ...(kind === 'edges' ? {} : { depthMap }), codec, ...(count > 1 ? { windows: count } : {}),
+  };
   const spec = { kind, edges, depthMap };
   await mkdir(dir, { recursive: true });
+  const dirOf = (j: number): string => (count === 1 ? dir : join(dir, `window-${j}`));
 
-  type Made = { controlFile: string; refFile: string; controlSha256: string; refSha256: string; clipDepth: ClipDepth | null };
-  const result = (files: Made, packHash: string, reused: boolean, packReused: boolean): Prepared => ({
-    dir, packDir, ...files, indexes, width: opts.width, height: opts.height, fps: opts.fps, seed: opts.seed, packHash, control: kind, edges: kind === 'depth' ? null : edges, depthMap: kind === 'edges' ? null : depthMap, codec,
-    refPosition: ref, refFlightFrame: indexes[ref]!, reused, packReused,
-  });
-  const write = async (files: Made, packHash: string): Promise<void> => {
-    const file: PreparedFile = { request, mapping, controlSha256: files.controlSha256, refSha256: files.refSha256, packHash, ...(files.clipDepth ? { clipDepth: files.clipDepth } : {}) };
+  interface Made { controlFile: string; refFile: string; controlSha256: string; refSha256: string; clipDepth: ClipDepth | null }
+  const result = (made: readonly Made[], packHash: string, reused: boolean, packReused: boolean): Prepared => {
+    const windows: PreparedWindow[] = made.map((m, j) => ({
+      index: j, first: spans[j]!.first, last: spans[j]!.last, indexes: windowIndexes(j), dir: dirOf(j),
+      controlFile: m.controlFile, refFile: m.refFile, controlSha256: m.controlSha256, refSha256: m.refSha256,
+      refPosition: ref, refFlightFrame: windowIndexes(j)[ref]!, clipDepth: m.clipDepth,
+    }));
+    const w0 = windows[0]!;
+    return {
+      dir, packDir, windows, controlFile: w0.controlFile, refFile: w0.refFile, indexes, width: opts.width, height: opts.height, fps: opts.fps, seed: opts.seed,
+      controlSha256: w0.controlSha256, refSha256: w0.refSha256, packHash, control: kind, edges: kind === 'depth' ? null : edges, depthMap: kind === 'edges' ? null : depthMap, codec,
+      clipDepth: w0.clipDepth, refPosition: ref, refFlightFrame: w0.refFlightFrame, reused, packReused,
+    };
+  };
+  const write = async (made: readonly Made[], packHash: string): Promise<void> => {
+    const [m0] = made;
+    const file: PreparedFile = {
+      request, mapping, controlSha256: m0!.controlSha256, refSha256: m0!.refSha256, packHash, ...(m0!.clipDepth ? { clipDepth: m0!.clipDepth } : {}),
+      ...(count > 1 ? { windowFiles: made.map((m) => ({ controlSha256: m.controlSha256, refSha256: m.refSha256, ...(m.clipDepth ? { clipDepth: m.clipDepth } : {}) })) } : {}),
+    };
     await writeFile(join(dir, 'prepared.json'), `${JSON.stringify(file, null, 2)}\n`);
+  };
+  const makeAll = async (pack: Pack): Promise<Made[]> => {
+    const made: Made[] = [];
+    for (let j = 0; j < count; j += 1) {
+      if (count > 1) say(`window ${j + 1} of ${count}: frames ${spans[j]!.first} to ${spans[j]!.last} of the clip`);
+      made.push(await makeFiles(dirOf(j), pack, windowIndexes(j), opts.fps, ref, spec, codec, say));
+    }
+    return made;
   };
 
   if (opts.reuse) {
@@ -315,26 +410,37 @@ export async function prepare(opts: PrepareOptions): Promise<Prepared> {
       had = null;
     }
     if (had) {
-      const controlFile = join(dir, 'control.mp4');
-      const refFile = join(dir, 'ref.png');
       const needsClip = kind !== 'edges' && depthMap === 'clip';
-      const unchanged = await Promise.all([readFile(controlFile), readFile(refFile)]).then(
-        ([c, r]) => mappingKey(had!.mapping) === mappingKey(mapping) && sha(c) === had!.controlSha256 && sha(r) === had!.refSha256 && (!needsClip || had!.clipDepth !== undefined),
-        () => false,
-      );
-      if (unchanged) {
-        say('the pack, the control video and the reference frame of this request are already here: kept');
-        return result({ controlFile, refFile, controlSha256: had.controlSha256, refSha256: had.refSha256, clipDepth: had.clipDepth ?? null }, had.packHash, true, true);
+      const files: readonly WindowFile[] = had.windowFiles ?? [{ controlSha256: had.controlSha256, refSha256: had.refSha256, ...(had.clipDepth ? { clipDepth: had.clipDepth } : {}) }];
+      const kept: Made[] | null = await (async () => {
+        if (mappingKey(had.mapping) !== mappingKey(mapping) || files.length !== count) return null;
+        const out: Made[] = [];
+        for (let j = 0; j < count; j += 1) {
+          const [controlFile, refFile] = [join(dirOf(j), 'control.mp4'), join(dirOf(j), 'ref.png')];
+          const [c, r] = await Promise.all([readFile(controlFile), readFile(refFile)]).then((v) => v, () => [null, null] as const);
+          const w = files[j]!;
+          if (c === null || r === null || sha(c) !== w.controlSha256 || sha(r) !== w.refSha256 || (needsClip && w.clipDepth === undefined)) return null;
+          out.push({ controlFile, refFile, controlSha256: w.controlSha256, refSha256: w.refSha256, clipDepth: w.clipDepth ?? null });
+        }
+        return out;
+      })();
+      if (kept) {
+        say(count > 1 ? 'the pack and the files of every window of this request are already here: kept' : 'the pack, the control video and the reference frame of this request are already here: kept');
+        return result(kept, had.packHash, true, true);
       }
-      say('the pack of this request is already here: kept; making the control video and the reference frame again');
-      const files = await makeFiles(dir, await readPack(packDir), indexes, opts.fps, ref, spec, codec, say);
-      await write(files, had.packHash);
-      return result(files, had.packHash, false, true);
+      say(count > 1 ? 'the pack of this request is already here: kept; making the control videos and the reference frames again' : 'the pack of this request is already here: kept; making the control video and the reference frame again');
+      const made = await makeAll(await readPack(packDir));
+      await write(made, had.packHash);
+      return result(made, had.packHash, false, true);
     }
   }
 
   say(`rendering the control pack: ${indexes.length} frames of the flight, ${opts.width}x${opts.height}, seed ${opts.seed}`);
   await clearPackDir(packDir);
+  if (count > 1) {
+    // an earlier run's windows are not this request's: a window-<j> folder this request does not make would be mistaken for one
+    for (const name of await readdir(dir)) if (/^window-\d+$/.test(name)) await rm(join(dir, name), { recursive: true, force: true });
+  }
   await renderPack(opts, indexes, packDir);
   const pack = await readPack(packDir);
   if (pack.width !== opts.width || pack.height !== opts.height || JSON.stringify(pack.written) !== JSON.stringify(indexes)) {
@@ -343,17 +449,26 @@ export async function prepare(opts: PrepareOptions): Promise<Prepared> {
   const manifest = JSON.parse(await readFile(join(packDir, 'manifest.json'), 'utf8')) as { flightFrames?: number; contentHash?: string };
   if (manifest.flightFrames !== FLIGHT_FRAMES) throw new Error(`the city's flight has ${String(manifest.flightFrames)} frames, this chapter was written for ${FLIGHT_FRAMES}: update FLIGHT_FRAMES`);
 
-  const files = await makeFiles(dir, pack, indexes, opts.fps, ref, spec, codec, say);
+  const made = await makeAll(pack);
   const packHash = manifest.contentHash ?? '';
-  await write(files, packHash);
-  return result(files, packHash, false, false);
+  await write(made, packHash);
+  return result(made, packHash, false, false);
+}
+
+/** The window a place in the clip belongs to for the contact sheet: a boundary frame is the earlier window's last, the first frame of the clip is the first window's. */
+export function windowOfPlace(windows: readonly { first: number; last: number }[], k: number): number {
+  for (let j = 0; j < windows.length; j += 1) if (k <= windows[j]!.last) return j;
+  return windows.length - 1;
 }
 
 /** The 8-bit control frames of a prepared pack, recomputed from it: for the contact sheet, which shows what the model was given. */
 export async function controlFramesOf(prepared: Prepared, positions: readonly number[]): Promise<Uint8Array[]> {
   const pack = await readPack(prepared.packDir);
   const out: Uint8Array[] = [];
-  const spec: ControlSpec = { kind: prepared.control, edges: prepared.edges ?? EDGE_DEFAULTS, depthMap: prepared.depthMap ?? 'minmax', clip: prepared.clipDepth };
-  for (const k of positions) out.push(await controlGrey(spec, pack, prepared.indexes[k]!));
+  for (const k of positions) {
+    const w = prepared.windows[windowOfPlace(prepared.windows, k)]!;
+    const spec: ControlSpec = { kind: prepared.control, edges: prepared.edges ?? EDGE_DEFAULTS, depthMap: prepared.depthMap ?? 'minmax', clip: w.clipDepth };
+    out.push(await controlGrey(spec, pack, prepared.indexes[k]!));
+  }
   return out;
 }

@@ -22,15 +22,20 @@ and gen/ (cache, state, generation log: a repeated run with the same request doe
   --url <address>        the ComfyUI server, e.g. http://127.0.0.1:8188 (or --dry)
   --dry                  no worker: a fake ComfyUI in this process answers with the pack's own beauty frames. Wiring, not a model.
   --frames-dir <dir>     no worker: score the PNG frames in <dir> (as many as --frames, in name order) against the pack; the report says the worker was
-                         not called. Give the same --seed, --frames, --stride and --size the frames were made for, and --reuse to keep a pack already in <out>/prepared.
+                         not called. Give the same --seed, --frames, --stride, --from, --window, --windows and --size the frames were made for, and --reuse to keep a pack already in <out>/prepared.
   --out <dir>            where everything goes (required)
   --seed <n>             the city's seed and the sampler's seed (default 1)
-  --frames <n>           frames in the clip, 4k + 1 for Wan (default 81; 121 is what the 5B was trained at, with --fps 24)
+  --frames <n>           frames in the clip (one window of it with --windows), 4k + 1 for Wan (default 81; 121 is what the 5B was trained at, with --fps 24)
   --size <WxH>           the picture (default 1280x704)
   --fps <n>              frame rate of the control and output videos (default 16)
-  --stride <n>           take every n-th flight frame from the start, instead of spreading the clip over the whole 180-frame flight
-  --ref-frame <which>    the frame of the clip that is the model's reference image: first (default), mid (45 % through the clip), k<n> (the
-                         n-th frame of the clip, from 0) or a flight frame number the clip holds. The reference is an appearance donor.
+  --stride <n>           take every n-th flight frame, instead of spreading the clip over the whole 180-frame flight (from 0, unless --from or --window)
+  --from <frame>         start the clip at this flight frame: --frames frames from it, --stride apart (default stride 1)
+  --window <a..b>        the clip is the stretch a..b of the flight (a, a + stride, ... up to b): --frames follows from it, and is not given; not with --from
+  --windows <n>          cut the clip into n windows of --frames frames that share their boundary frame, and make each as a job of its own, one after the
+                         other; the clip is the windows joined (without the first frame of every window but the first). The clip has 1 + n * (frames - 1)
+                         frames; with --window, the window's frames are cut into n (they must divide). Every window has its own control video and reference.
+  --ref-frame <which>    the frame of a window that is the model's reference image: first (default; mid with --windows), mid (45 % through the window),
+                         k<n> (the n-th frame of it, from 0) or a flight frame number the clip holds (not with --windows). The reference is an appearance donor.
   --control <kind>       what the control video shows (default depth):
                            depth             the depth, near bright (the chosen first control)
                            edges             white lines on black: the outline of every body (id boundary or depth jump: the edges the gate holds the
@@ -63,6 +68,13 @@ Exit code: 0 the shapes held, 1 the gate failed, 2 bad usage or a broken run.`;
 
 class UsageError extends Error {}
 
+/** A whole number of at least `min`. */
+const whole = (name: string, raw: string | undefined, fallback: number, min: number): number => {
+  const n = num(name, raw, fallback);
+  if (!Number.isInteger(n) || n < min) throw new UsageError(`--${name} is a whole number, ${min} or more, got '${raw}'`);
+  return n;
+};
+
 const num = (name: string, raw: string | undefined, fallback: number): number => {
   if (raw === undefined) return fallback;
   const n = Number(raw);
@@ -87,7 +99,7 @@ export async function main(argv: readonly string[], out: (line: string) => void 
       args: withoutLeadingDashes(argv),
       options: {
         url: { type: 'string' }, dry: { type: 'boolean' }, 'frames-dir': { type: 'string' }, out: { type: 'string' }, seed: { type: 'string' }, frames: { type: 'string' }, size: { type: 'string' },
-        fps: { type: 'string' }, stride: { type: 'string' }, 'ref-frame': { type: 'string' }, control: { type: 'string' }, crease: { type: 'string' }, lod: { type: 'string' }, 'depth-map': { type: 'string' }, 'control-codec': { type: 'string' }, steps: { type: 'string' }, cfg: { type: 'string' }, shift: { type: 'string' }, sampler: { type: 'string' }, scheduler: { type: 'string' }, prompt: { type: 'string' },
+        fps: { type: 'string' }, stride: { type: 'string' }, 'ref-frame': { type: 'string' }, from: { type: 'string' }, window: { type: 'string' }, windows: { type: 'string' }, control: { type: 'string' }, crease: { type: 'string' }, lod: { type: 'string' }, 'depth-map': { type: 'string' }, 'control-codec': { type: 'string' }, steps: { type: 'string' }, cfg: { type: 'string' }, shift: { type: 'string' }, sampler: { type: 'string' }, scheduler: { type: 'string' }, prompt: { type: 'string' },
         negative: { type: 'string' }, unet: { type: 'string' }, clip: { type: 'string' }, vae: { type: 'string' }, 'min-correlation': { type: 'string' },
         'timeout-min': { type: 'string' }, reuse: { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
       },
@@ -112,17 +124,34 @@ export async function main(argv: readonly string[], out: (line: string) => void 
     if (crease !== undefined && !(crease > 0 && crease < 180)) throw new UsageError(`--crease is an angle in degrees, above 0 and under 180, got '${values.crease}'`);
     if (lod !== undefined && !(lod >= 0)) throw new UsageError(`--lod is a size in pixels, 0 or more, got '${values.lod}'`);
     const stride = values.stride === undefined ? undefined : num('stride', values.stride, 1);
+    const from = values.from === undefined ? undefined : whole('from', values.from, 0, 0);
+    const windows = values.windows === undefined ? undefined : whole('windows', values.windows, 1, 1);
+    // --window a..b: the stretch of the flight, so the number of frames is not a thing to give
+    let stretch: { from: number; stride: number; frames: number } | undefined;
+    if (values.window !== undefined) {
+      if (values.from !== undefined) throw new UsageError('--window and --from both say where the clip starts: give one');
+      if (values.frames !== undefined) throw new UsageError('--window sets the number of frames (the stretch divided by the stride): drop --frames');
+      const at = /^(\d+)\.\.(\d+)$/.exec(values.window);
+      if (!at) throw new UsageError(`--window wants a..b, two flight frames with two dots between, got '${values.window}'`);
+      const [a, b] = [Number(at[1]), Number(at[2])];
+      const step = stride ?? 1;
+      if (!Number.isInteger(step) || step < 1) throw new UsageError(`--stride is a whole number of frames, 1 or more, got '${values.stride}'`);
+      if (!(a < b) || b > 179) throw new UsageError(`--window a..b wants two flight frames with a under b, both from 0 to 179, got '${values.window}'`);
+      stretch = { from: a, stride: step, frames: Math.floor((b - a) / step) + 1 };
+    }
+    const each = num('frames', values.frames, 81);
     const report: NeuralReport = await runNeural({
       out: values.out,
       ...(values.url ? { url: values.url } : {}),
       ...(values['frames-dir'] ? { framesDir: values['frames-dir'] } : {}),
       dry: Boolean(values.dry),
       seed: num('seed', values.seed, 1),
-      frames: num('frames', values.frames, 81),
+      frames: stretch ? stretch.frames : each + ((windows ?? 1) - 1) * (each - 1),
       width: size ? Number(size[1]) : 1280,
       height: size ? Number(size[2]) : 704,
       fps: num('fps', values.fps, 16),
-      ...(stride !== undefined ? { stride } : {}),
+      ...(stretch ? { stride: stretch.stride, from: stretch.from } : { ...(stride !== undefined ? { stride } : {}), ...(from !== undefined ? { from } : {}) }),
+      ...(windows !== undefined ? { windows } : {}),
       ...(values['ref-frame'] !== undefined ? { refFrame: values['ref-frame'] } : {}),
       ...(values.control !== undefined ? { control: values.control } : {}),
       ...(values['depth-map'] !== undefined ? { depthMap: values['depth-map'] } : {}),
@@ -146,6 +175,9 @@ export async function main(argv: readonly string[], out: (line: string) => void 
     out(
       `${report.source === 'disk' ? 'frames supplied from disk, worker not called' : `generate ${report.wallTimeS.generate} s`}; wall time ${report.wallTimeS.total} s; report: ${report.files['report']}, contact image: ${report.files['contact']}, in ${values.out}`,
     );
+    for (const w of report.windows ?? []) {
+      out(`window ${w.index + 1}: clip frames ${w.clipFrames[0]}-${w.clipFrames[1]} (flight ${w.flightFrames[0]}-${w.flightFrames[1]}), reference flight frame ${w.reference.flightFrame}; worst ${w.gate.worstCorrelation} (clip frame ${w.gate.worstFrame}), median ${w.gate.medianCorrelation}, ${w.gate.failedFrames} below ${report.gate.minCorrelation}`);
+    }
     if (report.dry) out('dry run: a pass here is the wiring, not a model.');
     if (report.source === 'disk') out('frames from disk: this says how these frames score, not how they were made.');
     return report.pass ? 0 : 1;

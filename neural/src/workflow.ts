@@ -63,10 +63,15 @@ export interface RestyleSpec {
   readonly models: { readonly unet: string; readonly clip: string; readonly vae: string };
 }
 
-/** The request the runner sends: the template, every value it names, and the two input artifacts (uploaded by the provider). */
-export function restyleRequest(spec: RestyleSpec, workflow: Json, ref: Artifact, control: Artifact): GenRequest {
+/**
+ * The request the runner sends: the template, every value it names, and the two input artifacts (uploaded by the provider). `window`
+ * is the number of the window when the clip is made in several jobs: it is in the job's id and in the prefix of its output files, so one
+ * window's frames are never mistaken for another's; `spec.frames` is then that window's length.
+ */
+export function restyleRequest(spec: RestyleSpec, workflow: Json, ref: Artifact, control: Artifact, window?: number): GenRequest {
+  const suffix = window === undefined ? '' : `-w${window}`;
   return {
-    id: `restyle-seed${spec.seed}`,
+    id: `restyle-seed${spec.seed}${suffix}`,
     provider: 'local-gpu',
     kind: 'video',
     model: MODEL_ID,
@@ -87,7 +92,7 @@ export function restyleRequest(spec: RestyleSpec, workflow: Json, ref: Artifact,
       clip_name: spec.models.clip,
       vae_name: spec.models.vae,
       unet_name: spec.models.unet,
-      filename_prefix: `neural/seed${spec.seed}`,
+      filename_prefix: `neural/seed${spec.seed}${suffix}`,
     },
     inputs: { ref_image: ref, control_video: control },
   };

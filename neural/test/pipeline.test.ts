@@ -568,6 +568,108 @@ describe.skipIf(!ready)('a real pack, the dry run, and the shape gate on control
     });
   });
 
+  describe('the windows (--windows): a clip made in several jobs that share their boundary frames', () => {
+    const dir = (): string => join(work, 'win');
+    let win: NeuralReport;
+    let resumed: NeuralReport;
+
+    beforeAll(async () => {
+      await cp(join(work, 'dry', 'prepared'), join(dir(), 'prepared'), { recursive: true });
+      win = await runNeural({ ...options(dir()), windows: 2, reuse: true });
+      resumed = await runNeural({ ...options(dir()), windows: 2, reuse: true });
+    }, 600_000);
+
+    it('cuts the five frames into two windows of three that share flight frame 90, and records what each one is', () => {
+      expect(win.request.frames).toBe(5);
+      expect(win.request.flightFrames).toEqual([0, 45, 90, 134, 179]);
+      expect(win.request.windows).toEqual({ count: 2, framesEach: 3 });
+      expect(run.request.windows).toEqual({ count: 1, framesEach: FRAMES });
+      expect(win.windows!.map((w) => [w.clipFrames, w.flightFrames])).toEqual([[[0, 2], [0, 90]], [[2, 4], [90, 179]]]);
+      expect(win.windows!.map((w) => w.generation)).toEqual([{ status: 'ran', frames: 3, wallTimeS: expect.any(Number) }, { status: 'ran', frames: 3, wallTimeS: expect.any(Number) }]);
+      expect(run.windows).toBeUndefined();
+      expect(win.controlPack.hash).toBe(first.packHash); // the pack was kept: only the windows' files were made
+    });
+
+    it('gives every window its own control video and a reference frame from the middle of it, the pack\'s beauty frame byte for byte', async () => {
+      expect(win.request.reference).toEqual({ asked: 'mid', position: 1, flightFrame: 45 });
+      expect(win.windows!.map((w) => w.reference)).toEqual([{ position: 1, flightFrame: 45 }, { position: 1, flightFrame: 134 }]);
+      expect(sha(await rel(dir(), 'prepared', 'window-0', 'ref.png'))).toBe(sha(await rel(first.packDir, 'beauty', pad(45))));
+      expect(sha(await rel(dir(), 'prepared', 'window-1', 'ref.png'))).toBe(sha(await rel(first.packDir, 'beauty', pad(134))));
+      const [c0, c1] = [await rel(dir(), 'prepared', 'window-0', 'control.mp4'), await rel(dir(), 'prepared', 'window-1', 'control.mp4')];
+      expect([sha(c0), sha(c1)]).toEqual(win.windows!.map((w) => w.controlSha256));
+      expect(sha(c0)).not.toBe(sha(c1));
+      expect(win.controlPack.controlSha256).toBe(sha(c0)); // the report's own line is the first window's
+      expect(decodeGrey(join(dir(), 'prepared', 'window-1', 'control.mp4')).length).toBe(3 * W * H); // three frames, not five
+    });
+
+    it('sent two jobs, four uploads, each window\'s own prefix, and joined the answers into the five frames of the clip in order', async () => {
+      expect(win.dryWiring!.prompts).toBe(2);
+      expect(new Set(win.dryWiring!.uploads.map((u) => u.name)).size).toBe(4);
+      const names = (await readdir(join(dir(), 'frames'))).sort();
+      expect(names).toEqual(first.indexes.map((_, k) => pad(k)));
+      for (const [k, flight] of first.indexes.entries()) expect(sha(await rel(dir(), 'frames', pad(k)))).toBe(sha(await rel(first.packDir, 'beauty', pad(flight))));
+      expect(win.gate.correlations).toHaveLength(5);
+      expect(win.gate.status).toBe('PASS');
+    });
+
+    it('reads the gate per window over the frames the window contributes: the first three, then the last two', () => {
+      expect(win.windows!.map((w) => w.gate.frames)).toEqual([3, 2]);
+      for (const w of win.windows!) {
+        expect(w.gate.failedFrames).toBe(0);
+        expect(w.gate.worstCorrelation).toBeGreaterThanOrEqual(win.gate.worstCorrelation!);
+      }
+      expect(win.windows![1]!.gate.worstFrame).toBeGreaterThanOrEqual(3);
+      expect(Math.min(...win.windows!.map((w) => w.gate.worstCorrelation))).toBe(win.gate.worstCorrelation);
+    });
+
+    it('runs again without calling the worker for a window that is done: each window is a stage of its own', () => {
+      expect(resumed.generation.status).toBe('resumed');
+      expect(resumed.windows!.map((w) => w.generation.status)).toEqual(['resumed', 'resumed']);
+      expect(resumed.windows!.map((w) => w.generation.wallTimeS)).toEqual([null, null]);
+      expect(resumed.dryWiring!.prompts).toBe(0);
+    });
+
+    it('keys prepared.json on the number of windows, keeps the pack, and refuses a flight frame number for a reference', async () => {
+      const prep = join(dir(), 'prepared');
+      const asked = { seed: 1, out: prep, frames: FRAMES, width: W, height: H, fps: 16, reuse: true };
+      const same = await prepare({ ...asked, windows: 2 });
+      expect([same.reused, same.packReused, same.windows.length]).toEqual([true, true, 2]);
+      const one = await prepare(asked);
+      expect([one.reused, one.packReused, one.windows.length, one.refPosition]).toEqual([false, true, 1, 0]);
+      expect(one.controlSha256).toBe(first.controlSha256);
+      await expect(prepare({ ...asked, windows: 2, refFrame: '90' })).rejects.toThrow(/with --windows the reference is chosen in each window/);
+      await expect(prepare({ ...asked, windows: 3 })).rejects.toThrow(/multiple of 3/);
+    });
+  });
+
+  describe('a stretch of the flight (--window, --from, --stride): the clip need not start at the first frame', () => {
+    let report: NeuralReport;
+    const dir = (): string => join(work, 'stretch');
+
+    beforeAll(async () => {
+      const code = await main(['--dry', '--out', dir(), '--window', '100..120', '--stride', '10'], () => undefined, () => undefined);
+      expect(code).toBe(0);
+      report = JSON.parse(await readFile(join(dir(), 'report.json'), 'utf8')) as NeuralReport;
+    }, 600_000);
+
+    it('takes the frames of the stretch a stride apart and the gate holds each to the pack frame of the same flight frame', () => {
+      expect(report.request.flightFrames).toEqual([100, 110, 120]);
+      expect(report.request.frames).toBe(3);
+      expect(report.gate.correlations).toHaveLength(3);
+      expect(report.pass).toBe(true);
+      expect(report.request.reference.flightFrame).toBe(100);
+    });
+
+    it('is the same clip as --from with a count, and then the pack is kept', async () => {
+      const code = await main(['--dry', '--out', dir(), '--from', '100', '--stride', '10', '--frames', '3', '--reuse'], () => undefined, () => undefined);
+      expect(code).toBe(0);
+      const again = JSON.parse(await readFile(join(dir(), 'report.json'), 'utf8')) as NeuralReport;
+      expect(again.request.flightFrames).toEqual([100, 110, 120]);
+      expect(again.controlPack.hash).toBe(report.controlPack.hash);
+      expect(again.controlPack.controlSha256).toBe(report.controlPack.controlSha256);
+    });
+  });
+
   describe('the sampler flags (--sampler, --scheduler, --cfg, --shift): what the 5B\'s own template uses can be asked for', () => {
     it('sends them to the worker and records them, on a pack that is kept', async () => {
       const dir = join(work, 'uni');
