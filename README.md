@@ -13,7 +13,8 @@ The city and an island run as 3D viewers in the browser, at
 [comentor.github.io/masia-media-lab](https://comentor.github.io/masia-media-lab/). The city viewer plays the flight and shows
 any frame as the city render draws it, with the same PNG hash in the same Chromium on the same GL. The island viewer draws the
 seam meter on the terrain: the slope break across the join is p99 31.9 degrees per 100 m for a hard paste, 10.0 for a plain
-crossfade and 10.9 for the weld, which keeps the terrain's texture where the crossfade blurs it.
+crossfade and 10.9 for the weld, which keeps the terrain's texture where the crossfade blurs it. Its Flight camera plays a scripted
+route over the miniature, and the same route writes an island control pack of the city's kind.
 
 ![The city viewer plays the flight from one home out to the whole city](city/media/viewer-flight.webp)
 
@@ -64,7 +65,7 @@ Watch the [full English cut](https://media.masia.to/landing-video/story/cut-en.2
 | Programmatic and procedural animation | A player in which every frame is a pure function of `t`: one clock, camera paths, transitions, seeded generators | [`player/`](player/), [`examples/hello-film`](examples/hello-film/) |
 | Deterministic rendering: the same frame every time | Export that steps a virtual clock one frame at a time, with a test that the same instant hashes the same in a fresh browser; a city miniature that gave identical bytes in three renders on one machine (software GL, pinned Chromium; not checked across machines) | [`export/`](export/), [`city/`](city/), [`docs/rendering.md`](docs/rendering.md) |
 | Procedural 3D environments | An island: real elevation (Copernicus GLO-30, USGS 3DEP) pasted into a synthetic terrain inside a Gosper outline, with a meter for the seams; a seeded city of 99,360 spheres flown by a camera path. Both ship as miniatures with 3D viewers: the island's draws the seam meter on the terrain, the city's draws any frame of the flight as the city render does, to the byte in the same Chromium on the same GL. The city is also a layer of a film: a `city` layer in the spec (seed, flight length, where in the flight it starts), drawn by the player from the city's own stage code and retuned by a typed tool ([`examples/city-flight`](examples/city-flight/)) | [`island/`](island/), [`city/`](city/), [viewers](https://comentor.github.io/masia-media-lab/) |
-| Exact geometry as control signals for a video model | Per frame of the city flight: the frame, 16-bit depth that decodes to metres, view-space normals, an id mask with a legend, and the camera, with depth and normals checked against the analytic sphere at two beats of the flight and the ids against the camera's projection ([contact sheet](city/media/05-control-pack.jpg)). No model has consumed the pack in this repository yet | [`city/`](city/README.md#the-control-pack) |
+| Exact geometry as control signals for a video model | Per frame of the city flight: the frame, 16-bit depth that decodes to metres, view-space normals, an id mask with a legend, and the camera, with depth and normals checked against the analytic sphere at two beats of the flight and the ids against the camera's projection ([contact sheet](city/media/05-control-pack.jpg)). The island has the same pack over a scripted flight, checked against its own terrain ([README](island/README.md#the-control-pack)). No model has consumed either pack in this repository yet | [`city/`](city/README.md#the-control-pack), [`island/`](island/README.md#the-control-pack) |
 | Compositing and camera movement | Layered scenes with painted plates, baked clips, live painters and per-frame occluders. The film's 12 scene harnesses are documented scene by scene; their code is private | [`examples/lore-film`](examples/lore-film/) |
 | Structured editing that an agent can drive | A film as one validated JSON spec; 19 typed tools over a prompt box, scripts or MCP; dry runs and version checks | [`spec/`](spec/), [`tools/`](tools/), [`editor/`](editor/) |
 | Generation and automatic evaluation of the output | Capped, resumable, logged generation: a dollar cap, a content-addressed cache and a call log (model outputs themselves do not reproduce); eight PASS/FAIL gates over a finished mp4 | [`gen/`](gen/), [`gates/`](gates/) |
@@ -113,7 +114,7 @@ pnpm --filter @masia-media-lab/island demo     # the terrain weld and its seam m
 pnpm --filter @masia-media-lab/gen demo        # a capped, resumable generation run against a fake provider
 ```
 
-CI runs the tests on Ubuntu (Node 22 and 24) and on Windows (all but the export, the gates and the browser tests of the city viewer, the control pack and the site),
+CI runs the tests on Ubuntu (Node 22 and 24) and on Windows (all but the export, the gates and the browser tests of the city and island viewers, the control packs and the site),
 plus a secret scan.
 
 ## The editor
