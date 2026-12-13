@@ -10,7 +10,9 @@
   },
   "exports": {
     "./params": "./src/params.ts",
-    "./scene": "./src/scene.ts"
+    "./scene": "./src/scene.ts",
+    "./world": "./src/world.ts",
+    "./artifacts.json": "./artifacts.json"
   },
   "scripts": {
     "test": "vitest run",
