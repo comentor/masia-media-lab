@@ -20,8 +20,9 @@ button:hover:not(:disabled) { border-color: var(--accent); }
 button:disabled { opacity: 0.45; cursor: default; }
 button.primary { background: var(--accent); color: #0b1020; border-color: var(--accent); font-weight: 600; }
 button.mini { padding: 1px 7px; font-size: 11px; }
-input, textarea { font: inherit; color: inherit; background: #0c0f15; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
-input:focus, textarea:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+input, textarea, select { font: inherit; color: inherit; background: #0c0f15; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+input:focus, textarea:focus, select:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+button.danger { border-color: var(--bad); color: #ffb4b4; }
 .muted { color: var(--muted); }
 .pad { padding: 10px 12px; }
 .boot { display: grid; place-items: center; height: 100%; color: var(--muted); }
@@ -93,7 +94,7 @@ main { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
 .help { margin: 0; padding: 7px 10px; border-radius: 6px; background: #2a2314; border: 1px solid #5b4a1f; color: #e9d29b; white-space: pre-wrap; }
 
 /* inspector */
-.inspector-wrap { flex: 0 0 44%; overflow: auto; border-bottom: 1px solid var(--line); }
+.inspector-wrap { flex: 1 1 60%; min-height: 0; overflow: auto; border-bottom: 1px solid var(--line); }
 .inspector { padding: 4px 12px 12px; }
 .inspector h3 { margin: 8px 0; font-size: 14px; }
 .inspector h4 { margin: 12px 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
@@ -108,9 +109,64 @@ main { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
 .rows li { display: flex; gap: 8px; align-items: baseline; padding: 2px 0; border-bottom: 1px solid #1d2332; }
 .rows li code { color: var(--accent); }
 .rows li span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.field select { width: 90px; }
+.field.check input { width: auto; }
+.layers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.layers > li { border: 1px solid #1d2332; border-radius: 6px; }
+.layers > li.open { border-color: #34477a; background: #121827; }
+.layer-head { display: flex; gap: 8px; align-items: baseline; width: 100%; text-align: left; background: transparent; border: 0; border-radius: 6px; padding: 4px 6px; }
+.layer-head:hover:not(:disabled) { background: var(--panel-2); }
+.layer-head code { color: var(--accent); }
+.layer-head .caret { color: var(--muted); width: 10px; }
+.layer-head .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.layer-head .muted { font-size: 11px; white-space: nowrap; }
+.layer-body { padding: 4px 8px 8px; display: flex; flex-direction: column; gap: 6px; }
+.params { border-top: 1px dashed var(--line); padding-top: 6px; }
+.params .sub, .sentence code { color: var(--muted); font-size: 11px; margin-bottom: 4px; display: block; }
+.params .note { color: var(--warn); }
+.param { display: flex; align-items: center; gap: 4px; }
+.param.is-default .field span { font-style: italic; }
+.row-actions { display: flex; gap: 6px; justify-content: flex-end; }
+.add-row { margin-top: 6px; padding: 6px; border: 1px dashed var(--line); border-radius: 6px; align-items: center; }
+.camera, .sentences, .artifacts { display: flex; flex-direction: column; gap: 6px; }
+.key-row { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 4px 0; border-bottom: 1px solid #1d2332; }
+.key-row .field span { width: auto; min-width: 28px; }
+.key-row .field input { width: 64px; }
+.key-row .field select { width: 96px; }
+.sentence { padding: 4px 0; border-bottom: 1px solid #1d2332; }
+.artifact { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid #1d2332; }
+.artifact img, .artifact .thumb { width: 56px; height: 40px; object-fit: cover; border-radius: 4px; background: #0b0e14; border: 1px solid var(--line); }
+.artifact .thumb { display: grid; place-items: center; font-size: 10px; color: var(--muted); }
+.artifact .what { min-width: 0; }
+.artifact .what code { color: var(--accent); }
+.artifact .src { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* A phone (390 px and up to a small tablet): one column, the panels one under the other, every field on its own line,
+   every control at least 44 px tall so a thumb hits it. */
+@media (max-width: 760px) {
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; height: auto; min-height: 100%; }
+  header { flex-wrap: wrap; gap: 6px 10px; padding: 6px 10px; min-height: 44px; }
+  .left, .right, main { overflow: visible; }
+  .left { border-right: 0; border-bottom: 1px solid var(--line); max-height: 40vh; overflow: auto; }
+  .right { display: block; border-left: 0; overflow: visible; }
+  .inspector-wrap { overflow: visible; }
+  .fields, .key-row { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 6px; }
+  .field, .param { min-height: 44px; }
+  .field span, .key-row .field span { width: 76px; flex: none; }
+  .field input, .field select, .key-row .field input, .key-row .field select { flex: 1; width: auto; min-width: 0; min-height: 44px; font-size: 16px; }
+  .field.check input { flex: none; width: 24px; min-height: 24px; }
+  button, button.mini { min-height: 44px; min-width: 44px; padding: 8px 14px; font-size: 14px; }
+  .layer-head { min-height: 44px; align-items: center; flex-wrap: wrap; }
+  .row-actions { justify-content: stretch; }
+  .row-actions button { flex: 1; }
+  .artifact { grid-template-columns: 56px minmax(0, 1fr); }
+  .artifact button { grid-column: 1 / -1; }
+  .scenes li { min-height: 44px; }
+  .toasts { left: 10px; right: 10px; max-width: none; }
+}
 
 /* change log */
-.changelog { flex: 1; min-height: 0; overflow: auto; }
+.changelog { flex: 1 1 40%; min-height: 0; overflow: auto; }
 .changelog ul { list-style: none; margin: 0; padding: 6px 8px 10px; display: flex; flex-direction: column; gap: 6px; }
 .entry { border: 1px solid var(--line); border-left-width: 3px; border-radius: 6px; padding: 6px 8px; background: #121722; }
 .entry.write { border-left-color: var(--good); }

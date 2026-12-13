@@ -124,16 +124,17 @@ mode starts it for you.
 
 ## The tools
 
-The names are the production studio tools' names, except `studio_city_flight_set`: the `city` layer, its op and this tool are new in this repository and have no production counterpart. Input names follow the spec package's op arguments (`sceneId` is `scene`, `layerId` is `layer`).
+The names are the production studio tools' names, except `studio_city_flight_set` and the scene edits (layers, engine params, camera keys, sentences, artifacts): they are new in this repository and have no production counterpart. Input names follow the spec package's op arguments (`sceneId` is `scene`, `layerId` is `layer`).
 
 | Group | Tools |
 |---|---|
-| read | `studio_scenes_get`, `studio_frame_scene_read` |
+| read | `studio_scenes_get`, `studio_frame_scene_read` (camera, layers, sentences, artifacts and engine params schemas of one scene), `studio_artifacts_get` |
 | scenes | `studio_scene_add`, `studio_scene_set`, `studio_scene_park`, `studio_scenes_order` |
 | dry run, then apply with `planHash` | `studio_scene_split`, `studio_scenes_renumber`, `studio_scenes_relay` |
 | pictures | `studio_frame_place`, `studio_frame_shelve`, `studio_frame_restore` |
 | preview, then `apply: true` + `planHash` | `studio_frame_retime`, `studio_frame_scene_set` (camera), `studio_bed_set`, `studio_city_flight_set` (the flight of a 3D city layer) |
 | character | `studio_masia_attach`, `studio_masia_span`, `studio_masia_porthole` |
+| scene edits, preview then `apply: true` + `planHash` | `studio_layer_set`, `studio_layer_add`, `studio_layer_remove`, `studio_engine_params_set` (checked by the engine's params schema), `studio_camera_keys_set`, `studio_sentence_set`, `studio_artifact_attach`, `studio_artifact_detach` |
 
 Every write takes an optional `expectedDraftVersion` and is refused if the film moved on. A `planHash` covers the tool, its
 arguments, the plan and the whole film, so a preview is valid for exactly the film it was made on. A refused op is an answer
@@ -174,8 +175,8 @@ the `--demo` seeding, and the retiming plan of the demo video. `scripts/smoke-pa
 
 ## Limits
 
-- The UI is experimental. The page edits titles, durations, pauses, order, parking, the character's span and shelving; layers,
-  camera keys and the bed are edited by tools only. There is no undo button: the change log records, it does not revert.
+- The UI is experimental. The page edits titles, durations, pauses, order, parking, the character's span, shelving, every layer
+  (window, depth, opacity, blend, fit, engine params, text, video rate), camera keys, sentences and artifacts; the bed is edited by tools only. There is no undo button: the change log records, it does not revert.
 - Only `lore-12` has footage; `lore-short` and `hello-film` are procedural and silent. The footage lives at a public URL this
   repository does not control: if it moves, `MML_FOOTAGE=off` gives the stills.
 - Sound is preview-side and needs a click in browsers that block autoplay. The demo video below has no audio.
