@@ -626,15 +626,34 @@ describe('which moments the contact image shows', () => {
   it('swaps two thirds in for the worst frame when that frame is under the bar, and for nothing when it is not', () => {
     const corr = flat(81, 0.8);
     corr[52] = 0.115;
-    expect(contactMoments(81, corr, 0.65)).toEqual([0, 27, 52, 80]);
+    expect(contactMoments(81, corr, 0.65)).toEqual([0, 27, 40, 52, 80]); // 40: the frame that passed nearest the middle, to read the failure against
     corr[52] = 0.7; // the worst frame is above the bar: nothing failed
     expect(contactMoments(81, corr, 0.65)).toEqual([0, 27, 53, 80]);
+  });
+
+  it('adds the frame that passed nearest the middle of the clip, skipping the ones that failed and the ones already shown', () => {
+    const corr = flat(81, 0.8);
+    corr[52] = 0.115;
+    corr[40] = 0.2;
+    corr[39] = 0.3;
+    expect(contactMoments(81, corr, 0.65)).toEqual([0, 27, 41, 52, 80]); // 41 is one from the middle, 38 is two
+    corr[41] = 0.4;
+    expect(contactMoments(81, corr, 0.65)).toEqual([0, 27, 38, 52, 80]);
+    const near = flat(81, 0.8); // the middle is the worst frame itself: the next nearest passing frame is added
+    near[40] = 0.1;
+    expect(contactMoments(81, near, 0.65)).toEqual([0, 27, 39, 40, 80]);
+    expect(contactMoments(5, [0.8, 0.8, 0.1, 0.8, 0.8], 0.65)).toEqual([0, 1, 2, 3, 4]); // the middle (2) is the failure: 3 is the nearest passing frame not shown
+  });
+
+  it('adds no passing frame when none passed', () => {
+    expect(contactMoments(81, flat(81, 0.2), 0.65)).toEqual([0, 27, 80]);
+    expect(contactMoments(5, flat(5, 0.2), 0.65)).toEqual([0, 1, 4]);
   });
 
   it('counts a frame with no number as the worst, and does not repeat a moment', () => {
     const corr = flat(81, 0.8);
     corr[0] = Number.NaN;
-    expect(contactMoments(81, corr, 0.65)).toEqual([0, 27, 80]);
+    expect(contactMoments(81, corr, 0.65)).toEqual([0, 27, 40, 80]);
     expect(contactMoments(1, [0.2], 0.65)).toEqual([0]);
     expect(contactMoments(0, [], 0.65)).toEqual([]);
   });

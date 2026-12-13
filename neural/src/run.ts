@@ -511,7 +511,7 @@ export async function runNeural(opts: NeuralOptions): Promise<NeuralReport> {
   const packOwn = { worstCorrelation: r3(Math.min(...ownCorr)), medianCorrelation: r3([...ownCorr].sort((a, b) => a - b)[Math.floor(ownCorr.length / 2)]!), correlations: ownCorr.map(r3) };
   const tGate = Date.now() - t3;
 
-  // 5. the contact image: pack beauty | depth control | output, four moments (the worst frame among them when the gate failed it)
+  // 5. the contact image: pack beauty | control | output, four moments (when the gate failed a frame: the worst one among them, and a frame that passed)
   const moments = contactMoments(prepared.indexes.length, clip.frames.map((f) => f.correlation), th.shapeCorrMin).filter((k) => k < frameBytes.length);
   if (moments.length > 0) {
     const controls = await controlFramesOf(prepared, moments);

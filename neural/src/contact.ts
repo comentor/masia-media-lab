@@ -52,7 +52,9 @@ export function greyToRgba(grey: Uint8Array, width: number, height: number): Rgb
 
 /**
  * Which clip positions the contact image shows: the first frame, a third in, the last, and the worst frame when it is under the bar
- * (two thirds in otherwise), so a failing run shows where it failed. Ascending, without repeats.
+ * (two thirds in otherwise), so a failing run shows where it failed. A failing run also shows the frame that passed nearest the middle
+ * of the clip, to read the failing one against what the model made when it kept the shapes (none when no frame passed). Ascending,
+ * without repeats.
  */
 export function contactMoments(count: number, correlations: readonly number[], bar: number): number[] {
   if (count < 1) return [];
@@ -61,7 +63,16 @@ export function contactMoments(count: number, correlations: readonly number[], b
   let worst = -1;
   for (let k = 0; k < Math.min(count, correlations.length); k += 1) if (worst < 0 || key(correlations[k]!) < key(correlations[worst]!)) worst = k;
   const failing = worst >= 0 && !(correlations[worst]! >= bar);
-  return [...new Set([0, Math.round(last / 3), failing ? worst : Math.round((2 * last) / 3), last])].sort((a, b) => a - b);
+  const moments = new Set([0, Math.round(last / 3), failing ? worst : Math.round((2 * last) / 3), last]);
+  if (failing) {
+    let passing = -1;
+    for (let k = 0; k < Math.min(count, correlations.length); k += 1) {
+      if (!(correlations[k]! >= bar) || moments.has(k)) continue;
+      if (passing < 0 || Math.abs(k - last / 2) < Math.abs(passing - last / 2)) passing = k;
+    }
+    if (passing >= 0) moments.add(passing);
+  }
+  return [...moments].sort((a, b) => a - b);
 }
 
 /** Lays `rows` of pictures on a dark ground, every picture resized to `cellWidth` wide (the first picture's aspect), `gap` pixels apart. */
