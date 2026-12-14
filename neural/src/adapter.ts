@@ -14,7 +14,8 @@
  *   comfy-wan   WAN 2.2 Fun Control through a ComfyUI on this machine (adapters/comfy-wan.ts); asks it to free the card after the job
  *   fake        no model and no GPU: the pack's own frames, re-graded with a seeded grain (adapters/fake.ts), for tests and CI
  *   replicate   a hosted LTX-Video: with control, the IC-LoRA that follows a depth (or edge) video; without, the distilled text-to-video
- *   runway      a hosted Seedance 2.5 Flash: with control, video-to-video edit of the pack's frames; without, image-to-video from frame 0
+ *   runway      Runway's API: with control, video-to-video of the pack's frames (Aleph 2.0, or Seedance 2.5 Flash in edit mode);
+ *               without, image-to-video from frame 0 (Gen-4.5, or Seedance 2.5 Flash)
  *   topaz       a hosted video upscale of a clip already made (not a generator): on, the clip upscaled and set back to the pack's size;
  *               off, the clip as it is. Answers "does post-processing keep the geometry"
  *

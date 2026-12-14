@@ -1,24 +1,27 @@
 /**
- * Seedance 2.5 Flash through Runway's API (https://docs.dev.runwayml.com), video-to-video with the pack's motion and image-to-video
- * without it. The key is `RUNWAY_API_KEY`, from the environment only; every request carries `X-Runway-Version`.
+ * Runway's API (https://docs.dev.runwayml.com): video-to-video with the pack's motion, image-to-video without it. The key is
+ * `RUNWAY_API_KEY`, from the environment only; every request carries `X-Runway-Version`. Two pairs (`--set models=`):
  *
- *   control on    `POST /v1/video_to_video`, `mode: "edit"`: "edit modifies the input video in place" (the API reference); the input
- *                 is the pack's beauty frames as an mp4, so the camera move, the layout and the outlines are the pack's, and the prompt
- *                 says what to make of them. Edit takes `duration: "auto"` (the input's length) and no ratio; Runway renders it at 720p
- *                 (an input up to 720p; the input guide). An input under 480p (854x480 for 16:9; the API refuses 832x480) is scaled up
- *                 to it first, the proportions kept (`runwayInputSize`); the answer is fitted back to the pack. An input over 3.3 MB goes up first as an ephemeral upload (`POST /v1/uploads`,
- *                 then a multipart POST of the file to the address it gives) and is sent as its `runway://` address.
- *   control off   `POST /v1/image_to_video`: the pack's first frame as the first frame (`position: "first"`), the same prompt, the same
- *                 seed, 5 s at 1280:720, the size the edit comes back at.
+ *   aleph (the default)  Runway's own models. Control on: Aleph 2.0 (`aleph2`), `POST /v1/video_to_video` with the pack's beauty
+ *                        frames as `videoUri`; it edits the video in context and keeps its size (up to 1080p) and length (2 to 30 s,
+ *                        30 fps or less; the input guide). Control off: Gen-4.5 (`gen4.5`), `POST /v1/image_to_video` from the
+ *                        pack's first frame. Aleph has no side without a video, so the pair is two of Runway's models, the newest
+ *                        image-to-video one for the side that starts from a frame.
+ *   seedance             Seedance 2.5 Flash on both sides: `POST /v1/video_to_video` with `mode: "edit"` ("edit modifies the input
+ *                        video in place", the API reference), `duration: "auto"` (the input's length), rendered at 720p; and image-to-
+ *                        video from the first frame. It has an edit mode, takes a seed and does image-to-video, so one model answers
+ *                        both sides. Audio is off (`audio: false`): the gates read pictures.
  *
- * Why this model: of the models the API offers for video-to-video, Seedance 2.5 Flash is one that has an edit mode (the input video
- * kept, not only "a reference"), takes a seed (so both sides of a pair are asked with the same one) and runs image-to-video too, so
- * one model answers both sides. Aleph 2 edits but has no side without a video; HappyWan edits but takes no seed.
+ * Both pairs: the same prompt and seed on each side; without control, 5 s at 1280:720 from the first frame (`position: "first"`).
+ * An input under 480p (854x480 for 16:9; the API refused 832x480 for Seedance, and the guide gives Aleph no smallest size) is scaled
+ * up to it first, the proportions kept (`runwayInputSize`), so both pairs get the same input; the answer is fitted back to the pack.
+ * An input over 3.3 MB goes up first as an ephemeral upload (`POST /v1/uploads`, then a multipart POST of the file to the address it
+ * gives) and is sent as its `runway://` address.
  *
- * Price (https://docs.dev.runwayml.com/guides/pricing, 1 credit = $0.01): 720p, 20 credits a second of output plus 10 a second of input
- * video, 52 at least. `duration: "auto"` is billed at the model's maximum up front and the rest refunded when the task finishes (the API
- * reference). The record's cost is the task's own `cost.credits` once it has one, else its `estimatedCost`.
- * Audio is off on both sides (`audio: false`): the gates read pictures.
+ * Price (https://docs.dev.runwayml.com/guides/pricing, 1 credit = $0.01; `RATES`): Aleph 2.0 28 credits a second, 56 at least;
+ * Gen-4.5 12 a second; Seedance 2.5 Flash at 720p 20 a second of output plus 10 a second of input video, 52 at least. The output is
+ * counted in whole seconds up (`runwayPrice`), as the API estimated the first Seedance edit. The record's cost is the task's own
+ * `cost.credits` once it has one, else its `estimatedCost`.
  */
 import { join } from 'node:path';
 import type { AdapterConfig, ModelAdapter } from '../adapter.ts';
@@ -26,9 +29,19 @@ import { addressOf, beautyVideo, checkPrice, controlOf, dataUri, download, first
 
 export const RUNWAY_URL = 'https://api.dev.runwayml.com';
 export const RUNWAY_VERSION = '2024-11-06';
-export const RUNWAY_MODEL = 'seedance2_5_flash';
-/** 720p rates of the model, credits a second (the pricing guide). */
-export const RATES = { output: 20, input: 10, minimum: 52 } as const;
+/** The model asked with control and the one asked without, per pair, and how each is named in a record. */
+export const RUNWAY_PAIRS = {
+  aleph: { on: 'aleph2', off: 'gen4.5', onName: 'Aleph 2.0', offName: 'Gen-4.5' },
+  seedance: { on: 'seedance2_5_flash', off: 'seedance2_5_flash', onName: 'Seedance 2.5 Flash', offName: 'Seedance 2.5 Flash' },
+} as const;
+export type RunwayPairId = keyof typeof RUNWAY_PAIRS;
+export type RunwayModel = (typeof RUNWAY_PAIRS)[RunwayPairId]['on' | 'off'];
+/** Credits a second of output and of input video, and the least a generation costs (the pricing guide; Seedance at 720p). */
+export const RATES: Readonly<Record<RunwayModel, { output: number; input: number; minimum: number }>> = {
+  aleph2: { output: 28, input: 0, minimum: 56 },
+  'gen4.5': { output: 12, input: 0, minimum: 0 },
+  seedance2_5_flash: { output: 20, input: 10, minimum: 52 },
+};
 /** A data URI may be 5 MB encoded, so 3.3 MB of file (the input guide); a larger input is uploaded. `inlineMax` sets another. */
 export const DATA_URI_MAX = 3_300_000;
 /** The smallest input video: 854 on the long side and 480 on the short one ("at least 480p, e.g. 854x480", the API's answer). */
@@ -44,16 +57,19 @@ export function runwayInputSize(width: number, height: number): { width: number;
 }
 export const OFF_RATIO = '1280:720';
 
-/** What a run is priced at before it is sent, in credits: the output's seconds and, with control, the input's. */
-export function runwayPrice(control: ControlSwitch, inputSeconds: number, outputSeconds: number): number {
-  const credits = RATES.output * outputSeconds + (control === 'on' ? RATES.input * inputSeconds : 0);
-  return Math.ceil(Math.max(RATES.minimum, credits));
+/**
+ * What a run is priced at before it is sent, in credits: the output's whole seconds and the input video's seconds (0 for image-to-video).
+ * The output is counted in whole seconds up: a 5.06 s Seedance edit was estimated by the API at 171 credits, 20 x 6 + 10 x 5.06.
+ */
+export function runwayPrice(model: RunwayModel, inputVideoSeconds: number, outputSeconds: number): number {
+  const r = RATES[model];
+  return Math.ceil(Math.max(r.minimum, r.output * Math.ceil(outputSeconds - 1e-9) + r.input * inputVideoSeconds));
 }
 
 export interface RunwayJob {
   readonly id: string;
   readonly url: string;
-  readonly model: string;
+  readonly model: RunwayModel;
   readonly control: ControlSwitch;
   readonly priced: number;
   /** The input video's size when it was scaled up from the pack's, else null. */
@@ -75,7 +91,11 @@ interface Task {
 function configOf(config: AdapterConfig) {
   const inlineMax = Math.min(DATA_URI_MAX, Number(config['inlineMax'] ?? DATA_URI_MAX));
   if (!(inlineMax >= 0)) throw new Error(`runway: inlineMax is a number of bytes, 0 or more, got ${String(config['inlineMax'])}`);
-  return { control: controlOf('runway', config), url: addressOf('runway', config, 'url', RUNWAY_URL), max: maxCostOf('runway', config), inlineMax };
+  const pairId = String(config['models'] ?? 'aleph');
+  if (!(pairId in RUNWAY_PAIRS)) throw new Error(`runway: models is ${Object.keys(RUNWAY_PAIRS).join(' or ')}, got ${pairId}`);
+  const pair = RUNWAY_PAIRS[pairId as RunwayPairId];
+  const control = controlOf('runway', config);
+  return { control, pairId, pair, model: control === 'on' ? pair.on : pair.off, url: addressOf('runway', config, 'url', RUNWAY_URL), max: maxCostOf('runway', config), inlineMax };
 }
 
 const headers = (env: Readonly<Record<string, string>>): Record<string, string> => ({
@@ -104,18 +124,18 @@ const runway: ModelAdapter<RunwayJob> = {
   describe(config) {
     const c = configOf(config);
     return {
-      model: `${RUNWAY_MODEL}${c.control === 'on' ? '+edit' : '+first-frame'}`,
+      model: `${c.model}${c.control === 'on' ? '+edit' : '+first-frame'}`,
       needs: 'api-key',
       deterministic: false,
       what: c.control === 'on'
-        ? `Seedance 2.5 Flash through Runway, video-to-video in edit mode on the pack's beauty frames, 720p`
-        : `Seedance 2.5 Flash through Runway, image-to-video from the pack's first frame, ${OFF_SECONDS} s at ${OFF_RATIO}`,
+        ? `${c.pair.onName} through Runway, video-to-video on the pack's beauty frames, ${c.pairId === 'seedance' ? 'edit mode, 720p' : "at the input's size"}`
+        : `${c.pair.offName} through Runway, image-to-video from the pack's first frame, ${OFF_SECONDS} s at ${OFF_RATIO}`,
     };
   },
   async submit(pack, opts) {
     const c = configOf(opts.config);
     const seconds = pack.written.length / opts.fps;
-    const priced = runwayPrice(c.control, seconds, c.control === 'on' ? seconds : OFF_SECONDS);
+    const priced = c.control === 'on' ? runwayPrice(c.model, seconds, seconds) : runwayPrice(c.model, 0, OFF_SECONDS);
     checkPrice('runway', priced, 'credits', c.max);
     const promptText = opts.prompt ?? 'a slow cinematic camera flight';
     let path: string;
@@ -130,15 +150,19 @@ const runway: ModelAdapter<RunwayJob> = {
         opts.progress(`runway: the input is scaled up from ${pack.width}x${pack.height} to ${scaledTo}, the smallest Runway takes`);
       }
       path = '/v1/video_to_video';
-      body = { model: RUNWAY_MODEL, promptVideo: await videoInput(video, 'input.mp4', c, opts.env, opts.signal), promptText, mode: 'edit', duration: 'auto', seed: opts.seed, audio: false };
+      const uri = await videoInput(video, 'input.mp4', c, opts.env, opts.signal);
+      body = c.pairId === 'seedance'
+        ? { model: c.model, promptVideo: uri, promptText, mode: 'edit', duration: 'auto', seed: opts.seed, audio: false }
+        : { model: c.model, videoUri: uri, promptText, seed: opts.seed };
     } else {
       path = '/v1/image_to_video';
-      body = { model: RUNWAY_MODEL, promptImage: [{ uri: dataUri(await firstFrame(pack), 'image/png'), position: 'first' }], promptText, ratio: OFF_RATIO, duration: OFF_SECONDS, seed: opts.seed, audio: false };
+      const promptImage = [{ uri: dataUri(await firstFrame(pack), 'image/png'), position: 'first' }];
+      body = { model: c.model, promptImage, promptText, ratio: OFF_RATIO, duration: OFF_SECONDS, seed: opts.seed, ...(c.pairId === 'seedance' ? { audio: false } : {}) };
     }
-    opts.progress(`runway: ${RUNWAY_MODEL} ${path}, seed ${opts.seed}, priced at ${priced} credits`);
+    opts.progress(`runway: ${c.model} ${path}, seed ${opts.seed}, priced at ${priced} credits`);
     const t = await requestJson<{ id: string; estimatedCost?: { credits: number } }>(`runway: ${path}`, `${c.url}${path}`, { method: 'POST', headers: headers(opts.env), body: JSON.stringify(body), signal: opts.signal });
     if (t.estimatedCost) opts.progress(`runway: the task ${t.id} is estimated at ${t.estimatedCost.credits} credits`);
-    return { id: t.id, url: c.url, model: RUNWAY_MODEL, control: c.control, priced, scaledTo, target: targetOf(pack) };
+    return { id: t.id, url: c.url, model: c.model, control: c.control, priced, scaledTo, target: targetOf(pack) };
   },
   async poll(job, opts) {
     const t = await requestJson<Task>('runway: asking about the task', `${job.url}/v1/tasks/${encodeURIComponent(job.id)}`, { headers: headers(opts.env), signal: opts.signal });
@@ -151,7 +175,7 @@ const runway: ModelAdapter<RunwayJob> = {
     return {
       state: 'done',
       frames: fitted.frames,
-      notes: [`runway task ${t.id} (${job.model}, ${job.control === 'on' ? 'video_to_video edit' : 'image_to_video'}), priced at ${job.priced} credits before it was sent`, ...(job.scaledTo ? [`the input video was scaled up to ${job.scaledTo} (Runway's smallest)`] : []), fitted.note],
+      notes: [`runway task ${t.id} (${job.model}, ${job.control === 'on' ? 'video_to_video' : 'image_to_video'}), priced at ${job.priced} credits before it was sent`, ...(job.scaledTo ? [`the input video was scaled up to ${job.scaledTo} (Runway's smallest)`] : []), fitted.note],
       ...(credits !== undefined ? { cost: { amount: credits, unit: 'credits' as const, basis: t.cost ? "the task's cost.credits" : "the task's estimatedCost.credits (no cost.credits on it)" } } : {}),
     };
   },

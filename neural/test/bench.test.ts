@@ -15,7 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { encodePng, startFakeComfy } from '@masia-media-lab/gen';
 import { adapterIds, adapterOf } from '../src/adapter.ts';
 import { H100_USD_PER_S, LTX_DISTILLED, LTX_FPS, LTX_FRAMES, LTX_ICLORA, distilledFrame } from '../src/adapters/replicate.ts';
-import { OFF_RATIO, RUNWAY_MODEL, RUNWAY_VERSION, runwayInputSize, runwayPrice } from '../src/adapters/runway.ts';
+import { OFF_RATIO, RUNWAY_PAIRS, RUNWAY_VERSION, runwayInputSize, runwayPrice } from '../src/adapters/runway.ts';
 import { scaleStep, TOPAZ_MODEL, topazPrice } from '../src/adapters/topaz.ts';
 import { benchMain } from '../src/bench-cli.ts';
 import { benchRecords, benchTable, runBench, TABLE_END, TABLE_START, withoutPaths, writeTableInto, type BenchRecord } from '../src/bench.ts';
@@ -67,10 +67,13 @@ afterAll(async () => {
 });
 
 describe('the prices and the settings of the hosted models', () => {
-  it('prices a Runway run from its seconds: 20 a second out, 10 a second in with control, 52 at least', () => {
-    expect(runwayPrice('on', 81 / 16, 81 / 16)).toBe(152);
-    expect(runwayPrice('off', 81 / 16, 5)).toBe(100);
-    expect(runwayPrice('off', 0, 1)).toBe(52);
+  it('prices a Runway run from its whole seconds out and its seconds of input video, each model at its rate and its least', () => {
+    expect(runwayPrice('seedance2_5_flash', 81 / 16, 81 / 16)).toBe(171);
+    expect(runwayPrice('seedance2_5_flash', 0, 5)).toBe(100);
+    expect(runwayPrice('seedance2_5_flash', 0, 1)).toBe(52);
+    expect(runwayPrice('aleph2', 81 / 16, 81 / 16)).toBe(168);
+    expect(runwayPrice('aleph2', 1, 1)).toBe(56);
+    expect(runwayPrice('gen4.5', 0, 5)).toBe(60);
   });
 
   it('scales a Runway input under 480p up to it, the proportions kept, and leaves a large one alone', () => {
@@ -111,7 +114,10 @@ describe('the prices and the settings of the hosted models', () => {
     expect(await adapterIds()).toEqual(['comfy-wan', 'fake', 'replicate', 'runway', 'topaz']);
     expect((await adapterOf('replicate')).describe()).toMatchObject({ needs: 'api-key', needsEnv: ['REPLICATE_API_TOKEN'], model: 'ltx-video-13b-0.9.7+iclora-depth' });
     expect((await adapterOf('replicate', { control: 'off' })).describe()).toMatchObject({ model: 'ltx-video-13b-0.9.7-distilled' });
-    expect((await adapterOf('runway')).describe()).toMatchObject({ needsEnv: ['RUNWAY_API_KEY'], model: `${RUNWAY_MODEL}+edit` });
+    expect((await adapterOf('runway')).describe()).toMatchObject({ needsEnv: ['RUNWAY_API_KEY'], model: 'aleph2+edit' });
+    expect((await adapterOf('runway', { control: 'off' })).describe()).toMatchObject({ model: 'gen4.5+first-frame' });
+    expect((await adapterOf('runway', { models: 'seedance' })).describe()).toMatchObject({ model: 'seedance2_5_flash+edit' });
+    await expect(adapterOf('runway', { models: 'gen3' })).rejects.toThrow(/models is aleph or seedance, got gen3/);
     expect((await adapterOf('topaz', { control: 'off' })).describe()).toMatchObject({ needsEnv: ['TOPAZ_API_KEY'], model: 'topaz-source-as-is' });
     await expect(adapterOf('replicate', { controlType: 'normals' })).rejects.toThrow(/controlType/);
     await expect(adapterOf('topaz', { scale: 1 })).rejects.toThrow(/scale/);
@@ -354,19 +360,47 @@ describe.skipIf(why !== null)('the hosted models on recorded answers', () => {
     await expect(runPass({ pack, adapter: 'replicate', adapterConfig: { url: service.url, pollMs: 5 }, out: join(root, 'replicate-seed0'), seed: 0, video: false })).rejects.toThrow(/the seed is 1 or more/);
   });
 
-  it('runway: an edit of the beauty frames, then image-to-video from the first frame, the same seed, the version header on each', async () => {
+  it('runway: Aleph 2.0 on the beauty frames, then Gen-4.5 from the first frame, the same seed, each priced at its rate', async () => {
+    service.answer({
+      'POST /v1/video_to_video': [{ status: 200, json: { id: 'a-1', estimatedCost: { credits: 56 } } }],
+      'GET /v1/tasks/a-1': [{ status: 200, json: { id: 'a-1', status: 'SUCCEEDED', output: [`${service.url}/out/a-1.mp4`], cost: { credits: 56 } } }],
+      'GET /out/a-1.mp4': [{ status: 200, body: clip16 }],
+    });
+    const on = await runPass({ pack, adapter: 'runway', adapterConfig: { url: service.url, pollMs: 5, maxCost: 56 }, out: join(root, 'aleph-on'), seed: 11, prompt: 'discs', video: false });
+    expect(service.asked[0]!.headers['x-runway-version']).toBe(RUNWAY_VERSION);
+    const { videoUri, ...v2v } = JSON.parse(service.asked[0]!.body.toString('utf8')) as Record<string, unknown>;
+    expect(videoUri).toMatch(/^data:video\/mp4;base64,/);
+    expect(v2v).toEqual({ model: 'aleph2', promptText: 'discs', seed: 11 });
+    expect(on.model).toBe('aleph2+edit');
+    expect(on.notes.join(' ')).toMatch(/\(aleph2, video_to_video\), priced at 56 credits/);
+    expect(on.cost).toEqual({ amount: 56, unit: 'credits', basis: "the task's cost.credits" });
+
+    service.answer({
+      'POST /v1/image_to_video': [{ status: 200, json: { id: 'a-2' } }],
+      'GET /v1/tasks/a-2': [{ status: 200, json: { id: 'a-2', status: 'SUCCEEDED', output: [`${service.url}/out/a-2.mp4`], cost: { credits: 60 } } }],
+      'GET /out/a-2.mp4': [{ status: 200, body: clip16 }],
+    });
+    const off = await runPass({ pack, adapter: 'runway', adapterConfig: { url: service.url, pollMs: 5, control: 'off', maxCost: 60 }, out: join(root, 'gen45-off'), seed: 11, prompt: 'discs', video: false });
+    const { promptImage, ...i2v } = JSON.parse(service.asked[0]!.body.toString('utf8')) as { promptImage: { uri: string; position: string }[] } & Record<string, unknown>;
+    expect(promptImage[0]).toMatchObject({ position: 'first', uri: expect.stringMatching(/^data:image\/png;base64,/) });
+    expect(i2v).toEqual({ model: 'gen4.5', promptText: 'discs', ratio: OFF_RATIO, duration: 5, seed: 11 });
+    expect(off.model).toBe('gen4.5+first-frame');
+    expect(off.cost?.amount).toBe(60);
+  });
+
+  it('runway: the Seedance pair, an edit of the beauty frames, then image-to-video from the first frame, the version header on each', async () => {
     const out = join(root, 'runway-on');
     service.answer({
       'POST /v1/video_to_video': [{ status: 200, json: { id: 't-1', estimatedCost: { credits: 651 } } }],
       'GET /v1/tasks/t-1': [{ status: 200, json: { id: 't-1', status: 'RUNNING', progress: 0.5 } }, { status: 200, json: { id: 't-1', status: 'SUCCEEDED', output: [`${service.url}/out/t-1.mp4`], cost: { credits: 41 } } }],
       'GET /out/t-1.mp4': [{ status: 200, body: clip16 }],
     });
-    const on = await runPass({ pack, adapter: 'runway', adapterConfig: { url: service.url, pollMs: 5, maxCost: 100 }, out, seed: 11, prompt: 'discs', video: false });
+    const on = await runPass({ pack, adapter: 'runway', adapterConfig: { url: service.url, pollMs: 5, models: 'seedance', maxCost: 100 }, out, seed: 11, prompt: 'discs', video: false });
     expect(service.asked.map((a) => a.what)).toEqual(['POST /v1/video_to_video', 'GET /v1/tasks/t-1', 'GET /v1/tasks/t-1', 'GET /out/t-1.mp4']);
     expect(service.asked.slice(0, 3).every((a) => a.headers.authorization === `Bearer ${KEYS.RUNWAY_API_KEY}` && a.headers['x-runway-version'] === RUNWAY_VERSION)).toBe(true);
     const { promptVideo, ...edit } = JSON.parse(service.asked[0]!.body.toString('utf8')) as Record<string, unknown>;
     expect(promptVideo).toMatch(/^data:video\/mp4;base64,/);
-    expect(edit).toEqual({ model: RUNWAY_MODEL, promptText: 'discs', mode: 'edit', duration: 'auto', seed: 11, audio: false });
+    expect(edit).toEqual({ model: RUNWAY_PAIRS.seedance.on, promptText: 'discs', mode: 'edit', duration: 'auto', seed: 11, audio: false });
     expect(on.cost).toEqual({ amount: 41, unit: 'credits', basis: "the task's cost.credits" });
     expect(on.notes.join(' ')).toMatch(/priced at 52 credits before it was sent/);
     expect(on.notes.join(' ')).toMatch(/the input video was scaled up to 854x500/);
@@ -377,12 +411,12 @@ describe.skipIf(why !== null)('the hosted models on recorded answers', () => {
       'GET /v1/tasks/t-2': [{ status: 200, json: { id: 't-2', status: 'SUCCEEDED', output: [`${service.url}/out/t-2.mp4`], estimatedCost: { credits: 100 } } }],
       'GET /out/t-2.mp4': [{ status: 200, body: clip16 }],
     });
-    const off = await runPass({ pack, adapter: 'runway', adapterConfig: { url: service.url, pollMs: 5, control: 'off', maxCost: 100 }, out: join(root, 'runway-off'), seed: 11, prompt: 'discs', video: false });
+    const off = await runPass({ pack, adapter: 'runway', adapterConfig: { url: service.url, pollMs: 5, models: 'seedance', control: 'off', maxCost: 100 }, out: join(root, 'runway-off'), seed: 11, prompt: 'discs', video: false });
     const { promptImage, ...i2v } = JSON.parse(service.asked[0]!.body.toString('utf8')) as { promptImage: { uri: string; position: string }[] } & Record<string, unknown>;
     expect(promptImage).toHaveLength(1);
     expect(promptImage[0]).toMatchObject({ position: 'first', uri: expect.stringMatching(/^data:image\/png;base64,/) });
     expect(Buffer.from(promptImage[0]!.uri.split(',')[1]!, 'base64').equals(await readFile(join(pack, 'frames', 'f0000.png')))).toBe(true);
-    expect(i2v).toEqual({ model: RUNWAY_MODEL, promptText: 'discs', ratio: OFF_RATIO, duration: 5, seed: 11, audio: false });
+    expect(i2v).toEqual({ model: RUNWAY_PAIRS.seedance.off, promptText: 'discs', ratio: OFF_RATIO, duration: 5, seed: 11, audio: false });
     expect(off.cost).toMatchObject({ amount: 100, unit: 'credits', basis: expect.stringMatching(/estimatedCost/) });
   });
 
@@ -402,12 +436,12 @@ describe.skipIf(why !== null)('the hosted models on recorded answers', () => {
     const text = form.body.toString('latin1');
     expect(text.indexOf('name="key"')).toBeLessThan(text.indexOf('name="file"'));
     expect(text).toMatch(/name="policy"\r\n\r\np-1/);
-    expect(JSON.parse(service.asked[2]!.body.toString('utf8'))).toMatchObject({ promptVideo: 'runway://upload-1', mode: 'edit' });
+    expect(JSON.parse(service.asked[2]!.body.toString('utf8'))).toMatchObject({ model: 'aleph2', videoUri: 'runway://upload-1' });
   });
 
   it('runway: a run priced over maxCost sends nothing; a failed task says its code', async () => {
     service.answer({});
-    await expect(runPass({ pack, adapter: 'runway', adapterConfig: { url: service.url, pollMs: 5, control: 'off', maxCost: 99 }, out: join(root, 'runway-dear'), seed: 1, video: false })).rejects.toThrow(/priced at 100 credits, over maxCost 99: nothing was sent/);
+    await expect(runPass({ pack, adapter: 'runway', adapterConfig: { url: service.url, pollMs: 5, control: 'off', maxCost: 59 }, out: join(root, 'runway-dear'), seed: 1, video: false })).rejects.toThrow(/priced at 60 credits, over maxCost 59: nothing was sent/);
     expect(service.asked).toEqual([]);
     service.answer({
       'POST /v1/video_to_video': [{ status: 200, json: { id: 't-3' } }],
