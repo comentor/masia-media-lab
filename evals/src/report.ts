@@ -1,6 +1,7 @@
 /** The numbers of a run, and the markdown that shows them: pass rate, calls, tokens, price, and which tool stood in for which. */
 import type { RunnerName, Tokens } from './runners/types.ts';
 import type { TaskResult } from './run.ts';
+import type { Provenance } from './provenance.ts';
 import type { Kind } from './tasks.ts';
 
 /** Tools that only read: every edit starts with them, so they say nothing about which edit the model chose. */
@@ -12,6 +13,8 @@ export interface RunFile {
   startedAt: string;
   finishedAt: string;
   stoppedEarly: string | null;
+  /** Where the run came from. Absent in the records written before it existed. */
+  provenance?: Provenance;
   summary: Summary;
   substitutions: Substitution[];
   tasks: TaskResult[];
