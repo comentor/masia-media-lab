@@ -164,7 +164,12 @@ describe('the comfy-wan graph without control', () => {
   });
 });
 
-describe('a bench with the fake adapter', () => {
+// the bench cuts its sheets and reads its clips with ffmpeg: without one these skip, unless MML_REQUIRE_RENDER is set
+const ffmpeg = spawnSync(FFMPEG, ['-hide_banner', '-encoders'], { encoding: 'utf8' });
+const why = ffmpeg.error || ffmpeg.status !== 0 ? 'ffmpeg is not on the PATH' : !ffmpeg.stdout.includes('libx264') ? 'this ffmpeg has no libx264 encoder' : null;
+if (why !== null && process.env[REQUIRE_RENDER]) throw new Error(`${REQUIRE_RENDER} is set, so the hosted-model tests may not skip, but ${why}.`);
+
+describe.skipIf(why !== null)('a bench with the fake adapter', () => {
   let record: BenchRecord;
   beforeAll(async () => {
     record = await runBench({ pack, adapter: 'fake', out: join(root, 'bench-fake'), record: join(root, 'records', 'discs', 'fake'), scene: 'discs', seed: 3, prompt: 'three discs' });
@@ -316,7 +321,7 @@ describe('the published table', () => {
   });
 });
 
-describe('the bench command', () => {
+describe.skipIf(why !== null)('the bench command', () => {
   it('runs a pair, prints its rows, makes the table of a folder, and refuses a control set by hand', async () => {
     const lines: string[] = [];
     const errs: string[] = [];
@@ -342,9 +347,6 @@ describe('the bench command', () => {
   });
 });
 
-const ffmpeg = spawnSync(FFMPEG, ['-hide_banner', '-encoders'], { encoding: 'utf8' });
-const why = ffmpeg.error || ffmpeg.status !== 0 ? 'ffmpeg is not on the PATH' : !ffmpeg.stdout.includes('libx264') ? 'this ffmpeg has no libx264 encoder' : null;
-if (why !== null && process.env[REQUIRE_RENDER]) throw new Error(`${REQUIRE_RENDER} is set, so the hosted-model tests may not skip, but ${why}.`);
 
 interface Answer { readonly status: number; readonly json?: unknown; readonly body?: Uint8Array; readonly headers?: Record<string, string> }
 interface Asked { readonly what: string; readonly headers: Record<string, string | string[] | undefined>; readonly body: Buffer }

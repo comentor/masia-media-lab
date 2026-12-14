@@ -57,21 +57,32 @@ function configOf(config: AdapterConfig) {
 
 const headers = (env: Readonly<Record<string, string>>, json = false): Record<string, string> => ({ 'x-api-key': env['TOPAZ_API_KEY']!, ...(json ? { 'content-type': 'application/json' } : {}) });
 
-/** How many frames a clip has: ffmpeg copies the stream without decoding and says the count it wrote. */
-export function countFrames(file: string): Promise<number> {
-  return new Promise((done, fail) => {
-    const child = spawn(FFMPEG, ['-hide_banner', '-nostdin', '-i', file, '-map', '0:v:0', '-c', 'copy', '-f', 'null', '-'], { stdio: ['ignore', 'ignore', 'pipe'] });
-    let err = '';
-    child.stderr.on('data', (d: Buffer) => {
-      err += d.toString('utf8');
+/**
+ * How many frames a clip has: ffmpeg copies the stream without decoding and says the count it wrote. An ffmpeg before 7 prints no
+ * frame count for a copied stream, so there the clip is decoded once and the count read from that.
+ */
+export async function countFrames(file: string): Promise<number> {
+  const run = (copy: boolean): Promise<{ code: number | null; err: string }> =>
+    new Promise((done, fail) => {
+      const child = spawn(FFMPEG, ['-hide_banner', '-nostdin', '-i', file, '-map', '0:v:0', ...(copy ? ['-c', 'copy'] : []), '-f', 'null', '-'], { stdio: ['ignore', 'ignore', 'pipe'] });
+      let err = '';
+      child.stderr.on('data', (d: Buffer) => {
+        err += d.toString('utf8');
+      });
+      child.on('error', (e) => fail(e));
+      child.on('close', (code) => done({ code, err }));
     });
-    child.on('error', (e) => fail(e));
-    child.on('close', (code) => {
-      const all = [...err.matchAll(/frame=\s*(\d+)/g)];
-      if (code !== 0 || all.length === 0) fail(new Error(`${file}: ffmpeg could not count its frames: ${err.trim().split('\n').slice(-2).join(' | ')}`));
-      else done(Number(all[all.length - 1]![1]));
-    });
-  });
+  const read = (r: { code: number | null; err: string }): number | null => {
+    const all = [...r.err.matchAll(/frame=\s*(\d+)/g)];
+    return r.code !== 0 || all.length === 0 ? null : Number(all[all.length - 1]![1]);
+  };
+  const copied = await run(true);
+  const fast = read(copied);
+  if (fast !== null) return fast;
+  const decoded = await run(false);
+  const slow = read(decoded);
+  if (slow === null) throw new Error(`${file}: ffmpeg could not count its frames: ${decoded.err.trim().split('\n').slice(-2).join(' | ')}`);
+  return slow;
 }
 
 /** The source clip's file: `source` as given (relative to the working folder), or the pack's beauty frames encoded into the model's folder. */

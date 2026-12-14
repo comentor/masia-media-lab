@@ -1,0 +1,8 @@
+# gitleaks reads this file from the repository root. The default rules stay on; the one thing let through is the made-up
+# keys the tests give the recorded answers of the hosted models (neural/test), which no service has ever issued.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "made-up keys of the recorded-answer tests"
+regexes = ['''recorded-[a-z]+-key-\d{4}''']
