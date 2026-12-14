@@ -59,11 +59,12 @@ export function resolveDemo(argv: readonly string[], env: NodeJS.ProcessEnv): De
 
 /**
  * `--spec <file>` wins, then MML_FILM_SPEC, then the working copy of the chosen demo, `.work/<name>/film.json`
- * (so two demos never share a file).
+ * (so two demos never share a file). A relative path is read from the folder the command was run in: pnpm's INIT_CWD, since
+ * `pnpm dev` runs the editor inside `editor/`, else the process's own.
  */
 export function resolveSpecPath(argv: readonly string[], env: NodeJS.ProcessEnv): string {
   const chosen = chosenSpec(argv, env);
-  if (chosen) return resolve(chosen);
+  if (chosen) return resolve(env['INIT_CWD'] || process.cwd(), chosen);
   return resolve(PACKAGE_DIR, '.work', resolveDemo(argv, env), 'film.json');
 }
 
@@ -164,9 +165,32 @@ function localizeSources(node: unknown, map: ReadonlyMap<string, string>): void 
   }
 }
 
-/** Open the store; a missing film is seeded from the chosen demo (an existing one is never touched). */
-export async function openStore(path: string, demo: DemoName = DEFAULT_DEMO, footage: FootageChoice | null = null): Promise<JsonFileStore> {
+/** Why a film file the person chose cannot be opened: it is not there. The editor makes no film in its place. */
+export class NoFilmFileError extends Error {
+  constructor(readonly path: string) {
+    super(
+      `No film file at ${path}. --spec (or MML_FILM_SPEC) opens a film that exists, and a relative path is read from the folder ` +
+        'the command was run in. Give the path of a film file, write one first (see docs/making-a-film.md), or leave --spec out ' +
+        "to work on the demo's own copy.",
+    );
+    this.name = 'NoFilmFileError';
+  }
+}
+
+/**
+ * Open the store. On the demo's own working copy (`seed`, the default) a missing film is seeded from the demo; an existing one is
+ * never touched. A film file the person chose (`seed: false`) has to exist: a missing one is refused with {@link NoFilmFileError}.
+ */
+export async function openStore(
+  path: string,
+  demo: DemoName = DEFAULT_DEMO,
+  footage: FootageChoice | null = null,
+  opts: { seed?: boolean } = {},
+): Promise<JsonFileStore> {
   const store = new JsonFileStore(path);
-  if (!(await store.exists())) await seedDemo(demo, path, footage);
+  if (!(await store.exists())) {
+    if (opts.seed === false) throw new NoFilmFileError(path);
+    await seedDemo(demo, path, footage);
+  }
   return store;
 }

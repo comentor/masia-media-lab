@@ -6,7 +6,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEMO_PROMPTS, PACKAGE_DIR, demoSpec, isDemoWorkingCopy, openStore, resolveDemo, resolveSpecPath } from './config';
+import { DEMO_PROMPTS, NoFilmFileError, PACKAGE_DIR, demoSpec, isDemoWorkingCopy, openStore, resolveDemo, resolveSpecPath } from './config';
 import { resolveFootage } from './footage-source';
 import { ClaudeSession, cliRunner } from './llm/claude-cli';
 import { DEFAULT_MODEL } from './llm/loop';
@@ -25,8 +25,10 @@ async function main(): Promise<void> {
   const dev = process.argv.includes('--dev');
   const args = process.argv.slice(2);
   const demo = resolveDemo(args, process.env);
-  const footage = await resolveFootage(demo, process.env, { cacheDir: join(PACKAGE_DIR, '.work', 'footage'), log: console.log });
-  const store = await openStore(resolveSpecPath(args, process.env), demo, footage);
+  // the published cut's timings dress the demo's own copy only; a film file the person chose is opened as it is, or refused
+  const ours = isDemoWorkingCopy(args, process.env);
+  const footage = ours ? await resolveFootage(demo, process.env, { cacheDir: join(PACKAGE_DIR, '.work', 'footage'), log: console.log }) : null;
+  const store = await openStore(resolveSpecPath(args, process.env), demo, footage, { seed: ours });
 
   const choice = selectMode(process.env);
   const model = process.env['MML_EDITOR_MODEL'];
@@ -60,7 +62,7 @@ async function main(): Promise<void> {
     port,
     portTries: explicitPort ? 1 : 10,
     // "reset demo" is offered on the demo's own working copy only, never over a film file the person chose
-    ...(isDemoWorkingCopy(args, process.env) ? { reseed: () => demoSpec(demo, store.path, footage) } : {}),
+    ...(ours ? { reseed: () => demoSpec(demo, store.path, footage) } : {}),
     ...(dev ? { fallback } : { staticDir: join(PACKAGE_DIR, 'dist') }),
   });
   console.log(`Media editor (experimental) at ${server.url}`);
@@ -76,6 +78,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((err) => {
-  console.error(err);
+  console.error(err instanceof NoFilmFileError ? err.message : err);
   process.exit(1);
 });

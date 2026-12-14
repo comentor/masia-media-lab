@@ -1,9 +1,10 @@
-import { mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { validate, type FilmSpec } from '@masia-media-lab/spec';
-import { DEMOS, DEMO_PROMPTS, PACKAGE_DIR, demoSpec, isDemoWorkingCopy, mediaName, openStore, resolveDemo, resolveSpecPath, seedDemo } from '../src/config';
+import { DEMOS, DEMO_PROMPTS, NoFilmFileError, PACKAGE_DIR, demoSpec, isDemoWorkingCopy, mediaName, openStore, resolveDemo, resolveSpecPath, seedDemo } from '../src/config';
 import { cutUrl } from '../src/footage';
 import { createEditorServer, type EditorServer } from '../src/server';
 import { syntheticCue } from './helpers';
@@ -40,6 +41,40 @@ describe('which film a process opens', () => {
     expect(isDemoWorkingCopy([], { MML_FILM_SPEC: join(dir, 'mine.json') })).toBe(false);
     expect(isDemoWorkingCopy(['--demo', 'lore-12', '--spec', join(dir, 'mine.json')], {})).toBe(false);
   });
+
+  it('reads a relative --spec or MML_FILM_SPEC from the folder the command was run in (pnpm\'s INIT_CWD), not from editor/', () => {
+    expect(resolveSpecPath(['--spec', 'films/a.json'], { INIT_CWD: dir })).toBe(join(dir, 'films', 'a.json'));
+    expect(resolveSpecPath([], { MML_FILM_SPEC: 'b.json', INIT_CWD: dir })).toBe(join(dir, 'b.json'));
+    expect(resolveSpecPath(['--spec', 'c.json'], {})).toBe(join(process.cwd(), 'c.json'));
+    expect(resolveSpecPath(['--spec', join(dir, 'd.json')], { INIT_CWD: tmpdir() })).toBe(join(dir, 'd.json'));
+  });
+
+  it('opens a film file the person chose only when it is there: a missing one is refused and nothing is made in its place', async () => {
+    const missing = join(dir, 'nested', 'mine.json');
+    await expect(openStore(missing, 'hello-film', null, { seed: false })).rejects.toThrow(NoFilmFileError);
+    await expect(openStore(missing, 'hello-film', null, { seed: false })).rejects.toThrow(`No film file at ${missing}.`);
+    expect(await readdir(dir)).toEqual([]);
+    const there = join(dir, 'there.json');
+    await writeFile(there, '{"version":1,"scenes":[]}\n');
+    expect((await openStore(there, 'hello-film', null, { seed: false })).path).toBe(there);
+    expect(await readFile(there, 'utf8')).toBe('{"version":1,"scenes":[]}\n');
+  });
+
+  it('`pnpm dev --spec <relative path>` of a file that is not there stops with the reason, and makes no demo copy', async () => {
+    const run = await new Promise<{ code: number | null; stderr: string }>((done) => {
+      const child = execFile(
+        process.execPath,
+        ['--import', 'tsx', join(PACKAGE_DIR, 'src', 'main.ts'), '--demo', 'hello-film', '--spec', 'nope/film.json'],
+        { cwd: PACKAGE_DIR, env: { ...process.env, INIT_CWD: dir, MML_NO_OPEN: '1', PORT: '0', MML_FILM_SPEC: '' }, timeout: 60_000 },
+        (_err, _stdout, stderr) => done({ code: child.exitCode, stderr }),
+      );
+    });
+    expect(run.code).toBe(1);
+    expect(run.stderr).toContain(`No film file at ${join(dir, 'nope', 'film.json')}.`);
+    expect(run.stderr).toContain('read from the folder the command was run in');
+    expect(await readdir(dir)).toEqual([]);
+    await expect(stat(join(PACKAGE_DIR, 'nope'))).rejects.toThrow(/ENOENT/);
+  }, 90_000);
 
   it('refuses an unknown demo name and says which exist', () => {
     expect(() => resolveDemo(['--demo', 'nope'], {})).toThrow(/lore-short, lore-12, hello-film/);
