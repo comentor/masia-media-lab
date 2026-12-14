@@ -11,7 +11,7 @@ import type * as THREE from 'three';
 import { buildStage, drawAt, frameTarget, skinTexture, type FrameTarget, type Stage } from './frame';
 import { sphereParams, type SphereParams } from './params';
 
-export { SPHERE_GENERATOR, SPHERE_DEFAULTS, sphereParamsSchema, sphereParamsJsonSchema, knobDefs, patchProblems } from './params';
+export { SPHERE_GENERATOR, SPHERE_DEFAULTS, sphereParamsSchema, sphereParamsJsonSchema, knobDefs, patchProblems, SPHERE_GROUPS } from './params';
 
 /** A layer's params as the film spec holds them: flat, any subset of the knobs (the rest are the defaults). */
 export type LayerParams = Readonly<Record<string, number | string | boolean>>;

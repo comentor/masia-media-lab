@@ -12,6 +12,8 @@
     "./params": "./src/params.ts",
     "./scene": "./src/scene.ts",
     "./world": "./src/world.ts",
+    "./control": "./src/control.ts",
+    "./control-ids": "./src/control-ids.ts",
     "./artifacts.json": "./artifacts.json"
   },
   "scripts": {
@@ -22,7 +24,10 @@
     "render": "tsx src/render.ts",
     "sheet": "tsx src/render.ts --sheet",
     "bake:skin": "tsx src/bake-skin-cli.ts",
-    "skin:contrast-source": "tsx src/contrast-source.ts"
+    "skin:contrast-source": "tsx src/contrast-source.ts",
+    "control": "tsx src/control.ts",
+    "lore-patch": "tsx src/lore-patch.ts",
+    "film-sheet": "tsx src/film-sheet.ts"
   },
   "dependencies": {
     "@masia-media-lab/city": "workspace:*",

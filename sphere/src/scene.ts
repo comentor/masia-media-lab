@@ -1,8 +1,9 @@
 /**
- * `buildSphere(params)`: the three.js scene of the layer, from the arrays of `geometry.ts`. What it builds depends on three knobs
- * only (`subject`, `tone`, `seed`); every other knob is a pose (`poseAt`) or a look (`heat`, `charge`, `bg`) and is set per
- * frame by `rig.apply(pose)`, without touching a vertex. The skin is a texture handed in (or swapped) from outside: building the
- * scene reads no file and no clock.
+ * `buildSphere(params)`: the three.js scene of the layer, from the arrays of `geometry.ts`. What it builds depends on five knobs
+ * only (`BUILD_KNOBS`: `subject`, `tone`, `seed`, `second`, `secondNest`); every other knob is a pose (`poseAt`) or a look
+ * (`heat`, `charge`, `bg`) and is set per frame by `rig.apply(pose)`, without touching a vertex. The skin is a texture handed in
+ * (or swapped) from outside: building the scene reads no file and no clock. The second sphere is built after everything else, so
+ * a scene without it is the same objects in the same order as before it existed.
  *
  * Light is the film's: a warm key from the upper left with a shadow on the nest, a cold fill, a blue rim, a dim sky and a warm
  * light in the well that comes on as the petals open.
@@ -10,10 +11,10 @@
 import * as THREE from 'three';
 import { geometryHash, type Numeric } from '@masia-media-lab/city/hash';
 import { rngFor } from '@masia-media-lab/city/rng';
-import { capsuleArrays, homeArrays, railArrays, uniformTone, type Arrays, type ToneOf } from './geometry';
+import { capsuleArrays, homeArrays, railArrays, uniformTone, wholeSkinArrays, type Arrays, type ToneOf } from './geometry';
 import { CAPSULE, HOME, dims } from './model';
 import type { SphereParams } from './params';
-import { HALO_PER_R, type SpherePose, type Turn } from './pose';
+import { HALO_PER_R, type Mechanism, type SpherePose, type Turn } from './pose';
 import { N0 } from './geometry';
 
 export { poseAt, mechanism, type SpherePose } from './pose';
@@ -25,10 +26,10 @@ export const TONE = { mapping: THREE.ACESFilmicToneMapping, exposure: 1.0 } as c
 const FRESH = [1.06, 1.1, 1.12] as const;
 const AGED = [0.62, 0.66, 0.5] as const;
 
-export function toneOf(tone: SphereParams['tone'], seed: number, body: 'home' | 'capsule'): ToneOf {
+export function toneOf(tone: SphereParams['tone'], seed: number, body: 'home' | 'capsule' | 'second'): ToneOf {
   if (tone === 'uniform') return uniformTone;
-  const cols = body === 'home' ? HOME.cols : CAPSULE.cols;
-  const rows = body === 'home' ? HOME.rows : CAPSULE.rows;
+  const cols = body === 'capsule' ? CAPSULE.cols : HOME.cols;
+  const rows = body === 'capsule' ? CAPSULE.rows : HOME.rows;
   const rng = rngFor(seed, `patina-${body}`);
   const ages = Array.from({ length: cols * rows }, () => rng() ** 1.6);
   return (col, row) => {
@@ -129,6 +130,9 @@ function mesh(a: Arrays, mat: THREE.Material, name: string, shadow: { cast?: boo
   return m;
 }
 
+const tmpV = new THREE.Vector3();
+const tmpQ = new THREE.Quaternion();
+const tmpS = new THREE.Vector3();
 const tmpM = new THREE.Matrix4();
 const tmpA = new THREE.Matrix4();
 const tmpB = new THREE.Matrix4();
@@ -152,7 +156,7 @@ export interface SphereRig {
   readonly camera: THREE.PerspectiveCamera;
   readonly materials: SphereMaterials;
   /** What the rig was built for. */
-  readonly built: Pick<SphereParams, 'subject' | 'tone' | 'seed'>;
+  readonly built: BuildKnobs;
   /** Triangles in the scene (every part, drawn or not). */
   readonly triangles: number;
   /** Put every part where the pose says, set the looks, aim the camera. `aspect` is width / height of the frame. */
@@ -167,7 +171,25 @@ export interface SphereRig {
 /** The light in the well: candela at full opening. */
 const WELL_LIGHT_CD = 60;
 
-export function buildSphere(params: Pick<SphereParams, 'subject' | 'tone' | 'seed'>): SphereRig {
+/** The knobs a rig is built from; any other knob is set per frame. A change of one of these needs a new rig. */
+export const BUILD_KNOBS = ['subject', 'tone', 'seed', 'second', 'secondNest'] as const;
+export type BuildKnobs = Pick<SphereParams, (typeof BUILD_KNOBS)[number]>;
+
+export const builtFrom = (p: BuildKnobs): BuildKnobs => ({ subject: p.subject, tone: p.tone, seed: p.seed, second: p.second, secondNest: p.secondNest });
+
+/** Whether a rig built for `built` can draw `next` by `apply` alone. */
+export const sameBuild = (built: BuildKnobs, next: BuildKnobs): boolean => BUILD_KNOBS.every((k) => built[k] === next[k]);
+
+/** The parts of one home sphere that the pose moves. */
+interface HomeBody {
+  readonly group: THREE.Group;
+  readonly petals: THREE.Group[];
+  readonly knee1: THREE.Group | null;
+  readonly knee2: THREE.Group | null;
+  readonly nestSeams: THREE.Mesh | null;
+}
+
+export function buildSphere(params: BuildKnobs): SphereRig {
   const d = dims();
   const mats = materials();
   const scene = new THREE.Scene();
@@ -198,39 +220,57 @@ export function buildSphere(params: Pick<SphereParams, 'subject' | 'tone' | 'see
   wellLight.name = 'well-light';
 
   // -- the home sphere ------------------------------------------------------------------------------------------------------
-  let petals: THREE.Group[] = [];
-  let knee1: THREE.Group | null = null;
-  let knee2: THREE.Group | null = null;
-  let nestSeams: THREE.Mesh | null = null;
-  if (params.subject !== 'capsule') {
-    const home = new THREE.Group();
-    home.name = 'home';
-    const h = homeArrays(d, toneOf(params.tone, params.seed, 'home'));
-    add(home, mesh(h.skin, mats.skin, 'home-skin', { receive: true }));
-    add(home, mesh(h.socket, mats.under, 'nest-socket', { receive: true }));
-    add(home, mesh(h.well, mats.well, 'nest-well', { receive: true }));
-    add(home, mesh(h.cradle, mats.mast, 'nest-cradle', { cast: true, receive: true }));
-    add(home, mesh(h.glow, mats.glow, 'nest-glow'));
-    nestSeams = add(home, mesh(h.nestSeams, mats.glow, 'nest-seams'));
-    petals = h.petals.map((p, i) => {
-      const g = posed(`petal-${i}`);
-      add(g, mesh(p.outer, mats.skin, `petal-${i}-skin`, { cast: true, receive: true }));
-      add(g, mesh(p.under, mats.under, `petal-${i}-under`, { cast: true, receive: true }));
-      add(g, mesh(p.hinge, mats.hinge, `petal-${i}-hinge`));
-      home.add(g);
+  /**
+   * One home sphere: its skin, and unless `nest` is false its nest (socket, well, cradle, glow, lit seams, four petals, the rails).
+   * `prefix` names the parts: '' for the home sphere (the names the control pack's legend knows), 'second-' for the second one.
+   */
+  const buildHome = (prefix: '' | 'second-', group: THREE.Group, tone: ToneOf, nest: boolean): HomeBody => {
+    const n = (name: string): string => `${prefix}${name}`;
+    if (!nest) {
+      add(group, mesh(wholeSkinArrays(d, tone), mats.skin, n('skin'), { receive: true }));
+      return { group, petals: [], knee1: null, knee2: null, nestSeams: null };
+    }
+    const h = homeArrays(d, tone);
+    add(group, mesh(h.skin, mats.skin, prefix ? n('skin') : 'home-skin', { receive: true }));
+    add(group, mesh(h.socket, mats.under, n('nest-socket'), { receive: true }));
+    add(group, mesh(h.well, mats.well, n('nest-well'), { receive: true }));
+    add(group, mesh(h.cradle, mats.mast, n('nest-cradle'), { cast: true, receive: true }));
+    add(group, mesh(h.glow, mats.glow, n('nest-glow')));
+    const nestSeams = add(group, mesh(h.nestSeams, mats.glow, n('nest-seams')));
+    const petals = h.petals.map((p, i) => {
+      const g = posed(n(`petal-${i}`));
+      add(g, mesh(p.outer, mats.skin, n(`petal-${i}-skin`), { cast: true, receive: true }));
+      add(g, mesh(p.under, mats.under, n(`petal-${i}-under`), { cast: true, receive: true }));
+      add(g, mesh(p.hinge, mats.hinge, n(`petal-${i}-hinge`)));
+      group.add(g);
       return g;
     });
     const r = railArrays(d);
-    add(home, mesh(r.fixed, mats.mast, 'rail-sleeves', { cast: true }));
-    knee1 = posed('rail-knee1');
-    add(knee1, mesh(r.knee1, mats.ring, 'rail-knee1', { cast: true }));
-    knee2 = posed('rail-knee2');
-    add(knee2, mesh(r.knee2, mats.mast, 'rail-knee2', { cast: true }));
-    add(knee2, mesh(r.sled, mats.mast, 'sled', { cast: true }));
-    home.add(knee1, knee2);
+    add(group, mesh(r.fixed, mats.mast, n('rail-sleeves'), { cast: true }));
+    const knee1 = posed(n('rail-knee1'));
+    add(knee1, mesh(r.knee1, mats.ring, n('rail-knee1'), { cast: true }));
+    const knee2 = posed(n('rail-knee2'));
+    add(knee2, mesh(r.knee2, mats.mast, n('rail-knee2'), { cast: true }));
+    add(knee2, mesh(r.sled, mats.mast, n('sled'), { cast: true }));
+    group.add(knee1, knee2);
+    return { group, petals, knee1, knee2, nestSeams };
+  };
+  /** The nest of one home sphere at a mechanism: petals turned, rails out, the lit seams only while it is shut. */
+  const poseHome = (b: HomeBody, m: Mechanism): void => {
+    b.petals.forEach((g, i) => setTurn(g, m.petals[i] as Turn));
+    if (b.knee1) setSlide(b.knee1, m.railExt / 2);
+    if (b.knee2) setSlide(b.knee2, m.railExt);
+    if (b.nestSeams) b.nestSeams.visible = m.seamsLit;
+  };
+
+  let home: HomeBody | null = null;
+  if (params.subject !== 'capsule') {
+    const group = new THREE.Group();
+    group.name = 'home';
+    home = buildHome('', group, toneOf(params.tone, params.seed, 'home'), true);
     wellLight.position.set(N0[0] * (d.cDock + d.cr), N0[1] * (d.cDock + d.cr), N0[2] * (d.cDock + d.cr));
-    home.add(wellLight);
-    scene.add(home);
+    group.add(wellLight);
+    scene.add(group);
   }
 
   // -- the capsule ----------------------------------------------------------------------------------------------------------
@@ -259,18 +299,28 @@ export function buildSphere(params: Pick<SphereParams, 'subject' | 'tone' | 'see
     scene.add(ball);
   }
 
+  // -- the second sphere: built last, so the parts above keep their order and their ids -------------------------------------
+  let second: HomeBody | null = null;
+  if (params.second && params.subject !== 'capsule') {
+    second = buildHome('second-', posed('second'), toneOf(params.tone, params.seed, 'second'), params.secondNest);
+    scene.add(second.group);
+  }
+
   let triangles = 0;
   for (const m of parts) triangles += (m.geometry.index?.count ?? 0) / 3;
 
   const rig: SphereRig = {
-    scene, camera, materials: mats, built: { subject: params.subject, tone: params.tone, seed: params.seed }, triangles,
+    scene, camera, materials: mats, built: builtFrom(params), triangles,
     apply(pose, aspect) {
       const m = pose.mech;
-      petals.forEach((g, i) => setTurn(g, m.petals[i] as Turn));
-      if (knee1) setSlide(knee1, m.railExt / 2);
-      if (knee2) setSlide(knee2, m.railExt);
-      if (nestSeams) nestSeams.visible = m.seamsLit;
+      if (home) poseHome(home, m);
       wellLight.intensity = WELL_LIGHT_CD * m.open;
+      if (second && pose.second) {
+        const sp = pose.second;
+        second.group.matrix.compose(tmpV.set(...sp.centre), tmpQ.set(...sp.quat), tmpS.setScalar(sp.scale));
+        second.group.matrixWorldNeedsUpdate = true;
+        poseHome(second, sp.mech);
+      }
       if (ball && pose.ball) {
         ball.position.set(...pose.ball.centre);
         ball.quaternion.set(...pose.ball.quat);

@@ -1,0 +1,571 @@
+{
+  "pack": "sphere-control-pack",
+  "version": 1,
+  "scene": "s04",
+  "seed": 1,
+  "geometryHash": "3101203db9e9822d",
+  "gl": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+  "fps": 30,
+  "flightFrames": 578,
+  "frames": {
+    "first": 0,
+    "last": 577,
+    "count": 16,
+    "written": [
+      0,
+      38,
+      77,
+      115,
+      154,
+      192,
+      231,
+      269,
+      308,
+      346,
+      385,
+      423,
+      462,
+      500,
+      539,
+      577
+    ]
+  },
+  "size": {
+    "width": 256,
+    "height": 144
+  },
+  "units": "metres; t in seconds; angles in degrees",
+  "encodings": {
+    "beauty": "the render's own frame, unchanged (pnpm render, same scene, params, size and second): 8-bit sRGB RGBA PNG off the canvas, ACES tone mapping at exposure 1, transparent where `bg` is empty",
+    "depth": {
+      "file": "16-bit grey PNG, one sample per pixel",
+      "meaning": "linear eye-space depth in metres, log-encoded between that frame's own near and far (camera.json)",
+      "decode": "z = near * (far / near) ** ((code - 1) / 65534)",
+      "noGeometry": "code 0 means no solid geometry (the sky id), not a surface on the eye",
+      "relativeStep": {
+        "min": 0.00001445942399593134,
+        "max": 0.00001445942399593134,
+        "what": "one code is this fraction of z"
+      }
+    },
+    "normals": {
+      "file": "16-bit RGB PNG",
+      "meaning": "view-space unit normal the beauty frame is shaded with: the model's vertex normals interpolated across each triangle, so smooth, not faceted; a double-sided part seen from behind (a petal's underside, the capsule's inner face) carries the normal of the face the camera sees",
+      "decode": "component = (code - 32768) / 32767, so -1, 0 and +1 are exact",
+      "noGeometry": "code 32768 in all three channels: the zero vector, not a direction"
+    },
+    "ids": {
+      "file": "8-bit indexed PNG, drawn with no antialiasing, so one pixel is exactly one id",
+      "blendedPixelsMeans": "pixels whose id came back between two ids, counted before rounding, over every frame written; 0 is the claim",
+      "meaning": "the palette INDEX stored for a pixel is the legend id; the palette only decides what a viewer shows",
+      "legend": [
+        {
+          "id": 0,
+          "name": "sky",
+          "color": "#000000",
+          "what": "nothing solid: the background (transparent, or `bg`) and the capsule's re-entry halo, which is additive and has no depth"
+        },
+        {
+          "id": 1,
+          "name": "home-shell",
+          "color": "#2f7fc1",
+          "what": "the home sphere's skin of 32 x 20 scutes, all but the four the nest takes"
+        },
+        {
+          "id": 2,
+          "name": "home-hatch",
+          "color": "#f0c419",
+          "what": "the home sphere's hatch: the four nest petals, each its outer skin, underside and hinge pin"
+        },
+        {
+          "id": 3,
+          "name": "home-nest",
+          "color": "#7a5230",
+          "what": "inside the nest: the cut edge of the hole, the well, the cradle ring, the amber glow, and the lit seam over the shut nest"
+        },
+        {
+          "id": 4,
+          "name": "home-rails",
+          "color": "#9aa7b4",
+          "what": "the two telescoping rails: the sleeves, both knees and the sled"
+        },
+        {
+          "id": 5,
+          "name": "capsule-shell",
+          "color": "#e8531f",
+          "what": "the capsule's skin, its amber seams, its inner face, the bottom hatch (which never opens) and the cut edges of both hatches"
+        },
+        {
+          "id": 6,
+          "name": "capsule-hatch",
+          "color": "#00e5d0",
+          "what": "the capsule's top hatch, outer and inner face: the one part of the capsule that opens"
+        },
+        {
+          "id": 7,
+          "name": "second-shell",
+          "color": "#7b4fd6",
+          "what": "the second sphere's skin (`second` on): all 32 x 20 scutes, or all but the four its own nest takes"
+        },
+        {
+          "id": 8,
+          "name": "second-hatch",
+          "color": "#b8e04a",
+          "what": "the second sphere's hatch: its four nest petals (`secondOpen`), each its outer skin, underside and hinge pin"
+        },
+        {
+          "id": 9,
+          "name": "second-nest",
+          "color": "#d9468f",
+          "what": "inside the second sphere's nest: the cut edge, the well, the cradle ring, the glow and the lit seam over its shut nest"
+        },
+        {
+          "id": 10,
+          "name": "second-rails",
+          "color": "#4a6b8a",
+          "what": "the second sphere's two rails, folded: the sleeves, both knees and the sled"
+        }
+      ],
+      "classified": {
+        "home-skin": 1,
+        "nest-socket": 3,
+        "nest-well": 3,
+        "nest-cradle": 3,
+        "nest-glow": 3,
+        "nest-seams": 3,
+        "petal-0-skin": 2,
+        "petal-0-under": 2,
+        "petal-0-hinge": 2,
+        "petal-1-skin": 2,
+        "petal-1-under": 2,
+        "petal-1-hinge": 2,
+        "petal-2-skin": 2,
+        "petal-2-under": 2,
+        "petal-2-hinge": 2,
+        "petal-3-skin": 2,
+        "petal-3-under": 2,
+        "petal-3-hinge": 2,
+        "rail-sleeves": 4,
+        "rail-knee1": 4,
+        "rail-knee2": 4,
+        "sled": 4,
+        "capsule-skin": 5,
+        "capsule-inner": 5,
+        "capsule-seams": 5,
+        "capsule-hatch-bottom": 5,
+        "capsule-hatch-bottom-back": 5,
+        "capsule-hatch-rims": 5,
+        "capsule-hatch-top": 6,
+        "capsule-hatch-top-back": 6
+      },
+      "blendedPixels": 0
+    }
+  },
+  "params": {
+    "subject": "both",
+    "open": 0,
+    "openAtS": 0.1,
+    "openS": 0.3,
+    "eject": 0,
+    "ejectAtS": 0.25,
+    "ejectS": 1.2,
+    "releaseM": 45,
+    "hatch": 0,
+    "hatchAtS": -1,
+    "hatchS": 0.5,
+    "roll": 0,
+    "rollRate": 0,
+    "rollAxis": 0,
+    "skin": "skin-film",
+    "tone": "uniform",
+    "seed": 1,
+    "charge": 0.06,
+    "heat": 0,
+    "second": false,
+    "secondDist": 160,
+    "secondAz": 119,
+    "secondEl": -7,
+    "secondScale": 1,
+    "secondSpin": -50,
+    "secondNest": true,
+    "secondOpen": 0,
+    "camTarget": "nest",
+    "camDist": 52,
+    "camDistFrom": 0,
+    "camMoveS": 0,
+    "camMoveEase": "log",
+    "camAz": -28,
+    "camAzRate": 0,
+    "camEl": 14,
+    "camFov": 35,
+    "slowmo": 10,
+    "bg": "",
+    "timeOffsetMs": 0
+  },
+  "skin": {
+    "id": "skin-film",
+    "sha256": "6caeb96a06894236e0b9f1fb91274255bea6a2a7f1436603012042a50ff8f6c0"
+  },
+  "bodies": {
+    "home": {
+      "ids": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "centre": [
+        0,
+        0,
+        0
+      ],
+      "radius": 16.51,
+      "what": "the home sphere: its centre is the origin of world space"
+    },
+    "capsule": {
+      "ids": [
+        5,
+        6
+      ],
+      "radius": 2.5,
+      "what": "the capsule: its centre is poseAt(params, t).ball.centre (pose.ts), the origin when it is drawn alone"
+    }
+  },
+  "sheet": {
+    "frames": [
+      0,
+      77,
+      192,
+      346
+    ],
+    "what": "the frames --contact shows: the written frames nearest to the moments of SHEET_SECONDS (control.ts)"
+  },
+  "files": [
+    {
+      "path": "beauty/f0000.png",
+      "bytes": 32368,
+      "sha256": "4b0c274701c95d1664d9193970a3e58752fca5a07cca0c9e40636023562a1ded"
+    },
+    {
+      "path": "beauty/f0038.png",
+      "bytes": 32308,
+      "sha256": "215a244105dd5c47ce785a2a15a640bc1d0bd98a9c26a5aef1982033f85313b6"
+    },
+    {
+      "path": "beauty/f0077.png",
+      "bytes": 32521,
+      "sha256": "1c8df081bf493f9f9258eef7380cadf77c966ffe24e989bd65cb00527ef441e8"
+    },
+    {
+      "path": "beauty/f0115.png",
+      "bytes": 32865,
+      "sha256": "ee54bbdb9bfeeedb1fe25a81a0231ad8c1c2a0b35bbfb77b9449a76aedacee5f"
+    },
+    {
+      "path": "beauty/f0154.png",
+      "bytes": 32858,
+      "sha256": "579be6fbdf38649cd03dbfd95609f114acf3371424f07a1e3254aae9bde2bfc5"
+    },
+    {
+      "path": "beauty/f0192.png",
+      "bytes": 32979,
+      "sha256": "28ede3b0293a50b38d0980877412ad8e57dec938ebf4e8d70f265e505a49d9d7"
+    },
+    {
+      "path": "beauty/f0231.png",
+      "bytes": 33091,
+      "sha256": "7f942702258f073ad301d4cb6a7b2d4bf6ebc9ce0eeed6d133c5677cf5b69323"
+    },
+    {
+      "path": "beauty/f0269.png",
+      "bytes": 34245,
+      "sha256": "8491fe72773723a9713ce6295aa6cc3e7e3b7f2eb8dc527a5596789a62160bd4"
+    },
+    {
+      "path": "beauty/f0308.png",
+      "bytes": 34174,
+      "sha256": "aac2fe6c11b1af7a2f396b1e64fb113b4780565bd0da45a99c52e9188ea79b99"
+    },
+    {
+      "path": "beauty/f0346.png",
+      "bytes": 33890,
+      "sha256": "8de1277c8ae72d8e7ac0830a81aaa33a2f8801e9bf796f3a82134e93f7cef48d"
+    },
+    {
+      "path": "beauty/f0385.png",
+      "bytes": 32881,
+      "sha256": "389ff98225ad2452808128e2511ab1ff38d9114de94d1d768231773379d41118"
+    },
+    {
+      "path": "beauty/f0423.png",
+      "bytes": 32868,
+      "sha256": "6102a85c3ec862a8994e603f47a97be0a0da7e2bd678986a1903e64862e770b7"
+    },
+    {
+      "path": "beauty/f0462.png",
+      "bytes": 32868,
+      "sha256": "6102a85c3ec862a8994e603f47a97be0a0da7e2bd678986a1903e64862e770b7"
+    },
+    {
+      "path": "beauty/f0500.png",
+      "bytes": 32868,
+      "sha256": "6102a85c3ec862a8994e603f47a97be0a0da7e2bd678986a1903e64862e770b7"
+    },
+    {
+      "path": "beauty/f0539.png",
+      "bytes": 32868,
+      "sha256": "6102a85c3ec862a8994e603f47a97be0a0da7e2bd678986a1903e64862e770b7"
+    },
+    {
+      "path": "beauty/f0577.png",
+      "bytes": 32868,
+      "sha256": "6102a85c3ec862a8994e603f47a97be0a0da7e2bd678986a1903e64862e770b7"
+    },
+    {
+      "path": "camera.json",
+      "bytes": 13210,
+      "sha256": "81dbda7a6a78cc95d8f36865727b2313f3ad0f7ec57391aaab9967a2d8de4654"
+    },
+    {
+      "path": "depth/f0000.png",
+      "bytes": 17227,
+      "sha256": "f5902fc92d03f1bea6aaece0467597af6d626b58924e528ebfeb8f8b8d9f9aa0"
+    },
+    {
+      "path": "depth/f0038.png",
+      "bytes": 17205,
+      "sha256": "19656ada7cadc1cf7111cd6f5b722fa8908f456677b2cc023b1cf86a0cf1d68c"
+    },
+    {
+      "path": "depth/f0077.png",
+      "bytes": 17411,
+      "sha256": "c431ef11ce11adb22280898bedac225cc7347c84463f3de4d57e1949baa2f242"
+    },
+    {
+      "path": "depth/f0115.png",
+      "bytes": 17389,
+      "sha256": "12b9cbc3f28cc382ed88d581cf0adef1ad99913372d55832e6f7139b9e60336f"
+    },
+    {
+      "path": "depth/f0154.png",
+      "bytes": 17395,
+      "sha256": "0111d74861969a958c38ee271b9563527da214acd9902c2f040a7d72baa528b4"
+    },
+    {
+      "path": "depth/f0192.png",
+      "bytes": 17443,
+      "sha256": "925012878c19625c4608c1f06302480c24df1b63c859e46a791aee5b5e65981d"
+    },
+    {
+      "path": "depth/f0231.png",
+      "bytes": 17435,
+      "sha256": "035ce68026e3b8900a621f51bf4e452a4c3c2209d2f81c07bee477443dd1dd5d"
+    },
+    {
+      "path": "depth/f0269.png",
+      "bytes": 18034,
+      "sha256": "091ad246de3a62ee89223920f918e4b51dac3997f256ae9ae38cb95d90b1b742"
+    },
+    {
+      "path": "depth/f0308.png",
+      "bytes": 18059,
+      "sha256": "eaf02616ab2a972d84acb79da2685f6f5399059783b0d5c68db912c3dedfba39"
+    },
+    {
+      "path": "depth/f0346.png",
+      "bytes": 17842,
+      "sha256": "f52beeb7df099499b71a1dabe7c37018bf77040aae6496df77877256f915748e"
+    },
+    {
+      "path": "depth/f0385.png",
+      "bytes": 17444,
+      "sha256": "3948b9ab9bcf8b053323be9a47f5f0fe95725fee870be7f0385a628c04fc82bd"
+    },
+    {
+      "path": "depth/f0423.png",
+      "bytes": 17436,
+      "sha256": "5373b6551a9e58dbca8de1770c809025be18413bf584a93e5c90615079bf5dfc"
+    },
+    {
+      "path": "depth/f0462.png",
+      "bytes": 17436,
+      "sha256": "5373b6551a9e58dbca8de1770c809025be18413bf584a93e5c90615079bf5dfc"
+    },
+    {
+      "path": "depth/f0500.png",
+      "bytes": 17436,
+      "sha256": "5373b6551a9e58dbca8de1770c809025be18413bf584a93e5c90615079bf5dfc"
+    },
+    {
+      "path": "depth/f0539.png",
+      "bytes": 17436,
+      "sha256": "5373b6551a9e58dbca8de1770c809025be18413bf584a93e5c90615079bf5dfc"
+    },
+    {
+      "path": "depth/f0577.png",
+      "bytes": 17436,
+      "sha256": "5373b6551a9e58dbca8de1770c809025be18413bf584a93e5c90615079bf5dfc"
+    },
+    {
+      "path": "ids/f0000.png",
+      "bytes": 832,
+      "sha256": "9a2b40e34e6ddd55cadf93f4868b0d13c0510b242521d45d8d9707dba3848c29"
+    },
+    {
+      "path": "ids/f0038.png",
+      "bytes": 802,
+      "sha256": "7069356d961f016e1d951764c3690fef11fd0e278f0fb6b1dd12a6774522e0bc"
+    },
+    {
+      "path": "ids/f0077.png",
+      "bytes": 917,
+      "sha256": "0ed5c1d5340d851702e16158837110f3abe77e345efe9535c2a2729f1def945f"
+    },
+    {
+      "path": "ids/f0115.png",
+      "bytes": 934,
+      "sha256": "ba094501bd2e4478083e08ca9e76cb13c1fe52d75efad6c4e1cf1f4af1e62009"
+    },
+    {
+      "path": "ids/f0154.png",
+      "bytes": 931,
+      "sha256": "2d6a397743b328f95929dff3d6ced68bd9d9f2f852bd87a74340c3a3831c5c8a"
+    },
+    {
+      "path": "ids/f0192.png",
+      "bytes": 969,
+      "sha256": "f279fce2fbb712b847b67a80ab77293919e94c4b83f0452bd1065cf0f58d4fb5"
+    },
+    {
+      "path": "ids/f0231.png",
+      "bytes": 984,
+      "sha256": "452ae4f920115f2b400a0809cf9ed10a6a3bfe3692a2e5455d88fbc4a7f41950"
+    },
+    {
+      "path": "ids/f0269.png",
+      "bytes": 1045,
+      "sha256": "625910acb06a29fc967e3d29bd43369a62ad1f41697eab2e1640cb02c89623cf"
+    },
+    {
+      "path": "ids/f0308.png",
+      "bytes": 1057,
+      "sha256": "564c87bbe3b8a7848295fa1b37fac03bdc85ec442c7fbd4e8c6cb62bc0812f1c"
+    },
+    {
+      "path": "ids/f0346.png",
+      "bytes": 1018,
+      "sha256": "d1f22b11699cc653ebe2f7794480bde70e7a9a5fc367da4befc22413238dbbc4"
+    },
+    {
+      "path": "ids/f0385.png",
+      "bytes": 976,
+      "sha256": "728a70b3053430cede0712f8073d6112cb9c59c721ad85b1950023ca5d8e4cfd"
+    },
+    {
+      "path": "ids/f0423.png",
+      "bytes": 970,
+      "sha256": "e19f0790a62e8edf745c8796621b40aa7f6841129f24b7a2422292cd6354b9c9"
+    },
+    {
+      "path": "ids/f0462.png",
+      "bytes": 970,
+      "sha256": "e19f0790a62e8edf745c8796621b40aa7f6841129f24b7a2422292cd6354b9c9"
+    },
+    {
+      "path": "ids/f0500.png",
+      "bytes": 970,
+      "sha256": "e19f0790a62e8edf745c8796621b40aa7f6841129f24b7a2422292cd6354b9c9"
+    },
+    {
+      "path": "ids/f0539.png",
+      "bytes": 970,
+      "sha256": "e19f0790a62e8edf745c8796621b40aa7f6841129f24b7a2422292cd6354b9c9"
+    },
+    {
+      "path": "ids/f0577.png",
+      "bytes": 970,
+      "sha256": "e19f0790a62e8edf745c8796621b40aa7f6841129f24b7a2422292cd6354b9c9"
+    },
+    {
+      "path": "normals/f0000.png",
+      "bytes": 50550,
+      "sha256": "6b08b06464d4b3826062a6a61ff7c6880a2c6585b24c46f8797e7b62985f7afc"
+    },
+    {
+      "path": "normals/f0038.png",
+      "bytes": 50541,
+      "sha256": "678d95959c945e0658bfd5f3c5884bffab94cf168d58320e7975cf67453b421f"
+    },
+    {
+      "path": "normals/f0077.png",
+      "bytes": 51081,
+      "sha256": "8b041ff57be9863c287c6d934563fdec02ab6fb0417a064f9834405ac52987b6"
+    },
+    {
+      "path": "normals/f0115.png",
+      "bytes": 51272,
+      "sha256": "3dde516b49744b34b426eae32ae95cbcd567f979c9302d7045d9b9a97b9076b8"
+    },
+    {
+      "path": "normals/f0154.png",
+      "bytes": 51348,
+      "sha256": "0917cf7a279211e5f0402272851c8b223738e69a0e4c8d6582823713e2a5411f"
+    },
+    {
+      "path": "normals/f0192.png",
+      "bytes": 51554,
+      "sha256": "33d3ea9dcceeb674b0062f4dd4fc5946479342626515b21d4d50904557af0763"
+    },
+    {
+      "path": "normals/f0231.png",
+      "bytes": 51326,
+      "sha256": "f174501d1573fff88b0d3204bd80b75c660105445c62dbf9e3ba33318dff2446"
+    },
+    {
+      "path": "normals/f0269.png",
+      "bytes": 52893,
+      "sha256": "b272eaf79b4897faf275e21040a320c0f92c16c819e34240f53e39f0ae17a5ae"
+    },
+    {
+      "path": "normals/f0308.png",
+      "bytes": 52853,
+      "sha256": "313a5cdbcfe72e4576b3290e4da8dc128eed7e1661b861484ad623022eb5a919"
+    },
+    {
+      "path": "normals/f0346.png",
+      "bytes": 52223,
+      "sha256": "abee3e873c7d0e960109f6842a371e59725a3696dba87ee1728c4f1dc393b1a3"
+    },
+    {
+      "path": "normals/f0385.png",
+      "bytes": 50804,
+      "sha256": "79e32d5cabe2cd0654aa778867732018c80b61db8284427760804321eaf4343d"
+    },
+    {
+      "path": "normals/f0423.png",
+      "bytes": 50776,
+      "sha256": "e480e90b7664380ad66c4c99edeed71b22ca7828e81f370a210c8bfe416039b9"
+    },
+    {
+      "path": "normals/f0462.png",
+      "bytes": 50776,
+      "sha256": "e480e90b7664380ad66c4c99edeed71b22ca7828e81f370a210c8bfe416039b9"
+    },
+    {
+      "path": "normals/f0500.png",
+      "bytes": 50776,
+      "sha256": "e480e90b7664380ad66c4c99edeed71b22ca7828e81f370a210c8bfe416039b9"
+    },
+    {
+      "path": "normals/f0539.png",
+      "bytes": 50776,
+      "sha256": "e480e90b7664380ad66c4c99edeed71b22ca7828e81f370a210c8bfe416039b9"
+    },
+    {
+      "path": "normals/f0577.png",
+      "bytes": 50776,
+      "sha256": "e480e90b7664380ad66c4c99edeed71b22ca7828e81f370a210c8bfe416039b9"
+    }
+  ],
+  "contentHash": "23051a1fedeeb2e9f7ed85a7703e8bedb4ce011211945251c1f4f25501f63477"
+}

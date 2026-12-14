@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { LORE_PATCH_FILE, applyLorePatch, jsonLike, lorePatch, lorePatchText } from '../src/lore-patch';
 import {
   FILM_SCENE_IDS, FILM_SCENES, SPHERE_DEFAULTS, SPHERE_GENERATOR, SPHERE_GROUPS, filmParams, knobDefs, patchProblems, sphereParams, sphereParamsJsonSchema,
   sphereParamsSchema,
@@ -53,13 +55,75 @@ describe('params: one zod schema for every knob', () => {
     expect(props.open?.unit).toBeUndefined();
   });
 
-  it('the film scenes 3 to 6 parse, and scene 4 is the defaults', () => {
+  it('the film scenes 3 to 6 parse; scene 4 is the defaults with its own timings and camera, and no scene turns the second sphere on', () => {
     expect(FILM_SCENE_IDS).toEqual(['s03', 's04', 's05', 's06']);
     for (const id of FILM_SCENE_IDS) expect(() => filmParams(id)).not.toThrow();
-    expect(filmParams('s04')).toEqual(SPHERE_DEFAULTS);
+    for (const id of FILM_SCENE_IDS) expect(filmParams(id).second).toBe(false);
+    expect(Object.keys(FILM_SCENES.s04.params).sort()).toEqual(['camAz', 'camDist', 'ejectAtS', 'openS', 'releaseM']);
+    const back = Object.fromEntries(Object.keys(FILM_SCENES.s04.params).map((k) => [k, SPHERE_DEFAULTS[k as keyof typeof SPHERE_DEFAULTS]]));
+    expect(filmParams('s04', back)).toEqual(SPHERE_DEFAULTS);
+    expect(filmParams('s03').camMoveEase).toBe('linear');
+    expect(SPHERE_DEFAULTS.camMoveEase).toBe('log');
     expect(filmParams('s05').subject).toBe('capsule');
     expect(filmParams('s05').heat).toBe(1);
     expect(filmParams('s03').slowmo).toBe(1);
     expect(FILM_SCENES.s04.title).toBe('The button');
+  });
+
+  it("an editor's groups are listed in the schema's order, each has a knob, and the nest's and the second sphere's knobs keep their titles", () => {
+    const props = (sphereParamsJsonSchema as { properties: Record<string, { title?: string; group?: string }> }).properties;
+    const seen = [...new Set(Object.values(props).map((p) => p.group))];
+    expect(seen).toEqual([...SPHERE_GROUPS]);
+    const titles = (group: string): string[] => Object.values(props).filter((p) => p.group === group).map((p) => p.title ?? '');
+    expect(titles('Nest and capsule')).toEqual(['Petals open', 'Open at', 'Open over', 'Eject', 'Eject at', 'Eject over', 'Release distance', 'Hatch', 'Hatch at', 'Hatch over']);
+    const second = Object.entries(props).filter(([, p]) => p.group === 'Second sphere').map(([k]) => k);
+    expect(second).toEqual(['second', 'secondDist', 'secondAz', 'secondEl', 'secondScale', 'secondSpin', 'secondNest', 'secondOpen']);
+  });
+});
+
+describe('lore-12 patch: the params of scenes 3 and 4 for the film spec', () => {
+  const film = () => ({
+    version: 1,
+    scenes: [
+      { id: 's02', layers: [{ id: 'sphere', generator: 'sphere', params: { open: 1 } }] },
+      { id: 's03', layers: [{ id: 'still', kind: 'image' }, { id: 'sphere', generator: 'sphere', params: { camDist: 75 } }] },
+      { id: 's04', layers: [{ id: 'sphere', generator: 'sphere', params: {} }], sentences: [{ text: { en: 'I\u2019m here \u2014 yes.' } }] },
+    ],
+  });
+
+  it('is FILM_SCENES, the file holds exactly it, and every value passes the schema', () => {
+    expect(lorePatch().scenes).toEqual({ s03: FILM_SCENES.s03.params, s04: FILM_SCENES.s04.params });
+    expect(readFileSync(LORE_PATCH_FILE, 'utf8')).toBe(lorePatchText());
+    for (const p of Object.values(lorePatch().scenes)) expect(patchProblems(p)).toEqual([]);
+  });
+
+  it('replaces the params of the sphere layer of s03 and s04 only, and --second turns the second sphere on in both', () => {
+    const before = film();
+    const after = applyLorePatch(before) as ReturnType<typeof film>;
+    expect(before).toEqual(film());
+    expect(after.scenes[0]).toEqual(film().scenes[0]);
+    expect(after.scenes[1]!.layers[0]).toEqual(film().scenes[1]!.layers[0]);
+    expect((after.scenes[1]!.layers[1] as { params: unknown }).params).toEqual(FILM_SCENES.s03.params);
+    expect((after.scenes[2]!.layers[0] as { params: unknown }).params).toEqual(FILM_SCENES.s04.params);
+    const two = applyLorePatch(film(), lorePatch(), { second: true }) as ReturnType<typeof film>;
+    expect((two.scenes[2]!.layers[0] as { params: { second?: boolean } }).params.second).toBe(true);
+    expect(filmParams('s04', (two.scenes[2]!.layers[0] as { params: object }).params).second).toBe(true);
+  });
+
+  it('stops on a film without the scene, without the layer, or with another generator on it', () => {
+    expect(() => applyLorePatch({ scenes: [] })).toThrow(/no scene s03/);
+    const noLayer = film();
+    noLayer.scenes[2]!.layers = [];
+    expect(() => applyLorePatch(noLayer)).toThrow(/s04 has no layer "sphere"/);
+    const other = film();
+    other.scenes[1]!.layers[1]!.generator = 'city';
+    expect(() => applyLorePatch(other)).toThrow(/draws "city"/);
+  });
+
+  it("writes the film back in the file's own style: its indent, and \\u escapes when it had no raw non-ASCII", () => {
+    const text = `${JSON.stringify(film(), null, 2).replace(/[\u0080-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)}\n`;
+    expect(text).toContain('I\\u2019m here \\u2014 yes.');
+    expect(jsonLike(JSON.parse(text), text)).toBe(text);
+    expect(jsonLike({ a: 'é' }, '{\n    "a": "é"\n}')).toBe('{\n    "a": "é"\n}');
   });
 });
