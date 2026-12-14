@@ -1,5 +1,3 @@
-import type { Bed } from '@masia-media-lab/spec';
-
 export type FrameFormat = 'raw' | 'png';
 
 export interface MasterOptions {
@@ -12,7 +10,7 @@ export interface MasterOptions {
   crf: number;
   /** Excerpt length, seconds; keeps an audio bed that outlasts the video from lengthening the file. */
   durationS: number;
-  /** An audio input to mix in: the file and the filter chain that shapes it (see bedFilter). */
+  /** An audio input to encode with the picture: the file (the film's mix, see mix.ts) and the filter chain it goes through. */
   audio?: { file: string; filter: string };
 }
 
@@ -46,19 +44,4 @@ export function masterArgs(o: MasterOptions): string[] {
     '-f', 'mp4',
     o.output,
   ];
-}
-
-const sec = (ms: number): string => (ms / 1000).toFixed(3);
-
-/**
- * The audio filter chain of the spec's bed for an excerpt `[fromMs, toMs)` of a film `totalMs` long. The bed plays from
- * film time 0; its gain and both fades are applied on the film's own timeline first, then the excerpt is cut out, so a
- * fade that falls inside the excerpt lands at the same film time it would in the full render. Silence pads the tail.
- */
-export function bedFilter(bed: Pick<Bed, 'gainDb' | 'fadeInMs' | 'fadeOutMs'>, fromMs: number, toMs: number, totalMs: number): string {
-  const parts = [`volume=${bed.gainDb}dB`];
-  if (bed.fadeInMs > 0) parts.push(`afade=t=in:st=0:d=${sec(bed.fadeInMs)}`);
-  if (bed.fadeOutMs > 0) parts.push(`afade=t=out:st=${sec(Math.max(0, totalMs - bed.fadeOutMs))}:d=${sec(bed.fadeOutMs)}`);
-  parts.push(`atrim=start=${sec(fromMs)}:end=${sec(toMs)}`, 'asetpts=PTS-STARTPTS', 'apad');
-  return parts.join(',');
 }

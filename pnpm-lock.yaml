@@ -277,6 +277,9 @@ importers:
 
   export:
     dependencies:
+      '@masia-media-lab/gates':
+        specifier: workspace:*
+        version: link:../gates
       '@masia-media-lab/player':
         specifier: workspace:*
         version: link:../player
@@ -307,6 +310,10 @@ importers:
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.8)(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
   gates:
+    dependencies:
+      '@masia-media-lab/spec':
+        specifier: workspace:*
+        version: link:../spec
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -499,6 +506,22 @@ importers:
       playwright:
         specifier: 'catalog:'
         version: 1.60.0
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.8)(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+
+  sound:
+    dependencies:
+      '@masia-media-lab/spec':
+        specifier: workspace:*
+        version: link:../spec
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 22.20.8
       typescript:
         specifier: 'catalog:'
         version: 7.0.2

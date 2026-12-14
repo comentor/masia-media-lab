@@ -39,11 +39,11 @@ describe('the task set', () => {
   // yet, and they are named here as not covered. A tool leaves this list in the change that records a task using it.
   const UNCOVERED = [...NEURAL_TOOLS, ...KEYFRAME_TOOLS].map((t) => t.name);
 
-  it('uses every one of the 28 editing tools in its recorded answers, and names the 9 it does not cover', async () => {
+  it('uses every one of the 36 editing tools in its recorded answers, and names the 9 it does not cover', async () => {
     const used = new Set<string>();
     for (const t of tasks) for (const name of recordedTools(await loadRecording(t.id))) used.add(name);
     const covered = REGISTRY.tools.map((t) => t.name).filter((name) => !UNCOVERED.includes(name));
-    expect(covered).toHaveLength(28);
+    expect(covered).toHaveLength(36);
     expect(covered.filter((name) => !used.has(name))).toEqual([]);
     expect(UNCOVERED).toHaveLength(9);
     expect(UNCOVERED.filter((name) => used.has(name)), 'covered now: take it off the list').toEqual([]);

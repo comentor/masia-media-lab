@@ -1,6 +1,7 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { FilmSpecSchema, GENERATOR_DEFS, hasErrors, sampleCamera, sceneSpans, totalDurationMs, validate, type FilmSpec } from '@masia-media-lab/spec';
+import { audioTimeline, FilmSpecSchema, GENERATOR_DEFS, hasErrors, sampleCamera, sceneSpans, sentenceSounds, totalDurationMs, validate, type FilmSpec } from '@masia-media-lab/spec';
 
 const here = (rel: string) => new URL(`../${rel}`, import.meta.url);
 const specText = readFileSync(here('hello-film.json'), 'utf8');
@@ -24,12 +25,36 @@ describe('hello-film.json', () => {
     expect(spec.languages).toEqual(['en']);
   });
 
-  it('needs no media: every layer is a generator or text, with no src, shelf or music bed', () => {
+  it('draws its picture without media: every layer is a generator or text, with no src, shelf or music bed', () => {
     const layers = spec.scenes.flatMap((s) => s.layers);
     expect(new Set(layers.map((l) => l.kind))).toEqual(new Set(['procedural', 'text']));
     expect(layers.some((l) => l.src !== undefined)).toBe(false);
     expect(spec.scenes.every((s) => s.shelf.length === 0)).toBe(true);
     expect(spec.bed).toBeUndefined();
+  });
+
+  it('speaks every sentence in English with a picked take that fits, in a stock voice, over two effects', () => {
+    const sounds = sentenceSounds(spec, 'en');
+    expect(sounds).toHaveLength(6);
+    for (const s of sounds) expect(s.state, s.sentenceId).toBe('ok');
+    const takes = spec.scenes.flatMap((s) => s.sentences.flatMap((x) => x.voice?.['en']?.takes ?? []));
+    for (const t of takes) expect([t.made.adapter, t.made.voice]).toEqual(['kokoro', 'af_heart']);
+    const tl = audioTimeline(spec, 'en');
+    expect(tl.tracks.map((t) => t.clips.length)).toEqual([6, 2, 0, 0]);
+    expect(tl.tracks[1]!.clips.map((c) => c.id)).toEqual(['sfx:s02:whoosh', 'sfx:s03:chime']);
+  });
+
+  it('carries its sound as files next to it, each the size and SHA-256 the spec records, under 2 MB in all', () => {
+    const files = spec.scenes.flatMap((s) => s.artifacts ?? []).filter((a) => a.kind === 'audio');
+    expect(files).toHaveLength(9);
+    let bytes = 0;
+    for (const a of files) {
+      const body = readFileSync(here(a.src));
+      expect(body.length, a.src).toBe(a.bytes);
+      expect(createHash('sha256').update(body).digest('hex'), a.src).toBe(a.sha256);
+      bytes += statSync(here(a.src)).size;
+    }
+    expect(bytes).toBeLessThanOrEqual(2 * 1024 * 1024);
   });
 
   it('seeds every generator that has a seed, so a render never depends on chance', () => {

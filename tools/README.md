@@ -1,6 +1,6 @@
 # @masia-media-lab/studio-tools
 
-The studio tool catalogue: 37 typed tools that edit a [FilmSpec](../spec/) (split a scene, reorder, retime, park, place a
+The studio tool catalogue: 45 typed tools that edit a [FilmSpec](../spec/) (split a scene, reorder, retime, park, place a
 frame, attach a character, set the music bed, change the flight of a 3D city layer, edit any layer, engine param, camera key
 or sentence, attach the files a scene is made of), and the `FilmStore` port they run on. The editor in this repository, its MCP
 server and its prompt box all call these tools. So can your own agent, script or service.
@@ -25,7 +25,7 @@ const { result, entry } = await callTool(REGISTRY, 'studio_scenes_get', {}, { st
 
 | Import | What it gives you |
 |---|---|
-| `REGISTRY` | the 37 tools: name, description (at most 600 characters), zod `schema`, `write` flag, `run` |
+| `REGISTRY` | the 45 tools: name, description (at most 600 characters), zod `schema`, `write` flag, `run` |
 | `callTool(registry, name, args, ctx)` | validates the arguments, runs the tool, turns every failure into a refusal (`success: false`, never a throw) and writes a change-log entry; when that entry cannot be stored the answer says so (and `outcome.logError` carries the reason) instead of the line vanishing |
 | `defineTool`, `makeRegistry` | make your own tools with the same contract and the same refusals |
 | `FilmStore` | the storage port: `read`, `write(next, expectedVersion)`, `watch`, `appendLog`, `readLog`, `reset`, `exists` |
@@ -49,6 +49,12 @@ The scene edits, one field or one param at a time, all preview first and write w
 | `studio_artifacts_get` (read) | the artifacts with the layers that use each, the artifact ids every layer names, the params schema of the scene's engines |
 
 `studio_frame_scene_read` hands a model the same: camera, layers, sentences, artifacts and engine schemas of one scene.
+
+`src/sound.ts` holds eight tools for the film's sound, in `REGISTRY` and exported as `SOUND_TOOLS`. The writes preview first and apply with the preview's `planHash`.
+- `studio_audio_get` (read) returns the spec package's `audioTimeline` for one language (four tracks of clips in film ms: voice, sfx, footage, bed, with the bed's gain envelope and duck windows) and per sentence its takes and state: `ok`, `missing`, `stale` (the text changed after the take was read), `too-long`.
+- `studio_voice_take_add` / `studio_voice_take_pick` / `studio_voice_take_remove`: the takes of a sentence per language. A take is an `audio` artifact of the scene (a `src` is attached as one) with its length and who made it; it keeps the hash of the text it read. Removing the picked take picks the newest remaining one.
+- `studio_sfx_add` / `studio_sfx_set` / `studio_sfx_remove`: the sound effects of a scene, at a scene time or on a named event of an engine layer (`anchor`).
+- `studio_mix_set`: the bed's duck under the voice (`duck`, or `null`), or the gain and mute of a video layer's own sound. One of the two per call; both at once is `BAD_ARGS`.
 
 `src/neural.ts` holds four tools for a scene's neural pass ([`neural/`](../neural/README.md#a-pass-over-any-engines-pack)), in `REGISTRY` and exported as `NEURAL_TOOLS`.
 - `studio_neural_attach` starts a pass on a scene over a control pack. The pack is given as the id of one of the scene's `artifacts`, or as a whole artifact, which is then added. An optional `packRendered: { paramsHash, draftVersion? }` says which params of the scene the pack was rendered from, so an editor can tell when the pack is out of date.

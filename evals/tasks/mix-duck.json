@@ -1,0 +1,33 @@
+{
+  "id": "mix-duck",
+  "film": "hello-film",
+  "kind": "edit",
+  "setup": [
+    {
+      "tool": "studio_bed_set",
+      "args": {
+        "src": "media/bed.mp3",
+        "gainDb": -14
+      }
+    }
+  ],
+  "prompt": "Duck the music under the voice by 12 dB, with a 300 ms attack.",
+  "expect": [
+    {
+      "check": "equals",
+      "path": "bed.duck.depthDb",
+      "value": 12
+    },
+    {
+      "check": "equals",
+      "path": "bed.duck.attackMs",
+      "value": 300
+    },
+    {
+      "check": "only",
+      "paths": [
+        "bed.duck"
+      ]
+    }
+  ]
+}

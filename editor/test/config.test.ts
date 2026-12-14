@@ -111,7 +111,7 @@ describe('seeding a working copy', () => {
 });
 
 describe('the three films', () => {
-  it('has the full film with its footage as the default, the short film, and the procedural one that needs no media', () => {
+  it('has the full film with its footage as the default, the short film, and the procedural one', () => {
     expect(Object.keys(DEMOS)).toEqual(['lore-short', 'lore-12', 'hello-film']);
     expect(resolveDemo([], {})).toBe('lore-12');
     expect(resolveDemo(['--demo', 'hello-film'], {})).toBe('hello-film');
@@ -124,13 +124,17 @@ describe('the three films', () => {
     }
   });
 
-  it('seeds hello-film as it is: a valid film that points at no files, so no media folder appears', async () => {
+  it('seeds hello-film with its sound: a valid film whose voice takes and effects are copied into media/ beside it', async () => {
     const target = join(dir, 'film.json');
     await seedDemo('hello-film', target);
-    expect(await readdir(dir)).toEqual(['film.json']);
+    expect((await readdir(dir)).sort()).toEqual(['film.json', 'media']);
     const spec = JSON.parse(await readFile(target, 'utf8')) as FilmSpec;
     expect(spec.scenes).toHaveLength(3);
     expect(validate(spec).filter((p) => p.severity === 'error')).toEqual([]);
+    const srcs = spec.scenes.flatMap((s) => (s.artifacts ?? []).map((a) => a.src));
+    expect(srcs).toHaveLength(9);
+    for (const src of srcs) expect((await stat(join(dir, src!))).size, src).toBeGreaterThan(10_000);
+    expect(await readdir(join(dir, 'media'))).toHaveLength(9);
   });
 
   it('puts the published footage under the 12-scene film when the cut is given, and keeps the stills on the shelf', async () => {

@@ -129,6 +129,11 @@ answers range requests with CORS open). The sound comes from the same layer thro
 The sidecar is cached in `editor/.work/footage/` after the first start, so later starts need no network until the video streams.
 The editor's code names the footage in one place (`cutUrl` in `src/footage.ts`); the film's layers carry the URL.
 
+The film's whole sound (voice takes, effects, footage sound, the bed with its fades and duck, as `audioTimeline` lays it out) has
+a follower of its own in `app/audio-mix.ts`, tested with fake elements and not wired into the page yet. To wire it: keep one
+`new AudioMix(() => new Audio(), mediaUrl, setBlocked)`, call `setTimeline(audioTimeline(spec, lang))` when the spec or the language
+changes and `follow(tMs, playing)` on every tick, in place of `FootageAudio`; `unlock()` on the click that lifts a blocked start.
+
 ## The loop
 
 ```mermaid
@@ -231,7 +236,8 @@ the `--demo` seeding, the retiming plan of the demo video, a snapshot of the too
 
 - The UI is experimental. The page edits titles, durations, pauses, order, parking, the character's span, shelving, every layer
   (window, depth, opacity, blend, fit, engine params, text, video rate), camera keys, sentences and artifacts; the bed is edited by tools only. There is no undo button: the Activity tab records, it does not revert.
-- Only `lore-12` has footage; `lore-short` and `hello-film` are procedural and silent. The footage lives at a public URL this
+- Only `lore-12` has footage; `lore-short` and `hello-film` are procedural. `hello-film` carries an English voiceover and two
+  effects that the export mixes; the page does not play them yet (see the mix follower above). The footage lives at a public URL this
   repository does not control: if it moves, `MML_FOOTAGE=off` gives the stills.
 - Sound is preview-side and needs a click in browsers that block autoplay. The demo video below has no audio.
 - Making a scene longer plays on into the footage after it, which the next scene then plays again. In the recorded demo the model

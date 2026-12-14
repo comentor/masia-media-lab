@@ -152,6 +152,12 @@ export function computeSplit(spec: FilmSpec, a: SplitArgs): Computed<SplitPlan> 
     else { headMasia = { ...m, endMs: cut }; tailMasia = { ...m, startMs: 0, endMs: m.endMs - cut }; masiaPlan = 'both'; }
   }
 
+  // sound effects: each goes with the half it starts in; an anchor follows its layer's id into the tail
+  const headSfx = (orig.sfx ?? []).filter((fx) => fx.startMs < cut);
+  const tailSfx = (orig.sfx ?? [])
+    .filter((fx) => fx.startMs >= cut)
+    .map((fx) => ({ ...clone(fx), id: rewriteAddress(fx.id, scene.id, newId), startMs: fx.startMs - cut, ...(fx.anchor ? { anchor: { ...fx.anchor, layerId: rewriteAddress(fx.anchor.layerId, scene.id, newId) } } : {}) }));
+
   const head: Scene = {
     ...orig,
     durMs: cut,
@@ -162,6 +168,10 @@ export function computeSplit(spec: FilmSpec, a: SplitArgs): Computed<SplitPlan> 
     ...(headMasia ? { masia: headMasia } : {}),
   };
   if (!headMasia) delete head.masia;
+  if (orig.sfx) {
+    if (headSfx.length > 0) head.sfx = headSfx;
+    else delete head.sfx;
+  }
   const tail: Scene = {
     id: newId,
     title: a.title ?? `${scene.title} (2)`,
@@ -176,6 +186,7 @@ export function computeSplit(spec: FilmSpec, a: SplitArgs): Computed<SplitPlan> 
     shelf: [],
     // the layers cut in two name the same artifacts on both sides of the cut; the neural passes stay with the first half
     ...(orig.artifacts ? { artifacts: clone(orig.artifacts) } : {}),
+    ...(tailSfx.length > 0 ? { sfx: tailSfx } : {}),
   };
   next.scenes.splice(idx, 1, head, tail);
 

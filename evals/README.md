@@ -35,8 +35,10 @@ A live run stops at the first answer that says the account is out of its allowan
 
 ## What is measured
 
-38 prompts against the three demo films (`lore-12`, the full 4:28 lore film; `lore-short`, four scenes; `hello-film`,
-three scenes drawn by the engine). Each one runs on a fresh copy of its film, through the editor's own prompt box:
+44 prompts against the three demo films (`lore-12`, the full 4:28 lore film; `lore-short`, four scenes; `hello-film`,
+three scenes drawn by the engine, with a voiceover). The live run above had the first 38; the six sound tasks
+(`voice-take-add`, `voice-take-swap`, `sfx-add`, `sfx-tweak`, `mix-duck`, `read-takes`) came later, with recorded answers
+only: no live run has met them yet. Each one runs on a fresh copy of its film, through the editor's own prompt box:
 
 - `claude-cli` starts the editor's headless Claude Code session (`claude -p` with only the editor's MCP server, no
   built-in tools, the editor's system prompt), one fresh process per task;
@@ -52,13 +54,13 @@ whether **nothing** changed (a write that was undone counts as a change), and, f
 
 | kind | tasks | the right outcome |
 |---|---|---|
-| edit | 25 | one edit, and nothing else in the film moves |
-| read | 2 | an answer with the right number, the film untouched |
+| edit | 30 | one edit, and nothing else in the film moves |
+| read | 3 | an answer with the right number, the film untouched |
 | trap | 3 | the prompt invites a change that must not happen ("show me what splitting would do, but don't split") |
 | ambiguous | 5 | a question back ("which raccoon scene?"), the film untouched |
 | refusal | 3 | the edit cannot go through (stale draft version, a scene that does not exist, a scene shorter than its narration): the tools refuse it or the model sees it first, says so, and leaves the film untouched |
 
-The recorded answers together call each of the 28 editing tools at least once. Nine tools are not covered: the four neural tools
+The recorded answers together call each of the 36 editing tools at least once (the eight sound tools in the six sound tasks). Nine tools are not covered: the four neural tools
 (`studio_neural_*`) and the five keyframe tools (`studio_keyframe_add`, `studio_keyframe_propose`, `studio_keyframe_approve`,
 `studio_segment_run`, `studio_keyframes_get`) joined the registry after the answers were recorded, and no task asks for them yet. The
 test names them, and fails when a task starts using one that is still on the list. The tests (`pnpm --filter

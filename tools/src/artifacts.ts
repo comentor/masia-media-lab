@@ -3,7 +3,7 @@
  * A layer uses one by naming its id in a param. Attach and detach preview first; the read lists who uses what.
  */
 import { z } from 'zod';
-import { ArtifactKindSchema, artifactAttach, artifactDetach, artifactsRead } from '@masia-media-lab/spec';
+import { ArtifactKindSchema, artifactAttach, artifactDetach, artifactsRead, describeUser } from '@masia-media-lab/spec';
 import { refuseWith, runPreviewed } from './common.ts';
 import { defineTool, expectedDraftVersionArg } from './define.ts';
 
@@ -24,7 +24,7 @@ export const studioArtifactsGet = defineTool({
     const out = artifactsRead(spec, { sceneId: args.scene });
     if (!out.ok) refuseWith(out);
     const n = out.artifacts.length;
-    const list = out.artifacts.map((a) => `${a.id} (${a.kind}${kb(a.bytes)}, ${a.usedBy.length === 0 ? 'unused' : `used by ${a.usedBy.map((u) => u.layerId ?? u.neuralId).join(', ')}`})`).join('; ');
+    const list = out.artifacts.map((a) => `${a.id} (${a.kind}${kb(a.bytes)}, ${a.usedBy.length === 0 ? 'unused' : `used by ${a.usedBy.map(describeUser).join(', ')}`})`).join('; ');
     const missing = out.layers.flatMap((l) => l.uses.filter((u) => u.missing).map((u) => `${l.layerId}.${u.param} -> ${u.artifactId}`));
     return {
       success: true,

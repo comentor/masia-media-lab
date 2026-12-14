@@ -45,7 +45,13 @@ export type ProblemKind =
   | 'neural-pick-unknown'
   | 'neural-run-numbers'
   | 'keyframes-control-pack-unknown'
-  | 'keyframe-approval';
+  | 'keyframe-approval'
+  | 'voice-take-artifact'
+  | 'voice-pick-unknown'
+  | 'sfx-outside-scene'
+  | 'sfx-artifact'
+  | 'sfx-anchor-unknown'
+  | 'layer-audio';
 
 export interface Problem {
   kind: ProblemKind;
@@ -91,6 +97,13 @@ export function validate(input: unknown): Problem[] {
     const { gainDb } = LIMITS;
     if (spec.bed.gainDb < gainDb.min || spec.bed.gainDb > gainDb.max) {
       add({ kind: 'value-range', severity: 'error', path: 'bed.gainDb', message: `bed gain ${spec.bed.gainDb} dB is outside ${gainDb.min}..${gainDb.max}` });
+    }
+    const d = spec.bed.duck;
+    if (d) {
+      const { duckDb, duckAttackMs, duckReleaseMs } = LIMITS;
+      if (d.depthDb < duckDb.min || d.depthDb > duckDb.max) add({ kind: 'value-range', severity: 'error', path: 'bed.duck.depthDb', message: `the bed ducks ${d.depthDb} dB under the voice; the range is ${duckDb.min}..${duckDb.max}` });
+      if (d.attackMs > duckAttackMs.max) add({ kind: 'value-range', severity: 'error', path: 'bed.duck.attackMs', message: `a duck attack of ${d.attackMs} ms is over ${duckAttackMs.max}` });
+      if (d.releaseMs > duckReleaseMs.max) add({ kind: 'value-range', severity: 'error', path: 'bed.duck.releaseMs', message: `a duck release of ${d.releaseMs} ms is over ${duckReleaseMs.max}` });
     }
   }
   return out;
@@ -176,6 +189,7 @@ function validateScene(spec: FilmSpec, scene: Scene, si: number, add: (p: Proble
     }
   });
   validateArtifacts(scene, at, add);
+  validateSound(spec, scene, at, add);
 
   const picture = scene.layers.some((l) => l.kind === 'image' || l.kind === 'video' || l.kind === 'procedural');
   if (!scene.parked && !picture) add({ kind: 'no-picture', severity: 'warning', path: `${at}.layers`, ...base, message: `scene ${scene.id} has no picture: it will play as a blank frame` });
@@ -253,6 +267,53 @@ function validateArtifacts(scene: Scene, at: string, add: (p: Problem) => void):
     if (k.approved === undefined) return;
     const c = k.candidates.find((x) => x.id === k.approved);
     if (!c || c.sha256 !== k.approvedSha256) add({ kind: 'keyframe-approval', severity: 'error', path: `${at}.keyframes.keyframes[${i}].approved`, ...base, message: `keyframe ${k.id} approves "${k.approved}", ${c ? 'but approvedSha256 is not that picture\'s sha256' : 'which is not one of its candidates'}` });
+  });
+}
+
+/** Voice takes, sound effects and the sound of video layers: what they name must be there, and be audio. */
+function validateSound(spec: FilmSpec, scene: Scene, at: string, add: (p: Problem) => void): void {
+  const base = { sceneId: scene.id } as const;
+  const known = new Set(spec.languages);
+  const audio = (id: string): 'ok' | 'missing' | string => {
+    const a = (scene.artifacts ?? []).find((x) => x.id === id);
+    return !a ? 'missing' : a.kind === 'audio' ? 'ok' : a.kind;
+  };
+  const { gainDb } = LIMITS;
+  const gainOut = (g: number): boolean => g < gainDb.min || g > gainDb.max;
+  scene.sentences.forEach((s, i) => {
+    for (const [lang, v] of Object.entries(s.voice ?? {})) {
+      const p = `${at}.sentences[${i}].voice.${lang}`;
+      if (!known.has(lang)) add({ kind: 'language-unknown', severity: 'error', path: p, ...base, message: `sentence ${s.id} has voice takes in "${lang}", which is not in spec.languages` });
+      const ids = new Set<string>();
+      v.takes.forEach((t, k) => {
+        const tp = `${p}.takes[${k}]`;
+        if (ids.has(t.id)) add({ kind: 'duplicate-id', severity: 'error', path: `${tp}.id`, ...base, message: `take id "${t.id}" is used twice for sentence ${s.id} in "${lang}"` });
+        ids.add(t.id);
+        const a = audio(t.artifact);
+        if (a !== 'ok') {
+          add({ kind: 'voice-take-artifact', severity: 'error', path: `${tp}.artifact`, ...base, message: a === 'missing' ? `take ${t.id} of sentence ${s.id} ("${lang}") names artifact "${t.artifact}", which scene ${scene.id} does not have` : `take ${t.id} of sentence ${s.id} ("${lang}") names artifact "${t.artifact}", a ${a}, not audio` });
+        }
+        if (t.gainDb !== undefined && gainOut(t.gainDb)) add({ kind: 'value-range', severity: 'error', path: `${tp}.gainDb`, ...base, message: `take ${t.id} of sentence ${s.id}: gain ${t.gainDb} dB is outside ${gainDb.min}..${gainDb.max}` });
+      });
+      if (v.pick !== undefined && !ids.has(v.pick)) add({ kind: 'voice-pick-unknown', severity: 'error', path: `${p}.pick`, ...base, message: `sentence ${s.id} picks take "${v.pick}" in "${lang}", which it does not have (takes: ${[...ids].join(', ') || 'none'})` });
+    }
+  });
+  const fxIds = new Set<string>();
+  (scene.sfx ?? []).forEach((fx, i) => {
+    const p = `${at}.sfx[${i}]`;
+    if (fxIds.has(fx.id)) add({ kind: 'duplicate-id', severity: 'error', path: `${p}.id`, ...base, message: `sound effect id "${fx.id}" is used twice in scene ${scene.id}` });
+    fxIds.add(fx.id);
+    const a = audio(fx.artifact);
+    if (a !== 'ok') add({ kind: 'sfx-artifact', severity: 'error', path: `${p}.artifact`, ...base, message: a === 'missing' ? `sound effect ${fx.id} names artifact "${fx.artifact}", which scene ${scene.id} does not have` : `sound effect ${fx.id} names artifact "${fx.artifact}", a ${a}, not audio` });
+    if (fx.startMs >= scene.durMs) add({ kind: 'sfx-outside-scene', severity: 'error', path: `${p}.startMs`, ...base, message: `sound effect ${fx.id} starts at ${fx.startMs} ms but scene ${scene.id} is ${scene.durMs} ms long` });
+    if (gainOut(fx.gainDb)) add({ kind: 'value-range', severity: 'error', path: `${p}.gainDb`, ...base, message: `sound effect ${fx.id}: gain ${fx.gainDb} dB is outside ${gainDb.min}..${gainDb.max}` });
+    if (fx.anchor && !scene.layers.some((l) => l.id === fx.anchor!.layerId)) add({ kind: 'sfx-anchor-unknown', severity: 'error', path: `${p}.anchor.layerId`, ...base, message: `sound effect ${fx.id} is anchored on layer "${fx.anchor.layerId}", which scene ${scene.id} does not have` });
+  });
+  scene.layers.forEach((l, i) => {
+    if (!l.audio) return;
+    const p = `${at}.layers[${i}].audio`;
+    if (l.kind !== 'video') add({ kind: 'layer-audio', severity: 'error', path: p, sceneId: scene.id, layerId: l.id, message: `layer ${l.id} is a ${l.kind} layer: only a video layer has a sound of its own` });
+    if (gainOut(l.audio.gainDb)) add({ kind: 'value-range', severity: 'error', path: `${p}.gainDb`, sceneId: scene.id, layerId: l.id, message: `layer ${l.id}: sound gain ${l.audio.gainDb} dB is outside ${gainDb.min}..${gainDb.max}` });
   });
 }
 

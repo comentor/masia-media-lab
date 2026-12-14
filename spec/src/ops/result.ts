@@ -38,7 +38,13 @@ export type RefusalCode =
   | 'CAMERA_KEY_UNKNOWN'
   | 'ARTIFACT_UNKNOWN'
   | 'ARTIFACT_IN_USE'
-  | 'ARTIFACT_ILLEGAL';
+  | 'ARTIFACT_ILLEGAL'
+  | 'LANGUAGE_UNKNOWN'
+  | 'TEXT_MISSING'
+  | 'TAKE_UNKNOWN'
+  | 'SFX_UNKNOWN'
+  | 'NO_BED'
+  | 'SOUND_ILLEGAL';
 
 export interface Refusal {
   ok: false;
@@ -71,7 +77,13 @@ export type ChangeKind =
   | 'sentence.set'
   | 'camera.key'
   | 'artifact.attach'
-  | 'artifact.detach';
+  | 'artifact.detach'
+  | 'take.add'
+  | 'take.pick'
+  | 'take.remove'
+  | 'sfx.add'
+  | 'sfx.set'
+  | 'sfx.remove';
 
 /** One human-readable, machine-checkable line of what an op did. */
 export interface Change {

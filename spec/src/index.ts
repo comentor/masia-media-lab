@@ -6,6 +6,7 @@ export * from './camera.ts';
 export * from './video.ts';
 export * from './generators.ts';
 export * from './engines.ts';
+export * from './sound.ts';
 export { stableJson, sha256Hex } from './hash.ts';
 export * from './params-hash.ts';
 export * from './parse.ts';

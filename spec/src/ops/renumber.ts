@@ -26,8 +26,8 @@ export interface RenumberPlan {
   noop: boolean;
   /** Old id -> new id for EVERY scene (identity rows included), in list order. Anything outside the spec that stores a scene id needs this map. */
   mapping: Array<{ place: number; from: string; to: string; parked: boolean }>;
-  /** Layer, shelf and sentence ids that moved with their scene. */
-  rekeyed: Array<{ sceneId: string; what: 'layer' | 'shelf' | 'sentence'; from: string; to: string }>;
+  /** Layer, shelf, sentence and sound-effect ids that moved with their scene. */
+  rekeyed: Array<{ sceneId: string; what: 'layer' | 'shelf' | 'sentence' | 'sfx'; from: string; to: string }>;
 }
 
 const pad = (n: number, width: number): string => `s${String(n).padStart(width, '0')}`;
@@ -42,8 +42,8 @@ export function computeRenumber(spec: FilmSpec): Computed<RenumberPlan> | Refusa
   next.scenes.forEach((scene, i) => {
     const { from, to } = mapping[i]!;
     scene.id = to;
-    const seen = { layer: new Set<string>(), sentence: new Set<string>() };
-    const rekey = (what: 'layer' | 'shelf' | 'sentence', id: string, space: Set<string>): string => {
+    const seen = { layer: new Set<string>(), sentence: new Set<string>(), sfx: new Set<string>() };
+    const rekey = (what: 'layer' | 'shelf' | 'sentence' | 'sfx', id: string, space: Set<string>): string => {
       const out = rewriteAddress(id, from, to);
       if (out !== id) rekeyed.push({ sceneId: to, what, from: id, to: out });
       if (space.has(out)) collisions.push({ sceneId: to, id: out });
@@ -53,6 +53,10 @@ export function computeRenumber(spec: FilmSpec): Computed<RenumberPlan> | Refusa
     for (const l of scene.layers) l.id = rekey('layer', l.id, seen.layer);
     for (const r of scene.shelf) r.id = rekey('shelf', r.id, seen.layer);
     for (const s of scene.sentences) s.id = rekey('sentence', s.id, seen.sentence);
+    for (const fx of scene.sfx ?? []) {
+      fx.id = rekey('sfx', fx.id, seen.sfx);
+      if (fx.anchor) fx.anchor.layerId = rewriteAddress(fx.anchor.layerId, from, to);
+    }
   });
   if (collisions.length > 0) {
     return refuse(

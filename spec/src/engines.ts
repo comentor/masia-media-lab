@@ -213,3 +213,43 @@ export function layerArtifactRefs(layer: Scene['layers'][number], artifactIds: R
   }
   return out;
 }
+
+/**
+ * The named moments of an engine layer, ms of ENGINE time (the time the engine draws; layer-local time plus `timeOffsetMs`): when a
+ * door shuts, when the fly-out begins. A sound effect anchors on one by name (`Sfx.anchor`), so it follows the moment when the params
+ * move it. Pure, like the frame: params and the layer's length in, times out.
+ */
+export type EngineEvents = (params: Record<string, ParamValue>, windowMs: number) => Record<string, number>;
+
+const eventTables = new Map<GeneratorId, EngineEvents>();
+
+/** Register the named moments of an engine. Returns the function that takes the registration back (for tests). */
+export function registerEngineEvents(id: GeneratorId, events: EngineEvents): () => void {
+  if (!isGeneratorId(id)) throw new Error(`"${id}" is not a generator id; add it to GENERATORS first.`);
+  const before = eventTables.get(id);
+  eventTables.set(id, events);
+  return () => {
+    if (eventTables.get(id) !== events) return;
+    if (before) eventTables.set(id, before);
+    else eventTables.delete(id);
+  };
+}
+
+/**
+ * The named moments of one layer in LAYER time (ms after the layer starts): the engine's own times less the layer's `timeOffsetMs`,
+ * kept only when they fall inside the layer. Null when the layer is not an engine layer or its engine registered no events.
+ */
+export function layerEvents(layer: Scene['layers'][number]): Record<string, number> | null {
+  if (layer.kind !== 'procedural' || !layer.generator || !isGeneratorId(layer.generator)) return null;
+  const table = eventTables.get(layer.generator);
+  if (!table) return null;
+  const params = resolveEngineParams(layer.generator, layer.params);
+  const offset = typeof params['timeOffsetMs'] === 'number' ? params['timeOffsetMs'] : 0;
+  const windowMs = layer.endMs - layer.startMs;
+  const out: Record<string, number> = {};
+  for (const [name, at] of Object.entries(table(params, windowMs + offset))) {
+    const local = Math.round(at - offset);
+    if (Number.isFinite(local) && local >= 0 && local < windowMs) out[name] = local;
+  }
+  return out;
+}
