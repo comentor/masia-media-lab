@@ -2,7 +2,7 @@
 
     blender -b --factory-startup --python-exit-code 1 --python island.py -- \
         --path flight.json --world island-world.glb --out <dir> [--from N --to N | --only 0,100] [--size 1280x720] [--samples 64]
-        [--device CPU|CUDA|OPTIX] [--threads N]
+        [--device CPU|CUDA|OPTIX] [--threads N] [--pack]
 
 The world is ONE glTF (island-world.glb, see blender/README.md): glTF axes +X east, +Y up, -Z north, 1 unit = 1 km, Earth
 curvature baked in. Blender's importer turns it Z-up, so the scene is the film's own frame: x east, y north, z up, km.
@@ -11,6 +11,12 @@ The flight path's frames are in the glTF frame; a point (x, y, z) of the path is
 Light, sky, air and the render settings are the film's, from island.json beside this script (every number says where it came
 from). Writes <out>/frame_NNNN.png (NNNN = the frame's index in the path) and <out>/render.json; prints one line
 `MML_FRAME {"i":..,"s":..}` per frame for the CLI.
+
+With --pack it renders the same frames for a control pack: each mesh gets its legend id (island.json pack) as its pass index,
+and Cycles writes its Z, Normal and Object Index passes beside the frame. The frame goes to <out>/beauty/fNNNN.png, and the
+three passes, as Cycles gives them, to <out>/.raw/fNNNN.{depth,normal,index}.f32 (float32, little-endian, top row first:
+depth in km along the view axis, the normal in Blender's world frame, the pass index) with fNNNN.json holding the camera
+Blender used. The CLI (src/pack.ts) turns them into the pack and removes .raw.
 """
 import argparse
 import json
@@ -38,6 +44,7 @@ def args():
     ap.add_argument('--samples', type=int, default=64)
     ap.add_argument('--device', default='CPU', choices=['CPU', 'CUDA', 'OPTIX'])
     ap.add_argument('--threads', type=int, default=0)
+    ap.add_argument('--pack', action='store_true', help='also write the Z, Normal and Object Index passes for a control pack')
     return ap.parse_args(argv)
 
 
@@ -326,6 +333,83 @@ def setup_render(cfg, a, w, h):
         sc.render.threads = a.threads
 
 
+# ------------------------------------------------------------------------------------------------ the control pack's passes
+def assign_ids(cfg):
+    """pass_index = the legend id of every mesh (island.json pack), for the object index pass; a mesh without one is an error"""
+    by_kind = {o: int(e['id']) for e in cfg['pack']['legend'] for o in e['objects']}
+    classified = {}
+    for ob in sorted((o for o in bpy.data.objects if o.type == 'MESH'), key=lambda o: o.name):
+        kind = ob.name.split('.')[0]
+        if kind not in by_kind:
+            raise SystemExit('island.py: the mesh %r has no id in island.json pack.legend' % ob.name)
+        ob.pass_index = by_kind[kind]
+        classified[ob.name] = by_kind[kind]
+    vl = bpy.context.view_layer
+    vl.use_pass_z = True
+    vl.use_pass_normal = True
+    vl.use_pass_object_index = True
+    return classified
+
+
+def as_png(im):
+    im.media_type = 'IMAGE'
+    im.file_format = 'PNG'
+    im.color_mode = 'RGB'
+    im.color_depth = '8'
+
+
+def as_exr(im):
+    im.media_type = 'MULTI_LAYER_IMAGE'
+    im.file_format = 'OPEN_EXR_MULTILAYER'
+    im.color_depth = '32'
+    im.exr_codec = 'ZIP'
+
+
+def render_pack_frame(sc, out, i, cam, cd, w, h):
+    """One frame for the pack: the passes into a multilayer EXR, the frame (the same render, saved as a PNG through the same view
+    transform as write_still) into beauty/, then the EXR's passes into raw float32 files, and the EXR removed."""
+    import numpy as np
+    import OpenImageIO as oiio
+    raw = os.path.join(out, '.raw')
+    os.makedirs(raw, exist_ok=True)
+    os.makedirs(os.path.join(out, 'beauty'), exist_ok=True)
+    im = sc.render.image_settings
+    exr = os.path.join(raw, 'f%04d.exr' % i)
+    as_exr(im)
+    sc.render.filepath = exr
+    bpy.ops.render.render(write_still=True)
+    as_png(im)
+    bpy.data.images['Render Result'].save_render(os.path.join(out, 'beauty', 'f%04d.png' % i))
+
+    inp = oiio.ImageInput.open(exr)
+    if inp is None:
+        raise SystemExit('island.py: could not read %s: %s' % (exr, oiio.geterror()))
+    planes = {}
+    part = 0
+    while inp.seek_subimage(part, 0):                    # Blender 5 writes one EXR part a pass
+        spec = inp.spec()
+        px = np.asarray(inp.read_image(oiio.FLOAT), dtype=np.float32).reshape(spec.height, spec.width, spec.nchannels)
+        for k, name in enumerate(spec.channelnames):     # 'ViewLayer.Depth.Z' -> 'Depth.Z'
+            planes[name.split('.', 1)[1] if '.' in name else name] = px[:, :, k]
+        part += 1
+    inp.close()
+    need = ('Depth.Z', 'Normal.X', 'Normal.Y', 'Normal.Z', 'Object Index.X')
+    missing = [n for n in need if n not in planes]
+    if missing:
+        raise SystemExit('island.py: the EXR of frame %d has no %s (it has %s)' % (i, missing, sorted(planes)))
+    if planes['Depth.Z'].shape != (h, w):
+        raise SystemExit('island.py: the passes of frame %d are %s, not %dx%d' % (i, planes['Depth.Z'].shape, w, h))
+    base = os.path.join(raw, 'f%04d' % i)
+    planes['Depth.Z'].astype('<f4').tofile(base + '.depth.f32')
+    np.stack([planes['Normal.X'], planes['Normal.Y'], planes['Normal.Z']], axis=2).astype('<f4').tofile(base + '.normal.f32')
+    planes['Object Index.X'].astype('<f4').tofile(base + '.index.f32')
+    with open(base + '.json', 'w', encoding='utf-8') as f:
+        json.dump({'i': i, 'width': w, 'height': h, 'matrix_world': [list(r) for r in cam.matrix_world],
+                   'clip_km': [cd.clip_start, cd.clip_end], 'angle_y': cd.angle_y, 'shift_y': cd.shift_y,
+                   'sensor_fit': cd.sensor_fit}, f)
+    os.remove(exr)
+
+
 def main():
     a = args()
     t0 = time.time()
@@ -353,8 +437,12 @@ def main():
     bpy.context.scene.collection.objects.link(cam)
     bpy.context.scene.camera = cam
     setup_render(cfg, a, w, h)
+    classified = assign_ids(cfg) if a.pack else None
     t_setup = time.time() - t0
-    print('MML_SETUP %s' % json.dumps({'s': round(t_setup, 2), 'blender': bpy.app.version_string}), flush=True)
+    setup = {'s': round(t_setup, 2), 'blender': bpy.app.version_string}
+    if classified is not None:
+        setup['classified'] = classified
+    print('MML_SETUP %s' % json.dumps(setup), flush=True)
 
     times = []
     for i in idx:
@@ -364,14 +452,18 @@ def main():
         cam.rotation_euler = (look - eye).to_track_quat('-Z', 'Y').to_euler()
         cd.angle_y = math.radians(float(fr['fovDeg']))
         cd.shift_y = float(fr.get('shiftY', 0.0))          # VERTICAL fit: the shift is in frame heights, as in the path
-        bpy.context.scene.render.filepath = os.path.join(a.out, 'frame_%04d.png' % i)
         t1 = time.time()
-        bpy.ops.render.render(write_still=True)
+        if a.pack:
+            bpy.context.view_layer.update()                # matrix_world, written beside the passes, of this frame's camera
+            render_pack_frame(bpy.context.scene, a.out, i, cam, cd, w, h)
+        else:
+            bpy.context.scene.render.filepath = os.path.join(a.out, 'frame_%04d.png' % i)
+            bpy.ops.render.render(write_still=True)
         s = time.time() - t1
         times.append({'i': i, 's': round(s, 2)})
         print('MML_FRAME %s' % json.dumps({'i': i, 's': round(s, 2)}), flush=True)
 
-    rec = {'blender': bpy.app.version_string, 'size': [w, h], 'samples': a.samples, 'device': a.device, 'threads': a.threads,
+    rec = {'blender': bpy.app.version_string, 'size': [w, h], 'samples': a.samples, 'device': a.device, 'threads': a.threads, 'pack': a.pack,
            'setup_s': round(t_setup, 2), 'frames': times, 'total_s': round(time.time() - t0, 2)}
     with open(os.path.join(a.out, 'render.json'), 'w', encoding='utf-8') as f:
         json.dump(rec, f, indent=1)

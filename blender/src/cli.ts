@@ -1,8 +1,9 @@
 /**
  * corepack pnpm --filter @masia-media-lab/blender render -- --scene island --path <flight.json> --out <dir|file.mp4>
- *     [--from N --to N | --only 0,100,...] [--size 1280x720] [--samples 64] [--gpu] [--cpus 6] [--memory 6g] [--threads N]
+ *     [--from N --to N | --only 0,100,...] [--size 1280x720] [--samples 64] [--gpu] [--cpus 6] [--memory 6g] [--threads N] [--pack]
  *
  * --path defaults to the film's own flight of the scene (island/flights/film.json). The image is built on the first run.
+ * --pack makes --out a control pack (beauty, depth, normals, ids, camera.json, manifest.json; see src/pack.ts).
  */
 import { parseArgs } from 'node:util';
 import { defaultPathFor, render, RenderSetupError, SCENES, type RenderOptions, type SceneId } from './render.ts';
@@ -31,6 +32,7 @@ export function parseRenderArgs(argv: string[]): RenderOptions {
       memory: { type: 'string', default: '6g' },
       threads: { type: 'string' },
       world: { type: 'string' },
+      pack: { type: 'boolean', default: false },
     },
     strict: true,
   });
@@ -59,6 +61,7 @@ export function parseRenderArgs(argv: string[]): RenderOptions {
     cpus: Number(values.cpus),
     memory: values.memory as string,
     threads: int('threads', values.threads as string | undefined),
+    pack: values.pack as boolean,
   };
 }
 
@@ -67,7 +70,7 @@ if (isMain) {
   try {
     const r = await render(parseRenderArgs(process.argv.slice(2)));
     const per = r.frames.reduce((s, f) => s + f.s, 0) / r.frames.length;
-    console.log(`done    ${r.frames.length} frame(s), ${per.toFixed(1)} s a frame (+${r.setupS} s setup); image ${r.image} ${r.imageId.slice(0, 19)}`);
+    console.log(`done    ${r.frames.length} frame(s), ${per.toFixed(1)} s a frame (+${r.setupS} s setup); image ${r.image} ${r.imageId.slice(0, 19)}${r.pack ? `; pack ${r.pack.contentHash}` : ''}`);
   } catch (e) {
     console.error(`render: ${(e as Error).message}`);
     process.exit(e instanceof RenderSetupError ? 2 : 1);

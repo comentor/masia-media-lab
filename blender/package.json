@@ -12,19 +12,24 @@
     ".": "./src/index.ts",
     "./assets": "./src/assets.ts",
     "./project": "./src/project.ts",
-    "./assets.json": "./assets.json"
+    "./assets.json": "./assets.json",
+    "./pack": "./src/pack.ts"
   },
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "render": "node --experimental-strip-types src/cli.ts",
-    "assets:fetch": "node --experimental-strip-types src/assets-cli.ts"
+    "assets:fetch": "node --experimental-strip-types src/assets-cli.ts",
+    "pack:check": "node --experimental-strip-types src/pack-check.ts"
   },
   "dependencies": {
+    "@masia-media-lab/city": "workspace:*",
     "@masia-media-lab/spec": "workspace:*",
     "zod": "^4.0.0"
   },
   "devDependencies": {
+    "@masia-media-lab/gates": "workspace:*",
+    "@masia-media-lab/neural": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

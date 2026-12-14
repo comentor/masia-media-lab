@@ -11,6 +11,7 @@ describe('render arguments', () => {
     expect(o).toMatchObject({ scene: 'island', path: 'f.json', out: 'o.mp4', from: 2, to: 5, size: { w: 640, h: 360 }, samples: 16, gpu: true, cpus: 6, memory: '6g' });
     expect(parseRenderArgs(['--out', 'd', '--only', '0,100, 5']).only).toEqual([0, 100, 5]);
     expect(parseRenderArgs(['--out', 'd']).path).toMatch(/island[\\/]flights[\\/]film\.json$/);
+    expect([parseRenderArgs(['--out', 'd']).pack, parseRenderArgs(['--out', 'd', '--pack']).pack]).toEqual([false, true]);
   });
 
   it('refuses what it cannot render, saying what is wrong', () => {

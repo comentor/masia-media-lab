@@ -48,5 +48,14 @@
   "camera": {
     "from": "the film's fly camera clips at 20 m and 700 km",
     "clip_km": [0.02, 700.0]
+  },
+  "pack": {
+    "from": "lab choice: the control pack's ids (render --pack), one id per object of the world model through Cycles' object index pass. The three terrain tiles are one id: they are one ground at three grid sizes, and a border between them is where one mesh ends, not an edge of the land.",
+    "legend": [
+      { "id": 0, "name": "sky", "color": "#000000", "objects": [], "what": "nothing solid: the world background, the sky the camera sees above the land and the sea" },
+      { "id": 1, "name": "sea", "color": "#1f5a9c", "objects": ["sea"], "what": "the sea mesh, curved with the Earth like the land" },
+      { "id": 2, "name": "lake", "color": "#7fc8f0", "objects": ["lakes"], "what": "the model's two lake meshes (not every lake of the film: the film painted the others from its class mask)" },
+      { "id": 3, "name": "land", "color": "#4f9a3c", "objects": ["terrain_n", "terrain_t1", "terrain_t2"], "what": "the ground: the near tile (120 m grid), the 80 km tile (320 m) and the 500 km tile (1 km)" }
+    ]
   }
 }

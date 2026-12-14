@@ -41,6 +41,9 @@ importers:
 
   blender:
     dependencies:
+      '@masia-media-lab/city':
+        specifier: workspace:*
+        version: link:../city
       '@masia-media-lab/spec':
         specifier: workspace:*
         version: link:../spec
@@ -48,6 +51,12 @@ importers:
         specifier: ^4.0.0
         version: 4.6.7
     devDependencies:
+      '@masia-media-lab/gates':
+        specifier: workspace:*
+        version: link:../gates
+      '@masia-media-lab/neural':
+        specifier: workspace:*
+        version: link:../neural
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.8
