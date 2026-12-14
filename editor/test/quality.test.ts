@@ -95,8 +95,13 @@ describe("the page's copy of the film at a rung", () => {
     const at = withRung(film, '1080p');
     expect(JSON.stringify(film)).toBe(before);
     for (const scene of at.scenes) expect(scene.layers.find((l) => l.id === CUT_LAYER_ID)?.src).toBe(cutUrl('1080p'));
+    // Masia's windows onto the cut move with it
+    const windows = (f: FilmSpec): string[] => f.scenes.flatMap((s) => s.layers.filter((l) => l.kind === 'video' && l.mask?.circle).map((l) => l.src!));
+    expect(windows(film).length).toBe(6);
+    expect(windows(film).every((src) => src === cutUrl(DEFAULT_RUNG))).toBe(true);
+    expect(windows(at).every((src) => src === cutUrl('1080p'))).toBe(true);
     // the scenes' own published clips are one file each: no rung of theirs to move to
-    const own = (f: FilmSpec): string[] => f.scenes.flatMap((s) => s.layers.filter((l) => l.kind === 'video' && l.id !== CUT_LAYER_ID).map((l) => l.src!));
+    const own = (f: FilmSpec): string[] => f.scenes.flatMap((s) => s.layers.filter((l) => l.kind === 'video' && l.id !== CUT_LAYER_ID && !l.mask?.circle).map((l) => l.src!));
     expect(own(film).length).toBeGreaterThan(0);
     expect(own(at)).toEqual(own(film));
     expect(own(film).every((src) => rungOfUrl(src) === null)).toBe(true);
@@ -115,7 +120,8 @@ describe('what the quality setting applies to', () => {
     expect(film.scenes.some(sceneShowsCut)).toBe(false);
     expect(playsCut(film)).toBe(false);
     expect(namesCut(film)).toBe(true);
-    // the film without the footage has no cut at all: no control
+    // the film without the footage has no cut as footage at all (Masia's windows onto it leave nothing to pick): no control
+    expect((lore12 as FilmSpec).scenes.some((s) => s.layers.some((l) => l.id === 'masia' && l.src === cutUrl(DEFAULT_RUNG)))).toBe(true);
     expect(namesCut(structuredClone(lore12) as FilmSpec)).toBe(false);
     expect(playsCut(structuredClone(lore12) as FilmSpec)).toBe(false);
 

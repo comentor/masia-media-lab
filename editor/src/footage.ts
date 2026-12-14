@@ -107,17 +107,29 @@ export const soundSource = (src: string): string => atRung(src, SOUND_RUNG);
 const isCut = (l: Scene['layers'][number]): boolean => l.kind === 'video' && l.src !== undefined && rungOfUrl(l.src) !== null;
 
 /**
- * Whether a scene draws the published cut: a cut layer of it that is not parked, in a scene that is played. A scene that draws
- * its own published layers with the cut parked on top (every lore scene, as the editor opens it) does not: what is on the screen
- * there is the scene's own clips and pictures, each published as one file, with no rung to pick.
+ * Whether a layer is a window onto part of the published cut (a cut layer with a mask): the lore film's `masia` layers show the cut
+ * only in a disc around Masia's seat. A window is not a scene's footage: its sound is not the scene's, it does not fill the frame,
+ * and without its picture it draws nothing rather than the scene's still. A scene's own masked clip (a page flip cut out by its
+ * matte, the world seen through the porthole) stays that scene's footage.
  */
-export const sceneShowsCut = (scene: Scene): boolean => !scene.parked && scene.layers.some((l) => isCut(l) && !l.parked);
+const isWindow = (l: Scene['layers'][number]): boolean => isCut(l) && l.mask !== undefined;
+
+/**
+ * Whether a scene draws the published cut over its frame: a cut layer of it that is neither parked nor a window, in a scene that is
+ * played. A scene that draws its own published layers with the cut parked on top (every lore scene, as the editor opens it) does
+ * not: what is on the screen there is the scene's own clips and pictures, each published as one file, with no rung to pick, and
+ * Masia's window onto the cut at the rung the film names (the page's setting moves it with the cut once a cut is on the screen).
+ */
+export const sceneShowsCut = (scene: Scene): boolean => !scene.parked && scene.layers.some((l) => isCut(l) && !l.parked && !isWindow(l));
 
 /** Whether the preview draws the published cut anywhere: only then does the quality setting pick a download. */
 export const playsCut = (spec: FilmSpec): boolean => spec.scenes.some(sceneShowsCut);
 
-/** Whether the film has the published cut at all, drawn or parked: the page then shows the Quality control, and says when it has nothing to pick. */
-export const namesCut = (spec: FilmSpec): boolean => spec.scenes.some((s) => s.layers.some(isCut));
+/**
+ * Whether the film has the published cut as a scene's footage at all, drawn or parked: the page then shows the Quality control, and
+ * says when it has nothing to pick. Masia's windows onto the cut do not count: alone they leave nothing to pick.
+ */
+export const namesCut = (spec: FilmSpec): boolean => spec.scenes.some((s) => s.layers.some((l) => isCut(l) && !isWindow(l)));
 
 /** The id of the video layer a footage scene carries, and of the still it replaced on the scene's shelf. */
 export const CUT_LAYER_ID = 'cut';
@@ -238,11 +250,11 @@ function hasVoice(scene: Scene): boolean {
   return any(scene.voice) || scene.sentences.some((s) => any(s.voice));
 }
 
-/** The footage layer of a scene: the cut's layer when it plays, else the topmost `video` layer with a source that is not parked. */
+/** The footage layer of a scene: the cut's layer when it plays, else the topmost `video` layer with a source that is not parked nor a window. */
 export function footageLayer(scene: Scene): Scene['layers'][number] | undefined {
   const cut = scene.layers.find((l) => l.id === CUT_LAYER_ID && l.kind === 'video' && l.src);
   if (cut && !cut.parked) return cut;
-  return [...scene.layers].reverse().find((l) => l.kind === 'video' && l.src && !l.parked);
+  return [...scene.layers].reverse().find((l) => l.kind === 'video' && l.src && !l.parked && !isWindow(l));
 }
 
 export interface Segment {
@@ -289,7 +301,7 @@ export function audioAt(spec: FilmSpec, tMs: number): AudioCue | null {
   if (!at || at.inPause) return null;
   const scene = spec.scenes.find((s) => s.id === at.sceneId);
   if (!scene) return null;
-  const layer = [...scene.layers].reverse().find((l) => l.kind === 'video' && l.src && !l.parked && at.localMs >= l.startMs && at.localMs < l.endMs);
+  const layer = [...scene.layers].reverse().find((l) => l.kind === 'video' && l.src && !l.parked && !isWindow(l) && at.localMs >= l.startMs && at.localMs < l.endMs);
   if (!layer?.src) return null;
   const video = layer.video ?? { rate: 1 };
   const local = at.localMs - layer.startMs;
@@ -310,19 +322,21 @@ function rateAt(video: NonNullable<Scene['layers'][number]['video']>, localMs: n
 /**
  * The film as the page draws it when the footage cannot be opened (offline, blocked): every footage layer in `missing`
  * is swapped for the scene's shelved still, so the preview shows the same film as stills instead of hatched placeholders.
- * A scene with no shelved still keeps its layer.
+ * A scene with no shelved still keeps its layer, and so does a window (it draws nothing without its picture; the still over
+ * the whole frame would hide the scene).
  */
 export function withStills(spec: FilmSpec, missing: ReadonlySet<string>): FilmSpec {
   if (missing.size === 0) return spec;
+  const swapped = (l: Scene['layers'][number]): boolean => l.kind === 'video' && l.src !== undefined && missing.has(l.src) && !isWindow(l);
   return {
     ...spec,
     scenes: spec.scenes.map((scene) => {
       const still = scene.shelf.find((r) => r.kind === 'image');
-      if (!still || !scene.layers.some((l) => l.kind === 'video' && l.src && missing.has(l.src))) return scene;
+      if (!still || !scene.layers.some(swapped)) return scene;
       return {
         ...scene,
         layers: scene.layers.map((l) =>
-          l.kind === 'video' && l.src && missing.has(l.src)
+          swapped(l)
             ? { id: l.id, kind: 'image' as const, src: still.src, startMs: l.startMs, endMs: l.endMs, z: l.z, opacity: l.opacity, fit: still.fit ?? 'cover', ...(l.parked ? { parked: true } : {}) }
             : l,
         ),

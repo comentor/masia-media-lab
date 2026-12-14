@@ -11,10 +11,13 @@ import { bench, type Bench } from './helpers';
 registerSceneEngines();
 
 const ENGINES = ['sphere', 'island', 'pickup', 'comic-flip', 'papyrus'] as const;
-/** The lab's engine each scene keeps beside the film's layers (parked), and where its params schema comes from; 1 and 2 have none. */
+/**
+ * The lab's engine each scene keeps beside the film's layers (parked), and where its params schema comes from; 1 has none, and 2 has
+ * none but the highway generator that paints the film's road marks and the light of Masia's bolt (it plays).
+ */
 const MADE_BY: Record<string, { generator: string; source: 'registered' | 'table' } | undefined> = {
   s01: undefined,
-  s02: undefined,
+  s02: { generator: 'highway', source: 'table' },
   s03: { generator: 'sphere', source: 'registered' },
   s04: { generator: 'sphere', source: 'registered' },
   s05: { generator: 'sphere', source: 'registered' },

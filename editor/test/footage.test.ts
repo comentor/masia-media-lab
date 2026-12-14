@@ -10,9 +10,11 @@ import {
   audioAt,
   cutUrl,
   footageFilm,
+  footageLayer,
   isWordBoundary,
   pageRange,
   parseCue,
+  sceneShowsCut,
   segmentsOf,
   snapToWordEdge,
   withStills,
@@ -244,6 +246,32 @@ describe('when the footage cannot be opened', () => {
     }
     expect(withStills(made.spec, new Set())).toBe(made.spec);
     expect(withStills(made.spec, new Set(['https://elsewhere.example/other.mp4']))).toEqual(made.spec);
+  });
+});
+
+describe("Masia's windows onto the cut", () => {
+  // The lore film shows Masia as a video layer of the cut seen through a disc around her seat (scenes 1, 5, 6, 9, 10, 11).
+  const film = published();
+  const scene = (id: string) => film.scenes.find((s) => s.id === id)!;
+  const startOf = (id: string) => film.scenes.slice(0, film.scenes.findIndex((s) => s.id === id)).reduce((t, s) => t + s.durMs + s.pauseMs, 0);
+
+  it('are not a scene\'s footage: the scene does not show the cut, and its footage is its own clip', () => {
+    const s06 = scene('s06');
+    expect(s06.layers.some((l) => l.id === 'masia' && l.src === cutUrl() && !l.parked)).toBe(true);
+    expect(sceneShowsCut(s06)).toBe(false);
+    expect(footageLayer(s06)?.id).toBe('world');
+  });
+
+  it('are not the sound: the preview sounds the scene\'s own clip, or nothing, never the cut through her window', () => {
+    expect(audioAt(film, startOf('s06') + 5000)?.src).toBe(scene('s06').layers.find((l) => l.id === 'world')!.src);
+    expect(audioAt(film, startOf('s01') + 1000)).toBeNull();
+    expect(audioAt(film, startOf('s10') + 1000)?.src ?? null).not.toBe(cutUrl());
+  });
+
+  it('stay windows when the cut cannot be opened: no still in their place (a window without its picture draws nothing)', () => {
+    const shown = withStills(film, new Set([cutUrl()]));
+    for (const s of shown.scenes) for (const l of s.layers.filter((x) => x.id === 'masia')) expect(l, s.id).toMatchObject({ kind: 'video', src: cutUrl() });
+    expect(shown).toEqual(film);
   });
 });
 
