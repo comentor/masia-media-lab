@@ -339,7 +339,7 @@ describe('a value a param pattern refuses', () => {
 
   it('is told in words, never as the raw pattern', () => {
     undo.push(registerEngineParams('sphere', patterned));
-    for (const patch of [{ bg: 'red' }, { rim: 'blue' }, { code: 'x' }, { tag: 'q' }]) {
+    for (const patch of [{ bg: 'red' }, { rim: 'blue' }, { code: 'x' }, { tag: 'q' }] as Record<string, string>[]) {
       const message = said(patch);
       expect(message, JSON.stringify(patch)).not.toMatch(/must match pattern|\/\^|\$\//);
       expect(message).toContain(Object.keys(patch)[0]!);
