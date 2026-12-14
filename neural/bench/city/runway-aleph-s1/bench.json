@@ -1,0 +1,110 @@
+{
+  "kind": "control-bench",
+  "version": 1,
+  "scene": "city",
+  "clip": "city-s1",
+  "label": "Aleph 2.0 v2v / Gen-4.5 i2v (Runway)",
+  "adapter": "runway",
+  "where": "provider",
+  "seed": 1,
+  "fps": 16,
+  "prompt": "A slow cinematic flight through a vast cluster of glowing spheres hanging in deep space: luminous glass spheres of every size, thin straight struts and wide flat discs between them, a huge pale sphere close by and the whole spherical cluster far away under a green aurora. Painterly gouache illustration, soft light, deep blue and mint, warm amber glow, calm and clear.",
+  "pack": {
+    "engine": "city-control-pack",
+    "contentHash": "497915b0da79f74976b78a41758b24cf779e9b4b1987996ee4e2ce882161cea8",
+    "frames": 81,
+    "width": 832,
+    "height": 480
+  },
+  "sides": {
+    "with": {
+      "model": "aleph2+edit",
+      "what": "Aleph 2.0 through Runway, video-to-video on the pack's beauty frames, at the input's size",
+      "pass": false,
+      "gates": {
+        "shape": {
+          "status": "FAIL",
+          "frames": 81,
+          "bar": 0.65,
+          "ownMargin": 0.1,
+          "failedFrames": 62,
+          "failedFramesRelative": 43,
+          "worstCorrelation": 0.1843,
+          "worstFrame": 123,
+          "medianCorrelation": 0.5719,
+          "reads": "depth+masks"
+        },
+        "sky": {
+          "framesRead": 81,
+          "medianShare": 0.7852,
+          "worstShare": 0.958,
+          "worstFrame": 31,
+          "framesOver": 81
+        },
+        "flicker": {
+          "status": "PASS",
+          "windows": 4,
+          "flickeringWindows": 0,
+          "strongestLevels": 0,
+          "pops": 0
+        }
+      },
+      "cost": {
+        "amount": 140,
+        "unit": "credits",
+        "basis": "the task's cost.credits"
+      },
+      "wallTimeS": 38.1,
+      "notes": [
+        "runway task 70b97eb1-a4d0-4ddd-8542-f6f905194bd5 (aleph2, video_to_video), read again: it was sent and paid for before, and nothing was sent this time",
+        "the input video was scaled up to 854x494 (Runway's smallest)",
+        "the clip came back 1882x1088 at 24 fps; scaled to cover and cut from the middle to 832x480 and read frame for frame (it has the input's 81 frames)"
+      ]
+    },
+    "without": {
+      "model": "gen4.5+first-frame",
+      "what": "Gen-4.5 through Runway, image-to-video from the pack's first frame, 5 s at 1280:720",
+      "pass": false,
+      "gates": {
+        "shape": {
+          "status": "FAIL",
+          "frames": 81,
+          "bar": 0.65,
+          "ownMargin": 0.1,
+          "failedFrames": 81,
+          "failedFramesRelative": 81,
+          "worstCorrelation": -0.038,
+          "worstFrame": 116,
+          "medianCorrelation": 0.0691,
+          "reads": "depth+masks"
+        },
+        "sky": {
+          "framesRead": 81,
+          "medianShare": 0.704,
+          "worstShare": 1,
+          "worstFrame": 67,
+          "framesOver": 81
+        },
+        "flicker": {
+          "status": "PASS",
+          "windows": 4,
+          "flickeringWindows": 0,
+          "strongestLevels": 0,
+          "pops": 0
+        }
+      },
+      "cost": {
+        "amount": 60,
+        "unit": "credits",
+        "basis": "the task's cost.credits"
+      },
+      "wallTimeS": 132,
+      "notes": [
+        "runway task 8435c2ae-f13e-46c9-ba23-d9b2ce06381c (gen4.5, image_to_video), priced at 60 credits before it was sent",
+        "the clip came back 1280x720 at 24 fps; scaled to cover and cut from the middle to 832x480 and sampled at 16 fps"
+      ]
+    }
+  },
+  "ranAt": "2026-12-14T01:05:28.502Z",
+  "sheet": "sheet.jpg"
+}

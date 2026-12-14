@@ -1,0 +1,109 @@
+{
+  "kind": "control-bench",
+  "version": 1,
+  "scene": "city",
+  "clip": "city-s1",
+  "label": "LTX-Video 13B 0.9.7: depth IC-LoRA / distilled",
+  "adapter": "replicate",
+  "where": "provider",
+  "seed": 1,
+  "fps": 16,
+  "prompt": "A slow cinematic flight through a vast cluster of glowing spheres hanging in deep space: luminous glass spheres of every size, thin straight struts and wide flat discs between them, a huge pale sphere close by and the whole spherical cluster far away under a green aurora. Painterly gouache illustration, soft light, deep blue and mint, warm amber glow, calm and clear.",
+  "pack": {
+    "engine": "city-control-pack",
+    "contentHash": "592eadac8e88bb4697150c02d739b134d2b9f5c9a3f9558eced2b8ea64d77104",
+    "frames": 81,
+    "width": 1248,
+    "height": 704
+  },
+  "sides": {
+    "with": {
+      "model": "ltx-video-13b-0.9.7+iclora-depth",
+      "what": "lucataco/ltx-video-iclora on Replicate: the pack's beauty frames as the reference video, depth control made from them by the model, no first frame",
+      "pass": false,
+      "gates": {
+        "shape": {
+          "status": "FAIL",
+          "frames": 81,
+          "bar": 0.65,
+          "ownMargin": 0.1,
+          "failedFrames": 81,
+          "failedFramesRelative": 81,
+          "worstCorrelation": -0.3377,
+          "worstFrame": 159,
+          "medianCorrelation": 0.2132,
+          "reads": "depth+masks"
+        },
+        "sky": {
+          "framesRead": 81,
+          "medianShare": 0.5642,
+          "worstShare": 0.9287,
+          "worstFrame": 125,
+          "framesOver": 81
+        },
+        "flicker": {
+          "status": "FAIL",
+          "windows": 4,
+          "flickeringWindows": 0,
+          "strongestLevels": 0,
+          "pops": 3
+        }
+      },
+      "cost": {
+        "amount": 0.2223,
+        "unit": "usd",
+        "basis": "predict_time 145.8 s x the H100 price, $0.001525/s"
+      },
+      "wallTimeS": 424.9,
+      "notes": [
+        "replicate prediction kd77fpqr4hrp40d2e7nsz6xb08 (lucataco/ltx-video-iclora, version 4cb7ff7f0a3c)",
+        "the clip came back 1664x896 at 24 fps; scaled to cover and cut from the middle to 1248x704 and sampled at 16 fps"
+      ]
+    },
+    "without": {
+      "model": "ltx-video-13b-0.9.7-distilled",
+      "what": "lightricks/ltx-video-0.9.7-distilled on Replicate: text only, no control and no first frame",
+      "pass": false,
+      "gates": {
+        "shape": {
+          "status": "FAIL",
+          "frames": 81,
+          "bar": 0.65,
+          "ownMargin": 0.1,
+          "failedFrames": 81,
+          "failedFramesRelative": 81,
+          "worstCorrelation": -0.1152,
+          "worstFrame": 107,
+          "medianCorrelation": 0.0543,
+          "reads": "depth+masks"
+        },
+        "sky": {
+          "framesRead": 81,
+          "medianShare": 0.6931,
+          "worstShare": 0.7571,
+          "worstFrame": 29,
+          "framesOver": 81
+        },
+        "flicker": {
+          "status": "PASS",
+          "windows": 4,
+          "flickeringWindows": 0,
+          "strongestLevels": 0,
+          "pops": 0
+        }
+      },
+      "cost": {
+        "amount": 0.0532,
+        "unit": "usd",
+        "basis": "predict_time 34.9 s x the H100 price, $0.001525/s"
+      },
+      "wallTimeS": 197.9,
+      "notes": [
+        "replicate prediction k7s2fb1pb1rp20d2e7s8kx29x4 (lightricks/ltx-video-0.9.7-distilled, version e7f2778ec419)",
+        "the clip came back 1280x720 at 24 fps; scaled to cover and cut from the middle to 1248x704 and sampled at 16 fps"
+      ]
+    }
+  },
+  "ranAt": "2026-12-14T00:30:29.752Z",
+  "sheet": "sheet.jpg"
+}
