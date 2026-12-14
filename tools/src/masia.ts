@@ -8,6 +8,7 @@ const sceneArg = z.string().describe('Scene id');
 
 export const studioMasiaAttach = defineTool({
   name: 'studio_masia_attach',
+  summary: 'Puts the narrator character on a scene.',
   description:
     'Put the character on a scene (one per scene). By default she is on screen for the narration window (the whole scene when it has no narration), sitting lower right. startMs/endMs set another window; seat {x, y, scale, tiltDeg} moves her; porthole frames her. Refused when she is already there: use studio_masia_span.',
   write: true,
@@ -41,6 +42,7 @@ export const studioMasiaAttach = defineTool({
 
 export const studioMasiaSpan = defineTool({
   name: 'studio_masia_span',
+  summary: 'Changes when the narrator character is on screen in a scene.',
   description:
     'Change when the character is on screen in a scene: scene-local startMs and endMs, start before end, end inside the scene. She must already be attached (studio_masia_attach).',
   write: true,
@@ -62,6 +64,7 @@ export const studioMasiaSpan = defineTool({
 
 export const studioMasiaPorthole = defineTool({
   name: 'studio_masia_porthole',
+  summary: 'Turns the round window frame around the narrator character on or off in a scene.',
   description: 'Turn the round porthole frame around the character on or off for one scene. She must already be attached (studio_masia_attach).',
   write: true,
   schema: z.object({

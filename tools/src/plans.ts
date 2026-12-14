@@ -12,6 +12,7 @@ const planHashArg = z.string().optional().describe('The planHash a dry run retur
 
 export const studioSceneSplit = defineTool({
   name: 'studio_scene_split',
+  summary: 'Cuts one scene in two just before a chosen sentence of the narration, after showing where the cut falls.',
   description:
     'Cut one scene in two before a sentence (beforeSentence: its id; not the scene\'s first). The cut falls in the silence before that sentence; layers crossing it are split so the seam does not show, the pause moves to the second half, the film keeps its length. Without planHash: a dry run (cut time, both halves, renamed sentence ids). Repeat with its planHash to apply.',
   write: true,
@@ -50,6 +51,7 @@ export const studioSceneSplit = defineTool({
 
 export const studioScenesRenumber = defineTool({
   name: 'studio_scenes_renumber',
+  summary: 'Renames the scenes s01, s02 and so on in their current order, after showing the old and new names.',
   description:
     'Give every scene the id of its place (s01, s02, ...) after reordering or splitting left gaps. One simultaneous rename: sentence and layer ids that start with a scene id follow it. Refuses if two ids in a scene would collide. Without planHash: a dry run with the old-to-new map (anything outside the film that stores a scene id needs it). Repeat with its planHash to apply.',
   write: true,
@@ -73,6 +75,7 @@ export const studioScenesRenumber = defineTool({
 
 export const studioScenesRelay = defineTool({
   name: 'studio_scenes_relay',
+  summary: 'Moves every scene after a given one later or earlier by lengthening or shortening that scene\'s pause, after showing which scenes move.',
   description:
     'Move everything after a scene: deltaMs > 0 pushes later scenes right (adds pause after it), deltaMs < 0 pulls them left using its pause, then its empty tail. Recorded material is never cut; a pull that would is refused with the amount that fits. Without planHash: a dry run listing each scene that moves. Repeat with its planHash to apply.',
   write: true,

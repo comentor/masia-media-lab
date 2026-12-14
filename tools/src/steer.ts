@@ -360,6 +360,7 @@ const staleText = (stale: ReturnType<typeof staleSteps>): string =>
 
 export const studioSteerStep = defineTool({
   name: 'studio_steer_step',
+  summary: 'Records the trial clips of one short step of a scene\'s clip, and lets the checks lock the best one.',
   description:
     'Add the trials of one step of a scene\'s steered clip (as `steer step --json` prints them): each a few frames from the locked frame of the step before, with the shape gate, the seam to that frame and the flicker gate. Trials made on another start frame or stretch are refused as stale; another model or prompt becomes the step\'s and every later step\'s. The gates then lock the best trial that clears the track\'s floor, or the step stays open with why. The first call starts the clip: give start. Previews until you repeat it with apply: true and the preview\'s planHash.',
   write: true,
@@ -393,6 +394,7 @@ export const studioSteerStep = defineTool({
 
 export const studioSteerPick = defineTool({
   name: 'studio_steer_pick',
+  summary: 'Picks a step\'s trial clip by hand instead of the checks\' choice.',
   description:
     'Pick a trial of a step by hand, over the gates: the step is locked on it (by: human), and every step after it starts on another frame now, so it loses its lock. A trial made on other inputs than the step has now is refused. Previews until you repeat it with apply: true and the preview\'s planHash; the preview lists what would go stale.',
   write: true,
@@ -420,6 +422,7 @@ export const studioSteerPick = defineTool({
 
 export const studioSteerGet = defineTool({
   name: 'studio_steer_get',
+  summary: 'Reads a scene\'s clip made step by step: each step, its trials and whether it is locked.',
   description:
     'Read the steered clips: for each scene that has one (or the one named), the control pack, the settings, the floor, and every step with its places, inputs hash, trials (with their gates and score), pick (by gate or by hand) and state (waiting, ready, open, locked, stale) with why.',
   write: false,

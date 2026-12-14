@@ -61,6 +61,7 @@
   },
   "scripts": {
     "build": "node ../scripts/build-lib.mjs",
+    "readme": "node --experimental-transform-types --no-warnings scripts/readme.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

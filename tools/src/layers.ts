@@ -23,6 +23,7 @@ const layerOf = (spec: FilmSpec, sceneId: string, layerId: string): Layer | unde
 
 export const studioLayerSet = defineTool({
   name: 'studio_layer_set',
+  summary: 'Changes one layer of a scene: when it shows, its depth, opacity and fit, or its text.',
   description:
     'Change one layer of a scene: startMs, endMs (scene-local), z (depth, 0 = focal plane), opacity 0..1, blend, fit; for a video layer rate and inMs (source offset); for a text layer text {lang: string} (the languages given are replaced) and style. Fields you leave out keep their value. Engine params: studio_engine_params_set. Previews until you repeat it with apply: true and the preview\'s planHash.',
   write: true,
@@ -73,6 +74,7 @@ export const studioLayerSet = defineTool({
 
 export const studioLayerAdd = defineTool({
   name: 'studio_layer_add',
+  summary: 'Adds a picture, video, text or generated layer to a scene.',
   description:
     'Add a layer to a scene. kind: image or video (src: path, URL or the id of an image/video artifact of the scene), text (text {lang: string}, style), procedural (generator, params). Defaults: the whole scene, z 0, opaque, on top (at: "bottom" puts it under). The id is the next free img/vid/txt/gen<N> unless you give one. Previews until you repeat it with apply: true and the preview\'s planHash.',
   write: true,
@@ -135,6 +137,7 @@ export const studioLayerAdd = defineTool({
 
 export const studioLayerRemove = defineTool({
   name: 'studio_layer_remove',
+  summary: 'Deletes one layer from a scene.',
   description:
     'Delete one layer from a scene, any kind. A picture can instead go to the scene\'s shelf with studio_frame_shelve and come back later; a removed layer does not. Previews until you repeat it with apply: true and the preview\'s planHash.',
   write: true,
@@ -155,6 +158,7 @@ export const studioLayerRemove = defineTool({
 
 export const studioEngineParamsSet = defineTool({
   name: 'studio_engine_params_set',
+  summary: 'Changes the settings of a generated layer, such as the 3D island or city, checked against what that engine accepts.',
   description:
     'Patch the params of a procedural layer (its engine: sphere, island, pickup, comic-flip, papyrus, city or a simple generator): params {name: value}, null puts a param back to its default; names left out keep their value. The engine\'s own schema checks names, types, ranges and the artifact ids they name (studio_artifacts_get lists the schema); an engine without a schema takes numbers, strings and booleans unchecked, and the answer says so. Previews until you repeat it with apply: true and the planHash.',
   write: true,
@@ -195,6 +199,7 @@ const keyPatch = CameraKeySchema.partial();
 
 export const studioCameraKeysSet = defineTool({
   name: 'studio_camera_keys_set',
+  summary: 'Changes, adds or removes single camera positions of a scene.',
   description:
     'Change a scene\'s camera key by key: set [{tMs: time of an existing key, to: {tMs?, x?, y?, zoom?, rotDeg?, ease?}}], add [full keys], remove [times of keys]. Keys not named stay. The list is put in time order; keys must stay strictly ascending, inside the scene and within the limits. To replace all keys at once use studio_frame_scene_set. Previews until you repeat it with apply: true and the preview\'s planHash.',
   write: true,
@@ -223,6 +228,7 @@ export const studioCameraKeysSet = defineTool({
 
 export const studioSentenceSet = defineTool({
   name: 'studio_sentence_set',
+  summary: 'Changes the text or the timing of one sentence of the narration.',
   description:
     'Change one narration sentence of a scene: text {lang: string} (the languages given are replaced, the others kept), startMs, endMs (scene-local). Sentences must stay inside the scene, in order and not overlapping. Fields you leave out keep their value. Previews until you repeat it with apply: true and the preview\'s planHash.',
   write: true,

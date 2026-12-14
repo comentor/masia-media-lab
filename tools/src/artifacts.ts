@@ -16,6 +16,7 @@ const kb = (bytes: number | undefined): string => (bytes === undefined ? '' : by
 
 export const studioArtifactsGet = defineTool({
   name: 'studio_artifacts_get',
+  summary: 'Lists the files attached to a scene and what uses each of them.',
   description:
     'Read the artifacts of a scene (id, kind, title, src, sha256, bytes) with who uses each (a layer by a param, as its engine or as a file its engine reads, a neural pass or the keyframes by their control pack, a voice take, an effect, the bed), every layer with the artifact ids its params name (missing: the id is not attached), and the params schema of each engine the scene uses. Read it before studio_engine_params_set or studio_artifact_detach.',
   write: false,
@@ -41,6 +42,7 @@ export const studioArtifactsGet = defineTool({
 
 export const studioArtifactAttach = defineTool({
   name: 'studio_artifact_attach',
+  summary: 'Attaches a file (a 3D model, texture, picture, video, sound or data) to a scene so that its layers can use it.',
   description:
     'Attach a file to a scene as an artifact: kind (model, texture, sprite-pack, image, video, audio, data, engine), title, src (path or URL), optional id (default the next free <kind><n>), sha256, bytes, note. A taken id is refused unless replace: true, which swaps the file and keeps the layers that name it. Layers use it by naming its id in a param (studio_engine_params_set). Previews until you repeat it with apply: true and the planHash.',
   write: true,
@@ -75,6 +77,7 @@ export const studioArtifactAttach = defineTool({
 
 export const studioArtifactDetach = defineTool({
   name: 'studio_artifact_detach',
+  summary: 'Takes a file off a scene, refused while anything still uses it.',
   description:
     'Detach an artifact from a scene. Refused while anything still uses it (a layer by a param, as its engine or as a file its engine reads, a neural pass or the keyframes, a voice take, an effect, the bed); the answer lists them. The file itself stays where it is. Previews until you repeat it with apply: true and the preview\'s planHash.',
   write: true,

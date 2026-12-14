@@ -179,6 +179,7 @@ const passesOf = (spec: FilmSpec, sceneId: string): NeuralPass[] => spec.scenes.
 
 export const studioNeuralAttach = defineTool({
   name: 'studio_neural_attach',
+  summary: 'Starts a video model pass on a scene, guided by depth or edge frames rendered from the scene.',
   description:
     'Start a neural pass on a scene: its id, the adapter that runs the model (comfy-wan, fake) and the control pack it reads, as the id of one of the scene\'s artifacts or as a whole artifact (id, kind data, title, src, sha256 = the pack\'s contentHash), which is then added; packRendered { paramsHash, draftVersion? } says which scene params the pack was rendered from. Runs are added with studio_neural_run_add. Previews until you repeat it with apply: true and the preview\'s planHash.',
   write: true,
@@ -207,6 +208,7 @@ export const studioNeuralAttach = defineTool({
 
 export const studioNeuralRunAdd = defineTool({
   name: 'studio_neural_run_add',
+  summary: 'Records one run of the video model on a scene, with the scores of the checks it went through.',
   description:
     'Add one run\'s record to a neural pass: id, model, seed, video (a path relative to the film file or an https URL), control (what steered it: depth, edges, masks, none for the uncontrolled half of a pair, or another name) and the checks\' numbers (gates.shape, gates.sky, gates.flicker), as the neural pass command prints it with --json. The record is checked: its shape status must agree with the frames under their bar. Previews until you repeat it with apply: true and the preview\'s planHash.',
   write: true,
@@ -233,6 +235,7 @@ export const studioNeuralRunAdd = defineTool({
 
 export const studioNeuralPick = defineTool({
   name: 'studio_neural_pick',
+  summary: 'Chooses which run of the video model a scene shows, as a video layer.',
   description:
     'Pick the run a scene shows: it becomes the pass\'s pick and a video layer of the scene (neural-<pass> unless layerId names another), over the whole scene unless startMs/endMs say otherwise; picking again points that layer at the new run. A run that failed the shape gate is refused unless acceptFailed: true. Previews until you repeat it with apply: true and the preview\'s planHash.',
   write: true,
@@ -269,6 +272,7 @@ export const studioNeuralPick = defineTool({
 
 export const studioNeuralGet = defineTool({
   name: 'studio_neural_get',
+  summary: 'Reads the video model passes, their runs and scores, and whether the guide frames are out of date.',
   description:
     'Read the neural passes: for each scene that has any (or the one named), its artifacts, the hash of its engine params now (paramsHash, what packRendered.paramsHash is compared with), every pass with its adapter, control pack, packRendered (the params the pack was rendered from) and stale when they are not the params now, runs (model, seed, video, control, the shape, sky and flicker numbers) and pick, and the layer that shows the pick.',
   write: false,

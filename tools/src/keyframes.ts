@@ -235,6 +235,7 @@ const staleText = (stale: ReturnType<typeof staleSegments>): string =>
 
 export const studioKeyframeAdd = defineTool({
   name: 'studio_keyframe_add',
+  summary: 'Adds a fixed picture at a moment of a scene that a generated clip has to pass through.',
   description:
     'Add a keyframe to a scene: its time (tMs) and the control pack frame it stands on (control: pack = contentHash, frame, sha256 of the frame\'s picture). The first keyframe starts the track: name the control pack\'s artifact (controlPack), and the model and prompt new segments start with. The segments between neighbours are planned again. Previews until you repeat it with apply: true and the preview\'s planHash.',
   write: true,
@@ -265,6 +266,7 @@ export const studioKeyframeAdd = defineTool({
 
 export const studioKeyframePropose = defineTool({
   name: 'studio_keyframe_propose',
+  summary: 'Adds candidate pictures for a keyframe, each with its shape score.',
   description:
     'Add candidates for a keyframe: the pictures an image model made of its pack frame, each with its sha256 and the shape gate\'s numbers, as `keyframes propose --json` prints them. An approved keyframe takes more only with reopen: true, which drops its approval and makes the segments that touch it stale. Previews until you repeat it with apply: true and the preview\'s planHash.',
   write: true,
@@ -293,6 +295,7 @@ export const studioKeyframePropose = defineTool({
 
 export const studioKeyframeApprove = defineTool({
   name: 'studio_keyframe_approve',
+  summary: 'Approves one candidate picture of a keyframe.',
   description:
     'Approve one candidate of a keyframe: the approval is its id and its picture\'s sha256, and the two segments that touch the keyframe go stale (no other). A candidate that failed the shape gate only with acceptFailed: true. Previews until you repeat it with apply: true and the preview\'s planHash; the preview lists what would go stale.',
   write: true,
@@ -321,6 +324,7 @@ export const studioKeyframeApprove = defineTool({
 
 export const studioSegmentRun = defineTool({
   name: 'studio_segment_run',
+  summary: 'Records a generated clip between two approved keyframes, and picks it when its checks pass.',
   description:
     'Add a segment\'s run (as `keyframes run --json` prints it): refused unless both ends are approved and the run was made on those approved pictures (its inputs); a run with another model or prompt makes them the segment\'s and its earlier runs stale. It is picked when its checks passed (shape, both seams, flicker), unless pick: false. Previews until you repeat it with apply: true and the preview\'s planHash.',
   write: true,
@@ -354,6 +358,7 @@ export const studioSegmentRun = defineTool({
 
 export const studioKeyframesGet = defineTool({
   name: 'studio_keyframes_get',
+  summary: 'Reads a scene\'s keyframes, their candidates and the state of each clip between them.',
   description:
     'Read the keyframes: for each scene that has them (or the one named), the control pack, every keyframe with its time, pack frame, candidates and approval, and every segment with its inputs hash, runs, pick and state (waiting, ready, unpicked, current, failed, stale) with why.',
   write: false,

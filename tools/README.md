@@ -25,7 +25,7 @@ const { result, entry } = await callTool(REGISTRY, 'studio_scenes_get', {}, { st
 
 | Import | What it gives you |
 |---|---|
-| `REGISTRY` | the 48 tools: name, description (at most 600 characters), zod `schema`, `write` flag, `run` |
+| `REGISTRY` | the 48 tools ([table below](#the-tools)): name, `summary` (one plain sentence, for people), description (at most 600 characters, for a model), zod `schema`, `write` flag, `run` |
 | `callTool(registry, name, args, ctx)` | validates the arguments, runs the tool, turns every failure into a refusal (`success: false`, never a throw) and writes a change-log entry; when that entry cannot be stored the answer says so (and `outcome.logError` carries the reason) instead of the line vanishing |
 | `defineTool`, `makeRegistry` | make your own tools with the same contract and the same refusals |
 | `FilmStore` | the storage port: `read`, `write(next, expectedVersion)`, `watch`, `appendLog`, `readLog`, `reset`, `exists` |
@@ -33,6 +33,67 @@ const { result, entry } = await callTool(REGISTRY, 'studio_scenes_get', {}, { st
 | `@masia-media-lab/studio-tools/json-file-store` | `JsonFileStore`: a JSON file, a lock file that names its owner (`pid`, host, token): a lock is taken over when that process is gone, a lock whose owner cannot be judged (another machine, a half-written file) when it is 10 s old, a live writer's lock never, and a release deletes only a lock that still carries its own token (a busy answer such as Windows' EPERM / EBUSY / EACCES is waited out, and a lock still busy or undeletable after 4 s throws `StoreBusyError`), a change log beside it (Node only) |
 | `@masia-media-lab/studio-tools/diff` | `diffJson`, `formatChange`: the structural diff the change log is made of |
 | `@masia-media-lab/studio-tools/keyframe-state` | `segmentState`, `planSegments`, `whyNotRun`, `runStale` and the rest of the keyframes contract's pure functions, with no node module, so an editor in a browser says a segment's state with the tools' own code |
+
+## The tools
+
+<!-- tools-table -->
+48 tools, in the order of `REGISTRY`: 7 read the film, 41 can change it. Made from
+`src/registry.ts` by `pnpm --filter @masia-media-lab/studio-tools readme`; `test/readme.test.ts` fails when this table and
+the registry differ.
+
+| Tool | Reads or writes | What it does |
+|---|---|---|
+| `studio_scenes_get` | read | Lists the film's scenes in order with their timing and, when asked, each scene's sentences, layers and character. |
+| `studio_scene_add` | write | Adds an empty scene of a given length at the start, at the end or after a named scene. |
+| `studio_scene_set` | write | Changes one scene's title, length, pause after it or transition into it. |
+| `studio_scene_park` | write | Hides a scene from playback without deleting it, or brings a hidden scene back. |
+| `studio_scenes_order` | write | Puts all the scenes in a new order, given as the full list of their ids. |
+| `studio_scene_split` | write | Cuts one scene in two just before a chosen sentence of the narration, after showing where the cut falls. |
+| `studio_scenes_renumber` | write | Renames the scenes s01, s02 and so on in their current order, after showing the old and new names. |
+| `studio_scenes_relay` | write | Moves every scene after a given one later or earlier by lengthening or shortening that scene's pause, after showing which scenes move. |
+| `studio_frame_place` | write | Puts a picture or a video clip on a scene's timeline. |
+| `studio_frame_shelve` | write | Takes a picture off a scene's timeline and keeps it on the scene's shelf for later. |
+| `studio_frame_restore` | write | Puts a picture from a scene's shelf back on its timeline. |
+| `studio_frame_retime` | write | Changes how fast a video clip in a scene plays, or makes it end with the narration. |
+| `studio_frame_scene_read` | read | Reads everything about one scene: camera moves, layers, narration, attached files and the settings its engines take. |
+| `studio_frame_scene_set` | write | Replaces all of a scene's camera moves with a new list. |
+| `studio_camera_keys_set` | write | Changes, adds or removes single camera positions of a scene. |
+| `studio_layer_set` | write | Changes one layer of a scene: when it shows, its depth, opacity and fit, or its text. |
+| `studio_layer_add` | write | Adds a picture, video, text or generated layer to a scene. |
+| `studio_layer_remove` | write | Deletes one layer from a scene. |
+| `studio_engine_params_set` | write | Changes the settings of a generated layer, such as the 3D island or city, checked against what that engine accepts. |
+| `studio_sentence_set` | write | Changes the text or the timing of one sentence of the narration. |
+| `studio_artifacts_get` | read | Lists the files attached to a scene and what uses each of them. |
+| `studio_artifact_attach` | write | Attaches a file (a 3D model, texture, picture, video, sound or data) to a scene so that its layers can use it. |
+| `studio_artifact_detach` | write | Takes a file off a scene, refused while anything still uses it. |
+| `studio_masia_attach` | write | Puts the narrator character on a scene. |
+| `studio_masia_span` | write | Changes when the narrator character is on screen in a scene. |
+| `studio_masia_porthole` | write | Turns the round window frame around the narrator character on or off in a scene. |
+| `studio_bed_set` | write | Sets or removes the film's background music, its volume and its fades. |
+| `studio_city_flight_set` | write | Changes the camera flight of a 3D city layer: its seed, its length and which stretch of it the scene shows. |
+| `studio_audio_get` | read | Reads the film's sound in one language (voice, effects, clip sound and music) and which sentences lack a recording that fits. |
+| `studio_voice_take_add` | write | Adds a recorded reading of a sentence, or of a whole scene, in one language. |
+| `studio_voice_take_pick` | write | Chooses which recorded reading of a sentence or a scene plays. |
+| `studio_voice_take_remove` | write | Removes a recorded reading of a sentence or a scene. |
+| `studio_sfx_add` | write | Adds a sound effect to a scene, at a time or on an event of an animated layer. |
+| `studio_sfx_set` | write | Changes the time, volume, length or file of a sound effect. |
+| `studio_sfx_remove` | write | Removes a sound effect from a scene. |
+| `studio_mix_set` | write | Sets how far the music dips under the voice, or the volume of a video clip's own sound. |
+| `studio_neural_attach` | write | Starts a video model pass on a scene, guided by depth or edge frames rendered from the scene. |
+| `studio_neural_run_add` | write | Records one run of the video model on a scene, with the scores of the checks it went through. |
+| `studio_neural_pick` | write | Chooses which run of the video model a scene shows, as a video layer. |
+| `studio_neural_get` | read | Reads the video model passes, their runs and scores, and whether the guide frames are out of date. |
+| `studio_keyframe_add` | write | Adds a fixed picture at a moment of a scene that a generated clip has to pass through. |
+| `studio_keyframe_propose` | write | Adds candidate pictures for a keyframe, each with its shape score. |
+| `studio_keyframe_approve` | write | Approves one candidate picture of a keyframe. |
+| `studio_segment_run` | write | Records a generated clip between two approved keyframes, and picks it when its checks pass. |
+| `studio_keyframes_get` | read | Reads a scene's keyframes, their candidates and the state of each clip between them. |
+| `studio_steer_step` | write | Records the trial clips of one short step of a scene's clip, and lets the checks lock the best one. |
+| `studio_steer_pick` | write | Picks a step's trial clip by hand instead of the checks' choice. |
+| `studio_steer_get` | read | Reads a scene's clip made step by step: each step, its trials and whether it is locked. |
+<!-- /tools-table -->
+
+How the groups behave:
 
 `studio_city_flight_set` is new in this repository (the production tools have no city layer) and is the tool for the 3D city layer (a `city` generator): seed, `fromS` (the flight second the layer starts at, from 0 up to `flightS`), `flightS` and the four timings of the fly-out. The published tools describe and check the layer; drawing it takes the unpublished `player/` and `city/` packages of the source repository. It previews first and applies with the preview's `planHash`, like `studio_frame_retime`. The preview and the applied answer both carry a `flight` object: the numbers after the change, where the layer's window ends in the flight (`toS`) and how long it holds the last view (`holdsLastViewS`). A layer that is not a city layer is refused `NOT_CITY`; a flight whose timings take more than half of it, and a `fromS` past the end of the flight, are `LAYER_ILLEGAL`; a negative `fromS` is `BAD_ARGS` that names `fromS`. One layer is one flight: after a scene split each half is its own layer, and a flight change made to one half moves the seam (the other half keeps flying the old flight). A city layer is added like any other layer, with `studio_layer_add`.
 

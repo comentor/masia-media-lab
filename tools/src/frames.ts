@@ -13,6 +13,7 @@ const applyArg = z.boolean().optional().describe('Write the change. Without it t
 
 export const studioFramePlace = defineTool({
   name: 'studio_frame_place',
+  summary: 'Puts a picture or a video clip on a scene\'s timeline.',
   description:
     'Put an image or video on a scene\'s timeline. src is a media path or URL, kind is "image" or "video". Defaults: the whole scene, focal depth (z 0), opaque, cover fit, on top of the others (at: "bottom" puts it under). The layer id is img1, vid1, ... unless you give one. The window must lie inside the scene.',
   write: true,
@@ -50,6 +51,7 @@ export const studioFramePlace = defineTool({
 
 export const studioFrameShelve = defineTool({
   name: 'studio_frame_shelve',
+  summary: 'Takes a picture off a scene\'s timeline and keeps it on the scene\'s shelf for later.',
   description:
     'Take a picture (image or video layer) off a scene\'s timeline and keep it on the scene\'s shelf, so it can come back with studio_frame_restore. Its window, depth and opacity are not kept. Text and generated layers cannot be shelved.',
   write: true,
@@ -69,6 +71,7 @@ export const studioFrameShelve = defineTool({
 
 export const studioFrameRestore = defineTool({
   name: 'studio_frame_restore',
+  summary: 'Puts a picture from a scene\'s shelf back on its timeline.',
   description:
     'Put a shelved picture back on the timeline of its scene. Defaults: the whole scene, depth 0, opaque, on top. The window must lie inside the scene. Refused when the layer id is already on the timeline.',
   write: true,
@@ -98,6 +101,7 @@ export const studioFrameRestore = defineTool({
 
 export const studioFrameRetime = defineTool({
   name: 'studio_frame_retime',
+  summary: 'Changes how fast a video clip in a scene plays, or makes it end with the narration.',
   description:
     'Change how a video layer plays. Give exactly one of: rate (constant, 0.25..2), segments (source ranges {fromMs,toMs,rate}, ascending), or fitToVoice (pick the rate that ends the clip with the narration; needs sourceDurationMs). Previews until you repeat it with apply: true and the preview\'s planHash.',
   write: true,
@@ -128,6 +132,7 @@ export const studioFrameRetime = defineTool({
 
 export const studioFrameSceneRead = defineTool({
   name: 'studio_frame_scene_read',
+  summary: 'Reads everything about one scene: camera moves, layers, narration, attached files and the settings its engines take.',
   description:
     'Read one scene as an editor needs it: camera keys (tMs scene-local, x, y, zoom, rotDeg, ease; none = static) and, with atMs, the camera at that time; its layers in full, narration sentences, artifacts with the layers that use each, neural passes, keyframes, and the params schema of each engine its layers use. Read before studio_frame_scene_set (replaces all keys) and the layer and param tools.',
   write: false,
@@ -164,6 +169,7 @@ export const studioFrameSceneRead = defineTool({
 
 export const studioFrameSceneSet = defineTool({
   name: 'studio_frame_scene_set',
+  summary: 'Replaces all of a scene\'s camera moves with a new list.',
   description:
     'Replace a scene\'s camera keys with the list you give ([] = static camera). Keys: tMs strictly ascending and inside the scene, x/y offsets, zoom, optional rotDeg and ease; values outside the camera limits are refused. Previews until you repeat it with apply: true and the preview\'s planHash.',
   write: true,

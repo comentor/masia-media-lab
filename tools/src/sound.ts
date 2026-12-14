@@ -29,6 +29,7 @@ const write = (op: (spec: FilmSpec, opts: { expectedDraftVersion: number }) => O
 
 export const studioAudioGet = defineTool({
   name: 'studio_audio_get',
+  summary: 'Reads the film\'s sound in one language (voice, effects, clip sound and music) and which sentences lack a recording that fits.',
   description:
     'Read the film\'s sound in one language (default the first): the clips of the voice, sfx, footage and bed tracks in film ms (the same timeline the export mixes and the preview plays), the bed\'s duck windows, per sentence its takes, the picked one and its state: ok, missing (no take), stale (the text changed after it was read) or too-long (it outlasts the sentence), and the scenes voiced by one take of the whole scene (scope scene). Read it before any sound edit.',
   write: false,
@@ -56,6 +57,7 @@ export const studioAudioGet = defineTool({
 
 export const studioVoiceTakeAdd = defineTool({
   name: 'studio_voice_take_add',
+  summary: 'Adds a recorded reading of a sentence, or of a whole scene, in one language.',
   description:
     'Add a voice take in one language to a sentence, or without sentence to the whole scene (one file reading every sentence; it then plays instead of the sentence takes). File as src or artifact (an audio artifact of the scene), durMs, adapter (optional voice, model, seed). It records the hash of the text now, so a later text change shows it stale. Optional id, gainDb, pick (default true). Scene take: speechStartMs (where speech starts in the file), atMs (scene time; default the first sentence), marks. Previews until you repeat it with apply: true and the planHash.',
   write: true,
@@ -105,6 +107,7 @@ export const studioVoiceTakeAdd = defineTool({
 
 export const studioVoiceTakePick = defineTool({
   name: 'studio_voice_take_pick',
+  summary: 'Chooses which recorded reading of a sentence or a scene plays.',
   description: 'Pick which take of a sentence (or, without sentence, of the whole scene) plays in a language (studio_audio_get lists them). Previews until you repeat it with apply: true and the planHash.',
   write: true,
   schema: z.object({ scene: sceneArg, sentence: sentenceOrSceneArg, lang: langArg, take: takeArg, apply: applyArg, planHash: planHashArg, expectedDraftVersion: expectedDraftVersionArg }),
@@ -122,6 +125,7 @@ export const studioVoiceTakePick = defineTool({
 
 export const studioVoiceTakeRemove = defineTool({
   name: 'studio_voice_take_remove',
+  summary: 'Removes a recorded reading of a sentence or a scene.',
   description:
     'Remove a take of a sentence (or, without sentence, of the whole scene: then the sentence takes play again once none is left). If it was the picked one, the newest remaining take plays. Its audio artifact is detached when nothing else uses it (keepArtifact: true keeps it); the file stays where it is. Previews until you repeat it with apply: true and the planHash.',
   write: true,
@@ -140,6 +144,7 @@ export const studioVoiceTakeRemove = defineTool({
 
 export const studioSfxAdd = defineTool({
   name: 'studio_sfx_add',
+  summary: 'Adds a sound effect to a scene, at a time or on an event of an animated layer.',
   description:
     'Add a sound effect to a scene: the file as src (attached as a new audio artifact) or as artifact, startMs in scene time, optional gainDb (default 0), durMs, id (default fx1, fx2, ...), and anchor {layer, event, offsetMs} to play it on a named event of an engine layer instead (startMs is the fallback when the event is not there). Previews until you repeat it with apply: true and the planHash.',
   write: true,
@@ -178,6 +183,7 @@ const anchorOf = (a: z.infer<typeof anchorArg>): { layerId: string; event: strin
 
 export const studioSfxSet = defineTool({
   name: 'studio_sfx_set',
+  summary: 'Changes the time, volume, length or file of a sound effect.',
   description:
     'Change a sound effect of a scene: startMs, gainDb, durMs, artifact (another audio artifact of the scene), or anchor ({layer, event, offsetMs}; null takes it off). Fields you leave out stay. Previews until you repeat it with apply: true and the planHash.',
   write: true,
@@ -214,6 +220,7 @@ export const studioSfxSet = defineTool({
 
 export const studioSfxRemove = defineTool({
   name: 'studio_sfx_remove',
+  summary: 'Removes a sound effect from a scene.',
   description:
     'Remove a sound effect from a scene. Its audio artifact is detached when nothing else uses it (keepArtifact: true keeps it); the file stays on disk. Previews until you repeat it with apply: true and the planHash.',
   write: true,
@@ -231,6 +238,7 @@ export const studioSfxRemove = defineTool({
 
 export const studioMixSet = defineTool({
   name: 'studio_mix_set',
+  summary: 'Sets how far the music dips under the voice, or the volume of a video clip\'s own sound.',
   description:
     'Set the mix, one of two per call. The bed\'s duck under the voice: duck {depthDb, attackMs, releaseMs} (left-out numbers keep their value; the first duck starts from 9 dB, 200 ms, 500 ms), or duck: null to take it off. Or a video layer\'s own sound: scene, layer, and gainDb and/or muted. The bed itself (file, gain, fades) is studio_bed_set. Previews until you repeat it with apply: true and the planHash.',
   write: true,
