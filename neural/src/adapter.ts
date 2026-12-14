@@ -1,8 +1,9 @@
 /**
  * The swappable part of a neural pass: the model. A model is ONE file, `src/adapters/<id>.ts`, whose default export is a `ModelAdapter`:
  *
- *   needsEnv   the environment variables it needs (an API key). They are read from the environment and nowhere else: no key is kept in a
- *              file. Without one the model is refused before anything is sent, with the variable's name.
+ *   needsEnv   the environment variables it needs (an API key). A key is read from the environment, else from the keys file the editor's
+ *              Keys panel writes (outside the project folder; @masia-media-lab/keys), and is handed to the model in `JobOptions.env`, in this
+ *              process only. Without one the model is refused before anything is sent, with the variable's name and where it can go.
  *   submit     start a job from a control pack (`pack.ts`); what it gives back is the job, as JSON (it is written to the run's job.json)
  *   poll       ask about the job: still running, failed, or done with a video (an mp4's bytes) or its frames (PNG bytes, one a frame)
  *   release    optional: after a job, done or failed, give back what it held (the local worker frees the card)
@@ -25,6 +26,7 @@ import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { encodePng, framesOfClip } from '@masia-media-lab/gen';
+import { keysFile, missingKeyHelp, resolveKey } from '@masia-media-lab/keys';
 import type { ControlPack } from './pack.ts';
 
 /** The command's settings for a model (`--url`, `--model`, `--set key=value`, ...), each model reading the ones it knows. */
@@ -45,7 +47,7 @@ export interface JobOptions {
   readonly firstFrame?: Uint8Array;
   readonly lastFrame?: Uint8Array;
   readonly config: AdapterConfig;
-  /** The variables `needsEnv` names, from the environment: nothing else of it. */
+  /** The variables `needsEnv` names (from the environment or the keys file): nothing else of the environment. */
   readonly env: Readonly<Record<string, string>>;
   /** Aborted at the job's deadline: pass it on to every request. */
   readonly signal: AbortSignal;
@@ -142,11 +144,11 @@ export interface NeuralAdapter {
   run(controlPack: ControlPack, opts: RunOptions): Promise<RunResult>;
 }
 
-/** A model that needs a variable the environment does not have. Nothing was sent. */
+/** A model that needs a key neither the environment nor the keys file has. Nothing was sent. */
 export class NoKeyError extends Error {
   readonly missing: readonly string[];
-  constructor(id: string, missing: readonly string[]) {
-    super(`${id}: no key: set ${missing.join(', ')} in the environment (it is read from there only, never from a file)`);
+  constructor(id: string, missing: readonly string[], file: string = keysFile()) {
+    super(`${id}: no key: ${missingKeyHelp(missing, file)}`);
     this.name = 'NoKeyError';
     this.missing = missing;
   }
@@ -232,9 +234,10 @@ export function runnerOf(model: ModelAdapter, config: AdapterConfig): NeuralAdap
     describe: () => ({ id: model.id, needsEnv: [...model.needsEnv], ...about }),
     async run(pack, opts): Promise<RunResult> {
       const t = Date.now();
-      const missing = model.needsEnv.filter((n) => !process.env[n]);
+      const found = await Promise.all(model.needsEnv.map(async (n) => [n, (await resolveKey(n, process.env))?.value] as const));
+      const missing = found.filter(([, v]) => v === undefined).map(([n]) => n);
       if (missing.length > 0) throw new NoKeyError(model.id, missing);
-      const env = Object.fromEntries(model.needsEnv.map((n) => [n, process.env[n]!]));
+      const env = Object.fromEntries(found) as Record<string, string>;
       const signal = AbortSignal.timeout(timeoutMin * 60_000);
       const say = opts.progress ?? (() => undefined);
       const ends = { ...(opts.firstFrame !== undefined ? { firstFrame: opts.firstFrame } : {}), ...(opts.lastFrame !== undefined ? { lastFrame: opts.lastFrame } : {}) };

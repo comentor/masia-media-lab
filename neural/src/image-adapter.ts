@@ -2,7 +2,8 @@
  * An image model for a keyframe: ONE file, `src/adapters/image/<id>.ts`, whose default export is an `ImageAdapter`, as a video model is one
  * file in `src/adapters/` (adapter.ts). It is handed the pack frame at the keyframe and makes one picture of it:
  *
- *   needsEnv   the environment variables it needs (an API key), read from the environment and nowhere else
+ *   needsEnv   the environment variables it needs (an API key): read from the environment, a provider's key else from the keys file
+ *              (the keys package), and handed to the model in `env`
  *   submit     start a job from the control frame (the frame's picture, mask, depth, normals as files of the pack); gives back the job
  *   poll       ask about the job: still running, failed, or done with the image (PNG bytes, the pack's size)
  *   release    optional: after a job, give back what it held

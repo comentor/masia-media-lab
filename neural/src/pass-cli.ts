@@ -17,12 +17,14 @@ pass -- --list-adapters
 
 A model is given a control pack (frames/ and masks/, depth/ and camera.json when the engine has them; the city's beauty/ and ids/ too), the
 checks read what it made, and <out>/run.json keeps it all, with the record a scene keeps of the run. Writes <out>/frames/, output.mp4 and
-adapter/ (the adapter's own files, and job.json: the job it started). A model that needs a key reads it from the environment
-only: without it the run is refused before anything is sent.
+adapter/ (the adapter's own files, and job.json: the job it started). A model that needs a key reads it from the environment,
+else from the keys file the editor's Keys panel saves (keys/README.md); it is handed to the adapter in this process and written
+nowhere. Without one the run is refused before anything is sent, with the variable to set and the two places it can go.
 
   --pack <dir>             the control pack (required)
   --adapter <id>           a model: a file in src/adapters/ (comfy-wan: WAN 2.2 Fun Control through a ComfyUI; fake: no model, the
-                           pack's frames, re-graded; replicate, runway, topaz: hosted, each with its key in the environment)
+                           pack's frames, re-graded; replicate, runway, topaz: hosted, each with its key in the environment
+                           or the keys file)
   --out <dir>              the run's folder (required)
   --seed <n>               the sampler's seed (default 1)
   --run-id <id>            the run's id in the record (default <adapter>-s<seed>)
@@ -92,7 +94,7 @@ export async function passMain(argv: readonly string[], out: (line: string) => v
       for (const id of await adapterIds()) {
         const info = (await adapterOf(id)).describe();
         const needs = info.needs === 'nothing' ? 'nothing' : info.needs === 'gpu-worker' ? 'a GPU worker' : 'a key';
-        out(`${id}: ${info.what} (needs ${needs}${info.needsEnv.length > 0 ? `: ${info.needsEnv.join(', ')} in the environment` : ''}${info.deterministic ? ', deterministic' : ''})`);
+        out(`${id}: ${info.what} (needs ${needs}${info.needsEnv.length > 0 ? `: ${info.needsEnv.join(', ')} in the environment or the keys file` : ''}${info.deterministic ? ', deterministic' : ''})`);
       }
       return 0;
     }

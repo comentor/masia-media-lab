@@ -165,7 +165,7 @@ pnpm neural:run -- --dry --seed 1 --size 832x480 --out /tmp/packs/city-832x480
 pnpm bench -- --pack /tmp/packs/city-832x480/prepared/pack --adapter comfy-wan --scene city --out /tmp/bench/city/comfy-wan \
   --record bench/city/comfy-wan-s1 --seed 1 --prompt "<the record's prompt>" --set model=14b --set lightning=true --set free=false
 
-# hosted: the same, with the model's key in the environment
+# hosted: the same, with the model's key in the environment (or saved under ⋯ → Keys, and then no NAME=... in front)
 REPLICATE_API_TOKEN=... pnpm bench -- --pack <a 1248x704 pack> --adapter replicate --scene city --out <dir> --record bench/city/replicate-s1 --seed 1 --set maxCost=0.5 --timeout-min 15
 RUNWAY_API_KEY=...      pnpm bench -- --pack <an 832x480 pack> --adapter runway --scene city --out <dir> --record bench/city/runway-aleph-s1 --seed 1 --set maxCost=170
 TOPAZ_API_KEY=...       pnpm bench -- --pack <an 832x480 pack> --adapter topaz --scene city --out <dir> --record bench/city/topaz-s1 --seed 1 --set source=<the local with-control output.mp4> --set maxCost=3
@@ -720,7 +720,7 @@ The types live in this package until the film's schema has them.
 ## Plug in your model
 
 A model is one file, `src/adapters/<id>.ts`. The pass finds it by its name: nothing else is edited. Its default export is `{ id, needsEnv, describe, submit, poll }`:
-- `needsEnv` names the environment variables it reads, such as an API key. The key is read from the environment only and is never written to a file. Without it the run stops before anything is sent: `<id>: no key: set NAME in the environment`.
+- `needsEnv` names the environment variables it reads, such as an API key. A provider's key (one of the four in [Keys](#keys)) is read from the environment, else from the keys file; any other name, from the environment only. It is handed to the adapter in `options.env` and never written to a file. Without it the run stops before anything is sent: `<id>: no key: set NAME in the environment` (for a provider's key, followed by `, or save it in the editor's Keys panel ...` and the keys file's path).
 - `submit(pack, options)` starts a job and gives back what is needed to ask about it later, as JSON. The pass writes it to `adapter/job.json`.
 - `poll(job, options)` answers `running`, `failed` with a reason, or `done` with an mp4's bytes (`video`) or one PNG per frame (`frames`). A video is decoded at the pack's size.
 - `release` and `cancel` are optional. `comfy-wan` frees the card in `release`, and interrupts the worker in `cancel` when the pass stops waiting.
@@ -752,6 +752,25 @@ export default {
 ```
 
 Run it with `EXAMPLE_VIDEO_KEY=... pnpm --filter @masia-media-lab/neural pass -- --pack <dir> --adapter example-cloud --out <dir>`, once the file is in `src/adapters/`. A model that takes the control video instead of the first frame makes it with `controlFramesOfPack` (`src/adapters/comfy-wan.ts`) and `encodeControlVideo` (`src/control.ts`). Three hosted models are wired in this way (`replicate`, `runway`, `topaz`; what they share is `src/hosted.ts`), and each has been called for [the control bench](#the-control-bench-the-same-model-with-the-control-pack-and-without-it).
+
+## Keys
+
+The hosted adapters need their provider's key; `fake` and `comfy-wan` (a ComfyUI on this machine) need none, and nor does
+anything else in this package.
+
+| Adapter | Variable | Set it |
+|---|---|---|
+| `replicate` | `REPLICATE_API_TOKEN` | in the environment, or saved in the editor's Keys panel |
+| `runway` | `RUNWAY_API_KEY` | the same |
+| `topaz` | `TOPAZ_API_KEY` | the same |
+
+The environment wins over a saved key. The Keys panel (`pnpm dev`, then ⋯ → Keys) keeps saved keys in
+`~/.config/masia-media-lab/keys.json` (`%APPDATA%\masia-media-lab\keys.json` on Windows; [`keys/README.md`](../keys/README.md)),
+outside the project. The pass and the bench read the key in their own process and hand it to the adapter, which puts it in the
+request's auth header only (`Authorization: Bearer`, Topaz's `X-API-Key`): not in `job.json`, `run.json`, a bench record, a
+log line, an error, a URL or a command line; a saved key is not put into the environment either, so no child process gets it. `test/keys.test.ts` runs the whole round on a made-up key: save it, run the bench on `replicate` against a recorded
+service (every API call carries it; the clip download does not), delete it, then search the working tree: no file holds it.
+`--list-adapters` names each adapter's variables.
 
 ## The live runs
 
@@ -989,7 +1008,7 @@ What failed is the middle of the flight, among the spheres.
 
 ## Tests
 
-`pnpm --filter @masia-media-lab/neural test` runs 256 tests in six files.
+`pnpm --filter @masia-media-lab/neural test` runs 259 tests in seven files.
 
 - **`test/units.test.ts`, 83 tests; needs nothing.** Which flight frames a clip is made of, the depth-to-control map, the graph's placeholders against the request, the contact sheet and which moments it shows, the controls' makers, the command lines' refusals, and `--frames-dir`'s refusals.
 - **`test/pipeline.test.ts`, 80 tests.** A real pack at 1280x704 from Chromium, the dry run through the ComfyUI dialect against the fake worker, exit codes, the gate on controls, and frames supplied from disk scored against a kept pack with no worker. It takes a minute and a half on the machine above, and seven and a half on a shared one under load.
@@ -1012,6 +1031,9 @@ What failed is the middle of the flight, among the spheres.
   - `comfy-wan` with its control video left out, against the fake ComfyUI;
   - the bench on the `fake` adapter end to end: both sides, the record, the sheet, merging a side into a record, the table and the command;
   - a record the table cannot read (named with its file, never skipped), the same run recorded twice, and the table above against `bench table` over the records.
+- **`test/keys.test.ts`, 3 tests; a few seconds; the last needs ffmpeg.** Every adapter's key is a provider's of [Keys](#keys); the
+  message without a key; and a made-up key saved, a bench on `replicate` against recorded answers, the key deleted: it went out in
+  every API call's auth header and in no log line, no child process's command line or environment, and no file of the working tree.
 - **`test/steer.test.ts`, 22 tests.** Steering on three discs with the `fake` adapter: the steps and what goes stale, the gates' pick
   with and without a floor, a person's pick, the stitch, the step-by-step reading of a clip, a record the table cannot read (named with
   its file, never skipped) and the same clip recorded twice, the table above against `steer table` over the records, the two models
