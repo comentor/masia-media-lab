@@ -1923,7 +1923,7 @@
   },
   {
     "name": "studio_neural_get",
-    "description": "Read the neural passes: for each scene that has any (or the one named), its artifacts, every pass with its adapter, control pack, packRendered (the params the pack was rendered from), runs (model, seed, video, control, the shape, sky and flicker numbers) and pick, and the layer that shows the pick.",
+    "description": "Read the neural passes: for each scene that has any (or the one named), its artifacts, the hash of its engine params now (paramsHash, what packRendered.paramsHash is compared with), every pass with its adapter, control pack, packRendered (the params the pack was rendered from) and stale when they are not the params now, runs (model, seed, video, control, the shape, sky and flicker numbers) and pick, and the layer that shows the pick.",
     "input_schema": {
       "type": "object",
       "properties": {

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import type { Artifact, NeuralPass, NeuralRun } from '../../neural/src/contract.ts';
 import { JsonFileStore } from '../src/json-file-store.ts';
-import type { ArtifactSchema, NeuralPassSchema } from '@masia-media-lab/spec';
+import { sceneParamsHash, type ArtifactSchema, type NeuralPassSchema } from '@masia-media-lab/spec';
 import type { NeuralRunSchema } from '../src/neural.ts';
 import { REGISTRY, callTool, type ToolResult } from '../src/index.ts';
 import { film, seedScene } from './helpers';
@@ -167,7 +167,8 @@ describe('studio_neural_get', () => {
     await write('studio_neural_pick', { scene: 's01', pass: 'p1', run: 'a' });
     const r = await call('studio_neural_get');
     expect(r.message).toMatch(/^1 neural pass with 1 run on 1 scene/);
-    expect(r['scenes']).toEqual([{ id: 's01', artifacts: [PACK], neural: [{ id: 'p1', adapter: 'fake', controlPack: 'city-pack', runs: [run('a')], pick: 'a', shownBy: 'neural-p1' }] }]);
+    const now = sceneParamsHash((await store.read()).spec.scenes[0]!);
+    expect(r['scenes']).toEqual([{ id: 's01', artifacts: [PACK], paramsHash: now, neural: [{ id: 'p1', adapter: 'fake', controlPack: 'city-pack', runs: [run('a')], pick: 'a', shownBy: 'neural-p1' }] }]);
     expect(await call('studio_neural_get', { scene: 's02' })).toMatchObject({ success: true, scenes: [{ id: 's02', artifacts: [], neural: [] }] });
     expect(await call('studio_neural_get', { scene: 'zz' })).toMatchObject({ success: false, code: 'SCENE_UNKNOWN' });
   });
@@ -183,12 +184,18 @@ describe('studio_neural_get', () => {
     expect(await write('studio_neural_run_add', { scene: 's01', pass: 'p1', run: run('plain') })).toMatchObject({ success: true });
     const pass = { id: 'p1', adapter: 'fake', controlPack: 'city-pack', packRendered, runs: [edges, bare, run('plain')] };
     expect((await scene('s01'))['neural']).toEqual([pass]);
-    expect((await call('studio_neural_get', { scene: 's01' }))['scenes']).toEqual([{ id: 's01', artifacts: [PACK], neural: [pass] }]);
+    const now = sceneParamsHash((await store.read()).spec.scenes[0]!);
+    // The pack was rendered from other params than the scene's now: the pass is stale.
+    expect((await call('studio_neural_get', { scene: 's01' }))['scenes']).toEqual([{ id: 's01', artifacts: [PACK], paramsHash: now, neural: [{ ...pass, stale: true }] }]);
     expect('control' in (pass.runs[2] as object)).toBe(false);
     // Empty is refused; a pass without packRendered stays without it.
     expect(await call('studio_neural_run_add', { scene: 's01', pass: 'p1', run: run('blank', 0, { control: '' }) })).toMatchObject({ success: false });
     expect(await call('studio_neural_attach', { scene: 's01', pass: 'p2', adapter: 'fake', controlPack: 'city-pack', packRendered: { paramsHash: '' } })).toMatchObject({ success: false });
     await write('studio_neural_attach', { scene: 's01', pass: 'p2', adapter: 'fake', controlPack: 'city-pack' });
     expect(((await scene('s01'))['neural'] as NeuralPass[])[1]).toEqual({ id: 'p2', adapter: 'fake', controlPack: 'city-pack', runs: [] });
+    // A pack rendered from the params the scene has now is not stale; a pass that does not say is not called either.
+    await write('studio_neural_attach', { scene: 's01', pass: 'p3', adapter: 'fake', controlPack: 'city-pack', packRendered: { paramsHash: now } });
+    const read = (await call('studio_neural_get', { scene: 's01' }))['scenes'] as { neural: Record<string, unknown>[] }[];
+    expect(read[0]!.neural.map((p) => [p['id'], p['stale']])).toEqual([['p1', true], ['p2', undefined], ['p3', false]]);
   });
 });

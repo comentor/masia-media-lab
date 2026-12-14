@@ -82,7 +82,9 @@ node spec/scripts/build-lore-12.mjs      # regenerate the 12-scene structure
   each gate holding the numbers the checks read. `controlPack` is an artifact id and `pick` a run id; `validate` names either when it points nowhere. `control` says
   what steered a run (`depth`, `edges`, `masks`, or `none` for the run made without control as the other half of a pair to compare; another name is allowed).
   `packRendered: { paramsHash, draftVersion? }` says which params of the scene the control pack was rendered from: when they hash to something else now, the
-  pack and its runs are out of date. Both are optional.
+  pack and its runs are out of date. Both are optional. `sceneParamsHash(scene)` is that hash: sha256 of the scene's engine layers (`{ id, generator, params }`,
+  sorted by id, keys sorted), so a picture, video or text layer added to the scene does not change it; `neuralPackStale(scene, pass)` compares it with
+  `packRendered.paramsHash` (a pass without `packRendered` is not called stale).
 - **Keyframes.** `Scene.keyframes` holds the pictures a scene's clip is pinned to and the clips between them (the contract of
   [`neural/KEYFRAMES.md`](../neural/KEYFRAMES.md)): `{ controlPack, keyframes: [{ id, tMs, control: { pack, frame, sha256 }, candidates, approved?, approvedSha256? }],
   segments: [{ id: "<from>_<to>", inputs, inputsHash, runs, pick? }] }`. An approval is the candidate's id together with its picture's sha256, so a picture changed

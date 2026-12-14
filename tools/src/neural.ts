@@ -15,8 +15,10 @@ import {
   commit,
   layerAdd,
   layerSet,
+  neuralPackStale,
   neuralRunProblems,
   refuse,
+  sceneParamsHash,
   type Artifact,
   type Change,
   type FilmSpec,
@@ -268,7 +270,7 @@ export const studioNeuralPick = defineTool({
 export const studioNeuralGet = defineTool({
   name: 'studio_neural_get',
   description:
-    'Read the neural passes: for each scene that has any (or the one named), its artifacts, every pass with its adapter, control pack, packRendered (the params the pack was rendered from), runs (model, seed, video, control, the shape, sky and flicker numbers) and pick, and the layer that shows the pick.',
+    'Read the neural passes: for each scene that has any (or the one named), its artifacts, the hash of its engine params now (paramsHash, what packRendered.paramsHash is compared with), every pass with its adapter, control pack, packRendered (the params the pack was rendered from) and stale when they are not the params now, runs (model, seed, video, control, the shape, sky and flicker numbers) and pick, and the layer that shows the pick.',
   write: false,
   schema: z.object({ scene: z.string().optional().describe('Only this scene id') }),
   async run(args, run) {
@@ -282,9 +284,10 @@ export const studioNeuralGet = defineTool({
       .map((s) => ({
         id: s.id,
         artifacts: s.artifacts ?? [],
+        paramsHash: sceneParamsHash(s),
         neural: (s.neural ?? []).map((p) => {
           const layer = p.pick === undefined ? undefined : s.layers.find((l) => l.kind === 'video' && l.src === p.runs.find((r) => r.id === p.pick)?.video);
-          return { ...p, ...(layer ? { shownBy: layer.id } : {}) };
+          return { ...p, ...(p.packRendered ? { stale: neuralPackStale(s, p) } : {}), ...(layer ? { shownBy: layer.id } : {}) };
         }),
       }));
     const passes = scenes.reduce((n, s) => n + s.neural.length, 0);

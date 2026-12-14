@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
   FilmSpecSchema, KeyframeTrackSchema, NEURAL_CONTROLS, NeuralPassSchema, NeuralRunSchema, artifactAttach, artifactDetach, artifactParam, artifactsRead, cameraKeysSet, engineParams, engineParamsJsonSchema, engineParamsSet,
-  engineParamsSource, hasErrors, layerAdd, planSceneSplit, registerEngineParams, resolveEngineParams, sceneSplit, sentenceSet, validate,
+  engineParamsSource, hasErrors, layerAdd, neuralPackStale, planSceneSplit, registerEngineParams, resolveEngineParams, sceneParamsHash, sceneSplit, sentenceSet, validate,
   type Artifact, type Candidate, type FilmSpec, type KeyframeTrack, type NeuralPass,
 } from '../src/index.ts';
 import { deepFreeze, edit, loadExample, ok, refused, V0, V1 } from './helpers.ts';
@@ -209,6 +209,32 @@ describe('neural passes', () => {
     expect(NeuralPassSchema.safeParse(pass({ packRendered: { paramsHash: '' } })).success).toBe(false);
     expect(NeuralPassSchema.safeParse(pass({ packRendered: { paramsHash: 'h', draftVersion: -1 } })).success).toBe(false);
     expect(NeuralPassSchema.safeParse(pass({ packRendered: { paramsHash: 'h' } })).success).toBe(true);
+  });
+
+  it('hash the params the engines draw from, so a pack rendered from other params is stale', () => {
+    const film = sphereFilm({ radius: 2 });
+    const scene = film.scenes[0]!;
+    const now = sceneParamsHash(scene);
+    expect(now).toMatch(/^[0-9a-f]{64}$/);
+    // The order of the layers and of the params does not count; a picture, video or text layer does not count either.
+    const shuffled = edit(film, (d) => {
+      d.scenes[0]!.layers.reverse();
+      for (const l of d.scenes[0]!.layers) if (l.params) l.params = Object.fromEntries(Object.entries(l.params).reverse());
+      d.scenes[0]!.layers.push({ id: 'neural-n1', kind: 'video', src: 'runs/r1.mp4', startMs: 0, endMs: 1000, z: 9, opacity: 1 });
+    });
+    expect(sceneParamsHash(shuffled.scenes[0]!)).toBe(now);
+    // A param changed, set to its default where it was left out, or a new engine layer: another hash.
+    const changed = (fn: (d: FilmSpec) => void): string => sceneParamsHash(edit(film, fn).scenes[0]!);
+    const ball = (d: FilmSpec) => d.scenes[0]!.layers.find((l) => l.id === 'ball')!;
+    expect(changed((d) => { ball(d).params = { ...ball(d).params, radius: 2.5 }; })).not.toBe(now);
+    expect(changed((d) => { ball(d).params = { ...ball(d).params, spin: true }; })).not.toBe(now);
+    expect(changed((d) => { ball(d).generator = 'globe'; })).not.toBe(now);
+    expect(changed((d) => { d.scenes[0]!.layers.push({ id: 'sky', kind: 'procedural', generator: 'gradient', startMs: 0, endMs: 1000, z: -1, opacity: 1 }); })).not.toBe(now);
+
+    expect(neuralPackStale(scene, pass({ packRendered: { paramsHash: now, draftVersion: 3 } }))).toBe(false);
+    expect(neuralPackStale(scene, pass({ packRendered: { paramsHash: 'f'.repeat(64) } }))).toBe(true);
+    // A pass that does not say which params its pack was rendered from is not called stale.
+    expect(neuralPackStale(scene, pass())).toBe(false);
   });
 
   it('name a run whose shape numbers disagree with its status', () => {
