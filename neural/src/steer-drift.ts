@@ -12,10 +12,10 @@
  */
 import { readdir, readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
-import { pngFilesOf } from '@masia-media-lab/gates';
+import { pngFilesOf, type GitRunner, type MeasurementProvenance } from '@masia-media-lab/gates';
 import type { Rgba } from '@masia-media-lab/gen';
 import type { Cost } from './adapter.ts';
-import { isNum, isObject, isText, jpegOf, pngFrame, withoutPaths } from './bench.ts';
+import { isNum, isObject, isText, jpegOf, pngFrame, provenanceProblems, recordProvenance, withoutPaths } from './bench.ts';
 import { contactSheet, sheetPng } from './contact.ts';
 import type { FlickerNumbers, ShapeNumbers } from './contract.ts';
 import { framePath, readControlPack } from './pack.ts';
@@ -63,6 +63,11 @@ export interface SteerRecord {
   readonly source: string;
   readonly notes: readonly string[];
   readonly ranAt: string;
+  /**
+   * Where the record's numbers came from: the commit, whether the tree was clean, a hash of the gates' thresholds, the platform,
+   * taken when the clip was read. Records written before the field was added have none.
+   */
+  readonly provenance?: MeasurementProvenance;
 }
 
 const NAME = /^[a-z0-9][a-z0-9_-]{0,47}$/;
@@ -89,11 +94,16 @@ export interface RecordOptions {
   readonly oneShot?: { readonly frames: string; readonly cost: Cost | null; readonly wallTimeS: number; readonly source: string; readonly notes?: readonly string[] };
   /** A steered clip: its board (stitched here, every step must be locked). */
   readonly board?: string;
+  /** Other folders the record's run writes to (the record's own): untracked files there do not make the tree dirty. */
+  readonly outputDirs?: readonly string[];
+  /** Test seam: how git is asked for the commit and the tree's state. */
+  readonly git?: GitRunner;
 }
 
 /** Reads a clip step by step and makes its record (not written: `writeRecord`). */
 export async function steerRecordOf(o: RecordOptions): Promise<SteerRecord> {
   if (!NAME.test(o.scene)) throw new Error(`the scene is a short lower-case name, got "${o.scene}"`);
+  const provenance = await recordProvenance([o.work, ...(o.board !== undefined ? [o.board] : []), ...(o.outputDirs ?? [])], o.git);
   const read = await readControlPack(o.pack);
   const pack: SteerRecord['pack'] = { engine: read.engine, contentHash: read.contentHash, frames: read.written.length, width: read.width, height: read.height };
   if (o.mode === 'one-shot') {
@@ -102,7 +112,7 @@ export async function steerRecordOf(o: RecordOptions): Promise<SteerRecord> {
     return {
       kind: 'steer-drift', version: 1, scene: o.scene, mode: o.mode, label: o.label, adapter: o.adapter, where: o.where, fps: o.fps, stepFrames: o.stepFrames,
       trials: null, floor: null, pack, steps: d.steps, thirds: d.thirds, clip: d.clip, jobs: 1, cost: o.oneShot.cost, wallTimeS: o.oneShot.wallTimeS,
-      source: withoutPaths(o.oneShot.source), notes: (o.oneShot.notes ?? []).map(withoutPaths), ranAt: new Date().toISOString(),
+      source: withoutPaths(o.oneShot.source), notes: (o.oneShot.notes ?? []).map(withoutPaths), ranAt: new Date().toISOString(), provenance,
     };
   }
   if (!o.board) throw new Error('a steered record needs its board');
@@ -129,7 +139,7 @@ export async function steerRecordOf(o: RecordOptions): Promise<SteerRecord> {
     kind: 'steer-drift', version: 1, scene: o.scene, mode: o.mode, label: o.label, adapter: o.adapter, where: o.where, fps: o.fps, stepFrames: o.stepFrames,
     trials: board.track.trials, floor: board.track.floor, pack, steps, thirds: d.thirds, clip: d.clip, jobs: notes.length, cost: sumCost(notes.map((n) => n.cost)),
     wallTimeS: Math.round(notes.reduce((n, x) => n + x.wallTimeS, 0) * 10) / 10,
-    source: `a steered clip: ${board.track.steps.length} steps of ${board.track.stepFrames} new frames, ${notes.length} trials run`, notes: said, ranAt: new Date().toISOString(),
+    source: `a steered clip: ${board.track.steps.length} steps of ${board.track.stepFrames} new frames, ${notes.length} trials run`, notes: said, ranAt: new Date().toISOString(), provenance,
   };
 }
 
@@ -180,6 +190,7 @@ export function steerRecordProblems(r: unknown): string[] {
     if (shape['failedFramesRelative'] !== null && !isNum(shape['failedFramesRelative'])) out.push('clip.shape.failedFramesRelative is neither null nor a number');
   }
   if (!isObject(flicker) || !['PASS', 'FAIL', 'SKIP'].includes(flicker['status'] as string)) out.push('clip.flicker.status is not PASS, FAIL or SKIP');
+  out.push(...provenanceProblems(r['provenance'], 'provenance'));
   return out;
 }
 

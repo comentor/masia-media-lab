@@ -59,7 +59,7 @@ check, every tool call in order with its input and answer, the last answer, toke
 tables below). `--report runs/<dir>` rewrites `summary.md` from a `results.json`.
 
 A `results.json` also records where the run came from, taken before the run writes anything (`provenance`,
-`src/provenance.ts`):
+`src/provenance.ts`; the git part is the gates' `gitState`, which the neural bench and steer records use too):
 
 - `commit`: `git rev-parse HEAD`;
 - `clean`: whether `git status --porcelain` was empty, and `dirty`, the first 20 paths that made it not; untracked files

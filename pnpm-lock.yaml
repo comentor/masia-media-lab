@@ -210,6 +210,9 @@ importers:
       '@masia-media-lab/editor':
         specifier: workspace:*
         version: link:../editor
+      '@masia-media-lab/gates':
+        specifier: workspace:*
+        version: link:../gates
       '@masia-media-lab/spec':
         specifier: workspace:*
         version: link:../spec

@@ -12,13 +12,14 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { platformOf, thresholdsHash, type GitRunner } from '@masia-media-lab/gates';
 import { encodePng, startFakeComfy } from '@masia-media-lab/gen';
 import { adapterIds, adapterOf } from '../src/adapter.ts';
 import { H100_USD_PER_S, LTX_DISTILLED, LTX_FPS, LTX_FRAMES, LTX_ICLORA, distilledFrame } from '../src/adapters/replicate.ts';
 import { OFF_RATIO, RUNWAY_PAIRS, RUNWAY_VERSION, runwayInputSize, runwayPrice } from '../src/adapters/runway.ts';
 import { scaleStep, TOPAZ_MODEL, topazPrice } from '../src/adapters/topaz.ts';
 import { benchMain } from '../src/bench-cli.ts';
-import { benchRecords, benchTable, recordProblems, RETIRED_PACKS, runBench, TABLE_END, TABLE_START, withoutPaths, writeTableInto, type BenchRecord } from '../src/bench.ts';
+import { benchRecords, benchTable, recordProblems, recordProvenance, RETIRED_PACKS, runBench, TABLE_END, TABLE_START, withoutPaths, writeTableInto, type BenchRecord } from '../src/bench.ts';
 import { FFMPEG } from '../src/control.ts';
 import { beautyVideo, controlOf, fitClip, maxCostOf, resampleIndexes, targetOf } from '../src/hosted.ts';
 import { grey8Png, readControlPack, writeControlPack, type PackInput } from '../src/pack.ts';
@@ -187,6 +188,20 @@ describe.skipIf(why !== null)('a bench with the fake adapter', () => {
     expect(JSON.stringify(record)).not.toMatch(/mml-neural-bench-/);
   });
 
+  it('says where each side came from: the commit, whether the tree was clean, the thresholds\' hash, the platform', () => {
+    for (const arm of ['with', 'without'] as const) {
+      const p = record.sides[arm]!.provenance!;
+      expect(p.thresholdsHash).toBe(thresholdsHash());
+      expect(p.platform).toEqual(platformOf());
+      if (p.commit === null) expect(p.gitNote).toMatch(/^git unavailable: /);
+      else {
+        expect(p.commit).toMatch(/^[0-9a-f]{40}$/);
+        expect(typeof p.clean).toBe('boolean');
+      }
+    }
+    expect(recordProblems(record)).toEqual([]);
+  });
+
   it('writes its record beside a sheet, and a side run later joins the record of the same clip', async () => {
     const dir = join(root, 'records', 'discs', 'fake');
     expect(JSON.parse(await readFile(join(dir, 'bench.json'), 'utf8'))).toEqual(record);
@@ -303,6 +318,14 @@ describe('a record that is not what the table reads', () => {
 
   it('says what it finds wrong, and nothing of a published record', async () => {
     expect(recordProblems(await good())).toEqual([]);
+    const r = await good();
+    const bad = { ...r, sides: { with: { ...r.sides.with!, provenance: { commit: 7, clean: 'yes', platform: {} } } } };
+    expect(recordProblems(bad)).toEqual([
+      'sides.with.provenance.commit is neither null nor a commit',
+      'sides.with.provenance.clean is neither null nor true or false',
+      'sides.with.provenance.thresholdsHash is missing',
+      'sides.with.provenance.platform is not an os, an arch and a Node version',
+    ]);
     expect(recordProblems({ ...(await good()), seed: 'one', where: 'moon' })).toEqual(['where is neither "this machine" nor "provider"', 'seed is not a number']);
   });
 });
@@ -683,5 +706,28 @@ describe('frames under: the gate\'s 0.65 first, the relative bar second and name
     const wan = found.filter((f) => f.record.scene === 'city' && f.path.startsWith('city/comfy-wan-'));
     expect(wan).toHaveLength(2);
     expect(underText(wan.map((f) => f.record.sides.with!.gates.shape))).toBe('98/162 under 0.65 · 60/162 (relative bar)');
+  });
+});
+
+describe('where a record came from', () => {
+  const answering = (status: string): GitRunner => async (args) => {
+    if (args[0] === 'rev-parse' && args[1] === 'HEAD') return 'abc123\n';
+    if (args[0] === 'rev-parse') return '/repo\n';
+    if (args[0] === 'status') return status;
+    throw new Error(`unexpected ${args.join(' ')}`);
+  };
+
+  it('is the gates\' provenance, with the run\'s own untracked output not counted as a dirty tree', async () => {
+    expect(await recordProvenance(['/repo/neural/out'], answering('?? neural/out/with/f0000.png\n'))).toEqual({ commit: 'abc123', clean: true, thresholdsHash: thresholdsHash(), platform: platformOf() });
+    expect(await recordProvenance([], answering(' M neural/src/pass.ts\n'))).toMatchObject({ commit: 'abc123', clean: false, dirty: ['neural/src/pass.ts'] });
+  });
+
+  it('keeps git\'s words when git could not answer, without a path of this machine', async () => {
+    const lost: GitRunner = async () => {
+      throw new Error("fatal: detected dubious ownership in repository at 'C:/Users/someone/work/repo'");
+    };
+    const p = await recordProvenance([], lost);
+    expect(p).toMatchObject({ commit: null, clean: null, thresholdsHash: thresholdsHash() });
+    expect(p.gitNote).toBe("git unavailable: fatal: detected dubious ownership in repository at '…/work/repo'");
   });
 });

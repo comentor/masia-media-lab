@@ -145,6 +145,8 @@ On the gate, no: nothing passed. One or two runs per seed and model are not a me
 
 **Run it again without a key.** The records are the result: `pnpm bench -- table --dir bench` prints the table above from them.
 Each `bench.json` keeps both sides' gate readings, cost, time and notes, and no path of the machine it ran on.
+A side run from now on also keeps a `provenance` field (the commit, whether the tree was clean, a sha256 of the gates' thresholds,
+the platform), and so does a new `steer.json`; every record published here was written before the field existed and has none.
 A record the table cannot read stops the table (exit 2) with the file named: a `bench.json` that is not JSON or not a control
 bench's record, and two folders that record the same run (scene, clip, model, adapter and seed), which the table would count twice.
 Nothing is skipped. `--record` reads the record already in its folder the same way, so a broken one is named, not written over.
