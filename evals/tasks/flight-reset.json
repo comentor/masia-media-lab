@@ -1,0 +1,43 @@
+{
+  "id": "flight-reset",
+  "film": "lore-12",
+  "kind": "edit",
+  "setup": [
+    {
+      "tool": "studio_flight_keys_set",
+      "args": {
+        "scene": "s07",
+        "layer": "island",
+        "move": [
+          {
+            "index": 23,
+            "shiftEye": [
+              0,
+              20,
+              0
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "prompt": "Put the island scene's camera back on the island's own flight.",
+  "note": "The setup gives the island layer a camera path (one key raised); the answer takes it off.",
+  "expect": [
+    {
+      "check": "absent",
+      "path": "scenes[s07].layers[island].params.path"
+    },
+    {
+      "check": "absent",
+      "path": "scenes[s07].artifacts[path-island]"
+    },
+    {
+      "check": "only",
+      "paths": [
+        "scenes[s07].artifacts",
+        "scenes[s07].layers[island].params"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_flight_reset",
+          "input": {
+            "scene": "s07",
+            "layer": "island"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_flight_reset",
+          "input": {
+            "scene": "s07",
+            "layer": "island",
+            "apply": true,
+            "planHash": "$planHash",
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "text": "The island layer flies the island's own flight again; its camera path is gone."
+    }
+  ]
+}

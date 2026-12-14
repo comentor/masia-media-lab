@@ -6,6 +6,7 @@ import { copyFile, mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { RunEvent } from '@masia-media-lab/editor/src/llm/loop.ts';
 import { seedDemo } from '@masia-media-lab/editor/src/config.ts';
+import { registerFlightWorlds } from '@masia-media-lab/editor/src/flight.ts';
 import type { FilmSpec } from '@masia-media-lab/spec';
 import { callTool, REGISTRY, type FilmStore } from '@masia-media-lab/studio-tools';
 import { JsonFileStore } from '@masia-media-lab/studio-tools/json-file-store';
@@ -82,6 +83,7 @@ export async function placeFiles(filmDir: string, files: readonly string[] = [])
 
 /** Run a task's setup calls; a preview or dry run is applied with the planHash it returned. */
 export async function applySetup(store: FilmStore, steps: NonNullable<Task['setup']>): Promise<void> {
+  registerFlightWorlds();
   for (const step of steps) {
     let { result } = await callTool(REGISTRY, step.tool, step.args, { store, actor: 'eval-setup' });
     if (result.success && typeof result['planHash'] === 'string' && (result['preview'] === true || result['dryRun'] === true)) {
@@ -200,6 +202,8 @@ function notRun(task: Task, why: string, model: string): TaskResult {
 }
 
 export async function runAll(opts: RunOptions): Promise<RunOutcome> {
+  // the flight tools check a path against the island's and the city's ground, as they do in the editor
+  registerFlightWorlds();
   const { runner, tasks, workDir } = opts;
   await mkdir(workDir, { recursive: true });
   const seeded = await seeds(workDir, tasks.map((t) => t.film));

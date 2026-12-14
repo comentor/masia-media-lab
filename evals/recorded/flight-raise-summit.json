@@ -1,0 +1,64 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_flight_get",
+          "input": {
+            "scene": "s07",
+            "layer": "island"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_flight_keys_set",
+          "input": {
+            "scene": "s07",
+            "layer": "island",
+            "move": [
+              {
+                "index": 23,
+                "shiftEye": [
+                  0,
+                  20,
+                  0
+                ]
+              }
+            ],
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_flight_keys_set",
+          "input": {
+            "scene": "s07",
+            "layer": "island",
+            "move": [
+              {
+                "index": 23,
+                "shiftEye": [
+                  0,
+                  20,
+                  0
+                ]
+              }
+            ],
+            "apply": true,
+            "planHash": "$planHash",
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "text": "The camera now flies 20 m higher over the summit: key 23 (path second 19.54, the key nearest the summit) went up from 2241 m to 2261 m, and the rest of the flight is as it was."
+    }
+  ]
+}

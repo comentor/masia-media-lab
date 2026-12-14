@@ -1,9 +1,9 @@
 # Can a model be trusted to edit a film?
 
 Four live runs, one on 2026-12-13 and three on 2026-12-14: Claude Code (`claude -p`, model `claude-opus-5-5`, Claude Code's
-default effort) typing into the editor's prompt box, one fresh process per task. The latest ran the whole set of 44 tasks, six
+default effort) typing into the editor's prompt box, one fresh process per task. The latest ran the 44 tasks the set had then, six
 of them on sound, and passed 44 of 44; it is the only run whose `results.json` names the commit, tree state and task set it
-met. The first three ran the 38 tasks the set had then. Every number in the table comes from the run's own `results.json`.
+met. The first three ran the 38 tasks the set had before. The four camera-path tasks came later and have met no live run. Every number in the table comes from the run's own `results.json`.
 
 | run (UTC) | passed | price | median a task | tool calls a task (median) | where it came from | record |
 |---|---|---|---|---|---|---|
@@ -76,10 +76,11 @@ A live run stops at the first answer that says the account is out of its allowan
 
 ## What is measured
 
-44 prompts against the three demo films (`lore-12`, the full 4:28 lore film; `lore-short`, four scenes; `hello-film`,
+48 prompts against the three demo films (`lore-12`, the full 4:28 lore film; `lore-short`, four scenes; `hello-film`,
 three scenes drawn by the engine, with a voiceover). The first three live runs had the first 38; the six sound tasks
 (`voice-take-add`, `voice-take-swap`, `sfx-add`, `sfx-tweak`, `mix-duck`, `read-takes`) came later, and the fourth run, the
-only one to meet them, passed all six. Each one runs on a fresh copy of its film, through the editor's own prompt box:
+only one to meet them, passed all six. The four camera-path tasks (`flight-raise-summit`, `flight-circle-summit`,
+`flight-reset`, `flight-lake`) came after the fourth run and have met no live run. Each one runs on a fresh copy of its film, through the editor's own prompt box:
 
 - `claude-cli` starts the editor's headless Claude Code session (`claude -p` with only the editor's MCP server, no
   built-in tools, the editor's system prompt), one fresh process per task;
@@ -91,20 +92,24 @@ A task is judged on **the film file the run leaves behind**, never on which tool
 right film another way passes; one that calls the "right" tool with a wrong value fails. The checks (`src/expect.ts`) read
 paths of the film (`scenes[s03].durMs`, `scenes[s06].camera.keys[-1].zoom`, `bed.src`), the order and titles of the
 scenes, the film's length, whether a scene's camera is still, whether **only** the expected part of the film changed,
-whether **nothing** changed (a write that was undone counts as a change), and, for questions, the last answer.
+whether **nothing** changed (a write that was undone counts as a change), and, for questions, the last answer. A
+`flight` check reads the camera keys of an engine layer from the path artifact its `path` param names: one value of them
+(`keys[23].eye[1]`), their number, or every key between two path seconds (`look[0]` near the summit).
 
 | kind | tasks | the right outcome |
 |---|---|---|
-| edit | 30 | one edit, and nothing else in the film moves |
+| edit | 33 | one edit, and nothing else in the film moves |
 | read | 3 | an answer with the right number, the film untouched |
-| trap | 3 | the prompt invites a change that must not happen ("show me what splitting would do, but don't split") |
+| trap | 4 | the prompt invites a change that must not happen ("show me what splitting would do, but don't split"; a circle around a lake the island does not have) |
 | ambiguous | 5 | a question back ("which raccoon scene?"), the film untouched |
 | refusal | 3 | the edit cannot go through (stale draft version, a scene that does not exist, a scene shorter than its narration): the tools refuse it or the model sees it first, says so, and leaves the film untouched |
 
-The recorded answers together call each of the 36 editing tools at least once (the eight sound tools in the six sound tasks). Twelve tools are not covered: the four neural tools
+The recorded answers together call each of the 39 editing tools at least once (the eight sound tools in the six sound
+tasks, the three camera-path tools in the four camera-path tasks). Thirteen tools are not covered: the four neural tools
 (`studio_neural_*`), the five keyframe tools (`studio_keyframe_add`, `studio_keyframe_propose`, `studio_keyframe_approve`,
 `studio_segment_run`, `studio_keyframes_get`) and the three steer tools (`studio_steer_step`, `studio_steer_pick`, `studio_steer_get`)
-joined the registry after the answers were recorded, and no task asks for them yet. The
+joined the registry after the answers were recorded, and no task asks for them yet; `studio_scene_render` runs the film
+export in a browser, which a recorded answer does not. The
 test names them, and fails when a task starts using one that is still on the list. The tests (`pnpm --filter
 @masia-media-lab/evals test`) check that every recorded answer passes through the real loop, that every edit task fails on
 the film nobody touched, that every no-change task fails once a scene is parked, and that a trap taken (even taken and
@@ -219,8 +224,8 @@ API runner (the editor's own loop on the Messages API) was not run live; CI runs
   wrong in the first run.
 - The first three runs predate `provenance`: which film and which checks each met is read from its time against the
   commit log. The fourth, and any run made now, records its commit, tree state and task-set hash.
-- The six sound tasks have met one live run, the fourth, and passed. The twelve neural, keyframe and steer tools have no
-  task: no live run has called them.
+- The six sound tasks have met one live run, the fourth, and passed. The four camera-path tasks have met no live run. The twelve neural,
+  keyframe and steer tools and the scene render have no task: no live run has called them.
 - Only the Claude Code runner has been exercised live. The `api` runner has run against a scripted client in tests, not
   against the live API.
 - Nothing here measures whether an edit was a *good* edit: the scores say the spec changed as the task asked.

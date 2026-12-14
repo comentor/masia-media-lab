@@ -9,7 +9,7 @@
  * A bracket picks the array element whose `id` matches first, then an index (negative counts from the end).
  */
 import { z } from 'zod';
-import { playedScenes, totalDurationMs, type FilmSpec } from '@masia-media-lab/spec';
+import { flightKeysFromSrc, playedScenes, totalDurationMs, type FilmSpec, type FlightKeys } from '@masia-media-lab/spec';
 import { diffJson } from '@masia-media-lab/studio-tools';
 
 /** `{ "$regex": "…" }` and `{ "$approx": n, "$tol": t }` may stand in for a value inside `find.where`. */
@@ -36,6 +36,23 @@ export const CheckSchema = z.discriminatedUnion('check', [
   z.object({ check: z.literal('find'), path: z.string(), where: z.record(z.string(), Value), count: z.number().int().min(0).optional() }),
   /** The scene's camera does not move: no keys, or every key at the same place and zoom. */
   z.object({ check: z.literal('staticCamera'), scene: z.string() }),
+  /**
+   * The camera path a 3D layer flies, read out of the data artifact its `path` param names (the keys are JSON inside the artifact's
+   * `src`, where no other check reaches): a value at `path` inside the keys (`keys[23].eye[1]`, `keys`), matched like a
+   * `find.where` value; or every key whose second lies in `fromS`..`toS` matching `where`, and at least `atLeast` (default 1) of them.
+   */
+  z.object({
+    check: z.literal('flight'),
+    scene: z.string(),
+    layer: z.string(),
+    path: z.string().optional(),
+    value: Value.optional(),
+    length: z.number().int().min(0).optional(),
+    fromS: z.number().optional(),
+    toS: z.number().optional(),
+    where: z.record(z.string(), Value).optional(),
+    atLeast: z.number().int().min(0).optional(),
+  }),
   /** The model's last answer matches (case-insensitive). */
   z.object({ check: z.literal('answer'), regex: z.string() }),
   /** The model's last answer asks something back. */
@@ -130,6 +147,22 @@ function allowed(path: string, op: string, paths: readonly string[]): boolean {
 function contentChanges(before: FilmSpec, after: FilmSpec): { changes: ReturnType<typeof diffJson>['changes']; truncated: number } {
   const diff = diffJson(before, after);
   return { changes: diff.changes.filter((c) => c.path !== 'draft' && !c.path.startsWith('draft.')), truncated: diff.truncated };
+}
+
+/** The keys a layer's `path` param names, out of its scene's data artifact; a reason when there are none. */
+function flightOf(spec: FilmSpec, sceneId: string, layerId: string): FlightKeys | string {
+  const scene = spec.scenes.find((s) => s.id === sceneId);
+  const layer = scene?.layers.find((l) => l.id === layerId);
+  if (!scene || !layer) return `${sceneId}/${layerId} is not in the film`;
+  const id = layer.params?.['path'];
+  if (typeof id !== 'string' || id === '') return `${sceneId}/${layerId} flies no path of its own`;
+  const artifact = (scene.artifacts ?? []).find((a) => a.id === id);
+  if (!artifact) return `${sceneId}/${layerId} names path "${id}", which is not an artifact of ${sceneId}`;
+  try {
+    return flightKeysFromSrc(artifact.src) ?? `artifact ${id} keeps its keys in a file, not in the film`;
+  } catch (e) {
+    return `artifact ${id} holds no flight keys: ${e instanceof Error ? e.message : String(e)}`;
+  }
 }
 
 export function runCheck(check: Check, input: CheckInput): CheckResult {
@@ -235,6 +268,29 @@ export function runCheck(check: Check, input: CheckInput): CheckResult {
       const pose = (k: Record<string, unknown>): string => show([k['x'], k['y'], k['zoom'], k['rotDeg'] ?? 0]);
       const ok = list.length === 0 || list.every((k) => pose(k) === pose(list[0]!));
       return { check: label, ok, why: list.length === 0 ? 'no keys' : `${list.length} key(s): ${list.map((k) => `${String(k['tMs'])}@${String(k['zoom'])}`).join(', ')}` };
+    }
+    case 'flight': {
+      const keys = flightOf(after, check.scene, check.layer);
+      if (check.path !== undefined) {
+        const label = `${check.scene}/${check.layer} path ${check.path}${check.length !== undefined ? ` has ${check.length}` : ` = ${show(check.value)}`}`;
+        if (typeof keys === 'string') return { check: label, ok: false, why: keys };
+        const f = resolvePath(keys, check.path);
+        if (!f.found) return { check: label, ok: false, why: `${f.at} is not in the path` };
+        if (check.length !== undefined) return { check: label, ok: Array.isArray(f.value) && f.value.length === check.length, why: Array.isArray(f.value) ? `has ${f.value.length}` : 'is not a list' };
+        return { check: label, ok: matches(f.value, check.value), why: `is ${show(f.value)}` };
+      }
+      const from = check.fromS ?? 0;
+      const to = check.toS ?? Infinity;
+      const want = check.atLeast ?? 1;
+      const label = `${check.scene}/${check.layer} path keys in ${from}..${to} s: ≥${want} × ${show(check.where ?? {})}`;
+      if (typeof keys === 'string') return { check: label, ok: false, why: keys };
+      const inside = keys.keys.filter((k) => k.at >= from - 1e-9 && k.at <= to + 1e-9);
+      const misses = inside.filter((k) => !Object.entries(check.where ?? {}).every(([sub, value]) => {
+        const got = resolvePath(k, sub);
+        return got.found && matches(got.value, value);
+      }));
+      const ok = inside.length >= want && misses.length === 0;
+      return { check: label, ok, why: `${inside.length} key(s) there${misses.length > 0 ? `, ${misses.length} not matching (first at ${misses[0]!.at} s: ${show(misses[0])})` : ''}` };
     }
     case 'answer':
       return { check: `answer ~ /${check.regex}/`, ok: new RegExp(check.regex, 'i').test(answer), why: answer.trim() === '' ? 'no answer' : show(answer.trim()) };

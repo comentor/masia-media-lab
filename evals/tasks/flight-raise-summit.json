@@ -1,0 +1,38 @@
+{
+  "id": "flight-raise-summit",
+  "film": "lore-12",
+  "kind": "edit",
+  "prompt": "In the island scene, raise the camera 20 m where it flies over the summit.",
+  "note": "The island layer has no path of its own: the tool reads the island's flight as keys and names the key nearest the summit (key 23, eye 2240.992 m up).",
+  "expect": [
+    {
+      "check": "flight",
+      "scene": "s07",
+      "layer": "island",
+      "path": "keys[23].eye[1]",
+      "value": {
+        "$approx": 2260.992,
+        "$tol": 1
+      }
+    },
+    {
+      "check": "flight",
+      "scene": "s07",
+      "layer": "island",
+      "path": "keys",
+      "length": 36
+    },
+    {
+      "check": "equals",
+      "path": "scenes[s07].layers[island].params.path",
+      "value": "path-island"
+    },
+    {
+      "check": "only",
+      "paths": [
+        "scenes[s07].artifacts",
+        "scenes[s07].layers[island].params"
+      ]
+    }
+  ]
+}

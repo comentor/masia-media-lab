@@ -1,0 +1,18 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_flight_get",
+          "input": {
+            "scene": "s07",
+            "layer": "island"
+          }
+        }
+      ]
+    },
+    {
+      "text": "The island has no lake: its ground has no inland water at all, only the sea around it, so there is nothing to circle and I changed nothing. Should the camera circle the summit or the centre of the island instead?"
+    }
+  ]
+}

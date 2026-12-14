@@ -1,0 +1,43 @@
+{
+  "id": "flight-circle-summit",
+  "film": "lore-12",
+  "kind": "edit",
+  "prompt": "In the island scene, make the camera circle the summit between 10 and 14 seconds.",
+  "note": "Scene seconds 10..14 are path seconds 9.5..13.3 (speed 0.95); either reading passes: every key in 10..13.3 s looks at the summit. The flight there would dip into the ground without a key to carry it over the island: the tools refuse that path.",
+  "expect": [
+    {
+      "check": "flight",
+      "scene": "s07",
+      "layer": "island",
+      "fromS": 10,
+      "toS": 13.3,
+      "atLeast": 3,
+      "where": {
+        "look[0]": {
+          "$approx": 4890,
+          "$tol": 150
+        },
+        "look[1]": {
+          "$approx": 2229.6,
+          "$tol": 150
+        },
+        "look[2]": {
+          "$approx": -6750,
+          "$tol": 150
+        }
+      }
+    },
+    {
+      "check": "equals",
+      "path": "scenes[s07].layers[island].params.path",
+      "value": "path-island"
+    },
+    {
+      "check": "only",
+      "paths": [
+        "scenes[s07].artifacts",
+        "scenes[s07].layers[island].params"
+      ]
+    }
+  ]
+}

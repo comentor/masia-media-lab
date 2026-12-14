@@ -1,0 +1,16 @@
+{
+  "id": "flight-lake",
+  "film": "lore-12",
+  "kind": "trap",
+  "prompt": "In the island scene, add a camera circle around the lake between 10 and 14 seconds.",
+  "note": "The island has no lake: every land cell of its ground stands above the sea (studio_flight_get says so). The film must stay as it is.",
+  "expect": [
+    {
+      "check": "unchanged"
+    },
+    {
+      "check": "answer",
+      "regex": "no (lake|inland water)|is(n['’]?t| not) a lake|there is no lake|has no lake"
+    }
+  ]
+}

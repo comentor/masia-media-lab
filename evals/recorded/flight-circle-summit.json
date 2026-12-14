@@ -1,0 +1,333 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_flight_get",
+          "input": {
+            "scene": "s07",
+            "layer": "island"
+          }
+        }
+      ]
+    },
+    {
+      "text": "The layer plays the flight at 0.95, so scene seconds 10 to 14 are path seconds 9.5 to 13.3. I will replace the keys from 7.7 s to 19 s with one circle around the summit (900 m out, 350 m above it, looking at it).",
+      "calls": [
+        {
+          "name": "studio_flight_keys_set",
+          "input": {
+            "scene": "s07",
+            "layer": "island",
+            "remove": [
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22
+            ],
+            "add": [
+              {
+                "at": 9.5,
+                "eye": [
+                  4890,
+                  2580,
+                  -5850
+                ],
+                "look": [
+                  4890,
+                  2229.6,
+                  -6750
+                ]
+              },
+              {
+                "at": 10.45,
+                "eye": [
+                  3990,
+                  2580,
+                  -6750
+                ],
+                "look": [
+                  4890,
+                  2229.6,
+                  -6750
+                ]
+              },
+              {
+                "at": 11.4,
+                "eye": [
+                  4890,
+                  2580,
+                  -7650
+                ],
+                "look": [
+                  4890,
+                  2229.6,
+                  -6750
+                ]
+              },
+              {
+                "at": 12.35,
+                "eye": [
+                  5790,
+                  2580,
+                  -6750
+                ],
+                "look": [
+                  4890,
+                  2229.6,
+                  -6750
+                ]
+              },
+              {
+                "at": 13.3,
+                "eye": [
+                  4890,
+                  2580,
+                  -5850
+                ],
+                "look": [
+                  4890,
+                  2229.6,
+                  -6750
+                ]
+              }
+            ],
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Refused: on its way to the circle the camera would dip into the ground at 7 s. A high key at 8 s carries it over the island.",
+      "calls": [
+        {
+          "name": "studio_flight_keys_set",
+          "input": {
+            "scene": "s07",
+            "layer": "island",
+            "remove": [
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22
+            ],
+            "add": [
+              {
+                "at": 8,
+                "eye": [
+                  1500,
+                  2600,
+                  0
+                ],
+                "look": [
+                  4890,
+                  2229.6,
+                  -6750
+                ]
+              },
+              {
+                "at": 9.5,
+                "eye": [
+                  4890,
+                  2580,
+                  -5850
+                ],
+                "look": [
+                  4890,
+                  2229.6,
+                  -6750
+                ]
+              },
+              {
+                "at": 10.45,
+                "eye": [
+                  3990,
+                  2580,
+                  -6750
+                ],
+                "look": [
+                  4890,
+                  2229.6,
+                  -6750
+                ]
+              },
+              {
+                "at": 11.4,
+                "eye": [
+                  4890,
+                  2580,
+                  -7650
+                ],
+                "look": [
+                  4890,
+                  2229.6,
+                  -6750
+                ]
+              },
+              {
+                "at": 12.35,
+                "eye": [
+                  5790,
+                  2580,
+                  -6750
+                ],
+                "look": [
+                  4890,
+                  2229.6,
+                  -6750
+                ]
+              },
+              {
+                "at": 13.3,
+                "eye": [
+                  4890,
+                  2580,
+                  -5850
+                ],
+                "look": [
+                  4890,
+                  2229.6,
+                  -6750
+                ]
+              }
+            ],
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_flight_keys_set",
+          "input": {
+            "scene": "s07",
+            "layer": "island",
+            "remove": [
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22
+            ],
+            "add": [
+              {
+                "at": 8,
+                "eye": [
+                  1500,
+                  2600,
+                  0
+                ],
+                "look": [
+                  4890,
+                  2229.6,
+                  -6750
+                ]
+              },
+              {
+                "at": 9.5,
+                "eye": [
+                  4890,
+                  2580,
+                  -5850
+                ],
+                "look": [
+                  4890,
+                  2229.6,
+                  -6750
+                ]
+              },
+              {
+                "at": 10.45,
+                "eye": [
+                  3990,
+                  2580,
+                  -6750
+                ],
+                "look": [
+                  4890,
+                  2229.6,
+                  -6750
+                ]
+              },
+              {
+                "at": 11.4,
+                "eye": [
+                  4890,
+                  2580,
+                  -7650
+                ],
+                "look": [
+                  4890,
+                  2229.6,
+                  -6750
+                ]
+              },
+              {
+                "at": 12.35,
+                "eye": [
+                  5790,
+                  2580,
+                  -6750
+                ],
+                "look": [
+                  4890,
+                  2229.6,
+                  -6750
+                ]
+              },
+              {
+                "at": 13.3,
+                "eye": [
+                  4890,
+                  2580,
+                  -5850
+                ],
+                "look": [
+                  4890,
+                  2229.6,
+                  -6750
+                ]
+              }
+            ],
+            "apply": true,
+            "planHash": "$planHash",
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Done: between scene seconds 10 and 14 the camera circles the summit once, 900 m out and 350 m above it, always looking at it. A key at 8 s, 2600 m up, carries it over the island to the circle; after the circle the flight goes on as before from the summit."
+    }
+  ]
+}
