@@ -1,7 +1,7 @@
 masia-media-lab - notices and the exception to LICENSE
 
 The code and the film's media in this repository are under the MIT License in LICENSE, with the one exception
-in section 1. Sections 2 to 5 list what in them comes from elsewhere.
+in section 1. Sections 2 to 6 list what in them comes from elsewhere.
 
 1. Exception: the narrator's voice
 
@@ -57,3 +57,12 @@ in section 1. Sections 2 to 5 list what in them comes from elsewhere.
    this repository; the waveform peaks drawn from them (examples/lore-film/media/peaks) are. The takes are the
    narration of section 1, and its terms apply to them. They are referenced here to the extent that the author
    holds rights in them.
+
+6. The font of the stone letters in papyrus
+
+   papyrus/media/glyph-atlas.png is a picture of letters of the Shantell Sans font, rasterized by ffmpeg
+   (papyrus/scripts/prep-media.ts), and papyrus/media/glyphs.json holds where each letter sits in it; the papyrus
+   engine draws the stone letters of scene 11 from them. The font files are not stored in this repository.
+
+   Shantell Sans: Copyright 2022 The Shantell Sans Project Authors (https://github.com/arrowtype/shantell-sans).
+   The font is licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org).
