@@ -6,9 +6,11 @@
  *
  * Nothing here knows the film packages. The shapes below are what the player's port asks for, matched by structure.
  */
+import type { FlightKeys } from '@masia-media-lab/spec';
 import type { BufferGeometry, InstancedMesh, Material, Object3D } from 'three';
 import { MINI_FLIGHT, type FlightVariant } from './flight';
-import { buildStage, drawAt, frameTarget, type FrameTarget, type Stage } from './frame';
+import { buildStage, drawAt, drawCamera, frameTarget, type FrameTarget, type Stage } from './frame';
+import { pathCameras } from './path';
 
 /**
  * The miniature's flight, which a bare film layer reproduces: the table of the film spec's `city` generator has the same defaults.
@@ -29,6 +31,8 @@ export interface CityFlight {
   readonly nodeS: number;
   /** From arrival on the last view to the end of the flight. */
   readonly finalS: number;
+  /** A camera path to fly in place of the zoom-out (the keys the layer's `path` param names); the stage is still the seed's. */
+  readonly path?: FlightKeys;
 }
 
 /** The flight's timing as the city's own variant: the five seconds of a layer, the rest (the four rungs, the framing, the law) the miniature's. */
@@ -117,10 +121,12 @@ export const cityWorld: CityWorld = {
     // the film export's tripwire counted 8 reads on a first frame and refused it. A UUID reaches no pixel, but a frame must read no
     // unseeded randomness, and the frame that does it once is the first one. (Any second would do: every draw repaints everything.)
     drawAt(targetOf(width, height), stage, 0);
+    const camAt = flight.path ? pathCameras(stage.path, flight.path) : null;
     return {
       frame(flightS) {
         const target = targetOf(width, height);
-        drawAt(target, stage, flightS);
+        if (camAt) drawCamera(target, stage, camAt(flightS), flightS);
+        else drawAt(target, stage, flightS);
         return target.renderer.domElement as HTMLCanvasElement;
       },
     };

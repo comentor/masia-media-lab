@@ -5,7 +5,7 @@
  */
 import * as THREE from "three";
 import { cellIds } from "../src/classes.ts";
-import { ISLAND_FLIGHT, type IslandFlight, islandFlight } from "../src/flight.ts";
+import { type FlightGround, ISLAND_FLIGHT, type IslandFlight, islandFlight } from "../src/flight.ts";
 import { hashGridBytes } from "../src/grid.ts";
 import { DEFAULT_WORLD, type VariantName, buildWorld } from "../src/world.ts";
 import { Miniature, SKY, WATER_KM, fogFor, lightLevel, makeLights } from "./miniature.ts";
@@ -27,6 +27,8 @@ export interface IslandScene {
   /** one id per grid cell (`cellIds`) */
   readonly ids: Uint8Array;
   readonly flight: IslandFlight;
+  /** the ground the flight was made from (a camera path is flown over it too) */
+  readonly ground: FlightGround;
   /** sha-256 of the flown variant's heights as `hashGridBytes` quantises them, first 16 hex digits */
   readonly heightsHash: string;
 }
@@ -55,6 +57,7 @@ export function islandScene(seed: number, weld: VariantName): IslandScene {
   mini.group.scale.setScalar(M_PER_KM);
   scene.add(mini.group);
 
-  const flight = islandFlight({ w: data.w, h: data.h, cellM: data.cellM, height: data.heights[weld], mask: data.mask, centre: data.centre }, ISLAND_FLIGHT);
-  return { scene, data, mini, ids, flight, heightsHash };
+  const ground: FlightGround = { w: data.w, h: data.h, cellM: data.cellM, height: data.heights[weld], mask: data.mask, centre: data.centre };
+  const flight = islandFlight(ground, ISLAND_FLIGHT);
+  return { scene, data, mini, ids, flight, ground, heightsHash };
 }

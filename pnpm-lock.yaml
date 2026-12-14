@@ -69,13 +69,13 @@ importers:
 
   city:
     dependencies:
+      '@masia-media-lab/spec':
+        specifier: workspace:*
+        version: link:../spec
       three:
         specifier: ^0.185.1
         version: 0.185.1
     devDependencies:
-      '@masia-media-lab/spec':
-        specifier: workspace:*
-        version: link:../spec
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.8
@@ -386,6 +386,9 @@ importers:
       '@masia-media-lab/city':
         specifier: workspace:*
         version: link:../city
+      '@masia-media-lab/spec':
+        specifier: workspace:*
+        version: link:../spec
       pngjs:
         specifier: ^7.0.0
         version: 7.0.0

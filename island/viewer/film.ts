@@ -4,9 +4,11 @@
  * into one shared WebGL canvas at the frame's size. Nothing here reads a clock or a random number: `frame(layerS)` is a pure
  * function of the params and the second.
  */
+import type { FlightKeys } from "@masia-media-lab/spec";
 import * as THREE from "three";
 import { FOV_DEG } from "../src/flight.ts";
 import { type IslandParams, islandParams } from "../src/params.ts";
+import { pathFlight } from "../src/path.ts";
 import { flightSecond } from "../src/scene.ts";
 import { SKY } from "./miniature.ts";
 import { type IslandScene, islandScene } from "./stage-scene.ts";
@@ -20,8 +22,11 @@ export interface IslandShot {
 }
 
 export interface IslandWorld {
-  /** Parse the params (throws on a bad knob), build the world (a few seconds of CPU the first time a seed is asked for) and draw frame 0. Throws when WebGL is not there. */
-  shot(params: LayerParams, width: number, height: number): IslandShot;
+  /**
+   * Parse the params (throws on a bad knob), build the world (a few seconds of CPU the first time a seed is asked for) and draw frame 0. Throws when WebGL is not there.
+   * `path`: the keys of the camera path the layer's `path` param names (the caller reads the artifact); without it the island's own flight.
+   */
+  shot(params: LayerParams, width: number, height: number, path?: FlightKeys): IslandShot;
 }
 
 /** Built scenes by seed and ground: two layers of one island share one. */
@@ -56,13 +61,14 @@ function rendererOf(width: number, height: number): THREE.WebGLRenderer {
 }
 
 export const islandWorld: IslandWorld = {
-  shot(layerParams, width, height) {
+  shot(layerParams, width, height, path) {
     const p = islandParams(layerParams);
     const stage = sceneOf(p);
+    const flight = path ? pathFlight(stage.ground, path) : { seconds: stage.flight.spec.seconds, cameraAt: stage.flight.cameraAt };
     const camera = new THREE.PerspectiveCamera(FOV_DEG, width / height, 1, 1000);
     const draw = (layerS: number): HTMLCanvasElement => {
       const renderer = rendererOf(width, height);
-      const cam = stage.flight.cameraAt(flightSecond(p, layerS, stage.flight.spec.seconds));
+      const cam = flight.cameraAt(flightSecond(p, layerS, flight.seconds));
       camera.fov = cam.fovDeg;
       camera.near = cam.near;
       camera.far = cam.far;

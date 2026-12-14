@@ -5,7 +5,7 @@ import { flightEndsAt, flightSecond } from "../src/scene.ts";
 
 describe("the island layer's params", () => {
   it("has a default for every knob: the film's scene 7, the welded ground of seed 1", () => {
-    expect(ISLAND_DEFAULTS).toEqual({ seed: 1, weld: "weld", startS: 0, speed: 0.95 });
+    expect(ISLAND_DEFAULTS).toEqual({ seed: 1, weld: "weld", startS: 0, speed: 0.95, path: "" });
   });
 
   it("holds numbers, strings and booleans only, so a layer can carry them flat", () => {

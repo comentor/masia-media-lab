@@ -58,8 +58,12 @@ export function glRendererName(renderer: THREE.WebGLRenderer): string {
  * holds its first view before 0 and its last after the end); a bake frame is the special case t = i / fps (`drawFrame`).
  */
 export function drawAt(target: FrameTarget, stage: Stage, t: number): FlightCamera {
-  const { path, view } = stage;
-  const cam = path.cameraAt(t);
+  return drawCamera(target, stage, stage.path.cameraAt(t), t);
+}
+
+/** Draw the stage from a given camera at second `t` (the second moves what moves in the scene): a camera path's frame. */
+export function drawCamera(target: FrameTarget, stage: Stage, cam: FlightCamera, t: number): FlightCamera {
+  const { view } = stage;
   view.camera.aspect = target.width / target.height;
   view.update(cam, t);
   target.renderer.render(view.scene, view.camera);

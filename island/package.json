@@ -14,6 +14,7 @@
     "./scene": "./src/scene.ts",
     "./film": "./viewer/film.ts",
     "./flight": "./src/flight.ts",
+    "./path": "./src/path.ts",
     "./classes": "./src/classes.ts",
     "./control-page": "./viewer/control-page.ts",
     "./crypto-stub": "./viewer/node-crypto-stub.mjs",
@@ -31,6 +32,7 @@
   },
   "dependencies": {
     "@masia-media-lab/city": "workspace:*",
+    "@masia-media-lab/spec": "workspace:*",
     "pngjs": "^7.0.0",
     "three": "^0.185.1",
     "zod": "^4.0.0"

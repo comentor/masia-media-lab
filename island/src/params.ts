@@ -31,6 +31,11 @@ export const IslandParamsSchema = z
       .meta(knob("Ground", "World")),
     startS: z.number().min(0).max(ISLAND_FLIGHT.seconds).default(0).describe(`Flight second the layer starts at (the flight is ${ISLAND_FLIGHT.seconds} s).`).meta(knob("Start at", "Flight", "s")),
     speed: z.number().min(0.05).max(10).default(FILM_SPEED).describe("Flight seconds per layer second. Past the end of the flight the camera holds its last view.").meta(knob("Speed", "Flight", "×")),
+    path: z
+      .string()
+      .default("")
+      .describe("A camera path of the scene to fly instead of the island's own flight: the id of a data artifact holding flight keys. Empty: the island's own flight. startS and speed apply to a path too.")
+      .meta(knob("Camera path", "Flight")),
   })
   .strict();
 

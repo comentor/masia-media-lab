@@ -19,6 +19,7 @@
     "./pack": "./src/pack.ts",
     "./pack-manifest": "./src/pack-manifest.ts",
     "./flight": "./src/flight.ts",
+    "./path": "./src/path.ts",
     "./passes": "./src/passes.ts",
     "./png": "./src/png.ts",
     "./control-run": "./src/control-run.ts",
@@ -40,10 +41,10 @@
     "measure": "node src/measure.mjs"
   },
   "dependencies": {
+    "@masia-media-lab/spec": "workspace:*",
     "three": "^0.185.1"
   },
   "devDependencies": {
-    "@masia-media-lab/spec": "workspace:*",
     "@types/node": "catalog:",
     "@types/three": "^0.185.0",
     "esbuild": "catalog:",

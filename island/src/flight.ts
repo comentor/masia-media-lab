@@ -104,7 +104,8 @@ export interface IslandFlight {
 }
 
 const cellOf = (g: TerrainFrame, x: number, z: number): [number, number] => [x / g.cellM + (g.w - 1) / 2, z / g.cellM + (g.h - 1) / 2];
-const metresOf = (g: TerrainFrame, cx: number, cy: number): [number, number] => {
+/** A grid position, in cells, as metres on the ground plane: [x, z]. */
+export const metresOf = (g: TerrainFrame, cx: number, cy: number): [number, number] => {
   const [x, z] = gridPoint(g, cx, cy);
   return [x * 1000, z * 1000];
 };
@@ -132,7 +133,7 @@ export function surfaceAt(g: FlightGround, x: number, z: number): number {
 }
 
 /** The highest ground (or the sea) among the grid points within `r` metres of a position, plus one cell: a bound on the surface within `r`. */
-function highestNear(g: FlightGround, x: number, z: number, r: number): number {
+export function highestNear(g: FlightGround, x: number, z: number, r: number): number {
   const [fx, fy] = cellOf(g, x, z);
   const reach = r / g.cellM + 1;
   const x0 = Math.max(0, Math.floor(fx - reach));
