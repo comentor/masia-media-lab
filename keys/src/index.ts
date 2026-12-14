@@ -183,8 +183,21 @@ async function toUserAlone(file: string): Promise<void> {
     throw new KeyError(
       entries.length === 0
         ? `The keys file ${file} is on a drive that keeps no access rights (FAT or exFAT): anyone on this computer could read it, so it was not written. Leave MML_KEYS_FILE unset, or point it at a folder on an NTFS drive.`
-        : `The keys file ${file} could not be made readable by your user alone, so it was not written.`,
+        : `The keys file ${file} could not be made readable by your user alone, so it was not written: its access list is ${entries.join(', ')} (${await accessList(file).catch((e: Error) => e.message)}; your security id: ${sid}).`,
     );
+  }
+}
+
+/** A file's access list in the security descriptor language (`D:PAI(A;;FA;;;S-1-5-21-…)`), as icacls saves it. */
+export async function accessList(file: string): Promise<string> {
+  const saved = `${file}.${randomBytes(4).toString('hex')}.acl`;
+  try {
+    await run(system32('icacls.exe'), [file, '/save', saved, '/q'], { windowsHide: true, env: toolEnv() });
+    const dacl = (await readFile(saved)).toString('utf16le').replace(/^﻿/, '').split(/\r?\n/).find((line) => line.startsWith('D:'));
+    if (!dacl) throw new Error(`icacls saved no access list for ${file}`);
+    return dacl;
+  } finally {
+    await rm(saved, { force: true });
   }
 }
 
