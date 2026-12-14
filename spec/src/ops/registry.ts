@@ -16,10 +16,12 @@ import { SceneSplitArgs, SceneSplitApplyArgs, planSceneSplit, sceneSplit } from 
 import { ScenesRenumberArgs, ScenesRenumberApplyArgs, planScenesRenumber, scenesRenumber } from './renumber.ts';
 import { ScenesRelayArgs, ScenesRelayApplyArgs, planScenesRelay, scenesRelay } from './relay.ts';
 import {
-  FramePlaceArgs, FrameShelveArgs, FrameRestoreArgs, FrameRetimeArgs, LayerAddArgs, LayerSetArgs, LayerRemoveArgs, SentencesSetArgs,
-  framePlace, frameShelve, frameRestore, frameRetime, layerAdd, layerSet, layerRemove, sentencesSet,
+  FramePlaceArgs, FrameShelveArgs, FrameRestoreArgs, FrameRetimeArgs, LayerAddArgs, LayerSetArgs, LayerRemoveArgs, SentencesSetArgs, SentenceSetArgs,
+  framePlace, frameShelve, frameRestore, frameRetime, layerAdd, layerSet, layerRemove, sentencesSet, sentenceSet,
 } from './layers.ts';
-import { CameraReadArgs, CameraSetArgs, cameraRead, cameraSet } from './camera.ts';
+import { CameraReadArgs, CameraSetArgs, CameraKeysSetArgs, cameraRead, cameraSet, cameraKeysSet } from './camera.ts';
+import { ArtifactAttachArgs, ArtifactDetachArgs, ArtifactsReadArgs, artifactAttach, artifactDetach, artifactsRead } from './artifacts.ts';
+import { EngineParamsSetArgs, engineParamsSet } from './engine.ts';
 import { MasiaAttachArgs, MasiaSpanArgs, MasiaSeatArgs, MasiaDetachArgs, masiaAttach, masiaSpan, masiaSeat, masiaDetach } from './masia.ts';
 import { BedSetArgs, bedSet } from './bed.ts';
 import { CityFlightSetArgs, cityFlightSet } from './city.ts';
@@ -72,6 +74,12 @@ export const OPS: Record<string, OpDef> = Object.fromEntries(
     def('layerSet', 'write', 'Patch fields of one layer (window, depth, opacity, params, text).', LayerSetArgs, layerSet),
     def('layerRemove', 'write', 'Delete a layer from a scene (frameShelve keeps a picture instead).', LayerRemoveArgs, layerRemove),
     def('sentencesSet', 'write', 'Replace a scene\'s narration sentences (inside the scene, ordered, not overlapping).', SentencesSetArgs, sentencesSet),
+    def('sentenceSet', 'write', 'Change one narration sentence: its text in the languages given, its start or end; the rest stays.', SentenceSetArgs, sentenceSet),
+    def('cameraKeysSet', 'write', 'Change, add or remove camera keys one by one (named by their time); the other keys stay.', CameraKeysSetArgs, cameraKeysSet),
+    def('engineParamsSet', 'write', 'Patch the params of a procedural layer, checked by its engine\'s own schema (null = back to the default).', EngineParamsSetArgs, engineParamsSet),
+    def('artifactAttach', 'write', 'Attach a file (model, texture, sprite pack, image, video, audio, data, engine) to a scene; layers name it by id.', ArtifactAttachArgs, artifactAttach),
+    def('artifactDetach', 'write', 'Detach an artifact no layer or neural pass of its scene uses any more.', ArtifactDetachArgs, artifactDetach),
+    def('artifactsRead', 'read', 'Read a scene\'s artifacts, which layer uses which, and the params schema of its engines.', ArtifactsReadArgs, artifactsRead),
   ].map((d) => [d.name, d]),
 );
 

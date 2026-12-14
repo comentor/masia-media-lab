@@ -4,8 +4,16 @@
 // What is real: scene count and lengths, the English sentences, and the time each sentence is spoken
 // (from the public word alignment of the cut, see lore-12-data.mjs). What is chosen here: scene titles,
 // transitions and camera moves. Pictures are stills expected at <repo>/examples/lore-film/media/scene-NN.jpg.
-import { writeFileSync } from 'node:fs';
+//
+// Each scene is dressed in the layers of the engine that made it (DRESS below), over its still, which stays the bottom layer: an
+// engine that cannot draw draws nothing and the still shows. The engine's params are its film values: the sphere's are
+// FILM_SCENES of ../../sphere/src/params.ts (read from there, not copied); the island, pickup, comic-flip and papyrus schemas
+// default to their scene, so those layers carry only what picks the scene (pickup's page). A scene's artifacts are its engine
+// package's artifacts.json as it is; scenes 1 and 2 (the player's own generators) carry their still.
+import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { FILM_SCENES } from '../../sphere/src/params.ts';
 import { totalDurationMs } from '../src/index.ts';
 import { assertValid, layer } from './lib.mjs';
 import { LORE_SCENES } from './lore-12-data.mjs';
@@ -67,6 +75,61 @@ const TRANSITIONS = [
   { kind: 'dip', ms: 1200 },
 ];
 
+const ROOT = new URL('../../', import.meta.url);
+/** A package's artifacts.json; every `src` in it is already relative to this film file. */
+const artifactsOf = (pkg) => JSON.parse(readFileSync(new URL(`${pkg}/artifacts.json`, ROOT), 'utf8'));
+const stillOf = (n) => `examples/lore-film/media/scene-${pad(n)}.jpg`;
+/** The still of scene n as an artifact, with its sha256 and size. */
+function stillArtifact(n) {
+  const bytes = readFileSync(new URL(stillOf(n), ROOT));
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  return { id: 'film-still', kind: 'image', title: `The film's own frame of scene ${n}`, src: `../../${stillOf(n)}`, sha256, bytes: bytes.length };
+}
+
+const whole = (d, partial) => layer({ startMs: 0, endMs: d, ...partial });
+const sky = (d, from, to) => whole(d, { id: 'sky', kind: 'procedural', generator: 'gradient', params: { from, to, angleDeg: 180 } });
+const stars = (d, params, extra = {}) => whole(d, { id: 'stars', kind: 'procedural', generator: 'starfield', params, ...extra });
+/** The engine's layer: its id is the generator's, so a tool or a reader finds it by name. */
+const engine = (d, generator, params = {}) => whole(d, { id: generator, kind: 'procedural', generator, params });
+const sphere = (d, sceneId, from, to, starSeed) => ({
+  layers: [sky(d, from, to), stars(d, { count: 400, seed: starSeed, twinkle: 0.4, drift: 0 }), engine(d, 'sphere', { ...FILM_SCENES[sceneId].params })],
+  artifacts: artifactsOf('sphere'),
+});
+
+// What is laid over each scene's still, in scene order. `rows` are the scene's sentences (Masia's seat follows her words).
+const DRESS = [
+  // 1. A storybook on a nebula: stars over the still, and Masia, who introduces herself.
+  (d, rows) => ({
+    layers: [stars(d, { count: 90, seed: 12, twinkle: 0.2, drift: 0.02, color: '#cfe3ff' }, { blend: 'screen', opacity: 0.9 })],
+    artifacts: [stillArtifact(1)],
+    masia: { startMs: rows[1].startMs, endMs: rows.at(-1).endMs, seat: { x: 0.84, y: 0.72, scale: 0.3, tiltDeg: -6 } },
+  }),
+  // 2. The highway of ships: the film drew it with this painter.
+  (d) => ({
+    layers: [
+      stars(d, { count: 120, seed: 21, twinkle: 0.3, drift: 0.01 }, { blend: 'screen', opacity: 0.8 }),
+      whole(d, { id: 'traffic', kind: 'procedural', generator: 'traffic', params: { count: 70, lanes: 6, seed: 5, speed: 0.12, color: '#ffd27a', radius: 0.005, top: 0.4, bottom: 0.72 } }),
+    ],
+    artifacts: [stillArtifact(2)],
+  }),
+  // 3-6. The home sphere, its nest and the capsule: approach, the button, the fall, the snow.
+  (d) => sphere(d, 's03', '#02030c', '#0b1030', 31),
+  (d) => sphere(d, 's04', '#03050f', '#14305a', 41),
+  (d) => sphere(d, 's05', '#050b1c', '#1d4f5a', 51),
+  (d) => sphere(d, 's06', '#060a14', '#2a3550', 61),
+  // 7. The island fly-over.
+  (d) => ({ layers: [engine(d, 'island')], artifacts: artifactsOf('island') }),
+  // 8-9. The pickup truck: page 8 drives, page 9 slides the strips in.
+  (d) => ({ layers: [engine(d, 'pickup', { page: 8 })], artifacts: artifactsOf('pickup') }),
+  (d) => ({ layers: [engine(d, 'pickup', { page: 9 })], artifacts: artifactsOf('pickup') }),
+  // 10. The comic panes flip.
+  (d) => ({ layers: [engine(d, 'comic-flip')], artifacts: artifactsOf('comic-flip') }),
+  // 11. The papyrus and the stone letters.
+  (d) => ({ layers: [engine(d, 'papyrus')], artifacts: artifactsOf('papyrus') }),
+  // 12. The flight over the city: a hold on her home, short stops at the families and the clusters, the whole city at the end.
+  (d) => ({ layers: [engine(d, 'city', { seed: 1, flightS: d / 1000, holdS: 3.5, gronoS: 1, nodeS: 1, finalS: 4 })], artifacts: artifactsOf('city') }),
+];
+
 let repairs = 0;
 const scenes = LORE_SCENES.map((data, k) => {
   const n = k + 1;
@@ -75,6 +138,7 @@ const scenes = LORE_SCENES.map((data, k) => {
   const rows = repairCollapsed(data.sentences, d);
   repairs += rows.filter((r) => r.repaired).length;
   const last = k === LORE_SCENES.length - 1;
+  const dress = DRESS[k](d, rows);
   return {
     id,
     title: data.title,
@@ -83,10 +147,12 @@ const scenes = LORE_SCENES.map((data, k) => {
     pauseMs: last ? PUBLISHED_TOTAL_MS - LORE_SCENES.reduce((sum, s) => sum + s.pageMs, 0) : 0,
     parked: false,
     sentences: rows.map((r, i) => ({ id: `${id}.${i + 1}`, text: { en: r.text }, startMs: r.startMs, endMs: r.endMs })),
-    layers: [layer({ id: 'still', kind: 'image', src: `../../examples/lore-film/media/scene-${pad(n)}.jpg`, startMs: 0, endMs: d, z: 0, fit: 'cover' })],
+    layers: [layer({ id: 'still', kind: 'image', src: `../../${stillOf(n)}`, startMs: 0, endMs: d, z: 0, fit: 'cover' }), ...dress.layers],
+    ...(dress.masia ? { masia: dress.masia } : {}),
     camera: { keys: MOVES[k](d) },
     transitionIn: TRANSITIONS[k],
     shelf: [],
+    artifacts: dress.artifacts,
   };
 });
 

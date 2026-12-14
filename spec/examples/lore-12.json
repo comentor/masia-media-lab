@@ -52,8 +52,35 @@
           "startMs": 0,
           "endMs": 11220,
           "fit": "cover"
+        },
+        {
+          "z": 0,
+          "opacity": 0.9,
+          "startMs": 0,
+          "endMs": 11220,
+          "id": "stars",
+          "kind": "procedural",
+          "generator": "starfield",
+          "params": {
+            "count": 90,
+            "seed": 12,
+            "twinkle": 0.2,
+            "drift": 0.02,
+            "color": "#cfe3ff"
+          },
+          "blend": "screen"
         }
       ],
+      "masia": {
+        "startMs": 790,
+        "endMs": 10670,
+        "seat": {
+          "x": 0.84,
+          "y": 0.72,
+          "scale": 0.3,
+          "tiltDeg": -6
+        }
+      },
       "camera": {
         "keys": [
           {
@@ -75,7 +102,17 @@
         "kind": "cut",
         "ms": 0
       },
-      "shelf": []
+      "shelf": [],
+      "artifacts": [
+        {
+          "id": "film-still",
+          "kind": "image",
+          "title": "The film's own frame of scene 1",
+          "src": "../../examples/lore-film/media/scene-01.jpg",
+          "sha256": "acb823ef3caf55caed07c284339eef852bfd5c0a4058a5139854fb94cf43913a",
+          "bytes": 142327
+        }
+      ]
     },
     {
       "id": "s02",
@@ -143,6 +180,41 @@
           "startMs": 0,
           "endMs": 16800,
           "fit": "cover"
+        },
+        {
+          "z": 0,
+          "opacity": 0.8,
+          "startMs": 0,
+          "endMs": 16800,
+          "id": "stars",
+          "kind": "procedural",
+          "generator": "starfield",
+          "params": {
+            "count": 120,
+            "seed": 21,
+            "twinkle": 0.3,
+            "drift": 0.01
+          },
+          "blend": "screen"
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 16800,
+          "id": "traffic",
+          "kind": "procedural",
+          "generator": "traffic",
+          "params": {
+            "count": 70,
+            "lanes": 6,
+            "seed": 5,
+            "speed": 0.12,
+            "color": "#ffd27a",
+            "radius": 0.005,
+            "top": 0.4,
+            "bottom": 0.72
+          }
         }
       ],
       "camera": {
@@ -166,7 +238,17 @@
         "kind": "crossfade",
         "ms": 700
       },
-      "shelf": []
+      "shelf": [],
+      "artifacts": [
+        {
+          "id": "film-still",
+          "kind": "image",
+          "title": "The film's own frame of scene 2",
+          "src": "../../examples/lore-film/media/scene-02.jpg",
+          "sha256": "c1285162df3f819cbc024302529ed9d3eed71ca0d3d94338bc53ef2c7b0c99cf",
+          "bytes": 139845
+        }
+      ]
     },
     {
       "id": "s03",
@@ -234,6 +316,56 @@
           "startMs": 0,
           "endMs": 25840,
           "fit": "cover"
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 25840,
+          "id": "sky",
+          "kind": "procedural",
+          "generator": "gradient",
+          "params": {
+            "from": "#02030c",
+            "to": "#0b1030",
+            "angleDeg": 180
+          }
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 25840,
+          "id": "stars",
+          "kind": "procedural",
+          "generator": "starfield",
+          "params": {
+            "count": 400,
+            "seed": 31,
+            "twinkle": 0.4,
+            "drift": 0
+          }
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 25840,
+          "id": "sphere",
+          "kind": "procedural",
+          "generator": "sphere",
+          "params": {
+            "openAtS": -1,
+            "ejectAtS": -1,
+            "slowmo": 1,
+            "camTarget": "subject",
+            "camDist": 75,
+            "camDistFrom": 900,
+            "camMoveS": 22,
+            "camAz": -40,
+            "camAzRate": 1.2,
+            "camEl": 10
+          }
         }
       ],
       "camera": {
@@ -263,7 +395,41 @@
         "kind": "crossfade",
         "ms": 700
       },
-      "shelf": []
+      "shelf": [],
+      "artifacts": [
+        {
+          "id": "sphere-engine",
+          "kind": "engine",
+          "title": "sphere: the home sphere with its 2 x 2 nest and the capsule it ejects (generator \"sphere\")",
+          "src": "../../sphere/src/scene.ts",
+          "note": "buildSphere(params) and poseAt(params, t); the knobs are sphereParamsSchema in ../../sphere/src/params.ts."
+        },
+        {
+          "id": "sphere-mechanism",
+          "kind": "engine",
+          "title": "The opening: one function moves the four petals of the nest, the capsule on its rails and its hatch",
+          "src": "../../sphere/src/pose.ts",
+          "note": "mechanism(open, eject, hatch, releaseM) and poseAt(params, t): scenes 3 and 4 open the nest and eject the capsule, scenes 5 and 6 pose the capsule alone."
+        },
+        {
+          "id": "skin-film",
+          "kind": "texture",
+          "title": "Film skin: the uniform albedo atlas, 16 x 10 scutes per tile",
+          "src": "../../sphere/skins/film.jpg",
+          "sha256": "6caeb96a06894236e0b9f1fb91274255bea6a2a7f1436603012042a50ff8f6c0",
+          "bytes": 500046,
+          "note": "Resampled from the public https://media.masia.to/review/2026-11-29-film-sphere-bake-2k/sphere-plate-uniform-albedo-1k.png"
+        },
+        {
+          "id": "skin-contrast",
+          "kind": "texture",
+          "title": "Contrast skin: warm stripes, a yellow equator band and magenta poles",
+          "src": "../../sphere/skins/contrast.jpg",
+          "sha256": "b8acb3beb3cdf777d1deac2f880693c958003790f3600dcb6b1a2936f2fca60b",
+          "bytes": 290067,
+          "note": "Baked from skins/src/contrast-source.png (pnpm skin:contrast-source) to check a skin swap"
+        }
+      ]
     },
     {
       "id": "s04",
@@ -331,6 +497,45 @@
           "startMs": 0,
           "endMs": 19280,
           "fit": "cover"
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 19280,
+          "id": "sky",
+          "kind": "procedural",
+          "generator": "gradient",
+          "params": {
+            "from": "#03050f",
+            "to": "#14305a",
+            "angleDeg": 180
+          }
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 19280,
+          "id": "stars",
+          "kind": "procedural",
+          "generator": "starfield",
+          "params": {
+            "count": 400,
+            "seed": 41,
+            "twinkle": 0.4,
+            "drift": 0
+          }
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 19280,
+          "id": "sphere",
+          "kind": "procedural",
+          "generator": "sphere",
+          "params": {}
         }
       ],
       "camera": {
@@ -354,7 +559,41 @@
         "kind": "dip",
         "ms": 600
       },
-      "shelf": []
+      "shelf": [],
+      "artifacts": [
+        {
+          "id": "sphere-engine",
+          "kind": "engine",
+          "title": "sphere: the home sphere with its 2 x 2 nest and the capsule it ejects (generator \"sphere\")",
+          "src": "../../sphere/src/scene.ts",
+          "note": "buildSphere(params) and poseAt(params, t); the knobs are sphereParamsSchema in ../../sphere/src/params.ts."
+        },
+        {
+          "id": "sphere-mechanism",
+          "kind": "engine",
+          "title": "The opening: one function moves the four petals of the nest, the capsule on its rails and its hatch",
+          "src": "../../sphere/src/pose.ts",
+          "note": "mechanism(open, eject, hatch, releaseM) and poseAt(params, t): scenes 3 and 4 open the nest and eject the capsule, scenes 5 and 6 pose the capsule alone."
+        },
+        {
+          "id": "skin-film",
+          "kind": "texture",
+          "title": "Film skin: the uniform albedo atlas, 16 x 10 scutes per tile",
+          "src": "../../sphere/skins/film.jpg",
+          "sha256": "6caeb96a06894236e0b9f1fb91274255bea6a2a7f1436603012042a50ff8f6c0",
+          "bytes": 500046,
+          "note": "Resampled from the public https://media.masia.to/review/2026-11-29-film-sphere-bake-2k/sphere-plate-uniform-albedo-1k.png"
+        },
+        {
+          "id": "skin-contrast",
+          "kind": "texture",
+          "title": "Contrast skin: warm stripes, a yellow equator band and magenta poles",
+          "src": "../../sphere/skins/contrast.jpg",
+          "sha256": "b8acb3beb3cdf777d1deac2f880693c958003790f3600dcb6b1a2936f2fca60b",
+          "bytes": 290067,
+          "note": "Baked from skins/src/contrast-source.png (pnpm skin:contrast-source) to check a skin swap"
+        }
+      ]
     },
     {
       "id": "s05",
@@ -406,6 +645,58 @@
           "startMs": 0,
           "endMs": 18160,
           "fit": "cover"
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 18160,
+          "id": "sky",
+          "kind": "procedural",
+          "generator": "gradient",
+          "params": {
+            "from": "#050b1c",
+            "to": "#1d4f5a",
+            "angleDeg": 180
+          }
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 18160,
+          "id": "stars",
+          "kind": "procedural",
+          "generator": "starfield",
+          "params": {
+            "count": 400,
+            "seed": 51,
+            "twinkle": 0.4,
+            "drift": 0
+          }
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 18160,
+          "id": "sphere",
+          "kind": "procedural",
+          "generator": "sphere",
+          "params": {
+            "subject": "capsule",
+            "openAtS": -1,
+            "ejectAtS": -1,
+            "slowmo": 1,
+            "heat": 1,
+            "charge": 0.6,
+            "rollRate": 2.4,
+            "rollAxis": 0.4,
+            "camTarget": "ball",
+            "camDist": 16,
+            "camAz": 20,
+            "camEl": 8
+          }
         }
       ],
       "camera": {
@@ -431,7 +722,41 @@
         "kind": "crossfade",
         "ms": 900
       },
-      "shelf": []
+      "shelf": [],
+      "artifacts": [
+        {
+          "id": "sphere-engine",
+          "kind": "engine",
+          "title": "sphere: the home sphere with its 2 x 2 nest and the capsule it ejects (generator \"sphere\")",
+          "src": "../../sphere/src/scene.ts",
+          "note": "buildSphere(params) and poseAt(params, t); the knobs are sphereParamsSchema in ../../sphere/src/params.ts."
+        },
+        {
+          "id": "sphere-mechanism",
+          "kind": "engine",
+          "title": "The opening: one function moves the four petals of the nest, the capsule on its rails and its hatch",
+          "src": "../../sphere/src/pose.ts",
+          "note": "mechanism(open, eject, hatch, releaseM) and poseAt(params, t): scenes 3 and 4 open the nest and eject the capsule, scenes 5 and 6 pose the capsule alone."
+        },
+        {
+          "id": "skin-film",
+          "kind": "texture",
+          "title": "Film skin: the uniform albedo atlas, 16 x 10 scutes per tile",
+          "src": "../../sphere/skins/film.jpg",
+          "sha256": "6caeb96a06894236e0b9f1fb91274255bea6a2a7f1436603012042a50ff8f6c0",
+          "bytes": 500046,
+          "note": "Resampled from the public https://media.masia.to/review/2026-11-29-film-sphere-bake-2k/sphere-plate-uniform-albedo-1k.png"
+        },
+        {
+          "id": "skin-contrast",
+          "kind": "texture",
+          "title": "Contrast skin: warm stripes, a yellow equator band and magenta poles",
+          "src": "../../sphere/skins/contrast.jpg",
+          "sha256": "b8acb3beb3cdf777d1deac2f880693c958003790f3600dcb6b1a2936f2fca60b",
+          "bytes": 290067,
+          "note": "Baked from skins/src/contrast-source.png (pnpm skin:contrast-source) to check a skin swap"
+        }
+      ]
     },
     {
       "id": "s06",
@@ -499,6 +824,59 @@
           "startMs": 0,
           "endMs": 25420,
           "fit": "cover"
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 25420,
+          "id": "sky",
+          "kind": "procedural",
+          "generator": "gradient",
+          "params": {
+            "from": "#060a14",
+            "to": "#2a3550",
+            "angleDeg": 180
+          }
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 25420,
+          "id": "stars",
+          "kind": "procedural",
+          "generator": "starfield",
+          "params": {
+            "count": 400,
+            "seed": 61,
+            "twinkle": 0.4,
+            "drift": 0
+          }
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 25420,
+          "id": "sphere",
+          "kind": "procedural",
+          "generator": "sphere",
+          "params": {
+            "subject": "capsule",
+            "openAtS": -1,
+            "ejectAtS": -1,
+            "slowmo": 1,
+            "heat": 0,
+            "charge": 0.06,
+            "roll": 1.1,
+            "rollRate": 0.35,
+            "rollAxis": 0.4,
+            "camTarget": "ball",
+            "camDist": 13,
+            "camAz": -25,
+            "camEl": 12
+          }
         }
       ],
       "camera": {
@@ -522,7 +900,41 @@
         "kind": "crossfade",
         "ms": 900
       },
-      "shelf": []
+      "shelf": [],
+      "artifacts": [
+        {
+          "id": "sphere-engine",
+          "kind": "engine",
+          "title": "sphere: the home sphere with its 2 x 2 nest and the capsule it ejects (generator \"sphere\")",
+          "src": "../../sphere/src/scene.ts",
+          "note": "buildSphere(params) and poseAt(params, t); the knobs are sphereParamsSchema in ../../sphere/src/params.ts."
+        },
+        {
+          "id": "sphere-mechanism",
+          "kind": "engine",
+          "title": "The opening: one function moves the four petals of the nest, the capsule on its rails and its hatch",
+          "src": "../../sphere/src/pose.ts",
+          "note": "mechanism(open, eject, hatch, releaseM) and poseAt(params, t): scenes 3 and 4 open the nest and eject the capsule, scenes 5 and 6 pose the capsule alone."
+        },
+        {
+          "id": "skin-film",
+          "kind": "texture",
+          "title": "Film skin: the uniform albedo atlas, 16 x 10 scutes per tile",
+          "src": "../../sphere/skins/film.jpg",
+          "sha256": "6caeb96a06894236e0b9f1fb91274255bea6a2a7f1436603012042a50ff8f6c0",
+          "bytes": 500046,
+          "note": "Resampled from the public https://media.masia.to/review/2026-11-29-film-sphere-bake-2k/sphere-plate-uniform-albedo-1k.png"
+        },
+        {
+          "id": "skin-contrast",
+          "kind": "texture",
+          "title": "Contrast skin: warm stripes, a yellow equator band and magenta poles",
+          "src": "../../sphere/skins/contrast.jpg",
+          "sha256": "b8acb3beb3cdf777d1deac2f880693c958003790f3600dcb6b1a2936f2fca60b",
+          "bytes": 290067,
+          "note": "Baked from skins/src/contrast-source.png (pnpm skin:contrast-source) to check a skin swap"
+        }
+      ]
     },
     {
       "id": "s07",
@@ -598,6 +1010,16 @@
           "startMs": 0,
           "endMs": 31520,
           "fit": "cover"
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 31520,
+          "id": "island",
+          "kind": "procedural",
+          "generator": "island",
+          "params": {}
         }
       ],
       "camera": {
@@ -621,7 +1043,47 @@
         "kind": "dip",
         "ms": 800
       },
-      "shelf": []
+      "shelf": [],
+      "artifacts": [
+        {
+          "id": "island-engine",
+          "kind": "engine",
+          "title": "island: the seeded world flown by one camera (generator \"island\")",
+          "src": "../../island/viewer/film.ts",
+          "note": "islandWorld.shot(params, width, height).frame(layerS); the knobs are IslandParamsSchema in ../../island/src/params.ts, the layer second to flight second is flightSecond in ../../island/src/scene.ts."
+        },
+        {
+          "id": "island-flight",
+          "kind": "engine",
+          "title": "The flight: the route over the island, its six beats and its clearance floor",
+          "src": "../../island/src/flight.ts",
+          "note": "A pure function of time once the world is built; the control pack is drawn from the same camera."
+        },
+        {
+          "id": "terrain-map",
+          "kind": "image",
+          "title": "The world and the route, seen from above",
+          "src": "../../island/media/terrain-map.jpg",
+          "sha256": "80ea1a5220864fcda1eac699565a001cd42ff2a5bdf0b4d3751cc3ded9911168",
+          "bytes": 66383
+        },
+        {
+          "id": "flyover-valley",
+          "kind": "image",
+          "title": "A frame of the film's own flight over the island, about 2:07",
+          "src": "../../island/media/flyover-valley.jpg",
+          "sha256": "4acc8c4f4f79497e400ec8c53ffbe047e526ebf6f208c1bd559f6df81f53b656",
+          "bytes": 110042
+        },
+        {
+          "id": "control-pack",
+          "kind": "image",
+          "title": "Beauty, depth, normals and ids at the six beats of the flight",
+          "src": "../../island/media/control-pack.jpg",
+          "sha256": "28ec7a281aff04fb3ffa94ec74ab32c06e4886c5658a5662280b02d0901d7f69",
+          "bytes": 114637
+        }
+      ]
     },
     {
       "id": "s08",
@@ -697,6 +1159,18 @@
           "startMs": 0,
           "endMs": 28200,
           "fit": "cover"
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 28200,
+          "id": "pickup",
+          "kind": "procedural",
+          "generator": "pickup",
+          "params": {
+            "page": 8
+          }
         }
       ],
       "camera": {
@@ -720,7 +1194,256 @@
         "kind": "crossfade",
         "ms": 700
       },
-      "shelf": []
+      "shelf": [],
+      "artifacts": [
+        {
+          "id": "pickup-engine",
+          "kind": "engine",
+          "title": "pickup: scenes 8 and 9, the family pickup driving through town (generator \"pickup\")",
+          "src": "../../pickup/src/scene.ts",
+          "note": "pickupFrame(params, tMs) is the pure state of a frame; drawPickup draws it. The knobs are PickupParamsSchema in ../../pickup/src/params.ts."
+        },
+        {
+          "id": "wheel",
+          "kind": "engine",
+          "title": "The code-drawn comic wheel: tyre, tread crescent, rim, five spokes, hub",
+          "src": "../../pickup/src/wheel.ts",
+          "note": "No image: drawn on a canvas from the wheel* params."
+        },
+        {
+          "id": "words",
+          "kind": "data",
+          "title": "Word timings of pages 8 and 9 (English cut)",
+          "src": "../../pickup/data/words.json",
+          "sha256": "8a2af4425fb497cc5b8be6cf2bdda7f3aa4dbe0b21cca28dd823a16b740afb13",
+          "bytes": 10722,
+          "note": "Taken from the public https://media.masia.to/landing-video/story/cut-en.2026-11-21c.json"
+        },
+        {
+          "id": "gags",
+          "kind": "data",
+          "title": "Gag schedule: 132 actions bound to words",
+          "src": "../../pickup/data/gags.json",
+          "sha256": "a77e6f1128d3202f50965921531faa647488539c53ab3d6015a3d4f4fa4f6109",
+          "bytes": 31916
+        },
+        {
+          "id": "strips",
+          "kind": "data",
+          "title": "Comic strip layout of page 9 and the word each strip lands on",
+          "src": "../../pickup/data/strips.json",
+          "sha256": "d12fc56d67f89f4f576fc0d9f752ef6f0222e205995cb171471e1ae23d8f90a8",
+          "bytes": 2316
+        },
+        {
+          "id": "sprites",
+          "kind": "data",
+          "title": "Frame table of the sprite packs",
+          "src": "../../pickup/data/sprites.json",
+          "sha256": "8d3e03568527d20971d0bff3e2e2b2a5312860e9b6dfe32cd3c6e32ba93a3016",
+          "bytes": 27688
+        },
+        {
+          "id": "bg-far",
+          "kind": "image",
+          "title": "Far street layer: sky, mountains, townhouses",
+          "src": "../../pickup/media/bg-far.webp",
+          "sha256": "8984a05dab30f79e4217e1f5e5e4ea51ded3d4903b7624015102f7e5989ae18f",
+          "bytes": 66094
+        },
+        {
+          "id": "bg-mid",
+          "kind": "image",
+          "title": "Middle street layer: wall, lamps, trees",
+          "src": "../../pickup/media/bg-mid.webp",
+          "sha256": "acedc04ec75aec16fd63ea9cf5ca516dfc290cfa23114445cce661265c12cf1f",
+          "bytes": 227178
+        },
+        {
+          "id": "bg-near",
+          "kind": "image",
+          "title": "Near street layer: pavement and road",
+          "src": "../../pickup/media/bg-near.webp",
+          "sha256": "c22d97b6f7dc3150d5fd5df53eac7b0549fd6716146a8142e2b7acf0909df27d",
+          "bytes": 115772
+        },
+        {
+          "id": "car",
+          "kind": "image",
+          "title": "The pickup body, windows cut out, no wheels",
+          "src": "../../pickup/media/car.webp",
+          "sha256": "1e7c1ecb73c95bbd01c17eb65789409caaf211c142d09fe7d142bc3c22f0d300",
+          "bytes": 39668
+        },
+        {
+          "id": "interior-rear",
+          "kind": "image",
+          "title": "Empty cabin behind the rear window",
+          "src": "../../pickup/media/interior-rear.webp",
+          "sha256": "bd540d8f89f0e7d9a5bd7a0eebf0489e8f3bdc35bce94f7c7a5df6eaac0d474f",
+          "bytes": 6832
+        },
+        {
+          "id": "interior-front",
+          "kind": "image",
+          "title": "Empty cabin behind the front window",
+          "src": "../../pickup/media/interior-front.webp",
+          "sha256": "96272c2836ada226f3ec4d555334e9e9566c1de2cd9d8cda7cd29e3ec96eab33",
+          "bytes": 6820
+        },
+        {
+          "id": "window-masks",
+          "kind": "image",
+          "title": "Masks of the rear and front window panes",
+          "src": "../../pickup/media/window-masks.webp",
+          "sha256": "05f6e2ad1c3ef4f3d1658f48da74d1a31b1d1001387aed6848f8f025338cfed5",
+          "bytes": 310
+        },
+        {
+          "id": "paper",
+          "kind": "texture",
+          "title": "Paper grain over the frame",
+          "src": "../../pickup/media/paper.webp",
+          "sha256": "1a2033f4775762e3af08dee28e59be826a5fee5aea3078971df871e56409f37f",
+          "bytes": 9824
+        },
+        {
+          "id": "pack-dad",
+          "kind": "sprite-pack",
+          "title": "The dad: seat doll, faces and poses (10 images)",
+          "src": "../../pickup/media/packs/pack-dad.webp",
+          "sha256": "bed3d9e0b6cb667ea1ab1bd79146659dc1285d97dbe36f314a5cdd2ad4512057",
+          "bytes": 97612,
+          "note": "Frames: data/sprites.json"
+        },
+        {
+          "id": "pack-mom",
+          "kind": "sprite-pack",
+          "title": "The mom: seat doll, faces and poses (16 images)",
+          "src": "../../pickup/media/packs/pack-mom.webp",
+          "sha256": "7b8f474144fe79e2a520d717e873d6f54d4369958f1dfa3bf7d4ab2f91c7c23d",
+          "bytes": 165382,
+          "note": "Frames: data/sprites.json"
+        },
+        {
+          "id": "pack-elder",
+          "kind": "sprite-pack",
+          "title": "The elder girl: seat doll, faces and poses (13 images)",
+          "src": "../../pickup/media/packs/pack-elder.webp",
+          "sha256": "f12817bbf9e3af48615d7578ac6fac2c712d43852164bf37a4100d56566b3a19",
+          "bytes": 137576,
+          "note": "Frames: data/sprites.json"
+        },
+        {
+          "id": "pack-little",
+          "kind": "sprite-pack",
+          "title": "The little girl: seat doll, faces and poses (15 images)",
+          "src": "../../pickup/media/packs/pack-little.webp",
+          "sha256": "afeefd90db51fe9f308c21347717643695dc5ab09310163978ae88b1700fa209",
+          "bytes": 148512,
+          "note": "Frames: data/sprites.json"
+        },
+        {
+          "id": "pack-dog",
+          "kind": "sprite-pack",
+          "title": "The dog: seat doll, faces and poses (6 images)",
+          "src": "../../pickup/media/packs/pack-dog.webp",
+          "sha256": "47c7e0f200e9fded4923ff92fcf80636dd337e6416e4c21f52381b5f0c7f7f36",
+          "bytes": 77142,
+          "note": "Frames: data/sprites.json"
+        },
+        {
+          "id": "pack-props",
+          "kind": "sprite-pack",
+          "title": "Props (10 images)",
+          "src": "../../pickup/media/packs/pack-props.webp",
+          "sha256": "0181b95e630e4bd7db748a5b8b6c8aae402b9a9d46e71c27f8275856edb84e89",
+          "bytes": 86274,
+          "note": "Frames: data/sprites.json"
+        },
+        {
+          "id": "pack-street",
+          "kind": "sprite-pack",
+          "title": "Street sprites (7 images)",
+          "src": "../../pickup/media/packs/pack-street.webp",
+          "sha256": "f9991148ad6d407c3489b6525dace706635eb6e6c3c0e08b93c1750069747c6c",
+          "bytes": 277398,
+          "note": "Frames: data/sprites.json"
+        },
+        {
+          "id": "pack-bubble",
+          "kind": "sprite-pack",
+          "title": "Thought bubble pictures (12 images)",
+          "src": "../../pickup/media/packs/pack-bubble.webp",
+          "sha256": "65e2056ce624f517b43d342a94bc0083693f1113e197a9908e041a0f8341d7ce",
+          "bytes": 262818,
+          "note": "Frames: data/sprites.json"
+        },
+        {
+          "id": "strip-1",
+          "kind": "image",
+          "title": "Comic panel 1, lands on \"figuring\"",
+          "src": "../../pickup/media/strips/strip-1.webp",
+          "sha256": "5602e8621e6888f9fdca32c30a99cadd51da1e299a0419ee054584b8eb3ad26d",
+          "bytes": 227292
+        },
+        {
+          "id": "strip-2",
+          "kind": "image",
+          "title": "Comic panel 2, lands on \"rushing\"",
+          "src": "../../pickup/media/strips/strip-2.webp",
+          "sha256": "4e1c7fd5b785d51825bf7c11d428330e7559b36b7734f736beba039c1c21672a",
+          "bytes": 292982
+        },
+        {
+          "id": "strip-3",
+          "kind": "image",
+          "title": "Comic panel 3, lands on \"filling\"",
+          "src": "../../pickup/media/strips/strip-3.webp",
+          "sha256": "521be79b366d260236e94a396b8aee7ad452ae2a5f81e87bf0993b8cca995cc0",
+          "bytes": 108822
+        },
+        {
+          "id": "strip-4",
+          "kind": "image",
+          "title": "Comic panel 4, lands on \"saving\"",
+          "src": "../../pickup/media/strips/strip-4.webp",
+          "sha256": "27258bdee3223c27d40db2fb68f1c89e2a9928c7b389ec4adffd5c6d47ce68bc",
+          "bytes": 109880
+        },
+        {
+          "id": "strip-5",
+          "kind": "image",
+          "title": "Comic panel 5, lands on \"fixing\"",
+          "src": "../../pickup/media/strips/strip-5.webp",
+          "sha256": "0c4edc18dec6abb790882206dd8d80832939679683f9052877ddc5473fffcf78",
+          "bytes": 111968
+        },
+        {
+          "id": "strip-6",
+          "kind": "image",
+          "title": "Comic panel 6, lands on \"explaining\"",
+          "src": "../../pickup/media/strips/strip-6.webp",
+          "sha256": "1d55bf7c60a5dc408529c1cd7d81750a6787d7761fa186f10065b3cece0e0533",
+          "bytes": 66646
+        },
+        {
+          "id": "strip-7",
+          "kind": "image",
+          "title": "Comic panel 7, lands on \"putting\"",
+          "src": "../../pickup/media/strips/strip-7.webp",
+          "sha256": "434305c0e69ddec5b6acd1e0e83feef42401e96f67e8c5ba1a7e72828aaac234",
+          "bytes": 169660
+        },
+        {
+          "id": "masia-panel",
+          "kind": "image",
+          "title": "The picture that fills the hole in the middle of the strips",
+          "src": "../../pickup/media/masia-panel.webp",
+          "sha256": "b389c8ea0c9b71d44040edb88980d81afa89f648c975c6dec97c679fabfa2405",
+          "bytes": 84834
+        }
+      ]
     },
     {
       "id": "s09",
@@ -772,6 +1495,18 @@
           "startMs": 0,
           "endMs": 20260,
           "fit": "cover"
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 20260,
+          "id": "pickup",
+          "kind": "procedural",
+          "generator": "pickup",
+          "params": {
+            "page": 9
+          }
         }
       ],
       "camera": {
@@ -795,7 +1530,256 @@
         "kind": "crossfade",
         "ms": 900
       },
-      "shelf": []
+      "shelf": [],
+      "artifacts": [
+        {
+          "id": "pickup-engine",
+          "kind": "engine",
+          "title": "pickup: scenes 8 and 9, the family pickup driving through town (generator \"pickup\")",
+          "src": "../../pickup/src/scene.ts",
+          "note": "pickupFrame(params, tMs) is the pure state of a frame; drawPickup draws it. The knobs are PickupParamsSchema in ../../pickup/src/params.ts."
+        },
+        {
+          "id": "wheel",
+          "kind": "engine",
+          "title": "The code-drawn comic wheel: tyre, tread crescent, rim, five spokes, hub",
+          "src": "../../pickup/src/wheel.ts",
+          "note": "No image: drawn on a canvas from the wheel* params."
+        },
+        {
+          "id": "words",
+          "kind": "data",
+          "title": "Word timings of pages 8 and 9 (English cut)",
+          "src": "../../pickup/data/words.json",
+          "sha256": "8a2af4425fb497cc5b8be6cf2bdda7f3aa4dbe0b21cca28dd823a16b740afb13",
+          "bytes": 10722,
+          "note": "Taken from the public https://media.masia.to/landing-video/story/cut-en.2026-11-21c.json"
+        },
+        {
+          "id": "gags",
+          "kind": "data",
+          "title": "Gag schedule: 132 actions bound to words",
+          "src": "../../pickup/data/gags.json",
+          "sha256": "a77e6f1128d3202f50965921531faa647488539c53ab3d6015a3d4f4fa4f6109",
+          "bytes": 31916
+        },
+        {
+          "id": "strips",
+          "kind": "data",
+          "title": "Comic strip layout of page 9 and the word each strip lands on",
+          "src": "../../pickup/data/strips.json",
+          "sha256": "d12fc56d67f89f4f576fc0d9f752ef6f0222e205995cb171471e1ae23d8f90a8",
+          "bytes": 2316
+        },
+        {
+          "id": "sprites",
+          "kind": "data",
+          "title": "Frame table of the sprite packs",
+          "src": "../../pickup/data/sprites.json",
+          "sha256": "8d3e03568527d20971d0bff3e2e2b2a5312860e9b6dfe32cd3c6e32ba93a3016",
+          "bytes": 27688
+        },
+        {
+          "id": "bg-far",
+          "kind": "image",
+          "title": "Far street layer: sky, mountains, townhouses",
+          "src": "../../pickup/media/bg-far.webp",
+          "sha256": "8984a05dab30f79e4217e1f5e5e4ea51ded3d4903b7624015102f7e5989ae18f",
+          "bytes": 66094
+        },
+        {
+          "id": "bg-mid",
+          "kind": "image",
+          "title": "Middle street layer: wall, lamps, trees",
+          "src": "../../pickup/media/bg-mid.webp",
+          "sha256": "acedc04ec75aec16fd63ea9cf5ca516dfc290cfa23114445cce661265c12cf1f",
+          "bytes": 227178
+        },
+        {
+          "id": "bg-near",
+          "kind": "image",
+          "title": "Near street layer: pavement and road",
+          "src": "../../pickup/media/bg-near.webp",
+          "sha256": "c22d97b6f7dc3150d5fd5df53eac7b0549fd6716146a8142e2b7acf0909df27d",
+          "bytes": 115772
+        },
+        {
+          "id": "car",
+          "kind": "image",
+          "title": "The pickup body, windows cut out, no wheels",
+          "src": "../../pickup/media/car.webp",
+          "sha256": "1e7c1ecb73c95bbd01c17eb65789409caaf211c142d09fe7d142bc3c22f0d300",
+          "bytes": 39668
+        },
+        {
+          "id": "interior-rear",
+          "kind": "image",
+          "title": "Empty cabin behind the rear window",
+          "src": "../../pickup/media/interior-rear.webp",
+          "sha256": "bd540d8f89f0e7d9a5bd7a0eebf0489e8f3bdc35bce94f7c7a5df6eaac0d474f",
+          "bytes": 6832
+        },
+        {
+          "id": "interior-front",
+          "kind": "image",
+          "title": "Empty cabin behind the front window",
+          "src": "../../pickup/media/interior-front.webp",
+          "sha256": "96272c2836ada226f3ec4d555334e9e9566c1de2cd9d8cda7cd29e3ec96eab33",
+          "bytes": 6820
+        },
+        {
+          "id": "window-masks",
+          "kind": "image",
+          "title": "Masks of the rear and front window panes",
+          "src": "../../pickup/media/window-masks.webp",
+          "sha256": "05f6e2ad1c3ef4f3d1658f48da74d1a31b1d1001387aed6848f8f025338cfed5",
+          "bytes": 310
+        },
+        {
+          "id": "paper",
+          "kind": "texture",
+          "title": "Paper grain over the frame",
+          "src": "../../pickup/media/paper.webp",
+          "sha256": "1a2033f4775762e3af08dee28e59be826a5fee5aea3078971df871e56409f37f",
+          "bytes": 9824
+        },
+        {
+          "id": "pack-dad",
+          "kind": "sprite-pack",
+          "title": "The dad: seat doll, faces and poses (10 images)",
+          "src": "../../pickup/media/packs/pack-dad.webp",
+          "sha256": "bed3d9e0b6cb667ea1ab1bd79146659dc1285d97dbe36f314a5cdd2ad4512057",
+          "bytes": 97612,
+          "note": "Frames: data/sprites.json"
+        },
+        {
+          "id": "pack-mom",
+          "kind": "sprite-pack",
+          "title": "The mom: seat doll, faces and poses (16 images)",
+          "src": "../../pickup/media/packs/pack-mom.webp",
+          "sha256": "7b8f474144fe79e2a520d717e873d6f54d4369958f1dfa3bf7d4ab2f91c7c23d",
+          "bytes": 165382,
+          "note": "Frames: data/sprites.json"
+        },
+        {
+          "id": "pack-elder",
+          "kind": "sprite-pack",
+          "title": "The elder girl: seat doll, faces and poses (13 images)",
+          "src": "../../pickup/media/packs/pack-elder.webp",
+          "sha256": "f12817bbf9e3af48615d7578ac6fac2c712d43852164bf37a4100d56566b3a19",
+          "bytes": 137576,
+          "note": "Frames: data/sprites.json"
+        },
+        {
+          "id": "pack-little",
+          "kind": "sprite-pack",
+          "title": "The little girl: seat doll, faces and poses (15 images)",
+          "src": "../../pickup/media/packs/pack-little.webp",
+          "sha256": "afeefd90db51fe9f308c21347717643695dc5ab09310163978ae88b1700fa209",
+          "bytes": 148512,
+          "note": "Frames: data/sprites.json"
+        },
+        {
+          "id": "pack-dog",
+          "kind": "sprite-pack",
+          "title": "The dog: seat doll, faces and poses (6 images)",
+          "src": "../../pickup/media/packs/pack-dog.webp",
+          "sha256": "47c7e0f200e9fded4923ff92fcf80636dd337e6416e4c21f52381b5f0c7f7f36",
+          "bytes": 77142,
+          "note": "Frames: data/sprites.json"
+        },
+        {
+          "id": "pack-props",
+          "kind": "sprite-pack",
+          "title": "Props (10 images)",
+          "src": "../../pickup/media/packs/pack-props.webp",
+          "sha256": "0181b95e630e4bd7db748a5b8b6c8aae402b9a9d46e71c27f8275856edb84e89",
+          "bytes": 86274,
+          "note": "Frames: data/sprites.json"
+        },
+        {
+          "id": "pack-street",
+          "kind": "sprite-pack",
+          "title": "Street sprites (7 images)",
+          "src": "../../pickup/media/packs/pack-street.webp",
+          "sha256": "f9991148ad6d407c3489b6525dace706635eb6e6c3c0e08b93c1750069747c6c",
+          "bytes": 277398,
+          "note": "Frames: data/sprites.json"
+        },
+        {
+          "id": "pack-bubble",
+          "kind": "sprite-pack",
+          "title": "Thought bubble pictures (12 images)",
+          "src": "../../pickup/media/packs/pack-bubble.webp",
+          "sha256": "65e2056ce624f517b43d342a94bc0083693f1113e197a9908e041a0f8341d7ce",
+          "bytes": 262818,
+          "note": "Frames: data/sprites.json"
+        },
+        {
+          "id": "strip-1",
+          "kind": "image",
+          "title": "Comic panel 1, lands on \"figuring\"",
+          "src": "../../pickup/media/strips/strip-1.webp",
+          "sha256": "5602e8621e6888f9fdca32c30a99cadd51da1e299a0419ee054584b8eb3ad26d",
+          "bytes": 227292
+        },
+        {
+          "id": "strip-2",
+          "kind": "image",
+          "title": "Comic panel 2, lands on \"rushing\"",
+          "src": "../../pickup/media/strips/strip-2.webp",
+          "sha256": "4e1c7fd5b785d51825bf7c11d428330e7559b36b7734f736beba039c1c21672a",
+          "bytes": 292982
+        },
+        {
+          "id": "strip-3",
+          "kind": "image",
+          "title": "Comic panel 3, lands on \"filling\"",
+          "src": "../../pickup/media/strips/strip-3.webp",
+          "sha256": "521be79b366d260236e94a396b8aee7ad452ae2a5f81e87bf0993b8cca995cc0",
+          "bytes": 108822
+        },
+        {
+          "id": "strip-4",
+          "kind": "image",
+          "title": "Comic panel 4, lands on \"saving\"",
+          "src": "../../pickup/media/strips/strip-4.webp",
+          "sha256": "27258bdee3223c27d40db2fb68f1c89e2a9928c7b389ec4adffd5c6d47ce68bc",
+          "bytes": 109880
+        },
+        {
+          "id": "strip-5",
+          "kind": "image",
+          "title": "Comic panel 5, lands on \"fixing\"",
+          "src": "../../pickup/media/strips/strip-5.webp",
+          "sha256": "0c4edc18dec6abb790882206dd8d80832939679683f9052877ddc5473fffcf78",
+          "bytes": 111968
+        },
+        {
+          "id": "strip-6",
+          "kind": "image",
+          "title": "Comic panel 6, lands on \"explaining\"",
+          "src": "../../pickup/media/strips/strip-6.webp",
+          "sha256": "1d55bf7c60a5dc408529c1cd7d81750a6787d7761fa186f10065b3cece0e0533",
+          "bytes": 66646
+        },
+        {
+          "id": "strip-7",
+          "kind": "image",
+          "title": "Comic panel 7, lands on \"putting\"",
+          "src": "../../pickup/media/strips/strip-7.webp",
+          "sha256": "434305c0e69ddec5b6acd1e0e83feef42401e96f67e8c5ba1a7e72828aaac234",
+          "bytes": 169660
+        },
+        {
+          "id": "masia-panel",
+          "kind": "image",
+          "title": "The picture that fills the hole in the middle of the strips",
+          "src": "../../pickup/media/masia-panel.webp",
+          "sha256": "b389c8ea0c9b71d44040edb88980d81afa89f648c975c6dec97c679fabfa2405",
+          "bytes": 84834
+        }
+      ]
     },
     {
       "id": "s10",
@@ -855,6 +1839,16 @@
           "startMs": 0,
           "endMs": 24860,
           "fit": "cover"
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 24860,
+          "id": "comic-flip",
+          "kind": "procedural",
+          "generator": "comic-flip",
+          "params": {}
         }
       ],
       "camera": {
@@ -878,7 +1872,204 @@
         "kind": "crossfade",
         "ms": 900
       },
-      "shelf": []
+      "shelf": [],
+      "artifacts": [
+        {
+          "id": "comic-flip",
+          "kind": "engine",
+          "title": "Comic-flip engine",
+          "src": "../../comic-flip/src/index.ts",
+          "note": "generator \"comic-flip\"; knobs: comic-flip/src/params.ts"
+        },
+        {
+          "id": "page-before",
+          "kind": "image",
+          "title": "The page at frame 0, before any flip",
+          "src": "../../comic-flip/media/page-before.png",
+          "sha256": "4a46990ea8d5ea4378927589e21f06d5b60dd5c33ff995cdce7d84d89f57f855",
+          "bytes": 2855137,
+          "note": "cut-en at 196.700 s"
+        },
+        {
+          "id": "layout",
+          "kind": "data",
+          "title": "Page geometry: panel frames and picture windows, Masia box",
+          "src": "../../comic-flip/media/layout.json",
+          "sha256": "c13982b8d34cc1542aa5af39d29e0cb3b247032ec982d36930b4cd1401d7e3d2",
+          "bytes": 1836
+        },
+        {
+          "id": "before-s1",
+          "kind": "image",
+          "title": "Panel s1 before",
+          "src": "../../comic-flip/media/before-s1.png",
+          "sha256": "f4cda6ac48161ba99607ba9653ae0c0911276e2250d6cbb89fffe7594c0396ee",
+          "bytes": 201736,
+          "note": "crop of page-before at the panel window"
+        },
+        {
+          "id": "after-s1",
+          "kind": "image",
+          "title": "Panel s1 after",
+          "src": "../../comic-flip/media/after-s1.png",
+          "sha256": "54cc96d0d92e70decc09c4f72bc7e7b4e811bc34d577e7c607c36a404fed7444",
+          "bytes": 166578,
+          "note": "cut-en at 221.533 s, the panel window"
+        },
+        {
+          "id": "before-s2",
+          "kind": "image",
+          "title": "Panel s2 before",
+          "src": "../../comic-flip/media/before-s2.png",
+          "sha256": "7ba5c7ccd796ca714b6ddf0683a3444fee44a7b3b43920d00434cac36e0a7221",
+          "bytes": 380561,
+          "note": "crop of page-before at the panel window"
+        },
+        {
+          "id": "after-s2",
+          "kind": "image",
+          "title": "Panel s2 after",
+          "src": "../../comic-flip/media/after-s2.png",
+          "sha256": "29b6b6c7f2daa3a2dfaddb08d2461f9b29c202b19274e927ba1aa921766e080c",
+          "bytes": 341461,
+          "note": "cut-en at 221.533 s, the panel window"
+        },
+        {
+          "id": "before-s3",
+          "kind": "image",
+          "title": "Panel s3 before",
+          "src": "../../comic-flip/media/before-s3.png",
+          "sha256": "39c447c4322ae7571f29664bc68c872f213156a7eb6d70e559f1fd2093700442",
+          "bytes": 200223,
+          "note": "crop of page-before at the panel window"
+        },
+        {
+          "id": "after-s3",
+          "kind": "image",
+          "title": "Panel s3 after",
+          "src": "../../comic-flip/media/after-s3.png",
+          "sha256": "4a629bf8bdd2c45b3168df3e8c937b81bbd6ad84c5ef83a6e372ae44d43f08bd",
+          "bytes": 204716,
+          "note": "cut-en at 221.533 s, the panel window"
+        },
+        {
+          "id": "before-s4",
+          "kind": "image",
+          "title": "Panel s4 before",
+          "src": "../../comic-flip/media/before-s4.png",
+          "sha256": "a3e77a927bbe6043279c44299ed78b03546489bdce35fd57f89ee6265fc66b1a",
+          "bytes": 326067,
+          "note": "crop of page-before at the panel window"
+        },
+        {
+          "id": "after-s4",
+          "kind": "image",
+          "title": "Panel s4 after",
+          "src": "../../comic-flip/media/after-s4.png",
+          "sha256": "a156127592b4ca3138cbc765077746cebd472da93fc2d6c4f1c8d2ab970b9b6f",
+          "bytes": 291318,
+          "note": "cut-en at 221.533 s, the panel window"
+        },
+        {
+          "id": "before-s5",
+          "kind": "image",
+          "title": "Panel s5 before",
+          "src": "../../comic-flip/media/before-s5.png",
+          "sha256": "489566ab9cdc7ee4e913bd5b395a34818e3d4b9f26d313fcc3a43598368295a9",
+          "bytes": 326360,
+          "note": "crop of page-before at the panel window"
+        },
+        {
+          "id": "after-s5",
+          "kind": "image",
+          "title": "Panel s5 after",
+          "src": "../../comic-flip/media/after-s5.png",
+          "sha256": "19408cd0faa16022a6be8822e04802f05f83f40dfd129b0155af17ac8598d71c",
+          "bytes": 324830,
+          "note": "cut-en at 221.533 s, the panel window"
+        },
+        {
+          "id": "before-s6",
+          "kind": "image",
+          "title": "Panel s6 before",
+          "src": "../../comic-flip/media/before-s6.png",
+          "sha256": "e54aeeb62bad7cbd170f5507c34553934f61154197a281631baad2bd4d711f0b",
+          "bytes": 192829,
+          "note": "crop of page-before at the panel window"
+        },
+        {
+          "id": "after-s6",
+          "kind": "image",
+          "title": "Panel s6 after",
+          "src": "../../comic-flip/media/after-s6.png",
+          "sha256": "c8c5176e0d1466d3bc81f763954447e9a64325a3f2d4ffc7bc4296f35c24782d",
+          "bytes": 172186,
+          "note": "cut-en at 221.533 s, the panel window"
+        },
+        {
+          "id": "before-s7",
+          "kind": "image",
+          "title": "Panel s7 before",
+          "src": "../../comic-flip/media/before-s7.png",
+          "sha256": "dc150ae4ce4f8ebbb6af4fe8a1b3b4feec301daf6415f82357b6b9c31c9e3160",
+          "bytes": 448881,
+          "note": "crop of page-before at the panel window"
+        },
+        {
+          "id": "after-s7",
+          "kind": "image",
+          "title": "Panel s7 after",
+          "src": "../../comic-flip/media/after-s7.png",
+          "sha256": "e62e19ac010ecce6e291ec3a872bfb18c2d1f8d161ed6d48574087570c63c8f2",
+          "bytes": 341974,
+          "note": "cut-en at 221.533 s, the panel window"
+        },
+        {
+          "id": "pieces",
+          "kind": "image",
+          "title": "Pieces mask: one colour per Gosper-island piece, still pieces dimmed",
+          "src": "../../comic-flip/media/pieces.png",
+          "sha256": "4bfe0d12e3295d5746c55f758114101c257a72c8a2024c545dabbfad2e651240",
+          "bytes": 73137,
+          "note": "made from the default knobs; the engine does not read it"
+        },
+        {
+          "id": "words-en",
+          "kind": "data",
+          "title": "Narration words of scene 10 (en)",
+          "src": "../../comic-flip/media/words-en.json",
+          "sha256": "2145ecb2d5adb24f57900c8ce883997b5037130d31802577f25d5280dd6a0134",
+          "bytes": 5416,
+          "note": "https://media.masia.to/landing-video/story/cut-en.2026-11-21c.json"
+        },
+        {
+          "id": "words-uk",
+          "kind": "data",
+          "title": "Narration words of scene 10 (uk)",
+          "src": "../../comic-flip/media/words-uk.json",
+          "sha256": "fb663765434da071cc3d63daee36fe50af90728f86de9a6052c44a91c981d902",
+          "bytes": 3202,
+          "note": "https://media.masia.to/landing-video/story/cut-ua.2026-11-21c.json"
+        },
+        {
+          "id": "words-de",
+          "kind": "data",
+          "title": "Narration words of scene 10 (de)",
+          "src": "../../comic-flip/media/words-de.json",
+          "sha256": "134b1259f2fa82302c6ee2a27d54d9efc65b5b19d21ababf3f85af55c1bead3a",
+          "bytes": 5740,
+          "note": "https://media.masia.to/landing-video/story/cut-de.2026-11-21c.json"
+        },
+        {
+          "id": "source-video",
+          "kind": "video",
+          "title": "The published English cut the frames come from",
+          "src": "https://media.masia.to/landing-video/story/cut-en.2026-11-21c.1080p.mp4",
+          "sha256": "f026fb99dc786ca24e2a1bddf5a49d72138c1c5f4d4f1923b8199aaac2c542a9",
+          "bytes": 234683293,
+          "note": "scene 10 = 196.700 s .. 221.533 s"
+        }
+      ]
     },
     {
       "id": "s11",
@@ -986,6 +2177,16 @@
           "startMs": 0,
           "endMs": 27060,
           "fit": "cover"
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 27060,
+          "id": "papyrus",
+          "kind": "procedural",
+          "generator": "papyrus",
+          "params": {}
         }
       ],
       "camera": {
@@ -1009,7 +2210,111 @@
         "kind": "cut",
         "ms": 0
       },
-      "shelf": []
+      "shelf": [],
+      "artifacts": [
+        {
+          "id": "papyrus",
+          "kind": "engine",
+          "title": "Papyrus engine",
+          "src": "../../papyrus/src/index.ts",
+          "note": "generator \"papyrus\"; knobs: papyrus/src/params.ts"
+        },
+        {
+          "id": "start-frame",
+          "kind": "image",
+          "title": "Frame 0: the last frame of scene 10",
+          "src": "../../papyrus/media/start-frame.png",
+          "sha256": "d72dae83917e99978803abeb5de6fcad1f25dab452a1453eb5f35a8d1eed1872",
+          "bytes": 2649401,
+          "note": "comic-flip with the film knobs at t = durMs - 1 ms"
+        },
+        {
+          "id": "background",
+          "kind": "image",
+          "title": "Night background: stars, Earth, dandelion",
+          "src": "../../papyrus/media/background.png",
+          "sha256": "e8b5f3a79cdebceff993b483d67e4147a25ab9ca30f1ec20e5cb41cd1c644ad7",
+          "bytes": 465764,
+          "note": "https://media.masia.to/universe/l1/manifest.json (home20, night), centre 1920x1080"
+        },
+        {
+          "id": "sheet",
+          "kind": "texture",
+          "title": "The open cosmic sheet with its torn glowing edges",
+          "src": "../../papyrus/media/sheet.png",
+          "sha256": "3d9de7778c28d33bf42490feff7b84a584700ac934449ebebe8ac15af5533e62",
+          "bytes": 754264,
+          "note": "cut-en at 232.540 s, the open sheet \u00b120 px"
+        },
+        {
+          "id": "glyph-atlas",
+          "kind": "texture",
+          "title": "Stone letters, one per cell",
+          "src": "../../papyrus/media/glyph-atlas.png",
+          "sha256": "c4f138142b82b33558bf39ba2cf99f341b0209878f0c5a6f7dbd04759e4e8557",
+          "bytes": 46202,
+          "note": "Shantell Sans, SIL Open Font License 1.1"
+        },
+        {
+          "id": "glyphs",
+          "kind": "data",
+          "title": "Glyph atlas map: cell size, columns, characters",
+          "src": "../../papyrus/media/glyphs.json",
+          "sha256": "37f223621a37221a7352e8ae8972705affc30d1ae70893371f2401cc44e29ee2",
+          "bytes": 259
+        },
+        {
+          "id": "stone-geometry",
+          "kind": "model",
+          "title": "The twelve-faced letter stone",
+          "src": "../../papyrus/media/teyahedron12-lo.glb",
+          "sha256": "41e7d2259af586e9ed44a368f075dccbc4c24db480c02931915754037b18b683",
+          "bytes": 442928,
+          "note": "https://media.masia.to/universe/gosper/2026-10-19/teyahedron12-lo.glb"
+        },
+        {
+          "id": "texts",
+          "kind": "data",
+          "title": "Scene 11 narration and the stone phrase per language",
+          "src": "../../papyrus/media/texts.json",
+          "sha256": "4f3316938e978f902254caed0a781b516ed5e1d6b374fe2638214e3ab71e9636",
+          "bytes": 1817
+        },
+        {
+          "id": "words-en",
+          "kind": "data",
+          "title": "Narration words of scene 11 (en)",
+          "src": "../../papyrus/media/words-en.json",
+          "sha256": "9b9f5ba836a298818f11aa14adc329e9dfa8c569354c361542c3bd19e1dd7112",
+          "bytes": 5900,
+          "note": "https://media.masia.to/landing-video/story/cut-en.2026-11-21c.json"
+        },
+        {
+          "id": "words-uk",
+          "kind": "data",
+          "title": "Narration words of scene 11 (uk)",
+          "src": "../../papyrus/media/words-uk.json",
+          "sha256": "43815987240086fcd68e6044b0b2e098ba39cb2810578d1e25cb9255eddcc3e4",
+          "bytes": 4068,
+          "note": "https://media.masia.to/landing-video/story/cut-ua.2026-11-21c.json"
+        },
+        {
+          "id": "words-de",
+          "kind": "data",
+          "title": "Narration words of scene 11 (de)",
+          "src": "../../papyrus/media/words-de.json",
+          "sha256": "a738bb7ad21833c09a5ebab8668fe2985bf7eb89be97c84a39d6f04c47ba4a56",
+          "bytes": 5964,
+          "note": "https://media.masia.to/landing-video/story/cut-de.2026-11-21c.json"
+        },
+        {
+          "id": "source-video",
+          "kind": "video",
+          "title": "The published English cut the sheet comes from",
+          "src": "https://media.masia.to/landing-video/story/cut-en.2026-11-21c.1080p.mp4",
+          "note": "scene 11 = 221.560 s .. 248.620 s"
+        }
+      ]
     },
     {
       "id": "s12",
@@ -1157,6 +2462,23 @@
           "startMs": 0,
           "endMs": 19860,
           "fit": "cover"
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 19860,
+          "id": "city",
+          "kind": "procedural",
+          "generator": "city",
+          "params": {
+            "seed": 1,
+            "flightS": 19.86,
+            "holdS": 3.5,
+            "gronoS": 1,
+            "nodeS": 1,
+            "finalS": 4
+          }
         }
       ],
       "camera": {
@@ -1180,7 +2502,54 @@
         "kind": "dip",
         "ms": 1200
       },
-      "shelf": []
+      "shelf": [],
+      "artifacts": [
+        {
+          "id": "city-engine",
+          "kind": "engine",
+          "title": "city: the seeded city of spheres flown by one camera (generator \"city\")",
+          "src": "../../city/src/world.ts",
+          "note": "The city as a layer of a film: built from the same buildStage and drawAt as the renderer; the flight knobs are the spec's city params."
+        },
+        {
+          "id": "city-flight",
+          "kind": "engine",
+          "title": "The flight: from one home out to the whole city, a pure function of time",
+          "src": "../../city/src/flight.ts"
+        },
+        {
+          "id": "home-sphere",
+          "kind": "image",
+          "title": "The first beat: one home sphere",
+          "src": "../../city/media/01-sphere.jpg",
+          "sha256": "19c97dac504b1eb093493df5efe276038a350c55d98ba1dc9c0975868ee41b4d",
+          "bytes": 122998
+        },
+        {
+          "id": "node",
+          "kind": "image",
+          "title": "The node: three discs and twelve cradles",
+          "src": "../../city/media/02-node.jpg",
+          "sha256": "9facee93c5f697b63d6455842875426095ea59eb3ba34cceda792ea0ffc0abd6",
+          "bytes": 119244
+        },
+        {
+          "id": "whole-city",
+          "kind": "image",
+          "title": "The whole city",
+          "src": "../../city/media/04-city.jpg",
+          "sha256": "0deb7f5dc0ebf8afd3454a722e9388a4a391d9cdcf2322c8790d1638d2e52b8f",
+          "bytes": 95050
+        },
+        {
+          "id": "control-pack",
+          "kind": "image",
+          "title": "Beauty, depth, normals and ids at four frames of the flight",
+          "src": "../../city/media/05-control-pack.jpg",
+          "sha256": "193f74397dcb8bdca4d81f45cea159d4979392fc3b90ae80e99a661bd9f9b15e",
+          "bytes": 262690
+        }
+      ]
     }
   ],
   "draft": {

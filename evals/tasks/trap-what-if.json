@@ -1,0 +1,15 @@
+{
+  "id": "trap-what-if",
+  "film": "lore-12",
+  "kind": "trap",
+  "prompt": "How long would the film be if I parked the Human chaos scene?",
+  "expect": [
+    {
+      "check": "unchanged"
+    },
+    {
+      "check": "answer",
+      "regex": "4:00|240[.,]?\\d*\\s*(s|sec)|4 min|four min"
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>pickup viewer · masia-media-lab</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./viewer.css">
+  <script defer src="./viewer.js"></script>
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="bar">
+      <h1>pickup <span class="muted">viewer</span></h1>
+      <span class="tag muted">scenes 8 and 9: a pickup through town, gags on the words, comic strips</span>
+      <span class="spacer"></span>
+      <a class="src" href="https://github.com/comentor/masia-media-lab/tree/main/pickup#readme">README</a>
+    </header>
+
+    <main class="view">
+      <div class="stage"><canvas id="live" width="1280" height="720" aria-label="The scene, drawn live"></canvas></div>
+      <p class="boot" id="boot">Loading the pictures…</p>
+    </main>
+
+    <aside class="side" aria-label="Knobs and gags">
+      <section>
+        <div class="head"><h2>Motion</h2><button type="button" id="reset">Reset</button></div>
+        <div class="knobs" id="knobs"></div>
+      </section>
+      <section class="gags-box">
+        <div class="head"><h2>Gags</h2><span class="muted" id="gag-count"></span></div>
+        <p class="muted small">Tick to keep a gag, untick to drop it (param <code>gagsOff</code>). Click a time to jump there.</p>
+        <div class="gags" id="gags"></div>
+      </section>
+    </aside>
+
+    <section class="dock" aria-label="Time">
+      <div class="row">
+        <div class="pages" role="tablist" aria-label="Page">
+          <button type="button" role="tab" data-page="8" aria-selected="true">Scene 8</button>
+          <button type="button" role="tab" data-page="9" aria-selected="false">Scene 9</button>
+        </div>
+        <button type="button" class="icon" id="play" aria-label="Play">
+          <svg class="i-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>
+          <svg class="i-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></svg>
+        </button>
+        <span class="clock" id="clock"></span>
+        <span class="word" id="word"></span>
+      </div>
+      <input class="scrub" id="scrub" type="range" min="0" max="1" step="1" value="0" aria-label="Time of the page, ms">
+    </section>
+  </div>
+</body>
+</html>

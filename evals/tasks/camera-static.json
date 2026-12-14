@@ -1,0 +1,18 @@
+{
+  "id": "camera-static",
+  "film": "lore-12",
+  "kind": "edit",
+  "prompt": "Make the camera on the Heart scene stay still.",
+  "expect": [
+    {
+      "check": "staticCamera",
+      "scene": "s09"
+    },
+    {
+      "check": "only",
+      "paths": [
+        "scenes[s09].camera"
+      ]
+    }
+  ]
+}

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { toolParams } from '../src/llm/loop';
 import { MAX_DESCRIPTION_CHARS, REGISTRY, defineTool, makeRegistry } from '@masia-media-lab/studio-tools';
 
-/** The tool names and input names the production studio tools have; this set keeps them. */
+/** The tool names the production studio tools have, and the scene-editing ones this set adds (layers, engine params, camera keys, sentences, artifacts, neural passes). */
 const EXPECTED = [
   'studio_scenes_get', 'studio_scene_add', 'studio_scene_set', 'studio_scene_park', 'studio_scenes_order',
   'studio_scene_split', 'studio_scenes_renumber', 'studio_scenes_relay',
@@ -11,6 +11,9 @@ const EXPECTED = [
   'studio_frame_scene_read', 'studio_frame_scene_set',
   'studio_masia_attach', 'studio_masia_span', 'studio_masia_porthole', 'studio_bed_set',
   'studio_city_flight_set',
+  'studio_layer_set', 'studio_layer_add', 'studio_layer_remove', 'studio_engine_params_set', 'studio_camera_keys_set', 'studio_sentence_set',
+  'studio_artifacts_get', 'studio_artifact_attach', 'studio_artifact_detach',
+  'studio_neural_attach', 'studio_neural_run_add', 'studio_neural_pick', 'studio_neural_get',
 ];
 
 describe('tool registry', () => {
@@ -29,7 +32,7 @@ describe('tool registry', () => {
 
   it('marks reads as reads', () => {
     const reads = REGISTRY.tools.filter((t) => !t.write).map((t) => t.name).sort();
-    expect(reads).toEqual(['studio_frame_scene_read', 'studio_scenes_get']);
+    expect(reads).toEqual(['studio_artifacts_get', 'studio_frame_scene_read', 'studio_neural_get', 'studio_scenes_get']);
   });
 
   it('turns every schema into JSON schema for the API, with eager input streaming on', () => {
@@ -39,6 +42,18 @@ describe('tool registry', () => {
       expect(p.input_schema.type).toBe('object');
       expect(p.eager_input_streaming).toBe(true);
       expect(JSON.stringify(p.input_schema)).not.toContain('$schema');
+    }
+  });
+
+  it('shows a model exactly this tool list (names, descriptions, input schemas): a change to it is a reviewed change to this file', async () => {
+    await expect(JSON.stringify(toolParams(REGISTRY), null, 2) + '\n').toMatchFileSnapshot('./__snapshots__/model-tools.json');
+  });
+
+  it('previews every write that has no plan of its own before it writes: the description says so', () => {
+    const previewed = REGISTRY.tools.filter((t) => t.write && 'apply' in t.schema.shape).map((t) => t.name);
+    for (const name of ['studio_layer_set', 'studio_layer_add', 'studio_layer_remove', 'studio_engine_params_set', 'studio_camera_keys_set', 'studio_sentence_set', 'studio_artifact_attach', 'studio_artifact_detach']) {
+      expect(previewed, name).toContain(name);
+      expect(REGISTRY.get(name)!.description, name).toContain('apply: true');
     }
   });
 

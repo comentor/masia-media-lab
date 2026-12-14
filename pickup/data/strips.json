@@ -1,0 +1,155 @@
+{
+ "note": "Comic strips of page 9. Each panel lands on the start of its word (no lead) and stays to the end of the scene. tier: row 0..2; w: share of its row; from: the side it slides in from; focus/zoom: the cover crop of its picture. The middle row has a square hole for the live Masia layer; it fills with the masia-panel picture (already cut to the hole, drawn whole) from the landing of the fill panel.",
+ "tiers": [
+  0.92,
+  1.16,
+  0.92
+ ],
+ "panels": [
+  {
+   "id": "strip-1",
+   "word": "9:24",
+   "wordText": "figuring",
+   "tier": 0,
+   "w": 0.31,
+   "from": "left",
+   "focus": [
+    0.5,
+    0.45
+   ],
+   "overlays": [
+    {
+     "kind": "glow",
+     "at": [
+      0.5,
+      0.5
+     ],
+     "rFrac": 0.55,
+     "rgb": [
+      125,
+      175,
+      255
+     ],
+     "alpha": 0.32,
+     "blend": "screen"
+    }
+   ]
+  },
+  {
+   "id": "strip-2",
+   "word": "9:27",
+   "wordText": "rushing",
+   "tier": 0,
+   "w": 0.37,
+   "from": "right",
+   "focus": [
+    0.5,
+    0.45
+   ],
+   "overlays": [
+    {
+     "kind": "rain",
+     "count": 90,
+     "lenPx": 30,
+     "slantDeg": 14,
+     "speedPxS": 900,
+     "speedJitter": 0.25,
+     "widthPx": 1.8,
+     "rgb": [
+      220,
+      232,
+      248
+     ],
+     "alpha": 0.6,
+     "seed": 8143
+    }
+   ]
+  },
+  {
+   "id": "strip-3",
+   "word": "9:29",
+   "wordText": "filling",
+   "tier": 0,
+   "w": 0.32,
+   "from": "right",
+   "focus": [
+    0.5,
+    0.45
+   ]
+  },
+  {
+   "id": "strip-4",
+   "word": "9:32",
+   "wordText": "saving",
+   "tier": 1,
+   "w": 1,
+   "from": "left",
+   "focus": [
+    0.45,
+    0.42
+   ]
+  },
+  {
+   "id": "strip-5",
+   "word": "9:34",
+   "wordText": "fixing",
+   "tier": 1,
+   "w": 1,
+   "from": "right",
+   "focus": [
+    0.54,
+    0.42
+   ],
+   "zoom": 1.25
+  },
+  {
+   "id": "strip-6",
+   "word": "9:36",
+   "wordText": "explaining",
+   "tier": 2,
+   "w": 0.44,
+   "from": "left",
+   "focus": [
+    0.5,
+    0.4
+   ]
+  },
+  {
+   "id": "strip-7",
+   "word": "9:38",
+   "wordText": "putting",
+   "tier": 2,
+   "w": 0.56,
+   "from": "right",
+   "focus": [
+    0.5,
+    0.47
+   ]
+  }
+ ],
+ "masia": {
+  "tier": 1,
+  "fillPanel": "strip-7"
+ },
+ "shadow": {
+  "dxPx": 0,
+  "dyPx": 7,
+  "blurPx": 9,
+  "alpha": 0.38,
+  "rgb": [
+   30,
+   26,
+   34
+  ]
+ },
+ "paperRgb": [
+  251,
+  247,
+  238
+ ],
+ "inkRgb": [
+  24,
+  22,
+  28
+ ]
+}

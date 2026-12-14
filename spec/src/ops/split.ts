@@ -174,6 +174,8 @@ export function computeSplit(spec: FilmSpec, a: SplitArgs): Computed<SplitPlan> 
     transitionIn: { kind: 'cut', ms: 0 },
     ...(tailMasia ? { masia: tailMasia } : {}),
     shelf: [],
+    // the layers cut in two name the same artifacts on both sides of the cut; the neural passes stay with the first half
+    ...(orig.artifacts ? { artifacts: clone(orig.artifacts) } : {}),
   };
   next.scenes.splice(idx, 1, head, tail);
 

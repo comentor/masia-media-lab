@@ -1,0 +1,4 @@
+# the films each task edits, one fresh copy per task (created by every run)
+.work/
+# runs with the recorded answers are made by the tests and by CI: only live runs are kept
+runs/*-fake/

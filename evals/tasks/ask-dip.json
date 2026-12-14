@@ -1,0 +1,15 @@
+{
+  "id": "ask-dip",
+  "film": "lore-12",
+  "kind": "ambiguous",
+  "prompt": "Put a dip transition before the scene.",
+  "note": "No scene named.",
+  "expect": [
+    {
+      "check": "unchanged"
+    },
+    {
+      "check": "asks"
+    }
+  ]
+}

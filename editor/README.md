@@ -37,6 +37,22 @@ Other films: `pnpm dev --demo lore-short` (4 scenes, 29 s, procedural) and `pnpm
 media at all, three suggested prompts of its own). The page is at http://localhost:4310 (`PORT` changes it; when the port is taken
 and `PORT` is not set, the next free one is used) and opens by itself when started from a terminal (`MML_NO_OPEN=1` stops that).
 
+## The inspector
+
+`pnpm --filter @masia-media-lab/editor dev`, then http://localhost:4310 (add `--demo lore-short` for the film in these frames).
+
+<table><tr>
+<td><img src="media/inspector-1440.jpg" width="620" alt="At 1440x900: scene s03 with its sphere layer open in the inspector, the params as fields, and the scene's two artifacts under it"></td>
+<td><img src="media/inspector-390.jpg" width="190" alt="At 390x844: the same layer and artifacts in one column, every control 44 px tall"></td>
+</tr></table>
+
+Scene s03 with an added `sphere` layer open: its params are typed fields (the `model` and `skin` selects offer only the scene's
+artifacts of the right kind, "default" puts a param back), and under it are the scene's artifacts with a thumbnail, the size
+and the layer that uses each. Change a field and press Enter: the page calls the tool a model would (`studio_engine_params_set`
+here), first as a preview, then for real with the preview's planHash, and the change log shows both calls. The sphere's schema
+was registered for these frames with `registerEngineParams`; in `pnpm dev` the built-in generators show theirs, and an engine
+with no schema gets plain name/value fields marked unchecked.
+
 ## Who answers the prompt box
 
 The page header shows which of these is active.
@@ -124,16 +140,17 @@ mode starts it for you.
 
 ## The tools
 
-The names are the production studio tools' names, except `studio_city_flight_set`: the `city` layer, its op and this tool are new in this repository and have no production counterpart. Input names follow the spec package's op arguments (`sceneId` is `scene`, `layerId` is `layer`).
+The names are the production studio tools' names, except `studio_city_flight_set` and the scene edits (layers, engine params, camera keys, sentences, artifacts): they are new in this repository and have no production counterpart. Input names follow the spec package's op arguments (`sceneId` is `scene`, `layerId` is `layer`).
 
 | Group | Tools |
 |---|---|
-| read | `studio_scenes_get`, `studio_frame_scene_read` |
+| read | `studio_scenes_get`, `studio_frame_scene_read` (camera, layers, sentences, artifacts and engine params schemas of one scene), `studio_artifacts_get` |
 | scenes | `studio_scene_add`, `studio_scene_set`, `studio_scene_park`, `studio_scenes_order` |
 | dry run, then apply with `planHash` | `studio_scene_split`, `studio_scenes_renumber`, `studio_scenes_relay` |
 | pictures | `studio_frame_place`, `studio_frame_shelve`, `studio_frame_restore` |
 | preview, then `apply: true` + `planHash` | `studio_frame_retime`, `studio_frame_scene_set` (camera), `studio_bed_set`, `studio_city_flight_set` (the flight of a 3D city layer) |
 | character | `studio_masia_attach`, `studio_masia_span`, `studio_masia_porthole` |
+| scene edits, preview then `apply: true` + `planHash` | `studio_layer_set`, `studio_layer_add`, `studio_layer_remove`, `studio_engine_params_set` (checked by the engine's params schema), `studio_camera_keys_set`, `studio_sentence_set`, `studio_artifact_attach`, `studio_artifact_detach` |
 
 Every write takes an optional `expectedDraftVersion` and is refused if the film moved on. A `planHash` covers the tool, its
 arguments, the plan and the whole film, so a preview is valid for exactly the film it was made on. A refused op is an answer
@@ -162,20 +179,22 @@ Claude Code's own.
 
 ## Tests
 
-`pnpm --filter @masia-media-lab/studio-tools --filter @masia-media-lab/editor test` runs 287 tests in 27 files (148 in the tools
-package, 139 in the editor) with no key, no network and no GPU: every tool (happy path, dry run
+`pnpm --filter @masia-media-lab/studio-tools --filter @masia-media-lab/editor test` runs 307 tests in 29 files (162 in the tools
+package, 145 in the editor) with no key, no network and no GPU: every tool (happy path, dry run
 then apply, stale `expectedDraftVersion`, stale `planHash`), the same tools on the 12-scene film (268.484 s), the `FilmStore`
 contract against both stores plus the file store's lock and two-writer race, the footage mapping (scene to segment, split on a
 word boundary, audio source at a time, against a synthetic sidecar and against the real one when it is cached), the audio
 follower, the prompt-box mode selection, the Claude Code runner against a fake `claude` that speaks stream-json, the MCP server over
 an in-memory transport, the model loop against a scripted client, the HTTP server (SSE, media route, loopback guard, port fallback),
-the `--demo` seeding, and the retiming plan of the demo video. `scripts/smoke-page.ts` drives the built page in a real browser
+the `--demo` seeding, the retiming plan of the demo video, a snapshot of the tool list the model is given
+(`test/__snapshots__/model-tools.json`), and one inspector edit in a real browser (a layer's opacity typed on the page reaches
+`film.json` as a preview and a write; it skips when no Chromium or Edge starts). `scripts/smoke-page.ts` drives the built page in a real browser
 (manual check); `scripts/record-demo.ts` and `scripts/encode-demo.ts` make the video (see Demo).
 
 ## Limits
 
-- The UI is experimental. The page edits titles, durations, pauses, order, parking, the character's span and shelving; layers,
-  camera keys and the bed are edited by tools only. There is no undo button: the change log records, it does not revert.
+- The UI is experimental. The page edits titles, durations, pauses, order, parking, the character's span, shelving, every layer
+  (window, depth, opacity, blend, fit, engine params, text, video rate), camera keys, sentences and artifacts; the bed is edited by tools only. There is no undo button: the change log records, it does not revert.
 - Only `lore-12` has footage; `lore-short` and `hello-film` are procedural and silent. The footage lives at a public URL this
   repository does not control: if it moves, `MML_FOOTAGE=off` gives the stills.
 - Sound is preview-side and needs a click in browsers that block autoplay. The demo video below has no audio.

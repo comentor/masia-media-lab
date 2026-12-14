@@ -1,0 +1,44 @@
+{
+  "name": "@masia-media-lab/sphere",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "description": "The home sphere with its 2x2 nest and the capsule sphere it ejects: one model, one opening function, a swappable baked skin and a deterministic headless render. The film used it for scenes 3 to 6.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    "./params": "./src/params.ts",
+    "./scene": "./src/scene.ts",
+    "./world": "./src/world.ts",
+    "./artifacts.json": "./artifacts.json"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "dev": "node src/viewer-build.mjs --serve",
+    "build:viewer": "node src/viewer-build.mjs",
+    "render": "tsx src/render.ts",
+    "sheet": "tsx src/render.ts --sheet",
+    "bake:skin": "tsx src/bake-skin-cli.ts",
+    "skin:contrast-source": "tsx src/contrast-source.ts"
+  },
+  "dependencies": {
+    "@masia-media-lab/city": "workspace:*",
+    "jpeg-js": "^0.4.4",
+    "pngjs": "^7.0.0",
+    "three": "^0.185.1",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/pngjs": "^6.0.5",
+    "@types/three": "^0.185.0",
+    "esbuild": "catalog:",
+    "playwright": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

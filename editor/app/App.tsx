@@ -109,13 +109,23 @@ export function App(): React.ReactElement {
   const version = useRef(0);
   version.current = spec?.draft.version ?? 0;
 
-  /** An edit made on the page: the same tool the model and the MCP client use, quoting the version this page last saw. */
+  /**
+   * An edit made on the page: the same tool the model and the MCP client use, quoting the version this page last saw. A tool that
+   * previews first is called twice, on the same path a model takes: the preview, then the write with the preview's planHash (the
+   * person's own edit is the consent). The preview is made on the film as it is, so a film that moved on in between is refused.
+   */
   const onTool = useCallback(
     (name: string, args: Record<string, unknown>) => {
-      void callStudioTool(name, { ...args, expectedDraftVersion: version.current }).then(
-        (r) => push(r.message, !r.success),
-        (e: unknown) => push(e instanceof Error ? e.message : String(e), true),
-      );
+      const run = async (): Promise<void> => {
+        const first = await callStudioTool(name, { ...args, expectedDraftVersion: version.current });
+        if (first.success && first['preview'] === true && typeof first['planHash'] === 'string') {
+          const done = await callStudioTool(name, { ...args, apply: true, planHash: first['planHash'], expectedDraftVersion: first['draftVersion'] ?? version.current });
+          push(done.message, !done.success);
+          return;
+        }
+        push(first.message, !first.success);
+      };
+      run().catch((e: unknown) => push(e instanceof Error ? e.message : String(e), true));
     },
     [push],
   );
@@ -189,7 +199,7 @@ export function App(): React.ReactElement {
       <aside className="right">
         <div className="inspector-wrap">
           <div className="panel-head">Inspector</div>
-          <Inspector spec={spec} scene={scene} onTool={onTool} />
+          <Inspector spec={spec} scene={scene} hello={hello} onTool={onTool} />
         </div>
         <ChangeLog log={log} run={run} />
       </aside>

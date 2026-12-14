@@ -19,7 +19,7 @@ function newest(path: string): number {
   return m;
 }
 
-/** Everything the capture page is built from: the player, the spec package and the city (the lazy chunk of a city layer) it imports, and the Vite config. */
+/** Everything the capture page is built from: the player, the spec package, the city and the scene engines (the lazy chunks of their layers) it imports, and the Vite config. */
 const inputs = [
   join(playerDir, 'src'),
   join(playerDir, 'capture.html'),
@@ -28,6 +28,8 @@ const inputs = [
   join(repoRoot, 'spec', 'src'),
   join(repoRoot, 'city', 'src'),
   join(repoRoot, 'city', 'package.json'),
+  ...['sphere', 'island', 'pickup', 'comic-flip', 'papyrus'].flatMap((pkg) => [join(repoRoot, pkg, 'src'), join(repoRoot, pkg, 'package.json')]),
+  join(repoRoot, 'island', 'viewer'),
 ];
 
 export function isStale(): boolean {

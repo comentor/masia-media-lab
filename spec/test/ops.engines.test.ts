@@ -1,0 +1,279 @@
+import { readFileSync } from 'node:fs';
+import { afterEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import {
+  FilmSpecSchema, NEURAL_CONTROLS, NeuralPassSchema, NeuralRunSchema, artifactAttach, artifactDetach, artifactParam, artifactsRead, cameraKeysSet, engineParams, engineParamsJsonSchema, engineParamsSet,
+  engineParamsSource, hasErrors, layerAdd, planSceneSplit, registerEngineParams, resolveEngineParams, sceneSplit, sentenceSet, validate,
+  type Artifact, type FilmSpec, type NeuralPass,
+} from '../src/index.ts';
+import { deepFreeze, edit, loadExample, ok, refused, V0, V1 } from './helpers.ts';
+
+const lore = (): FilmSpec => deepFreeze(loadExample('lore-short'));
+const kinds = (spec: FilmSpec): string[] => validate(spec).map((p) => p.kind);
+
+const MODEL: Artifact = { id: 'globe', kind: 'model', title: 'Globe', src: 'media/globe.glb', bytes: 120_000 };
+const TEX: Artifact = { id: 'sea', kind: 'texture', title: 'Sea', src: 'media/sea.webp' };
+
+/** A stand-in for a scene engine package: the shape D2-D5 register, on the `sphere` id. */
+const sphereParams = z
+  .object({
+    model: artifactParam('model').default('globe').describe('The globe model'),
+    skin: artifactParam(['texture', 'image']).default('').describe('Texture over the globe; empty = none'),
+    radius: z.number().min(0.1).max(3).default(1).describe('Radius, frame heights'),
+    spin: z.boolean().default(true),
+    yawFrom: z.number().default(0),
+    yawTo: z.number().default(90),
+  })
+  .refine((p) => p.yawTo >= p.yawFrom, { message: 'yawTo must not be below yawFrom' });
+
+let undo: Array<() => void> = [];
+afterEach(() => {
+  for (const u of undo.reverse()) u();
+  undo = [];
+});
+const withSphere = (): void => {
+  undo.push(registerEngineParams('sphere', sphereParams));
+};
+
+/** lore-short with the globe and sea artifacts and a sphere layer `ball` on s01 (draft version 3). */
+function sphereFilm(params: Record<string, number | string | boolean> = {}): FilmSpec {
+  let s = loadExample('lore-short');
+  s = ok(artifactAttach(s, { sceneId: 's01', artifact: MODEL }, V0)).spec;
+  s = ok(artifactAttach(s, { sceneId: 's01', artifact: TEX }, V1)).spec;
+  s = ok(layerAdd(s, { sceneId: 's01', layer: { id: 'ball', kind: 'procedural', generator: 'sphere', params, startMs: 0, endMs: 6_700 } }, { expectedDraftVersion: 2 })).spec;
+  return deepFreeze(s);
+}
+
+describe('the film files written before artifacts and engines', () => {
+  it('still parse to the same JSON and validate without a new problem', () => {
+    for (const name of ['lore-short', 'lore-12'] as const) {
+      const raw = JSON.parse(readFileSync(new URL(`../examples/${name}.json`, import.meta.url), 'utf8'));
+      expect(FilmSpecSchema.parse(raw), name).toEqual(raw);
+      expect(hasErrors(validate(FilmSpecSchema.parse(raw))), name).toBe(false);
+      expect(kinds(FilmSpecSchema.parse(raw)).filter((k) => k.startsWith('artifact') || k.startsWith('neural')), name).toEqual([]);
+    }
+  });
+});
+
+describe('engine params registry', () => {
+  it('builds the schema of a built-in generator from the spec table, with every default', () => {
+    expect(engineParamsSource('gradient')).toBe('table');
+    expect(engineParams('gradient')!.parse({})).toEqual({ from: '#0b1030', to: '#5b7fb5', angleDeg: 180 });
+    const js = engineParamsJsonSchema('city')!;
+    expect(js['type']).toBe('object');
+    expect(Object.keys(js['properties'] as object)).toContain('timeOffsetMs');
+    expect(engineParamsSource('sphere')).toBe('none');
+    expect(engineParamsJsonSchema('sphere')).toBeNull();
+    expect(engineParams('plasma')).toBeUndefined();
+  });
+
+  it('takes a scene engine schema, wins over nothing, and can be taken back', () => {
+    const off = registerEngineParams('sphere', sphereParams);
+    expect(engineParamsSource('sphere')).toBe('registered');
+    const js = engineParamsJsonSchema('sphere')! as { properties: Record<string, { artifact?: unknown; default?: unknown }> };
+    expect(js.properties['model']).toMatchObject({ artifact: ['model'], default: 'globe' });
+    expect(resolveEngineParams('sphere', { radius: 9, spin: false })).toMatchObject({ model: 'globe', radius: 1, spin: false, timeOffsetMs: 0 });
+    off();
+    expect(engineParamsSource('sphere')).toBe('none');
+  });
+
+  it('refuses a schema it could not use', () => {
+    expect(() => registerEngineParams('plasma' as never, z.object({}))).toThrow(/not a generator id/);
+    expect(() => registerEngineParams('island', z.object({ seed: z.number() }))).toThrow(/default for every field/);
+    expect(() => registerEngineParams('island', z.object({ timeOffsetMs: z.number().default(0) }))).toThrow(/reserved/);
+    expect(() => registerEngineParams('island', z.object({ at: z.array(z.number()).default([]) }))).toThrow(/numbers, strings and booleans/);
+  });
+});
+
+describe('artifacts', () => {
+  it('attaches with the next free id of its kind, replaces only when asked, and keeps the film valid', () => {
+    const s = lore();
+    const a = ok(artifactAttach(s, { sceneId: 's02', artifact: { kind: 'texture', title: 'Sea', src: 'sea.webp' } }, V0));
+    expect(a.spec.scenes[1]!.artifacts).toEqual([{ id: 'texture1', kind: 'texture', title: 'Sea', src: 'sea.webp' }]);
+    expect(a.changes[0]).toMatchObject({ kind: 'artifact.attach', sceneId: 's02', field: 'artifacts.texture1' });
+    expect(a.spec.draft.version).toBe(1);
+    refused(artifactAttach(a.spec, { sceneId: 's02', artifact: { id: 'texture1', kind: 'image', title: 'x', src: 'x.png' } }, V1), 'ID_TAKEN');
+    const b = ok(artifactAttach(a.spec, { sceneId: 's02', artifact: { id: 'texture1', kind: 'texture', title: 'Sea 2', src: 'sea2.webp' }, replace: true }, V1));
+    expect(b.spec.scenes[1]!.artifacts![0]!.src).toBe('sea2.webp');
+    expect(ok(artifactAttach(b.spec, { sceneId: 's02', artifact: b.spec.scenes[1]!.artifacts![0]!, replace: true }, { expectedDraftVersion: 2 })).changes).toEqual([]);
+    refused(artifactAttach(s, { sceneId: 's09', artifact: TEX }, V0), 'SCENE_UNKNOWN');
+    refused(artifactAttach(s, { sceneId: 's01', artifact: { ...TEX, sha256: 'nope' } }, V0), 'BAD_ARGS');
+  });
+
+  it('names a duplicate id, a param that points nowhere, and a param that points at the wrong kind', () => {
+    withSphere();
+    const dup = edit(lore(), (d) => { d.scenes[0]!.artifacts = [TEX, { ...TEX }]; });
+    expect(kinds(dup)).toContain('artifact-duplicate-id');
+    const film = sphereFilm();
+    expect(hasErrors(validate(film))).toBe(false);
+    const missing = edit(film, (d) => { d.scenes[0]!.layers.at(-1)!.params = { model: 'moon' }; });
+    const p = validate(missing).find((x) => x.kind === 'artifact-unknown')!;
+    expect(p).toMatchObject({ severity: 'error', sceneId: 's01', layerId: 'ball' });
+    expect(p.message).toContain('moon');
+    const wrongKind = edit(film, (d) => { d.scenes[0]!.layers.at(-1)!.params = { skin: 'globe' }; });
+    expect(kinds(wrongKind)).toContain('artifact-kind');
+    // An empty artifact param means "none": no problem.
+    expect(hasErrors(validate(edit(film, (d) => { d.scenes[0]!.layers.at(-1)!.params = { skin: '' }; })))).toBe(false);
+  });
+
+  it('refuses to detach what a layer still uses (also by the engine default) and lists who', () => {
+    withSphere();
+    const film = sphereFilm();
+    const r = refused(artifactDetach(film, { sceneId: 's01', artifactId: 'globe' }, { expectedDraftVersion: 3 }), 'ARTIFACT_IN_USE');
+    expect(r.details!['users']).toEqual([{ layerId: 'ball', param: 'model', explicit: false }]);
+    const sea = ok(artifactDetach(film, { sceneId: 's01', artifactId: 'sea' }, { expectedDraftVersion: 3 }));
+    expect(sea.spec.scenes[0]!.artifacts!.map((a) => a.id)).toEqual(['globe']);
+    refused(artifactDetach(film, { sceneId: 's01', artifactId: 'nope' }, { expectedDraftVersion: 3 }), 'ARTIFACT_UNKNOWN');
+    const bare = ok(artifactDetach(ok(artifactAttach(lore(), { sceneId: 's03', artifact: TEX }, V0)).spec, { sceneId: 's03', artifactId: 'sea' }, V1));
+    expect('artifacts' in bare.spec.scenes[2]!).toBe(false);
+  });
+
+  it('reads the artifacts with their users, every layer with what it names, and the schema of each engine', () => {
+    withSphere();
+    const film = edit(sphereFilm({ skin: 'sea' }), (d) => { d.scenes[0]!.layers.at(-1)!.params!['model'] = 'ghost'; });
+    const r = artifactsRead(film, { sceneId: 's01' });
+    if (!r.ok) throw new Error(r.message);
+    expect(r.artifacts.map((a) => [a.id, a.usedBy])).toEqual([['globe', []], ['sea', [{ layerId: 'ball', param: 'skin', explicit: true }]]]);
+    expect(r.layers.find((l) => l.layerId === 'ball')!.uses).toEqual([
+      { param: 'skin', artifactId: 'sea', explicit: true, missing: false },
+      { param: 'model', artifactId: 'ghost', explicit: true, missing: true },
+    ]);
+    expect(Object.keys(r.engines).sort()).toEqual(['gradient', 'sphere', 'starfield']);
+    expect(r.engines['sphere']!.source).toBe('registered');
+    refused(artifactsRead(film, { sceneId: 'zz' }), 'SCENE_UNKNOWN');
+  });
+
+  it('goes with the second half of a split scene too', () => {
+    const film = ok(artifactAttach(loadExample('lore-short'), { sceneId: 's01', artifact: TEX }, V0)).spec;
+    const p = planSceneSplit(film, { id: 's01', beforeSentence: 's01.2' });
+    if (!p.ok) throw new Error(p.message);
+    const done = ok(sceneSplit(film, { id: 's01', beforeSentence: 's01.2', planHash: p.planHash }, V1));
+    expect(done.spec.scenes[0]!.artifacts).toEqual([TEX]);
+    expect(done.spec.scenes[1]!.artifacts).toEqual([TEX]);
+    expect(hasErrors(validate(done.spec))).toBe(false);
+  });
+});
+
+describe('neural passes', () => {
+  const SHAPE_PASS = { status: 'PASS', frames: 9, bar: 0.65, ownMargin: 0.1, failedFrames: 1, failedFramesRelative: 0, worstCorrelation: 0.6, worstFrame: 4, medianCorrelation: 0.91, reads: 'depth+masks' } as const;
+  const pass = (over: Partial<NeuralPass> = {}): NeuralPass => ({
+    id: 'n1',
+    adapter: 'depth-ctrl',
+    controlPack: 'pack',
+    runs: [{ id: 'r1', model: 'video-model-a', seed: 7, video: 'media/n1-r1.mp4', gates: { shape: SHAPE_PASS, sky: { framesRead: 9, medianShare: 0.01, worstShare: 0.2, worstFrame: 4, framesOver: 1 } } }],
+    pick: 'r1',
+    ...over,
+  });
+  const PACK: Artifact = { id: 'pack', kind: 'data', title: 'Control pack', src: 'media/pack.zip' };
+
+  it('are valid when the control pack is an artifact and the pick is one of the runs', () => {
+    const film = edit(lore(), (d) => { d.scenes[0]!.artifacts = [PACK]; d.scenes[0]!.neural = [pass()]; });
+    expect(FilmSpecSchema.safeParse(film).success).toBe(true);
+    expect(hasErrors(validate(film))).toBe(false);
+    expect(artifactsRead(film, { sceneId: 's01' })).toMatchObject({ artifacts: [{ id: 'pack', usedBy: [{ neuralId: 'n1' }] }] });
+    refused(artifactDetach(film, { sceneId: 's01', artifactId: 'pack' }, V0), 'ARTIFACT_IN_USE');
+  });
+
+  it('name a control pack that is not attached and a pick that is not a run', () => {
+    const film = edit(lore(), (d) => { d.scenes[0]!.neural = [pass({ pick: 'r9' })]; });
+    expect(kinds(film)).toEqual(expect.arrayContaining(['neural-control-pack-unknown', 'neural-pick-unknown']));
+    const twice = edit(lore(), (d) => { d.scenes[0]!.artifacts = [PACK]; d.scenes[0]!.neural = [pass(), pass()]; });
+    expect(kinds(twice)).toContain('duplicate-id');
+  });
+
+  it('keep what steered a run and which params the pack was rendered from, through a parse and back, and refuse them empty', () => {
+    const r1 = pass().runs[0]!;
+    const told = pass({ packRendered: { paramsHash: 'p'.repeat(16), draftVersion: 3 }, runs: [{ ...r1, control: 'edges' }, { ...r1, id: 'r2', control: 'none' }, { ...r1, id: 'r3', control: 'normals' }] });
+    const film = edit(lore(), (d) => { d.scenes[0]!.artifacts = [PACK]; d.scenes[0]!.neural = [told]; });
+    const back = FilmSpecSchema.parse(JSON.parse(JSON.stringify(film)));
+    expect(back).toEqual(film);
+    expect(back.scenes[0]!.neural![0]!.packRendered).toEqual({ paramsHash: 'p'.repeat(16), draftVersion: 3 });
+    expect(back.scenes[0]!.neural![0]!.runs.map((r) => r.control)).toEqual(['edges', 'none', 'normals']);
+    expect(hasErrors(validate(film))).toBe(false);
+    expect(NEURAL_CONTROLS).toEqual(['depth', 'edges', 'masks', 'none']);
+    // Both are optional: a pass and a run that say neither stay as they were.
+    expect(NeuralPassSchema.parse(pass())).toEqual(pass());
+    expect(NeuralRunSchema.safeParse({ ...r1, control: '' }).success).toBe(false);
+    expect(NeuralPassSchema.safeParse(pass({ packRendered: { paramsHash: '' } })).success).toBe(false);
+    expect(NeuralPassSchema.safeParse(pass({ packRendered: { paramsHash: 'h', draftVersion: -1 } })).success).toBe(false);
+    expect(NeuralPassSchema.safeParse(pass({ packRendered: { paramsHash: 'h' } })).success).toBe(true);
+  });
+
+  it('name a run whose shape numbers disagree with its status', () => {
+    const bad = pass({ runs: [{ ...pass().runs[0]!, gates: { shape: { ...SHAPE_PASS, failedFramesRelative: 2 } } }] });
+    const film = edit(lore(), (d) => { d.scenes[0]!.artifacts = [PACK]; d.scenes[0]!.neural = [bad]; });
+    expect(validate(film).filter((p) => p.kind === 'neural-run-numbers').map((p) => p.message)).toEqual(['run r1 of neural pass n1: the status says PASS but 2 frames are under their bar']);
+  });
+});
+
+describe('engineParamsSet', () => {
+  it('patches the params of a procedural layer; null puts one back to its default', () => {
+    const s = lore();
+    const r = ok(engineParamsSet(s, { sceneId: 's01', layerId: 'sky', patch: { angleDeg: 90, from: '#000000' } }, V0));
+    expect(r.spec.scenes[0]!.layers[0]!.params).toMatchObject({ angleDeg: 90, from: '#000000' });
+    expect(r.changes.map((c) => [c.kind, c.field, c.to])).toEqual([['layer.set', 'params.angleDeg', 90], ['layer.set', 'params.from', '#000000']]);
+    const back = ok(engineParamsSet(r.spec, { sceneId: 's01', layerId: 'sky', patch: { angleDeg: null } }, V1));
+    expect(back.spec.scenes[0]!.layers[0]!.params).not.toHaveProperty('angleDeg');
+    expect(ok(engineParamsSet(r.spec, { sceneId: 's01', layerId: 'sky', patch: { angleDeg: 90 } }, V1)).changes).toEqual([]);
+  });
+
+  it('refuses a text layer, an unknown param and a value the schema refuses', () => {
+    const s = lore();
+    refused(engineParamsSet(s, { sceneId: 's01', layerId: 'title', patch: { x: 1 } }, V0), 'NOT_PROCEDURAL');
+    refused(engineParamsSet(s, { sceneId: 's01', layerId: 'sky', patch: { colour: 'red' } }, V0), 'PARAM_UNKNOWN');
+    refused(engineParamsSet(s, { sceneId: 's01', layerId: 'sky', patch: { angleDeg: 999 } }, V0), 'LAYER_ILLEGAL');
+    refused(engineParamsSet(s, { sceneId: 's01', layerId: 'sky', patch: {} }, V0), 'BAD_ARGS');
+    refused(engineParamsSet(s, { sceneId: 's01', layerId: 'sky', patch: { angleDeg: 90 } }, V1), 'STALE_DRAFT');
+  });
+
+  it('takes any scalar for an engine without a schema, and checks it once the engine registers', () => {
+    const film = sphereFilm();
+    expect(ok(engineParamsSet(film, { sceneId: 's01', layerId: 'ball', patch: { anything: 'goes', radius: 99 } }, { expectedDraftVersion: 3 })).changes).toHaveLength(2);
+    withSphere();
+    refused(engineParamsSet(film, { sceneId: 's01', layerId: 'ball', patch: { anything: 'goes' } }, { expectedDraftVersion: 3 }), 'PARAM_UNKNOWN');
+    refused(engineParamsSet(film, { sceneId: 's01', layerId: 'ball', patch: { radius: 99 } }, { expectedDraftVersion: 3 }), 'LAYER_ILLEGAL');
+    refused(engineParamsSet(film, { sceneId: 's01', layerId: 'ball', patch: { yawFrom: 100 } }, { expectedDraftVersion: 3 }), 'LAYER_ILLEGAL');
+    const moon = refused(engineParamsSet(film, { sceneId: 's01', layerId: 'ball', patch: { model: 'moon' } }, { expectedDraftVersion: 3 }), 'LAYER_ILLEGAL');
+    expect(moon.message).toContain('moon');
+    expect(ok(engineParamsSet(film, { sceneId: 's01', layerId: 'ball', patch: { skin: 'sea', timeOffsetMs: 500 } }, { expectedDraftVersion: 3 })).spec.scenes[0]!.layers.at(-1)!.params).toEqual({ skin: 'sea', timeOffsetMs: 500 });
+  });
+});
+
+describe('cameraKeysSet', () => {
+  it('changes, adds and removes keys by their time and keeps them in order', () => {
+    const s = lore();
+    const r = ok(cameraKeysSet(s, { sceneId: 's03', set: [{ tMs: 4_970, to: { zoom: 1.3 } }], add: [{ tMs: 2_000, x: 0, y: 0.02, zoom: 1.1 }], remove: [7_100] }, V0));
+    expect(r.spec.scenes[2]!.camera.keys.map((k) => [k.tMs, k.zoom])).toEqual([[0, 1], [2_000, 1.1], [4_970, 1.3]]);
+    expect(r.changes.map((c) => [c.kind, c.field])).toEqual([['camera.key', 'keys@7100'], ['camera.key', 'keys@4970'], ['camera.key', 'keys@2000']]);
+    expect(hasErrors(validate(r.spec))).toBe(false);
+    const moved = ok(cameraKeysSet(s, { sceneId: 's03', set: [{ tMs: 4_970, to: { tMs: 5_000 } }] }, V0));
+    expect(moved.spec.scenes[2]!.camera.keys.map((k) => k.tMs)).toEqual([0, 5_000, 7_100]);
+  });
+
+  it('refuses a key that is not there, a key both changed and removed, and a list that breaks the camera rules', () => {
+    const s = lore();
+    refused(cameraKeysSet(s, { sceneId: 's03', set: [{ tMs: 1, to: { zoom: 2 } }] }, V0), 'CAMERA_KEY_UNKNOWN');
+    refused(cameraKeysSet(s, { sceneId: 's03', remove: [1] }, V0), 'CAMERA_KEY_UNKNOWN');
+    refused(cameraKeysSet(s, { sceneId: 's03', set: [{ tMs: 0, to: { zoom: 2 } }], remove: [0] }, V0), 'BAD_ARGS');
+    refused(cameraKeysSet(s, { sceneId: 's03', add: [{ tMs: 4_970, x: 0, y: 0, zoom: 1 }] }, V0), 'CAMERA_KEYS_ILLEGAL');
+    refused(cameraKeysSet(s, { sceneId: 's03' }, V0), 'BAD_ARGS');
+  });
+});
+
+describe('sentenceSet', () => {
+  it('changes the text of one language and the timing of one sentence, the rest stays', () => {
+    const s = lore();
+    const r = ok(sentenceSet(s, { sceneId: 's01', sentenceId: 's01.2', text: { en: 'New words.' }, endMs: 6_000 }, V0));
+    const [a, b] = r.spec.scenes[0]!.sentences;
+    expect(a).toEqual(s.scenes[0]!.sentences[0]);
+    expect(b).toMatchObject({ id: 's01.2', text: { en: 'New words.' }, startMs: 1_833, endMs: 6_000 });
+    expect(r.changes.map((c) => c.field)).toEqual(['s01.2.text.en', 's01.2.endMs']);
+  });
+
+  it('refuses an unknown sentence and a timing that overlaps its neighbour', () => {
+    const s = lore();
+    refused(sentenceSet(s, { sceneId: 's01', sentenceId: 's01.9', text: { en: 'x' } }, V0), 'SENTENCE_UNKNOWN');
+    refused(sentenceSet(s, { sceneId: 's01', sentenceId: 's01.2', startMs: 1_000 }, V0), 'CUES_ILLEGAL');
+    refused(sentenceSet(s, { sceneId: 's01', sentenceId: 's01.2' }, V0), 'BAD_ARGS');
+  });
+});

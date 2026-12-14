@@ -15,8 +15,11 @@ import { z } from 'zod';
 
 export const SPEC_VERSION = 1 as const;
 
-/** Procedural layer generators the player must implement. Additive: new ids may be appended. */
-export const GENERATORS = ['starfield', 'gradient', 'gosper', 'traffic', 'solid', 'city'] as const;
+/**
+ * Procedural layer generators the player must implement. Additive: new ids may be appended. The last five are scene engines,
+ * each its own package with a zod schema of its params that it registers with `registerEngineParams` (engines.ts).
+ */
+export const GENERATORS = ['starfield', 'gradient', 'gosper', 'traffic', 'solid', 'city', 'sphere', 'island', 'pickup', 'comic-flip', 'papyrus'] as const;
 export type GeneratorId = (typeof GENERATORS)[number];
 
 /** Numeric limits shared by schema, ops and validate (one home, no copies). */
@@ -142,6 +145,93 @@ export const MasiaSchema = z.object({
   porthole: z.boolean().optional(),
 });
 
+export const ArtifactKindSchema = z.enum(['model', 'texture', 'sprite-pack', 'image', 'video', 'audio', 'data', 'engine']);
+
+/**
+ * A file a scene is made of (a model, a texture, a sprite pack, a control pack...), kept with the scene. A layer uses one by
+ * naming its id in a param (`params.model = "<artifact id>"`). The spec only records it; the player and the engines load it.
+ */
+export const ArtifactSchema = z.object({
+  id,
+  kind: ArtifactKindSchema,
+  title: z.string(),
+  /** Path relative to the film file, or a URL. */
+  src: z.string().min(1),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/, 'sha256 is 64 lowercase hex digits').optional(),
+  bytes: z.number().int().min(0).optional(),
+  note: z.string().optional(),
+});
+
+const count = z.number().int().min(0);
+const correlation = z.number().min(-1).max(1);
+const share = z.number().min(0).max(1);
+
+/**
+ * The shape gate's numbers for one run, as the gates package measures them. `bar` is the plain bar; with `ownMargin` set, each
+ * frame was judged at the lower of the bar and the control pack's own reading of that frame less the margin,
+ * `failedFramesRelative` counts the frames under that, and `status` follows it. `reads`: what the pack gave the gate, its depth
+ * and its masks, or the masks alone (an engine that draws in 2D has no depth). How the numbers must agree: `neuralRunProblems`.
+ */
+export const ShapeNumbersSchema = z.object({
+  status: z.enum(['PASS', 'FAIL']),
+  frames: count.min(1),
+  bar: correlation,
+  ownMargin: share.nullable(),
+  failedFrames: count,
+  failedFramesRelative: count.nullable(),
+  worstCorrelation: correlation,
+  worstFrame: count,
+  medianCorrelation: correlation,
+  reads: z.enum(['depth+masks', 'masks']),
+});
+
+/** The sky diagnostic, never judged: of the pixels the pack's masks call sky, the share lit in the output. */
+export const SkyNumbersSchema = z.object({ framesRead: count, medianShare: share.nullable(), worstShare: share.nullable(), worstFrame: count.nullable(), framesOver: count });
+
+/** The flicker gate over the frames' mean luma: windows read, windows with a tone, one-frame pops. */
+export const FlickerNumbersSchema = z.object({ status: z.enum(['PASS', 'FAIL', 'SKIP']), windows: count, flickeringWindows: count, strongestLevels: z.number().min(0), pops: count });
+
+/** What steered a run, by name; `none` is a run with no control, made as the other half of a pair to compare. Others may be named. */
+export const NEURAL_CONTROLS = ['depth', 'edges', 'masks', 'none'] as const;
+export const NeuralControlSchema = z.union([z.enum(NEURAL_CONTROLS), z.string().min(1)]);
+
+export const NeuralRunSchema = z.object({
+  id,
+  /** The model the adapter ran. */
+  model: z.string().min(1),
+  seed: count,
+  /** The output video: path relative to the film file, or a URL. */
+  video: z.string().min(1),
+  /** What steered the model (`NEURAL_CONTROLS`, or another name); left out: not said. */
+  control: NeuralControlSchema.optional(),
+  /** What the checks read on the output. */
+  gates: z.object({ shape: ShapeNumbersSchema, sky: SkyNumbersSchema.optional(), flicker: FlickerNumbersSchema.optional() }),
+});
+
+/**
+ * Which scene the control pack was rendered from: a hash of the params it was drawn with, and the film's draft version then. When the
+ * scene's params hash to something else now, the pack (and every run made from it) is out of date.
+ */
+export const PackRenderedSchema = z.object({
+  paramsHash: z.string().min(1),
+  draftVersion: count.optional(),
+});
+
+/**
+ * A neural pass over a scene: an adapter turns the scene's control pack (one of its artifacts) into video, one run per model
+ * and seed. `pick` names the run the film uses; that run is placed as an ordinary video layer.
+ */
+export const NeuralPassSchema = z.object({
+  id,
+  adapter: z.string().min(1),
+  /** Id of the scene artifact the runs were made from. */
+  controlPack: id,
+  /** What the control pack was rendered from; left out: not said. */
+  packRendered: PackRenderedSchema.optional(),
+  runs: z.array(NeuralRunSchema),
+  pick: id.optional(),
+});
+
 export const SceneSchema = z.object({
   id,
   title: z.string(),
@@ -158,6 +248,10 @@ export const SceneSchema = z.object({
   transitionIn: TransitionSchema,
   masia: MasiaSchema.optional(),
   shelf: z.array(LayerRefSchema),
+  /** Files the scene is made of; layers name them by id in their params. */
+  artifacts: z.array(ArtifactSchema).optional(),
+  /** Neural passes laid over the scene. */
+  neural: z.array(NeuralPassSchema).optional(),
 });
 
 export const BedSchema = z.object({
@@ -192,6 +286,15 @@ export type CameraKey = z.infer<typeof CameraKeySchema>;
 export type Camera = z.infer<typeof CameraSchema>;
 export type Transition = z.infer<typeof TransitionSchema>;
 export type Masia = z.infer<typeof MasiaSchema>;
+export type ArtifactKind = z.infer<typeof ArtifactKindSchema>;
+export type Artifact = z.infer<typeof ArtifactSchema>;
+export type ShapeNumbers = z.infer<typeof ShapeNumbersSchema>;
+export type SkyNumbers = z.infer<typeof SkyNumbersSchema>;
+export type FlickerNumbers = z.infer<typeof FlickerNumbersSchema>;
+export type NeuralControl = z.infer<typeof NeuralControlSchema>;
+export type NeuralRun = z.infer<typeof NeuralRunSchema>;
+export type PackRendered = z.infer<typeof PackRenderedSchema>;
+export type NeuralPass = z.infer<typeof NeuralPassSchema>;
 export type Scene = z.infer<typeof SceneSchema>;
 export type Bed = z.infer<typeof BedSchema>;
 export type FilmSpec = z.infer<typeof FilmSpecSchema>;

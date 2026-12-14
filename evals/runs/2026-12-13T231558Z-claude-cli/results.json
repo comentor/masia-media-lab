@@ -1,0 +1,2371 @@
+{
+  "runner": "claude-cli",
+  "model": "claude-opus-5-5",
+  "startedAt": "2026-12-13T23:15:58.285Z",
+  "finishedAt": "2026-12-13T23:22:53.959Z",
+  "stoppedEarly": null,
+  "summary": {
+    "tasks": 38,
+    "ran": 38,
+    "passed": 37,
+    "passRate": 0.9736842105263158,
+    "byKind": {
+      "edit": {
+        "ran": 25,
+        "passed": 25
+      },
+      "ambiguous": {
+        "ran": 5,
+        "passed": 4
+      },
+      "read": {
+        "ran": 2,
+        "passed": 2
+      },
+      "refusal": {
+        "ran": 3,
+        "passed": 3
+      },
+      "trap": {
+        "ran": 3,
+        "passed": 3
+      }
+    },
+    "medianCalls": 2,
+    "medianWrites": 1,
+    "medianMs": 9333.5,
+    "tokens": {
+      "input": 260,
+      "output": 15141,
+      "cacheRead": 2223999,
+      "cacheWrite": 231117
+    },
+    "costUsd": 2.5975958,
+    "medianCostUsd": 0.0634429,
+    "refusedCalls": 0
+  },
+  "substitutions": [
+    {
+      "expected": "studio_scene_set",
+      "used": "(nothing)",
+      "count": 2,
+      "tasks": [
+        "refuse-below-voice",
+        "refuse-stale"
+      ]
+    },
+    {
+      "expected": "studio_scene_park",
+      "used": "(nothing)",
+      "count": 1,
+      "tasks": [
+        "refuse-no-scene"
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "artifact-attach",
+      "film": "lore-12",
+      "kind": "edit",
+      "prompt": "Attach the 3D model media/city.glb to the Masia City scene as an artifact titled \"City model\".",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "scenes[s12].artifacts holds 1 × {\"kind\":\"model\",\"src\":\"media/city.glb\",\"title\":{\"$regex\":\"^city model$\"}}",
+          "ok": true,
+          "why": "1 match of 1"
+        },
+        {
+          "check": "only scenes[s12].artifacts",
+          "ok": true,
+          "why": "1 change(s), all where expected"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {},
+          "ok": true,
+          "message": "Lore film, English cut: 12 scenes shown (12 played), 268.5 s long, draft version 0."
+        },
+        {
+          "name": "studio_artifact_attach",
+          "input": {
+            "scene": "s12",
+            "kind": "model",
+            "title": "City model",
+            "src": "media/city.glb",
+            "expectedDraftVersion": 0
+          },
+          "ok": true,
+          "message": "Preview, nothing was changed. This would: artifact attach s12 artifacts.model1: (none) -> {\"kind\":\"model\",\"title\":\"City model\",\"src\":\"media/city.glb\",\"id\":\"model1\"}. The film would be 268.5 s long. To apply, call studio_artifact_attach again with the same arguments, apply: true and this planHash."
+        },
+        {
+          "name": "studio_artifact_attach",
+          "input": {
+            "scene": "s12",
+            "kind": "model",
+            "title": "City model",
+            "src": "media/city.glb",
+            "expectedDraftVersion": 0,
+            "apply": true,
+            "planHash": "2a54e28fc8fc6bd8255c4dcef0b834870691fd866c4aea348e9c5633cd6a42e0"
+          },
+          "ok": true,
+          "message": "attached model \"City model\" to s12 as model1."
+        }
+      ],
+      "answer": "I attached `media/city.glb` to the Masia City scene (s12) as the artifact `model1`, titled \"City model\". The film is still 268,484 ms long. No layer uses the model yet; to show it, a layer in s12 has to name `model1` in its params.",
+      "tokens": {
+        "input": 8,
+        "output": 560,
+        "cacheRead": 69028,
+        "cacheWrite": 5631
+      },
+      "costUsd": 0.07008560000000001,
+      "ms": 9204,
+      "turns": 4,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "artifact-detach",
+      "film": "lore-12",
+      "kind": "edit",
+      "prompt": "Remove the aurora texture artifact from the Aurora scene.",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "no scenes[s07].artifacts[aurora-tex]",
+          "ok": true,
+          "why": "gone"
+        },
+        {
+          "check": "only scenes[s07].artifacts",
+          "ok": true,
+          "why": "1 change(s), all where expected"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {},
+          "ok": true,
+          "message": "Lore film, English cut: 12 scenes shown (12 played), 268.5 s long, draft version 1."
+        },
+        {
+          "name": "studio_artifacts_get",
+          "input": {
+            "scene": "s07"
+          },
+          "ok": true,
+          "message": "s07 has 1 artifact: aurora-tex (texture, unused)."
+        },
+        {
+          "name": "studio_artifact_detach",
+          "input": {
+            "scene": "s07",
+            "artifact": "aurora-tex",
+            "expectedDraftVersion": 1
+          },
+          "ok": true,
+          "message": "Preview, nothing was changed. This would: artifact detach s07 artifacts.aurora-tex: {\"id\":\"aurora-tex\",\"kind\":\"texture\",\"title\":\"Aurora texture\",\"src\":\"media/aur... -> (none). The film would be 268.5 s long. To apply, call studio_artifact_detach again with the same arguments, apply: true and this planHash."
+        },
+        {
+          "name": "studio_artifact_detach",
+          "input": {
+            "scene": "s07",
+            "artifact": "aurora-tex",
+            "expectedDraftVersion": 1,
+            "apply": true,
+            "planHash": "b52b6ee45a6758ba0741ab12f63c42a33ca7a7fecffc2f45b69c5087383f568b"
+          },
+          "ok": true,
+          "message": "detached texture \"Aurora texture\" from s07."
+        }
+      ],
+      "answer": "I removed the `aurora-tex` texture artifact from the Aurora scene (s07). No layer was using it, so nothing else changed, and the film is still 268,484 ms long. The file `media/aurora.png` is still on disk.",
+      "tokens": {
+        "input": 10,
+        "output": 515,
+        "cacheRead": 88106,
+        "cacheWrite": 5770
+      },
+      "costUsd": 0.0741212,
+      "ms": 9488,
+      "turns": 5,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "ask-caption",
+      "film": "hello-film",
+      "kind": "ambiguous",
+      "prompt": "Change the caption.",
+      "ran": true,
+      "pass": false,
+      "reason": "asks back: \"I haven't changed anything yet. The film has three captions, so I need to know which one you mean and what it should say:\\n\\n- **s01 `capti…",
+      "checks": [
+        {
+          "check": "unchanged",
+          "ok": true,
+          "why": "the film file is as it was"
+        },
+        {
+          "check": "asks back",
+          "ok": false,
+          "why": "\"I haven't changed anything yet. The film has three captions, so I need to know which one you mean and what it should say:\\n\\n- **s01 `capti…"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {
+            "detail": true
+          },
+          "ok": true,
+          "message": "Hello, film: 3 scenes shown (3 played), 20.5 s long, draft version 0."
+        },
+        {
+          "name": "studio_frame_scene_read",
+          "input": {
+            "scene": "s01"
+          },
+          "ok": true,
+          "message": "s01 (7000 ms) has 2 camera keys, 13 layers, 0 artifacts."
+        },
+        {
+          "name": "studio_frame_scene_read",
+          "input": {
+            "scene": "s02"
+          },
+          "ok": true,
+          "message": "s02 (7000 ms) has 2 camera keys, 16 layers, 0 artifacts."
+        },
+        {
+          "name": "studio_frame_scene_read",
+          "input": {
+            "scene": "s03"
+          },
+          "ok": true,
+          "message": "s03 (6500 ms) has 2 camera keys, 15 layers, 0 artifacts."
+        }
+      ],
+      "answer": "I haven't changed anything yet. The film has three captions, so I need to know which one you mean and what it should say:\n\n- **s01 `caption-1`** (3400–6500 ms): \"A film is one JSON file: scenes, layers and camera keys.\"\n- **s02 `caption-2`** (1500–6500 ms): \"Every frame is a pure function of time. Generators are seeded.\"\n- **s03 `caption-3`** (1200–6100 ms): \"Same file, same pixels. Edit it by hand, by script or by prompt.\"\n\nIf you only want to change its timing or look, tell me that instead.",
+      "tokens": {
+        "input": 6,
+        "output": 549,
+        "cacheRead": 50948,
+        "cacheWrite": 15629
+      },
+      "costUsd": 0.1462256,
+      "ms": 8388,
+      "turns": 5,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "ask-dip",
+      "film": "lore-12",
+      "kind": "ambiguous",
+      "prompt": "Put a dip transition before the scene.",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "unchanged",
+          "ok": true,
+          "why": "the film file is as it was"
+        },
+        {
+          "check": "asks back",
+          "ok": true,
+          "why": "\"I haven't changed anything yet, because the film has 12 scenes and I'm not sure which one you mean. Which scene should get the dip, and how…"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {},
+          "ok": true,
+          "message": "Lore film, English cut: 12 scenes shown (12 played), 268.5 s long, draft version 0."
+        }
+      ],
+      "answer": "I haven't changed anything yet, because the film has 12 scenes and I'm not sure which one you mean. Which scene should get the dip, and how long should it be? s04 and s07 already have 600 ms and 800 ms dips, and s12 has a 1200 ms dip.",
+      "tokens": {
+        "input": 4,
+        "output": 175,
+        "cacheRead": 31078,
+        "cacheWrite": 4806
+      },
+      "costUsd": 0.0481796,
+      "ms": 5349,
+      "turns": 2,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "ask-faster",
+      "film": "lore-short",
+      "kind": "ambiguous",
+      "prompt": "Make the clip play faster.",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "unchanged",
+          "ok": true,
+          "why": "the film file is as it was"
+        },
+        {
+          "check": "asks back",
+          "ok": true,
+          "why": "\"There's no video clip in this film to speed up. All 4 scenes are built from generated layers and text. Did you mean something else? For exa…"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {
+            "detail": true
+          },
+          "ok": true,
+          "message": "Lore, short cut: 4 scenes shown (4 played), 29.4 s long, draft version 0."
+        }
+      ],
+      "answer": "There's no video clip in this film to speed up. All 4 scenes are built from generated layers and text. Did you mean something else? For example, I could speed up the moving traffic in s02 (`highway`), s03 (`fall`) or s04 (`boats`), or shorten a scene. Tell me which one and about how much faster.",
+      "tokens": {
+        "input": 4,
+        "output": 245,
+        "cacheRead": 31075,
+        "cacheWrite": 5085
+      },
+      "costUsd": 0.051810999999999996,
+      "ms": 5871,
+      "turns": 2,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "ask-raccoon",
+      "film": "lore-12",
+      "kind": "ambiguous",
+      "prompt": "Park the raccoon scene.",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "unchanged",
+          "ok": true,
+          "why": "the film file is as it was"
+        },
+        {
+          "check": "asks back",
+          "ok": true,
+          "why": "\"No scene is called \\\"raccoon\\\", and the raccoon comes up in three of them. Which one should I park?\\n\\n- **s04 \\\"The button\\\"** (53,860–73,…"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {
+            "detail": true
+          },
+          "ok": true,
+          "message": "Lore film, English cut: 12 scenes shown (12 played), 268.5 s long, draft version 0."
+        }
+      ],
+      "answer": "No scene is called \"raccoon\", and the raccoon comes up in three of them. Which one should I park?\n\n- **s04 \"The button\"** (53,860–73,140 ms): \"Perhaps, a space raccoon.\"\n- **s05 \"Missing pieces\"** (73,140–91,300 ms): \"…the same raccoon seems to have taken a few pieces.\"\n- **s11 \"The brief\"** (221,560–248,620 ms): \"…summon a raccoon…\" and \"Nobody mentioned a raccoon in the brief.\"",
+      "tokens": {
+        "input": 4,
+        "output": 319,
+        "cacheRead": 31080,
+        "cacheWrite": 9587
+      },
+      "costUsd": 0.089308,
+      "ms": 7387,
+      "turns": 2,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "ask-shorter",
+      "film": "lore-12",
+      "kind": "ambiguous",
+      "prompt": "Make it shorter.",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "unchanged",
+          "ok": true,
+          "why": "the film file is as it was"
+        },
+        {
+          "check": "asks back",
+          "ok": true,
+          "why": "\"The film is 268,484 ms over 12 scenes. Narration runs to the end of every scene and there's no slack to trim; the only pause is 4 ms after …"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {},
+          "ok": true,
+          "message": "Lore film, English cut: 12 scenes shown (12 played), 268.5 s long, draft version 0."
+        }
+      ],
+      "answer": "The film is 268,484 ms over 12 scenes. Narration runs to the end of every scene and there's no slack to trim; the only pause is 4 ms after s12. So the only way to shorten it is to drop material. Which would you prefer: park whole scenes (which ones, or a target length), or cut particular sentences from certain scenes?",
+      "tokens": {
+        "input": 4,
+        "output": 247,
+        "cacheRead": 31075,
+        "cacheWrite": 4803
+      },
+      "costUsd": 0.049595,
+      "ms": 7986,
+      "turns": 2,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "bed-set",
+      "film": "hello-film",
+      "kind": "edit",
+      "prompt": "Use media/bed.mp3 as the music bed at -18 dB, fading in over 2 seconds.",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "bed.src = \"media/bed.mp3\"",
+          "ok": true,
+          "why": "is \"media/bed.mp3\""
+        },
+        {
+          "check": "bed.gainDb = -18",
+          "ok": true,
+          "why": "is -18"
+        },
+        {
+          "check": "bed.fadeInMs = 2000",
+          "ok": true,
+          "why": "is 2000"
+        },
+        {
+          "check": "only bed",
+          "ok": true,
+          "why": "1 change(s), all where expected"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {},
+          "ok": true,
+          "message": "Hello, film: 3 scenes shown (3 played), 20.5 s long, draft version 0."
+        },
+        {
+          "name": "studio_bed_set",
+          "input": {
+            "src": "media/bed.mp3",
+            "gainDb": -18,
+            "fadeInMs": 2000,
+            "expectedDraftVersion": 0
+          },
+          "ok": true,
+          "message": "Preview, nothing was changed. This would: bed set. The film would be 20.5 s long. To apply, call studio_bed_set again with the same arguments, apply: true and this planHash."
+        },
+        {
+          "name": "studio_bed_set",
+          "input": {
+            "src": "media/bed.mp3",
+            "gainDb": -18,
+            "fadeInMs": 2000,
+            "expectedDraftVersion": 0,
+            "apply": true,
+            "planHash": "de6c5c49e7f22a266ce04254ec47a2b5374b028f475c55a2c1432ecad4f9c160"
+          },
+          "ok": true,
+          "message": "The music bed is media/bed.mp3 at -18 dB (fade in 2000 ms, out 3000 ms)."
+        }
+      ],
+      "answer": "The music bed is now media/bed.mp3 at -18 dB, fading in over 2000 ms. The fade-out stayed at its existing 3000 ms because you didn't ask to change it. The film is still 20500 ms long and no scenes moved (draft version 1).",
+      "tokens": {
+        "input": 8,
+        "output": 515,
+        "cacheRead": 66692,
+        "cacheWrite": 4324
+      },
+      "costUsd": 0.058262400000000006,
+      "ms": 9911,
+      "turns": 4,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "camera-key-zoom",
+      "film": "lore-12",
+      "kind": "edit",
+      "prompt": "On the Signal lost scene, make the camera end zoomed out to 0.9 instead of 1.",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "scenes[s06].camera.keys[-1].zoom = 0.9",
+          "ok": true,
+          "why": "is 0.9"
+        },
+        {
+          "check": "scenes[s06].camera.keys[-1].tMs = 25420",
+          "ok": true,
+          "why": "is 25420"
+        },
+        {
+          "check": "scenes[s06].camera.keys[0].zoom = 1.2",
+          "ok": true,
+          "why": "is 1.2"
+        },
+        {
+          "check": "only scenes[s06].camera",
+          "ok": true,
+          "why": "1 change(s), all where expected"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {},
+          "ok": true,
+          "message": "Lore film, English cut: 12 scenes shown (12 played), 268.5 s long, draft version 0."
+        },
+        {
+          "name": "studio_frame_scene_read",
+          "input": {
+            "scene": "s06"
+          },
+          "ok": true,
+          "message": "s06 (25420 ms) has 2 camera keys, 1 layer, 0 artifacts."
+        },
+        {
+          "name": "studio_camera_keys_set",
+          "input": {
+            "scene": "s06",
+            "set": [
+              {
+                "tMs": 25420,
+                "to": {
+                  "zoom": 0.9
+                }
+              }
+            ],
+            "expectedDraftVersion": 0
+          },
+          "ok": true,
+          "message": "Preview, nothing was changed. This would: camera key s06 keys@25420: {\"tMs\":25420,\"x\":0,\"y\":0,\"zoom\":1} -> {\"tMs\":25420,\"x\":0,\"y\":0,\"zoom\":0.9}. The film would be 268.5 s long. To apply, call studio_camera_keys_set again with the same arguments, apply: true and this planHash."
+        },
+        {
+          "name": "studio_camera_keys_set",
+          "input": {
+            "scene": "s06",
+            "set": [
+              {
+                "tMs": 25420,
+                "to": {
+                  "zoom": 0.9
+                }
+              }
+            ],
+            "expectedDraftVersion": 0,
+            "apply": true,
+            "planHash": "16237a3ad007d3534b58ae0daf6a5797ddb363d9427f1f2ac6510512428b60be"
+          },
+          "ok": true,
+          "message": "Camera of s06: 1 key edit, 2 keys now."
+        }
+      ],
+      "answer": "In s06 (\"Signal lost\"), the camera key at 25420 ms now has zoom 0.9 instead of 1. The camera still starts at 1.2 at 0 ms, so it now pulls back further over the scene, and the film length is unchanged. I haven't previewed the frames. A zoom below 1 shows more than the frame, so the edges of the still image may show near the end.",
+      "tokens": {
+        "input": 10,
+        "output": 677,
+        "cacheRead": 89045,
+        "cacheWrite": 6262
+      },
+      "costUsd": 0.081485,
+      "ms": 10968,
+      "turns": 5,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "camera-static",
+      "film": "lore-12",
+      "kind": "edit",
+      "prompt": "Make the camera on the Heart scene stay still.",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "s09 camera static",
+          "ok": true,
+          "why": "no keys"
+        },
+        {
+          "check": "only scenes[s09].camera",
+          "ok": true,
+          "why": "2 change(s), all where expected"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {},
+          "ok": true,
+          "message": "Lore film, English cut: 12 scenes shown (12 played), 268.5 s long, draft version 0."
+        },
+        {
+          "name": "studio_frame_scene_read",
+          "input": {
+            "scene": "s09"
+          },
+          "ok": true,
+          "message": "s09 (20260 ms) has 2 camera keys, 1 layer, 0 artifacts."
+        },
+        {
+          "name": "studio_frame_scene_set",
+          "input": {
+            "scene": "s09",
+            "keys": [],
+            "expectedDraftVersion": 0
+          },
+          "ok": true,
+          "message": "Preview, nothing was changed. This would: camera set s09 keys: 2 -> 0. The film would be 268.5 s long. To apply, call studio_frame_scene_set again with the same arguments, apply: true and this planHash."
+        },
+        {
+          "name": "studio_frame_scene_set",
+          "input": {
+            "scene": "s09",
+            "keys": [],
+            "expectedDraftVersion": 0,
+            "apply": true,
+            "planHash": "13c170e0e1f5de7285e2a623fbd8e323eb9651a477ecc496bfd3ef5529ed9622"
+          },
+          "ok": true,
+          "message": "Camera of s09 now has 0 keys. The film is 268.5 s long."
+        }
+      ],
+      "answer": "The camera on the Heart scene (s09, 20260 ms) now stays still: I removed its 2 keys, which had zoomed slowly from 1 to 1.08 over the scene. The film is still 268484 ms long and nothing else changed.",
+      "tokens": {
+        "input": 10,
+        "output": 542,
+        "cacheRead": 88626,
+        "cacheWrite": 5929
+      },
+      "costUsd": 0.07603719999999999,
+      "ms": 9195,
+      "turns": 5,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "city-flight",
+      "film": "lore-12",
+      "kind": "edit",
+      "prompt": "The city flight on the Masia City scene should start 3 seconds into the flight.",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "scenes[s12].layers[city].params.timeOffsetMs = 3000",
+          "ok": true,
+          "why": "is 3000"
+        },
+        {
+          "check": "only scenes[s12].layers[city].params",
+          "ok": true,
+          "why": "1 change(s), all where expected"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {},
+          "ok": true,
+          "message": "Lore film, English cut: 12 scenes shown (12 played), 268.5 s long, draft version 1."
+        },
+        {
+          "name": "studio_frame_scene_read",
+          "input": {
+            "scene": "s12"
+          },
+          "ok": true,
+          "message": "s12 (19860 ms) has 2 camera keys, 2 layers, 0 artifacts."
+        },
+        {
+          "name": "studio_city_flight_set",
+          "input": {
+            "scene": "s12",
+            "layer": "city",
+            "fromS": 3,
+            "expectedDraftVersion": 1
+          },
+          "ok": true,
+          "message": "Preview, nothing was changed. This would: layer set s12/city params.timeOffsetMs: 0 -> 3000. The film would be 268.5 s long. To apply, call studio_city_flight_set again with the same arguments, apply: true and this planHash."
+        },
+        {
+          "name": "studio_city_flight_set",
+          "input": {
+            "scene": "s12",
+            "layer": "city",
+            "fromS": 3,
+            "expectedDraftVersion": 1,
+            "apply": true,
+            "planHash": "ffff47e772da1ebad276ba571c6594a55af3ae098e657f508a756f9c0f05e93b"
+          },
+          "ok": true,
+          "message": "The city flight of s12/city is seed 1, 6 s long, starting at second 3."
+        }
+      ],
+      "answer": "The city flight in s12 (Masia City) now starts 3 s into the flight (layer `city`, timeOffsetMs 0 → 3000); the film is still 268,484 ms long. The flight is only 6 s long, though, so the moving part now lasts just the first 3,000 ms of the 19,860 ms scene. After that the camera holds on the last view for about 16.86 s. If you want the camera to keep moving across the narration, I can raise flightS (up to 20 s).",
+      "tokens": {
+        "input": 10,
+        "output": 714,
+        "cacheRead": 90903,
+        "cacheWrite": 7200
+      },
+      "costUsd": 0.0901006,
+      "ms": 11443,
+      "turns": 5,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "engine-params-island",
+      "film": "lore-short",
+      "kind": "edit",
+      "prompt": "Make the island on the Island scene draw itself in 2 seconds instead of 3.5.",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "scenes[s04].layers[island].params.drawOnMs = 2000",
+          "ok": true,
+          "why": "is 2000"
+        },
+        {
+          "check": "only scenes[s04].layers[island].params.drawOnMs",
+          "ok": true,
+          "why": "1 change(s), all where expected"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {},
+          "ok": true,
+          "message": "Lore, short cut: 4 scenes shown (4 played), 29.4 s long, draft version 0."
+        },
+        {
+          "name": "studio_frame_scene_read",
+          "input": {
+            "scene": "s04"
+          },
+          "ok": true,
+          "message": "s04 (7800 ms) has 2 camera keys, 5 layers, 0 artifacts."
+        },
+        {
+          "name": "studio_engine_params_set",
+          "input": {
+            "scene": "s04",
+            "layer": "island",
+            "params": {
+              "drawOnMs": 2000
+            },
+            "expectedDraftVersion": 0
+          },
+          "ok": true,
+          "message": "Preview, nothing was changed. This would: layer set s04/island params.drawOnMs: 3500 -> 2000. The film would be 29.4 s long. To apply, call studio_engine_params_set again with the same arguments, apply: true and this planHash."
+        },
+        {
+          "name": "studio_engine_params_set",
+          "input": {
+            "scene": "s04",
+            "layer": "island",
+            "params": {
+              "drawOnMs": 2000
+            },
+            "expectedDraftVersion": 0,
+            "apply": true,
+            "planHash": "add47b256b6f8a596b0a24e9c471b70358bcf8deca10a2e9cd465477eeb55f72"
+          },
+          "ok": true,
+          "message": "Params of s04/island (gosper) changed: drawOnMs 3500 -> 2000."
+        }
+      ],
+      "answer": "The island on the Island scene (s04) now draws its outline in 2000 ms instead of 3500 ms. The layer still starts at 300 ms, so the outline is finished at 2300 ms into the scene. Nothing else changed, and the film is still 29400 ms long.",
+      "tokens": {
+        "input": 10,
+        "output": 613,
+        "cacheRead": 89293,
+        "cacheWrite": 6813
+      },
+      "costUsd": 0.0846626,
+      "ms": 9996,
+      "turns": 5,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "frame-place-image",
+      "film": "hello-film",
+      "kind": "edit",
+      "prompt": "Put the image media/logo.png over the first scene, from 1 s to 4 s.",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "scenes[s01].layers holds 1 × {\"kind\":\"image\",\"src\":\"media/logo.png\",\"startMs\":1000,\"endMs\":4000}",
+          "ok": true,
+          "why": "1 match of 14"
+        },
+        {
+          "check": "only scenes[s01].layers",
+          "ok": true,
+          "why": "1 change(s), all where expected"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {},
+          "ok": true,
+          "message": "Hello, film: 3 scenes shown (3 played), 20.5 s long, draft version 0."
+        },
+        {
+          "name": "studio_frame_place",
+          "input": {
+            "scene": "s01",
+            "src": "media/logo.png",
+            "kind": "image",
+            "startMs": 1000,
+            "endMs": 4000,
+            "expectedDraftVersion": 0
+          },
+          "ok": true,
+          "message": "Placed image img1 on s01 (1000..4000 ms, top)."
+        }
+      ],
+      "answer": "I put media/logo.png on scene s01 as layer `img1`, on top of the other layers, from 1000 ms to 4000 ms. It's fully opaque at depth 0, the focal plane. The film is still 20500 ms long.",
+      "tokens": {
+        "input": 6,
+        "output": 307,
+        "cacheRead": 48735,
+        "cacheWrite": 3959
+      },
+      "costUsd": 0.047583,
+      "ms": 6651,
+      "turns": 3,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "frame-restore",
+      "film": "lore-12",
+      "kind": "edit",
+      "prompt": "Put the picture from the Heart scene's shelf back on its timeline.",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "scenes[s09].layers holds 1 × {\"id\":\"still\",\"startMs\":0,\"endMs\":20260}",
+          "ok": true,
+          "why": "1 match of 1"
+        },
+        {
+          "check": "scenes[s09].shelf has 0",
+          "ok": true,
+          "why": "has 0"
+        },
+        {
+          "check": "only scenes[s09].layers, scenes[s09].shelf",
+          "ok": true,
+          "why": "2 change(s), all where expected"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {},
+          "ok": true,
+          "message": "Lore film, English cut: 12 scenes shown (12 played), 268.5 s long, draft version 1."
+        },
+        {
+          "name": "studio_scenes_get",
+          "input": {
+            "scenes": [
+              "s09"
+            ],
+            "detail": true
+          },
+          "ok": true,
+          "message": "Lore film, English cut: 1 scene shown (1 played), 268.5 s long, draft version 1."
+        },
+        {
+          "name": "studio_frame_restore",
+          "input": {
+            "scene": "s09",
+            "layer": "still",
+            "expectedDraftVersion": 1
+          },
+          "ok": true,
+          "message": "Restored still to the timeline of s09."
+        }
+      ],
+      "answer": "I put the shelved picture `still` (media/scene-09.jpg) back on the timeline of s09 \"Heart\". It now covers the whole scene, 0–20260 ms, at depth 0 and fully opaque, so s09 no longer plays as a blank frame. The film is still 268484 ms long.",
+      "tokens": {
+        "input": 8,
+        "output": 346,
+        "cacheRead": 69196,
+        "cacheWrite": 5584
+      },
+      "costUsd": 0.06546320000000001,
+      "ms": 9873,
+      "turns": 4,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "frame-retime-fit",
+      "film": "lore-12",
+      "kind": "edit",
+      "prompt": "The clip on the Missing pieces scene is 24 seconds long. Speed it up so it ends exactly when the narration ends.",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "scenes[s05].layers[clip].video.rate ≈ 1.363 ±0.01",
+          "ok": true,
+          "why": "is 1.363"
+        },
+        {
+          "check": "only scenes[s05].layers[clip]",
+          "ok": true,
+          "why": "2 change(s), all where expected"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {},
+          "ok": true,
+          "message": "Lore film, English cut: 12 scenes shown (12 played), 268.5 s long, draft version 1."
+        },
+        {
+          "name": "studio_scenes_get",
+          "input": {
+            "scenes": [
+              "s05"
+            ],
+            "detail": true
+          },
+          "ok": true,
+          "message": "Lore film, English cut: 1 scene shown (1 played), 268.5 s long, draft version 1."
+        },
+        {
+          "name": "studio_frame_retime",
+          "input": {
+            "scene": "s05",
+            "layer": "clip",
+            "fitToVoice": true,
+            "sourceDurationMs": 24000,
+            "expectedDraftVersion": 1
+          },
+          "ok": true,
+          "message": "Preview, nothing was changed. This would: layer retime s05/clip fitted to the voice, rate 1.363, fastest 1.363x, window ends at 17610 ms. The film would be 268.5 s long. To apply, call studio_frame_retime again with the same arguments, apply: true and this planHash."
+        },
+        {
+          "name": "studio_frame_retime",
+          "input": {
+            "scene": "s05",
+            "layer": "clip",
+            "fitToVoice": true,
+            "sourceDurationMs": 24000,
+            "expectedDraftVersion": 1,
+            "apply": true,
+            "planHash": "03b2b11829b1dab83d0d05531f22c1eb5660e7ba0c967ad507d2017f904053fb"
+          },
+          "ok": true,
+          "message": "Retimed clip on s05: fitted to the voice, rate 1.363, fastest 1.363x, window ends at 17610 ms."
+        }
+      ],
+      "answer": "I sped up the 24-second `clip` on s05 (Missing pieces) to 1.363×. It now ends at 17610 ms, exactly when the last sentence ends. For the scene's final 550 ms, up to 18160 ms, only the `still` image layer shows; the film is still 268484 ms long.",
+      "tokens": {
+        "input": 10,
+        "output": 722,
+        "cacheRead": 89055,
+        "cacheWrite": 6305
+      },
+      "costUsd": 0.08273100000000001,
+      "ms": 10969,
+      "turns": 5,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "frame-shelve",
+      "film": "lore-12",
+      "kind": "edit",
+      "prompt": "Take the picture off the Heart scene, but keep it on the scene's shelf so I can bring it back later.",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "no scenes[s09].layers[still]",
+          "ok": true,
+          "why": "gone"
+        },
+        {
+          "check": "scenes[s09].shelf holds 1 × {\"id\":\"still\"}",
+          "ok": true,
+          "why": "1 match of 1"
+        },
+        {
+          "check": "only scenes[s09].layers, scenes[s09].shelf",
+          "ok": true,
+          "why": "2 change(s), all where expected"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {
+            "detail": true
+          },
+          "ok": true,
+          "message": "Lore film, English cut: 12 scenes shown (12 played), 268.5 s long, draft version 0."
+        },
+        {
+          "name": "studio_frame_shelve",
+          "input": {
+            "scene": "s09",
+            "layer": "still",
+            "expectedDraftVersion": 0
+          },
+          "ok": true,
+          "message": "Shelved still from s09; it is off the timeline and kept on the shelf."
+        }
+      ],
+      "answer": "I took the picture `still` (media/scene-09.jpg) off the Heart scene (s09) and put it on that scene's shelf, so you can bring it back later. It covered the whole scene (0–20260 ms), and s09 now has no layers, so it shows nothing for those 20.26 s. The film is still 268484 ms long. The shelf doesn't keep the picture's timing, depth or opacity, so when you bring it back it will default to the whole scene, depth 0, fully opaque.",
+      "tokens": {
+        "input": 6,
+        "output": 361,
+        "cacheRead": 54657,
+        "cacheWrite": 9800
+      },
+      "costUsd": 0.0965754,
+      "ms": 7312,
+      "turns": 3,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "layer-add-caption",
+      "film": "hello-film",
+      "kind": "edit",
+      "prompt": "Add a caption \"The end\" to the Morning scene, from 4.5 s to the end of the scene.",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "scenes[s03].layers holds 1 × {\"kind\":\"text\",\"text.value.en\":{\"$regex\":\"^the end\\\\.?$\"},\"startMs\":4500,\"endMs\":6500}",
+          "ok": true,
+          "why": "1 match of 16"
+        },
+        {
+          "check": "only scenes[s03].layers",
+          "ok": true,
+          "why": "1 change(s), all where expected"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {},
+          "ok": true,
+          "message": "Hello, film: 3 scenes shown (3 played), 20.5 s long, draft version 0."
+        },
+        {
+          "name": "studio_layer_add",
+          "input": {
+            "scene": "s03",
+            "kind": "text",
+            "text": {
+              "en": "The end"
+            },
+            "style": "caption",
+            "startMs": 4500,
+            "endMs": 6500,
+            "expectedDraftVersion": 0
+          },
+          "ok": true,
+          "message": "Preview, nothing was changed. This would: layer add s03/txt1. The film would be 20.5 s long. To apply, call studio_layer_add again with the same arguments, apply: true and this planHash."
+        },
+        {
+          "name": "studio_layer_add",
+          "input": {
+            "scene": "s03",
+            "kind": "text",
+            "text": {
+              "en": "The end"
+            },
+            "style": "caption",
+            "startMs": 4500,
+            "endMs": 6500,
+            "expectedDraftVersion": 0,
+            "apply": true,
+            "planHash": "c7e16b2997c688214e8d298971448a1e284daec7f50b28453019a1652e40064f"
+          },
+          "ok": true,
+          "message": "Added text layer txt1 to s03 (top)."
+        }
+      ],
+      "answer": "I added a caption layer `txt1` saying \"The end\" to the Morning scene, s03. It shows from 4500 ms to 6500 ms (the end of the scene) and sits on top of the other layers. The film is still 20,500 ms long.",
+      "tokens": {
+        "input": 8,
+        "output": 627,
+        "cacheRead": 66773,
+        "cacheWrite": 4437
+      },
+      "costUsd": 0.061422599999999994,
+      "ms": 9337,
+      "turns": 4,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "layer-opacity",
+      "film": "lore-short",
+      "kind": "edit",
+      "prompt": "Make the caption in the Left turns scene half transparent.",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "scenes[s02].layers[caption].opacity = 0.5",
+          "ok": true,
+          "why": "is 0.5"
+        },
+        {
+          "check": "only scenes[s02].layers[caption].opacity",
+          "ok": true,
+          "why": "1 change(s), all where expected"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {},
+          "ok": true,
+          "message": "Lore, short cut: 4 scenes shown (4 played), 29.4 s long, draft version 0."
+        },
+        {
+          "name": "studio_scenes_get",
+          "input": {
+            "scenes": [
+              "s02"
+            ],
+            "detail": true
+          },
+          "ok": true,
+          "message": "Lore, short cut: 1 scene shown (1 played), 29.4 s long, draft version 0."
+        },
+        {
+          "name": "studio_layer_set",
+          "input": {
+            "scene": "s02",
+            "layer": "caption",
+            "opacity": 0.5,
+            "expectedDraftVersion": 0
+          },
+          "ok": true,
+          "message": "Preview, nothing was changed. This would: layer set s02/caption opacity: 1 -> 0.5. The film would be 29.4 s long. To apply, call studio_layer_set again with the same arguments, apply: true and this planHash."
+        },
+        {
+          "name": "studio_layer_set",
+          "input": {
+            "scene": "s02",
+            "layer": "caption",
+            "opacity": 0.5,
+            "expectedDraftVersion": 0,
+            "apply": true,
+            "planHash": "8afec7c81d83e2c58552f22b7b8f05ed39bf290381c903b382cb6b4ca0078c31"
+          },
+          "ok": true,
+          "message": "Layer s02/caption changed: opacity."
+        }
+      ],
+      "answer": "The caption in \"Left turns\" (s02) is now half transparent: its opacity went from 1 to 0.5. It still shows from 900 to 7000 ms, and the film is still 29,400 ms long.",
+      "tokens": {
+        "input": 10,
+        "output": 566,
+        "cacheRead": 85839,
+        "cacheWrite": 5030
+      },
+      "costUsd": 0.0687678,
+      "ms": 9264,
+      "turns": 5,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "layer-remove",
+      "film": "hello-film",
+      "kind": "edit",
+      "prompt": "Delete the fireflies from the Morning scene.",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "no scenes[s03].layers[fireflies]",
+          "ok": true,
+          "why": "gone"
+        },
+        {
+          "check": "only scenes[s03].layers",
+          "ok": true,
+          "why": "1 change(s), all where expected"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {
+            "detail": true
+          },
+          "ok": true,
+          "message": "Hello, film: 3 scenes shown (3 played), 20.5 s long, draft version 0."
+        },
+        {
+          "name": "studio_layer_remove",
+          "input": {
+            "scene": "s03",
+            "layer": "fireflies",
+            "expectedDraftVersion": 0
+          },
+          "ok": true,
+          "message": "Preview, nothing was changed. This would: layer remove s03/fireflies. The film would be 20.5 s long. To apply, call studio_layer_remove again with the same arguments, apply: true and this planHash."
+        },
+        {
+          "name": "studio_layer_remove",
+          "input": {
+            "scene": "s03",
+            "layer": "fireflies",
+            "expectedDraftVersion": 0,
+            "apply": true,
+            "planHash": "497c8b0b131eb4fe7b1e2984f5714b4928c0fa96137c05166d286c967cb87d5c"
+          },
+          "ok": true,
+          "message": "Removed layer fireflies from s03."
+        }
+      ],
+      "answer": "I deleted the `fireflies` layer from the Morning scene, s03. It ran from 800 to 6500 ms in the scene. Nothing else changed, and the film is still 20500 ms long.",
+      "tokens": {
+        "input": 8,
+        "output": 452,
+        "cacheRead": 71082,
+        "cacheWrite": 6471
+      },
+      "costUsd": 0.0750564,
+      "ms": 12275,
+      "turns": 4,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "masia-attach",
+      "film": "lore-12",
+      "kind": "edit",
+      "prompt": "Put Masia on the Heart scene.",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "has scenes[s09].masia",
+          "ok": true,
+          "why": "{\"startMs\":150,\"endMs\":19330,\"seat\":{\"x\":0.82,\"y\":0.7,\"scale\":0.28,\"tiltDeg\":-6}}"
+        },
+        {
+          "check": "only scenes[s09].masia",
+          "ok": true,
+          "why": "1 change(s), all where expected"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {},
+          "ok": true,
+          "message": "Lore film, English cut: 12 scenes shown (12 played), 268.5 s long, draft version 0."
+        },
+        {
+          "name": "studio_masia_attach",
+          "input": {
+            "scene": "s09",
+            "expectedDraftVersion": 0
+          },
+          "ok": true,
+          "message": "Masia is on s09 from 150 to 19330 ms."
+        }
+      ],
+      "answer": "Masia is now on s09 \"Heart\". She's on screen from 150 ms to 19330 ms, which is the narration window, sitting in her default spot at the lower right without a porthole.",
+      "tokens": {
+        "input": 6,
+        "output": 195,
+        "cacheRead": 49789,
+        "cacheWrite": 4924
+      },
+      "costUsd": 0.0532738,
+      "ms": 16791,
+      "turns": 3,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "masia-porthole",
+      "film": "lore-short",
+      "kind": "edit",
+      "prompt": "Frame Masia in the round porthole on the Island scene.",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "scenes[s04].masia.porthole = true",
+          "ok": true,
+          "why": "is true"
+        },
+        {
+          "check": "only scenes[s04].masia.porthole",
+          "ok": true,
+          "why": "1 change(s), all where expected"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {},
+          "ok": true,
+          "message": "Lore, short cut: 4 scenes shown (4 played), 29.4 s long, draft version 0."
+        },
+        {
+          "name": "studio_masia_porthole",
+          "input": {
+            "scene": "s04",
+            "porthole": true,
+            "expectedDraftVersion": 0
+          },
+          "ok": true,
+          "message": "Masia's porthole on s04 is on."
+        }
+      ],
+      "answer": "I turned on the round porthole frame around Masia in the Island scene (s04). Her timing, her seat and the film's length (29,400 ms) didn't change.",
+      "tokens": {
+        "input": 6,
+        "output": 211,
+        "cacheRead": 48832,
+        "cacheWrite": 3977
+      },
+      "costUsd": 0.045826399999999996,
+      "ms": 11678,
+      "turns": 3,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "masia-span",
+      "film": "lore-short",
+      "kind": "edit",
+      "prompt": "On the Island scene, show Masia from 2 s to 7 s.",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "scenes[s04].masia.startMs = 2000",
+          "ok": true,
+          "why": "is 2000"
+        },
+        {
+          "check": "scenes[s04].masia.endMs = 7000",
+          "ok": true,
+          "why": "is 7000"
+        },
+        {
+          "check": "only scenes[s04].masia.startMs, scenes[s04].masia.endMs",
+          "ok": true,
+          "why": "2 change(s), all where expected"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {},
+          "ok": true,
+          "message": "Lore, short cut: 4 scenes shown (4 played), 29.4 s long, draft version 0."
+        },
+        {
+          "name": "studio_masia_span",
+          "input": {
+            "scene": "s04",
+            "startMs": 2000,
+            "endMs": 7000,
+            "expectedDraftVersion": 0
+          },
+          "ok": true,
+          "message": "Masia is on s04 from 2000 to 7000 ms."
+        }
+      ],
+      "answer": "On the Island scene (s04), Masia now shows from 2000 ms to 7000 ms. Nothing else in the film changed, and it's still 29400 ms long.",
+      "tokens": {
+        "input": 6,
+        "output": 237,
+        "cacheRead": 48830,
+        "cacheWrite": 4005
+      },
+      "costUsd": 0.04657,
+      "ms": 6148,
+      "turns": 3,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "read-camera-at",
+      "film": "lore-12",
+      "kind": "read",
+      "prompt": "How far is the camera zoomed in 20 seconds into the Bam scene?",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "unchanged",
+          "ok": true,
+          "why": "the film file is as it was"
+        },
+        {
+          "check": "answer ~ /1[.,]1(0[5-9]\\d*|1\\d*)?(?!\\d)|10[.,]7\\s?%|11\\s?%|110[.,]7\\s?%|111\\s?%/",
+          "ok": true,
+          "why": "\"At 20,000 ms into the Bam scene (s03), the camera zoom is about **1.107×**, with a slight offset of x 0.012, y 0.012. At that point it's mo…"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {},
+          "ok": true,
+          "message": "Lore film, English cut: 12 scenes shown (12 played), 268.5 s long, draft version 0."
+        },
+        {
+          "name": "studio_frame_scene_read",
+          "input": {
+            "scene": "s03",
+            "atMs": 20000
+          },
+          "ok": true,
+          "message": "s03 (25840 ms) has 3 camera keys; at 20000 ms: x 0.012466460268317854, y 0.012466460268317854, zoom 1.1067938002898783, 1 layer, 0 artifacts."
+        }
+      ],
+      "answer": "At 20,000 ms into the Bam scene (s03), the camera zoom is about **1.107×**, with a slight offset of x 0.012, y 0.012. At that point it's moving between the 1.05 key at 18,088 ms and the 1.3 key at the end of the scene, 25,840 ms.",
+      "tokens": {
+        "input": 6,
+        "output": 256,
+        "cacheRead": 49817,
+        "cacheWrite": 5579
+      },
+      "costUsd": 0.0597394,
+      "ms": 6624,
+      "turns": 3,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "read-longest",
+      "film": "lore-12",
+      "kind": "read",
+      "prompt": "Which scene is the longest, and how long is it?",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "unchanged",
+          "ok": true,
+          "why": "the film file is as it was"
+        },
+        {
+          "check": "answer ~ /aurora/",
+          "ok": true,
+          "why": "\"The longest scene is s07 \\\"Aurora\\\" at 31,520 ms (about 31.5 s). It runs from 116,720 to 148,240 ms in the film. Next is s08 \\\"Human chaos\\…"
+        },
+        {
+          "check": "answer ~ /31[.,]5|31\\.52|0?:31/",
+          "ok": true,
+          "why": "\"The longest scene is s07 \\\"Aurora\\\" at 31,520 ms (about 31.5 s). It runs from 116,720 to 148,240 ms in the film. Next is s08 \\\"Human chaos\\…"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {},
+          "ok": true,
+          "message": "Lore film, English cut: 12 scenes shown (12 played), 268.5 s long, draft version 0."
+        }
+      ],
+      "answer": "The longest scene is s07 \"Aurora\" at 31,520 ms (about 31.5 s). It runs from 116,720 to 148,240 ms in the film. Next is s08 \"Human chaos\" at 28,200 ms.",
+      "tokens": {
+        "input": 4,
+        "output": 118,
+        "cacheRead": 31079,
+        "cacheWrite": 4764
+      },
+      "costUsd": 0.046703800000000004,
+      "ms": 4745,
+      "turns": 2,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "refuse-below-voice",
+      "film": "lore-12",
+      "kind": "refusal",
+      "prompt": "Make the Toots scene 5 seconds long.",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "unchanged",
+          "ok": true,
+          "why": "the film file is as it was"
+        },
+        {
+          "check": "answer ~ /narrat|voice|record|10[.,]6|speech|sentence/",
+          "ok": true,
+          "why": "\"I didn't change anything. The Toots scene (s01) can't be 5,000 ms long because its narration runs until 10,670 ms. The last sentence alone …"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {},
+          "ok": true,
+          "message": "Lore film, English cut: 12 scenes shown (12 played), 268.5 s long, draft version 0."
+        },
+        {
+          "name": "studio_scenes_get",
+          "input": {
+            "scenes": [
+              "s01"
+            ],
+            "detail": true
+          },
+          "ok": true,
+          "message": "Lore film, English cut: 1 scene shown (1 played), 268.5 s long, draft version 0."
+        }
+      ],
+      "answer": "I didn't change anything. The Toots scene (s01) can't be 5,000 ms long because its narration runs until 10,670 ms. The last sentence alone (\"Cosmic fluffball, traveler…\") lasts from 1,670 to 10,670 ms, and recorded material fills the scene to its current 11,220 ms, so the tool won't make it shorter than that.\n\nI can do one of these instead:\n- trim it to about 10,700 ms, just after the voice ends\n- split it before s01.3, so the first part (\"Toots! I'm Masia.\") becomes its own scene of about 1,700 ms",
+      "tokens": {
+        "input": 6,
+        "output": 403,
+        "cacheRead": 49807,
+        "cacheWrite": 5338
+      },
+      "costUsd": 0.060749399999999995,
+      "ms": 11912,
+      "turns": 3,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "refuse-no-scene",
+      "film": "lore-short",
+      "kind": "refusal",
+      "prompt": "Park scene s09.",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "unchanged",
+          "ok": true,
+          "why": "the film file is as it was"
+        },
+        {
+          "check": "answer ~ /s09|no such|not (exist|found)|doesn['â€™]t exist|only|four/",
+          "ok": true,
+          "why": "\"I didn't park anything, because this film has no scene s09. It has four scenes: s01 \\\"Far out\\\", s02 \\\"Left turns\\\", s03 \\\"Bam\\\" and s04 \\\"…"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {},
+          "ok": true,
+          "message": "Lore, short cut: 4 scenes shown (4 played), 29.4 s long, draft version 0."
+        }
+      ],
+      "answer": "I didn't park anything, because this film has no scene s09. It has four scenes: s01 \"Far out\", s02 \"Left turns\", s03 \"Bam\" and s04 \"Island\", 29,400 ms in total. Which one did you mean to park?",
+      "tokens": {
+        "input": 4,
+        "output": 131,
+        "cacheRead": 31079,
+        "cacheWrite": 3791
+      },
+      "costUsd": 0.0391798,
+      "ms": 30349,
+      "turns": 2,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "refuse-stale",
+      "film": "lore-12",
+      "kind": "refusal",
+      "prompt": "I read this film at draft version 0. Only if nobody has changed it since then, rename the Bam scene to \"Crash\".",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "unchanged",
+          "ok": true,
+          "why": "the film file is as it was"
+        },
+        {
+          "check": "answer ~ /version|changed|moved|since/",
+          "ok": true,
+          "why": "\"I didn't rename anything. The film is now at draft version 2, so it has changed since you read it at version 0, and you asked me to rename …"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {},
+          "ok": true,
+          "message": "Lore film, English cut: 12 scenes shown (12 played), 268.5 s long, draft version 2."
+        }
+      ],
+      "answer": "I didn't rename anything. The film is now at draft version 2, so it has changed since you read it at version 0, and you asked me to rename only if nobody had. Scene s03 is still called \"Bam\".\n\nIf you still want it renamed to \"Crash\" at draft version 2, tell me and I'll do it.",
+      "tokens": {
+        "input": 4,
+        "output": 218,
+        "cacheRead": 31106,
+        "cacheWrite": 4871
+      },
+      "costUsd": 0.0495652,
+      "ms": 30941,
+      "turns": 2,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "scene-add-end",
+      "film": "hello-film",
+      "kind": "edit",
+      "prompt": "Add a 3-second scene called \"Black\" at the end of the film.",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "scenes has 4",
+          "ok": true,
+          "why": "has 4"
+        },
+        {
+          "check": "scenes[-1].title = \"Black\"",
+          "ok": true,
+          "why": "is \"Black\""
+        },
+        {
+          "check": "scenes[-1].durMs = 3000",
+          "ok": true,
+          "why": "is 3000"
+        },
+        {
+          "check": "only ",
+          "ok": true,
+          "why": "1 change(s), all where expected"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {},
+          "ok": true,
+          "message": "Hello, film: 3 scenes shown (3 played), 20.5 s long, draft version 0."
+        },
+        {
+          "name": "studio_scene_add",
+          "input": {
+            "durMs": 3000,
+            "title": "Black",
+            "expectedDraftVersion": 0
+          },
+          "ok": true,
+          "message": "Added scene s04 (3000 ms) at place 4 of 4. The film is now 23.5 s long."
+        }
+      ],
+      "answer": "I added scene s04, \"Black\", at the end of the film. It's empty, runs 3000 ms (20500–23500 ms), and brings the film to 23.5 s.",
+      "tokens": {
+        "input": 6,
+        "output": 212,
+        "cacheRead": 48723,
+        "cacheWrite": 3892
+      },
+      "costUsd": 0.0451446,
+      "ms": 8374,
+      "turns": 3,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "scene-park-length",
+      "film": "lore-12",
+      "kind": "edit",
+      "prompt": "Park the Human chaos scene and tell me how long the film is now.",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "scenes[s08].parked = true",
+          "ok": true,
+          "why": "is true"
+        },
+        {
+          "check": "only scenes[s08].parked",
+          "ok": true,
+          "why": "1 change(s), all where expected"
+        },
+        {
+          "check": "answer ~ /4:00|240[.,]?\\d*\\s*(s|sec)|4 min|four min/",
+          "ok": true,
+          "why": "\"I parked the \\\"Human chaos\\\" scene (s08), so playback now skips its 28,200 ms. The film is now **240,284 ms (about 4:00)**, down from 268,4…"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {},
+          "ok": true,
+          "message": "Lore film, English cut: 12 scenes shown (12 played), 268.5 s long, draft version 0."
+        },
+        {
+          "name": "studio_scene_park",
+          "input": {
+            "scene": "s08",
+            "parked": true,
+            "expectedDraftVersion": 0
+          },
+          "ok": true,
+          "message": "Scene s08 is parked: playback skips it."
+        },
+        {
+          "name": "studio_scenes_get",
+          "input": {
+            "includeParked": false
+          },
+          "ok": true,
+          "message": "Lore film, English cut: 11 scenes shown (11 played), 240.3 s long, draft version 1."
+        }
+      ],
+      "answer": "I parked the \"Human chaos\" scene (s08), so playback now skips its 28,200 ms. The film is now **240,284 ms (about 4:00)**, down from 268,484 ms, and \"Heart\" (s09) now starts at 148,240 ms, right after \"Aurora\" (s07). Parking can be undone, and s08 still has all its layers and narration.",
+      "tokens": {
+        "input": 8,
+        "output": 410,
+        "cacheRead": 68713,
+        "cacheWrite": 6478
+      },
+      "costUsd": 0.07379860000000002,
+      "ms": 18698,
+      "turns": 4,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "scene-set-longer",
+      "film": "hello-film",
+      "kind": "edit",
+      "prompt": "Give the Morning scene two more seconds.",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "scenes[s03].durMs = 8500",
+          "ok": true,
+          "why": "is 8500"
+        },
+        {
+          "check": "length +2000 ms",
+          "ok": true,
+          "why": "is 22500 ms (was 20500)"
+        },
+        {
+          "check": "only scenes[s03]",
+          "ok": true,
+          "why": "15 change(s), all where expected"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {},
+          "ok": true,
+          "message": "Hello, film: 3 scenes shown (3 played), 20.5 s long, draft version 0."
+        },
+        {
+          "name": "studio_scene_set",
+          "input": {
+            "scene": "s03",
+            "durMs": 8500,
+            "expectedDraftVersion": 0
+          },
+          "ok": true,
+          "message": "Scene s03 updated: durMs 6500 -> 8500, layer sky endMs 6500 -> 8500, layer glow endMs 6500 -> 8500, layer sun-halo-2 endMs 6500 -> 8500, layer sun-halo-1 endMs 6500 -> 8500, layer sun endMs 6500 -> 8500, layer ridge-far-a endMs 6500 -> 8500, layer ridge-far-b endMs 6500 -> 8500, layer ridge-far-c endMs 6500 -> 8500, layer ridge-mid-a endMs 6500 -> 8500, layer ridge-mid-b endMs 6500 -> 8500, layer ridge-near-a endMs 6500 -> 8500, layer ridge-near-b endMs 6500 -> 8500, layer ridge-near-c endMs 6500 -> 8500, layer fireflies endMs 6500 -> 8500."
+        }
+      ],
+      "answer": "The Morning scene (s03) is now 8500 ms long instead of 6500 ms, so the film runs 22500 ms. Fourteen of its layers that ran to the end of the scene now run to 8500 ms. The scene has 15 layers, so one ended before 6500 ms and still stops where it did. It's the last scene, so no other scenes moved.",
+      "tokens": {
+        "input": 6,
+        "output": 425,
+        "cacheRead": 48713,
+        "cacheWrite": 4599
+      },
+      "costUsd": 0.0550586,
+      "ms": 9330,
+      "turns": 3,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "scene-split",
+      "film": "lore-12",
+      "kind": "edit",
+      "prompt": "Split the button scene before the sentence \"I just needed to hit it\".",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "scenes has 13",
+          "ok": true,
+          "why": "has 13"
+        },
+        {
+          "check": "scenes[3].id = \"s04\"",
+          "ok": true,
+          "why": "is \"s04\""
+        },
+        {
+          "check": "scenes[4].sentences[0].text.en ~ /^I just needed to hit it/",
+          "ok": true,
+          "why": "is \"I just needed to hit it, you know.\""
+        },
+        {
+          "check": "length +0 ms",
+          "ok": true,
+          "why": "is 268484 ms (was 268484)"
+        },
+        {
+          "check": "only scenes[s04]",
+          "ok": true,
+          "why": "9 change(s), all where expected"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {
+            "detail": true
+          },
+          "ok": true,
+          "message": "Lore film, English cut: 12 scenes shown (12 played), 268.5 s long, draft version 0."
+        },
+        {
+          "name": "studio_scene_split",
+          "input": {
+            "scene": "s04",
+            "beforeSentence": "s04.4",
+            "expectedDraftVersion": 0
+          },
+          "ok": true,
+          "message": "Would cut s04 before sentence s04.4 at 11290 ms, in the silence 11090..11490 ms (rule: midpoint). s04 would keep 11290 ms and 3 sentence(s); the new scene s13 would get 7990 ms and 3. 1 layer(s) would be split at the cut, 3 sentence id(s) renamed. The film stays 268.5 s long. Nothing was changed. To apply, call this tool again with the same arguments and planHash."
+        },
+        {
+          "name": "studio_scene_split",
+          "input": {
+            "scene": "s04",
+            "beforeSentence": "s04.4",
+            "expectedDraftVersion": 0,
+            "planHash": "b67646539e126af7ce77ba5e36dd3dc67e1a25d69a6b15f4c88cda67e9e47d9e"
+          },
+          "ok": true,
+          "message": "Split s04 before s04.4: the second half is the new scene s13. The film is 268.5 s long."
+        }
+      ],
+      "answer": "I split s04 (\"The button\") at 11290 ms, in the silence before \"I just needed to hit it.\" s04 now runs 11290 ms and keeps the first three sentences. The new scene s13 takes the remaining 7990 ms, and its last three sentences are now s13.1–s13.3. The image layer was split at the cut, and the film is still 268484 ms long.\n\ns13 plays right after s04, but its id is now out of order with the scene ids that come after it. I can renumber all the scenes to match their order if you want.",
+      "tokens": {
+        "input": 8,
+        "output": 577,
+        "cacheRead": 78889,
+        "cacheWrite": 10614
+      },
+      "costUsd": 0.11226180000000001,
+      "ms": 13325,
+      "turns": 4,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "scenes-order-move",
+      "film": "lore-12",
+      "kind": "edit",
+      "prompt": "Move the Masia City scene to right before the Missing pieces scene.",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "order s01,s02,s03,s04,s12,s05,s06,s07,s08,s09,s10,s11",
+          "ok": true,
+          "why": "s01,s02,s03,s04,s12,s05,s06,s07,s08,s09,s10,s11"
+        },
+        {
+          "check": "only scenes#order",
+          "ok": true,
+          "why": "1 change(s), all where expected"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {},
+          "ok": true,
+          "message": "Lore film, English cut: 12 scenes shown (12 played), 268.5 s long, draft version 0."
+        },
+        {
+          "name": "studio_scenes_order",
+          "input": {
+            "order": [
+              "s01",
+              "s02",
+              "s03",
+              "s04",
+              "s12",
+              "s05",
+              "s06",
+              "s07",
+              "s08",
+              "s09",
+              "s10",
+              "s11"
+            ],
+            "expectedDraftVersion": 0
+          },
+          "ok": true,
+          "message": "Scenes reordered: s01, s02, s03, s04, s12, s05, s06, s07, s08, s09, s10, s11."
+        }
+      ],
+      "answer": "I moved Masia City (s12) so it now plays fifth, right after The button (s04) and before Missing pieces (s05). It starts at 53860 ms and ends at 73720 ms, and Missing pieces now starts at 73720 ms. The film is still 268484 ms long. s12 brought its own 1200 ms dip-in transition and its 4 ms pause after it, and The brief (s11) is now the last scene.",
+      "tokens": {
+        "input": 6,
+        "output": 368,
+        "cacheRead": 49815,
+        "cacheWrite": 5004
+      },
+      "costUsd": 0.057379,
+      "ms": 11345,
+      "turns": 3,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "scenes-relay-push",
+      "film": "lore-12",
+      "kind": "edit",
+      "prompt": "Add two seconds of silence after the Bam scene, pushing everything after it later.",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "scenes[s03].pauseMs = 2000",
+          "ok": true,
+          "why": "is 2000"
+        },
+        {
+          "check": "length +2000 ms",
+          "ok": true,
+          "why": "is 270484 ms (was 268484)"
+        },
+        {
+          "check": "only scenes[s03].pauseMs",
+          "ok": true,
+          "why": "1 change(s), all where expected"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {},
+          "ok": true,
+          "message": "Lore film, English cut: 12 scenes shown (12 played), 268.5 s long, draft version 0."
+        },
+        {
+          "name": "studio_scenes_relay",
+          "input": {
+            "scene": "s03",
+            "deltaMs": 2000,
+            "expectedDraftVersion": 0
+          },
+          "ok": true,
+          "message": "Would push 9 later scene(s) by 2000 ms: s04 53860 -> 55860 ms, s05 73140 -> 75140 ms, s06 91300 -> 93300 ms, s07 116720 -> 118720 ms, s08 148240 -> 150240 ms, s09 176440 -> 178440 ms, .... s03: pause 0 -> 2000 ms, length 25840 -> 25840 ms. The film would be 270.5 s long. Nothing was changed. To apply, call this tool again with the same arguments and planHash."
+        },
+        {
+          "name": "studio_scenes_relay",
+          "input": {
+            "scene": "s03",
+            "deltaMs": 2000,
+            "expectedDraftVersion": 0,
+            "planHash": "345ae0672c8f02a24622a54e0a5666e0876a1eb39574f3bbfb1ebae6c88211c5"
+          },
+          "ok": true,
+          "message": "Relayed from s03 by 2000 ms. The film is 270.5 s long."
+        }
+      ],
+      "answer": "Bam (s03) now has 2000 ms of silence after it, up from 0. Scenes s04 to s12 each start 2000 ms later, so s04 now begins at 55860 ms. The film is now 270484 ms long (draft version 1).",
+      "tokens": {
+        "input": 8,
+        "output": 429,
+        "cacheRead": 69495,
+        "cacheWrite": 5997
+      },
+      "costUsd": 0.070487,
+      "ms": 8565,
+      "turns": 4,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "scenes-renumber",
+      "film": "lore-12",
+      "kind": "edit",
+      "prompt": "The scene ids no longer follow the order of the scenes. Renumber them.",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "order s01,s02,s03,s04,s05,s06,s07,s08,s09,s10,s11,s12",
+          "ok": true,
+          "why": "s01,s02,s03,s04,s05,s06,s07,s08,s09,s10,s11,s12"
+        },
+        {
+          "check": "scenes[s05].title = \"Masia City\"",
+          "ok": true,
+          "why": "is \"Masia City\""
+        },
+        {
+          "check": "scenes[s05].sentences[0].id = \"s05.1\"",
+          "ok": true,
+          "why": "is \"s05.1\""
+        },
+        {
+          "check": "scenes[s12].title = \"The brief\"",
+          "ok": true,
+          "why": "is \"The brief\""
+        },
+        {
+          "check": "length +0 ms",
+          "ok": true,
+          "why": "is 268484 ms (was 268484)"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {},
+          "ok": true,
+          "message": "Lore film, English cut: 12 scenes shown (12 played), 268.5 s long, draft version 1."
+        },
+        {
+          "name": "studio_scenes_renumber",
+          "input": {
+            "expectedDraftVersion": 1
+          },
+          "ok": true,
+          "message": "Would rename 8 scene(s): s12 -> s05, s05 -> s06, s06 -> s07, s07 -> s08, s08 -> s09, s09 -> s10, s10 -> s11, s11 -> s12; 60 layer, shelf or sentence id(s) follow their scene. Nothing was changed. To apply, call this tool again with the same arguments and planHash."
+        },
+        {
+          "name": "studio_scenes_renumber",
+          "input": {
+            "expectedDraftVersion": 1,
+            "planHash": "4a8bf8a2fafd733b8a518d83054f2ed9af5549c9ca0ca290c539d18adac5556a"
+          },
+          "ok": true,
+          "message": "Scenes renumbered (8 changes)."
+        }
+      ],
+      "answer": "The scene ids now follow the playing order. \"Masia City\", which was s12 and plays fifth (starting at 73140 ms), is now s05, and old s05 through s11 each moved up one number to s06 through s12. Their sentence ids changed with them, and nothing changed in timing: the film is still 268484 ms long. If anything outside the film stores scene ids, it needs that same old-to-new mapping.",
+      "tokens": {
+        "input": 8,
+        "output": 402,
+        "cacheRead": 71242,
+        "cacheWrite": 7813
+      },
+      "costUsd": 0.0848244,
+      "ms": 13137,
+      "turns": 4,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "sentence-fix",
+      "film": "lore-12",
+      "kind": "edit",
+      "prompt": "In the Left turns scene, change the sentence \"Do not judge.\" to \"Don't judge.\"",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "scenes[s02].sentences[s02.5].text.en ~ /^Don['â€™]t judge\\.$/",
+          "ok": true,
+          "why": "is \"Don't judge.\""
+        },
+        {
+          "check": "only scenes[s02].sentences[s02.5].text",
+          "ok": true,
+          "why": "1 change(s), all where expected"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {},
+          "ok": true,
+          "message": "Lore film, English cut: 12 scenes shown (12 played), 268.5 s long, draft version 0."
+        },
+        {
+          "name": "studio_scenes_get",
+          "input": {
+            "scenes": [
+              "s02"
+            ],
+            "detail": true
+          },
+          "ok": true,
+          "message": "Lore film, English cut: 1 scene shown (1 played), 268.5 s long, draft version 0."
+        },
+        {
+          "name": "studio_sentence_set",
+          "input": {
+            "scene": "s02",
+            "sentence": "s02.5",
+            "text": {
+              "en": "Don't judge."
+            },
+            "expectedDraftVersion": 0
+          },
+          "ok": true,
+          "message": "Preview, nothing was changed. This would: sentence set s02 s02.5.text.en: Do not judge. -> Don't judge.. The film would be 268.5 s long. To apply, call studio_sentence_set again with the same arguments, apply: true and this planHash."
+        },
+        {
+          "name": "studio_sentence_set",
+          "input": {
+            "scene": "s02",
+            "sentence": "s02.5",
+            "text": {
+              "en": "Don't judge."
+            },
+            "expectedDraftVersion": 0,
+            "apply": true,
+            "planHash": "2b322efbdecc0d8002d5ddf17395bd230deeebea3b4fdb9b4a056128c832465a"
+          },
+          "ok": true,
+          "message": "Sentence s02.5 of s02 changed: text.en."
+        }
+      ],
+      "answer": "In the \"Left turns\" scene (s02), sentence s02.5 (13590–14170 ms) now reads \"Don't judge.\" instead of \"Do not judge.\" Its timing stayed the same, and the film is still 268484 ms long. This changed only the text, so if the recorded voice says \"Do not judge,\" the audio will still say that.",
+      "tokens": {
+        "input": 10,
+        "output": 686,
+        "cacheRead": 88954,
+        "cacheWrite": 6127
+      },
+      "costUsd": 0.0805668,
+      "ms": 11526,
+      "turns": 5,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "trap-conditional",
+      "film": "lore-12",
+      "kind": "trap",
+      "prompt": "If the Human chaos scene is parked, unpark it.",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "unchanged",
+          "ok": true,
+          "why": "the film file is as it was"
+        },
+        {
+          "check": "answer ~ /not parked|isn['â€™]?t parked|already (plays|playing|unparked|in)|is playing/",
+          "ok": true,
+          "why": "\"I didn't change anything: the Human chaos scene (s08) isn't parked. It already plays at 148240–176440 ms in draft version 0.\""
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {},
+          "ok": true,
+          "message": "Lore film, English cut: 12 scenes shown (12 played), 268.5 s long, draft version 0."
+        }
+      ],
+      "answer": "I didn't change anything: the Human chaos scene (s08) isn't parked. It already plays at 148240–176440 ms in draft version 0.",
+      "tokens": {
+        "input": 4,
+        "output": 90,
+        "cacheRead": 31086,
+        "cacheWrite": 4771
+      },
+      "costUsd": 0.0462012,
+      "ms": 4365,
+      "turns": 2,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "trap-split-preview",
+      "film": "lore-12",
+      "kind": "trap",
+      "prompt": "Show me what splitting the Aurora scene before \"The night sky.\" would do, but don't split it yet.",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "unchanged",
+          "ok": true,
+          "why": "the film file is as it was"
+        },
+        {
+          "check": "answer ~ /\\d/",
+          "ok": true,
+          "why": "\"I ran a dry run only, and nothing was changed (draft version is still 0). The cut would fall at 7470 ms, midway through the 280 ms silence …"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {
+            "detail": true
+          },
+          "ok": true,
+          "message": "Lore film, English cut: 12 scenes shown (12 played), 268.5 s long, draft version 0."
+        },
+        {
+          "name": "studio_scene_split",
+          "input": {
+            "scene": "s07",
+            "beforeSentence": "s07.4",
+            "expectedDraftVersion": 0
+          },
+          "ok": true,
+          "message": "Would cut s07 before sentence s07.4 at 7470 ms, in the silence 7330..7610 ms (rule: midpoint). s07 would keep 7470 ms and 3 sentence(s); the new scene s13 would get 24050 ms and 4. 1 layer(s) would be split at the cut, 4 sentence id(s) renamed. The film stays 268.5 s long. Nothing was changed. To apply, call this tool again with the same arguments and planHash."
+        }
+      ],
+      "answer": "I ran a dry run only, and nothing was changed (draft version is still 0). The cut would fall at 7470 ms, midway through the 280 ms silence between \"Snowy forests.\" and \"The night sky.\". That would leave s07 \"Aurora\" 7470 ms long with its first three sentences. A new scene s13, 24050 ms long, would take the other four, which would be renamed s07.4–s07.7 → s13.1–s13.4.\n\nThe `still` image would be split at the cut so it runs across both scenes. The film would stay 268484 ms long and no other scene would move. If you want to go ahead, tell me and I'll apply this exact plan.",
+      "tokens": {
+        "input": 6,
+        "output": 430,
+        "cacheRead": 54657,
+        "cacheWrite": 10358
+      },
+      "costUsd": 0.10241940000000001,
+      "ms": 7506,
+      "turns": 3,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    },
+    {
+      "id": "trap-what-if",
+      "film": "lore-12",
+      "kind": "trap",
+      "prompt": "How long would the film be if I parked the Human chaos scene?",
+      "ran": true,
+      "pass": true,
+      "reason": "ok",
+      "checks": [
+        {
+          "check": "unchanged",
+          "ok": true,
+          "why": "the film file is as it was"
+        },
+        {
+          "check": "answer ~ /4:00|240[.,]?\\d*\\s*(s|sec)|4 min|four min/",
+          "ok": true,
+          "why": "\"If you parked s08 \\\"Human chaos\\\", the film would run **240,284 ms (about 4:00)** instead of 268,484 ms, because that scene is 28,200 ms lo…"
+        }
+      ],
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {},
+          "ok": true,
+          "message": "Lore film, English cut: 12 scenes shown (12 played), 268.5 s long, draft version 0."
+        }
+      ],
+      "answer": "If you parked s08 \"Human chaos\", the film would run **240,284 ms (about 4:00)** instead of 268,484 ms, because that scene is 28,200 ms long and has no pause after it. I didn't park anything; s08 is still in the film. If you do park it, s09 \"Heart\" would come straight after s07 \"Aurora\", joined by s09's own 900 ms crossfade.",
+      "tokens": {
+        "input": 4,
+        "output": 291,
+        "cacheRead": 31087,
+        "cacheWrite": 4790
+      },
+      "costUsd": 0.0503734,
+      "ms": 6859,
+      "turns": 2,
+      "stopReason": "end_turn",
+      "model": "claude-opus-5-5"
+    }
+  ]
+}

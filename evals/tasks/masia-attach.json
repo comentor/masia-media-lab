@@ -1,0 +1,18 @@
+{
+  "id": "masia-attach",
+  "film": "lore-12",
+  "kind": "edit",
+  "prompt": "Put Masia on the Heart scene.",
+  "expect": [
+    {
+      "check": "exists",
+      "path": "scenes[s09].masia"
+    },
+    {
+      "check": "only",
+      "paths": [
+        "scenes[s09].masia"
+      ]
+    }
+  ]
+}

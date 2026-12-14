@@ -1,0 +1,46 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {
+            "scenes": [
+              "s03"
+            ],
+            "detail": true
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_layer_remove",
+          "input": {
+            "scene": "s03",
+            "layer": "fireflies",
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_layer_remove",
+          "input": {
+            "scene": "s03",
+            "layer": "fireflies",
+            "apply": true,
+            "planHash": "$planHash",
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Removed the fireflies layer from Morning."
+    }
+  ]
+}

@@ -7,8 +7,9 @@
  *             early with nothing under it, a retime faster than the studio allows, ...).
  * Ops refuse inputs that would add errors; they never silently clamp what a person typed.
  */
-import { GENERATORS, LIMITS, FilmSpecSchema, type FilmSpec, type Scene } from './schema.ts';
-import { isGeneratorId, paramProblem, crossParamProblems } from './generators.ts';
+import { GENERATORS, LIMITS, FilmSpecSchema, type FilmSpec, type NeuralRun, type Scene } from './schema.ts';
+import { isGeneratorId } from './generators.ts';
+import { artifactParamNames, engineCrossProblems, engineParamProblem } from './engines.ts';
 import { videoMaxRate, videoSegmentsPlayMs } from './video.ts';
 
 export type ProblemKind =
@@ -36,7 +37,13 @@ export type ProblemKind =
   | 'video-ends-early'
   | 'no-picture'
   | 'value-range'
-  | 'empty-film';
+  | 'empty-film'
+  | 'artifact-duplicate-id'
+  | 'artifact-unknown'
+  | 'artifact-kind'
+  | 'neural-control-pack-unknown'
+  | 'neural-pick-unknown'
+  | 'neural-run-numbers';
 
 export interface Problem {
   kind: ProblemKind;
@@ -144,10 +151,10 @@ function validateScene(spec: FilmSpec, scene: Scene, si: number, add: (p: Proble
         add({ kind: 'unknown-generator', severity: 'error', path: `${p}.generator`, ...lb, message: `unknown generator "${l.generator}" (known: ${GENERATORS.join(', ')})` });
       } else {
         for (const [name, value] of Object.entries(l.params ?? {})) {
-          const pp = paramProblem(l.generator, name, value);
+          const pp = engineParamProblem(l.generator, name, value);
           if (pp) add({ kind: 'generator-param', severity: pp.severity, path: `${p}.params.${name}`, ...lb, message: pp.message });
         }
-        for (const pp of crossParamProblems(l.generator, l.params, l.endMs - l.startMs)) {
+        for (const pp of engineCrossProblems(l.generator, l.params, l.endMs - l.startMs)) {
           add({ kind: 'generator-param', severity: pp.severity, path: `${p}.params`, ...lb, message: pp.message });
         }
       }
@@ -166,6 +173,8 @@ function validateScene(spec: FilmSpec, scene: Scene, si: number, add: (p: Proble
       add({ kind: 'duplicate-id', severity: 'error', path: `${at}.shelf[${i}].id`, ...base, message: `shelved picture id "${r.id}" collides with another layer or shelf entry of scene ${scene.id}; restoring it would fail` });
     }
   });
+  validateArtifacts(scene, at, add);
+
   const picture = scene.layers.some((l) => l.kind === 'image' || l.kind === 'video' || l.kind === 'procedural');
   if (!scene.parked && !picture) add({ kind: 'no-picture', severity: 'warning', path: `${at}.layers`, ...base, message: `scene ${scene.id} has no picture: it will play as a blank frame` });
 
@@ -196,6 +205,60 @@ function validateScene(spec: FilmSpec, scene: Scene, si: number, add: (p: Proble
       add({ kind: 'masia-seat-range', severity: 'warning', path: `${at}.masia.seat`, ...base, message: `masia seat is outside the usual range (x,y 0..1, scale ${s.scale[0]}..${s.scale[1]}, tilt +-${s.tiltDeg[1]} deg)` });
     }
   }
+}
+
+/** Artifact ids, the params that name them, and the neural passes that point at them and at their own runs. */
+function validateArtifacts(scene: Scene, at: string, add: (p: Problem) => void): void {
+  const base = { sceneId: scene.id } as const;
+  const byId = new Map<string, NonNullable<Scene['artifacts']>[number]>();
+  (scene.artifacts ?? []).forEach((a, i) => {
+    if (byId.has(a.id)) add({ kind: 'artifact-duplicate-id', severity: 'error', path: `${at}.artifacts[${i}].id`, ...base, message: `artifact id "${a.id}" is used twice in scene ${scene.id}` });
+    else byId.set(a.id, a);
+  });
+  scene.layers.forEach((l, i) => {
+    if (l.kind !== 'procedural' || !l.generator || !isGeneratorId(l.generator)) return;
+    for (const [param, accepts] of artifactParamNames(l.generator)) {
+      const value = l.params?.[param];
+      if (typeof value !== 'string' || value === '') continue;
+      const p = `${at}.layers[${i}].params.${param}`;
+      const lb = { ...base, layerId: l.id } as const;
+      const art = byId.get(value);
+      if (!art) {
+        add({ kind: 'artifact-unknown', severity: 'error', path: p, ...lb, message: `layer ${l.id} names artifact "${value}" in params.${param}, but scene ${scene.id} has no such artifact (it has: ${[...byId.keys()].join(', ') || 'none'})` });
+      } else if (accepts !== true && !accepts.includes(art.kind)) {
+        add({ kind: 'artifact-kind', severity: 'error', path: p, ...lb, message: `params.${param} of layer ${l.id} takes a ${accepts.join(' or ')} artifact, but "${value}" is a ${art.kind}` });
+      }
+    }
+  });
+  const passIds = new Set<string>();
+  (scene.neural ?? []).forEach((n, i) => {
+    const p = `${at}.neural[${i}]`;
+    if (passIds.has(n.id)) add({ kind: 'duplicate-id', severity: 'error', path: `${p}.id`, ...base, message: `neural pass id "${n.id}" is used twice in scene ${scene.id}` });
+    passIds.add(n.id);
+    if (!byId.has(n.controlPack)) add({ kind: 'neural-control-pack-unknown', severity: 'error', path: `${p}.controlPack`, ...base, message: `neural pass ${n.id} was made from control pack "${n.controlPack}", which is not an artifact of scene ${scene.id}` });
+    const runIds = new Set<string>();
+    n.runs.forEach((r, k) => {
+      if (runIds.has(r.id)) add({ kind: 'duplicate-id', severity: 'error', path: `${p}.runs[${k}].id`, ...base, message: `run id "${r.id}" is used twice in neural pass ${n.id}` });
+      runIds.add(r.id);
+      for (const m of neuralRunProblems(r)) add({ kind: 'neural-run-numbers', severity: 'error', path: `${p}.runs[${k}].gates.shape`, ...base, message: `run ${r.id} of neural pass ${n.id}: ${m}` });
+    });
+    if (n.pick !== undefined && !runIds.has(n.pick)) add({ kind: 'neural-pick-unknown', severity: 'error', path: `${p}.pick`, ...base, message: `neural pass ${n.id} picks run "${n.pick}", which it does not have (runs: ${[...runIds].join(', ') || 'none'})` });
+  });
+}
+
+/**
+ * How the shape numbers of one neural run must agree with each other: no more frames under a bar than frames read, `ownMargin` and
+ * `failedFramesRelative` both set or both null, and the status PASS exactly when no frame is under its bar. One home for the rule:
+ * `validate`, the studio tools that take a run's record and the neural package all ask it.
+ */
+export function neuralRunProblems(run: Pick<NeuralRun, 'gates'>): string[] {
+  const s = run.gates.shape;
+  const out: string[] = [];
+  if (s.failedFrames > s.frames || (s.failedFramesRelative ?? 0) > s.frames) out.push('more frames under the bar than frames read');
+  if ((s.ownMargin === null) !== (s.failedFramesRelative === null)) out.push('ownMargin and failedFramesRelative are both set or both null');
+  const failing = s.failedFramesRelative ?? s.failedFrames;
+  if ((s.status === 'PASS') !== (failing === 0)) out.push(`the status says ${s.status} but ${failing} frames are under their bar`);
+  return out;
 }
 
 function validateVideo(

@@ -6,33 +6,16 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { HYPSO_TOP_M, type Rgb, SEA_RGB, hypsometric, seamHeatRgb } from "../src/colour.ts";
+import type { FlightCamera } from "../src/flight.ts";
 import type { VariantName } from "../src/world.ts";
 import type { ViewResult } from "./compute.ts";
-import { type TerrainFrame, buildTerrain, gridPoint, heightKm, writeHeights } from "./mesh.ts";
+import type { ForestView } from "../src/field.ts";
+import { BG, Miniature, fogFor, lightLevel, makeLights } from "./miniature.ts";
 
 export type Subject = "mini" | "film";
 export type ViewName = "overview" | "top" | "seam";
 
-const BG = 0x0f1115;
-/** Light: one warm key from the west-north-west, a cool sky fill. Flat ground in the key's light shows about its own colour. */
-const KEY = 0.95 * Math.PI;
-const FILL = 0.55 * Math.PI;
-const KEY_DIR = new THREE.Vector3(-0.72, 0.62, -0.32).normalize();
-/**
- * With the overlay on, the seam zone shows the heat colour mostly as it is (this share ignores the light) so it can be read
- * against the legend on any slope; the rest of the island keeps its own colour under dimmed light, so the zone stands out.
- */
-const HEAT_GLOW = 0.6;
-const HEAT_LIGHT = 0.4;
-const WATER_KM = 0.005;
 const FOV = 40;
-
-const srgbToLinear = (c: number) => {
-  const s = c / 255;
-  return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-};
-const linearColour = (rgb: Rgb) => new THREE.Color(srgbToLinear(rgb[0]), srgbToLinear(rgb[1]), srgbToLinear(rgb[2]));
 
 export interface FilmInfo {
   sizeKm: [number, number] | null;
@@ -45,36 +28,11 @@ interface Pose {
   target: THREE.Vector3;
 }
 
-interface Mini {
-  data: ViewResult;
-  frame: TerrainFrame;
-  mesh: THREE.Mesh;
-  geometry: THREE.BufferGeometry;
-  positions: Float32Array;
-  normals: Float32Array;
-  colours: Map<string, Float32Array>;
-  /** the land, sea level to the highest peak of any variant */
-  land: THREE.Box3;
-  /** the seam zone, likewise */
-  zone: THREE.Box3;
-}
-
-/** The box (km, scene axes) around the cells where `pick` is set, from sea level to the highest of `heights` there. */
-function cellBox(frame: TerrainFrame, pick: ArrayLike<number>, heights: ArrayLike<number>[]): THREE.Box3 {
-  const box = new THREE.Box3();
-  const p = new THREE.Vector3();
-  for (let y = 0; y < frame.h; y++) {
-    for (let x = 0; x < frame.w; x++) {
-      const i = y * frame.w + x;
-      if (pick[i]! <= 0.5) continue;
-      const [gx, gz] = gridPoint(frame, x, y);
-      let top = 0;
-      for (const h of heights) top = Math.max(top, heightKm(h[i]!));
-      box.expandByPoint(p.set(gx, 0, gz));
-      box.expandByPoint(p.set(gx, top, gz));
-    }
-  }
-  return box;
+/** The orbit camera's state, kept while a flight has the camera. */
+interface Orbit extends Pose {
+  fov: number;
+  near: number;
+  far: number;
 }
 
 export class Stage {
@@ -88,17 +46,18 @@ export class Stage {
   /** frames drawn so far */
   frames = 0;
 
-  private readonly key = new THREE.DirectionalLight(0xfff1de, KEY);
-  private readonly fill = new THREE.HemisphereLight(0xd6e2ff, 0x3a3026, FILL);
-  private readonly glow = { value: 0 };
-  private readonly water: THREE.Mesh;
-  private readonly material: THREE.MeshStandardMaterial;
-  private mini: Mini | null = null;
+  private readonly lights = makeLights();
+  private mini: Miniature | null = null;
   private film: { group: THREE.Group; box: THREE.Box3; info: FilmInfo } | null = null;
   private subject: Subject = "mini";
   private variant: VariantName = "paste";
+  /** the orbit camera as the flight found it; set while the flight has the camera */
+  private orbit: Orbit | null = null;
   private overlay = false;
-  private dirty = true;
+  private forest: ForestView | null = null;
+  /** how many times the picture has been asked to change, and how many of those the last render has answered */
+  private asked = 1;
+  private answered = 0;
   private tween: { from: Pose; to: Pose; t0: number; ms: number } | null = null;
 
   constructor(canvas: HTMLCanvasElement, host: HTMLElement) {
@@ -112,27 +71,7 @@ export class Stage {
 
     this.scene.background = new THREE.Color(BG);
     this.scene.fog = new THREE.Fog(BG, 60, 200);
-    this.key.position.copy(KEY_DIR).multiplyScalar(100);
-    this.scene.add(this.key, this.key.target, this.fill);
-
-    this.water = new THREE.Mesh(
-      new THREE.PlaneGeometry(800, 800).rotateX(-Math.PI / 2).translate(0, WATER_KM, 0),
-      // matte, so the key light leaves no sheen on the sea that the fog would turn into a grey wash
-      new THREE.MeshLambertMaterial({ color: linearColour(SEA_RGB) }),
-    );
-    this.scene.add(this.water);
-
-    // One material for the miniature; a per-vertex `glow` (1 on the seam zone) lets the overlay colour skip the light there.
-    this.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.93, metalness: 0 });
-    this.material.onBeforeCompile = (shader) => {
-      shader.uniforms.uGlow = this.glow;
-      shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", "#include <common>\nattribute float glow;\nvarying float vGlow;")
-        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGlow = glow;");
-      shader.fragmentShader = shader.fragmentShader
-        .replace("#include <common>", "#include <common>\nuniform float uGlow;\nvarying float vGlow;")
-        .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vGlow * uGlow;");
-    };
+    this.scene.add(...this.lights.all);
 
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
@@ -141,7 +80,7 @@ export class Stage {
     this.controls.maxPolarAngle = THREE.MathUtils.degToRad(87);
     this.controls.minDistance = 0.8;
     this.controls.maxDistance = 220;
-    this.controls.addEventListener("change", () => (this.dirty = true));
+    this.controls.addEventListener("change", () => this.invalidate());
     this.controls.addEventListener("start", () => (this.tween = null));
 
     const resize = () => {
@@ -151,7 +90,7 @@ export class Stage {
       this.renderer.setSize(w, h, false);
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
-      this.dirty = true;
+      this.invalidate();
     };
     new ResizeObserver(resize).observe(host);
     resize();
@@ -161,83 +100,45 @@ export class Stage {
   // ---------------------------------------------------------------- miniature
 
   setMiniature(data: ViewResult): void {
-    const frame: TerrainFrame = { w: data.w, h: data.h, cellM: data.cellM };
-    const t = buildTerrain(data.heights[this.variant], data.mask, frame);
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.BufferAttribute(t.positions, 3));
-    geometry.setAttribute("normal", new THREE.BufferAttribute(t.normals, 3));
-    geometry.setAttribute("color", new THREE.BufferAttribute(new Float32Array(t.positions.length), 3));
-    geometry.setAttribute("glow", new THREE.BufferAttribute(Float32Array.from(data.zone), 1));
-    geometry.setIndex(new THREE.BufferAttribute(t.index, 1));
-    geometry.computeBoundingSphere();
-    const mesh = new THREE.Mesh(geometry, this.material);
-    const all = Object.values(data.heights);
-    this.mini = {
-      data,
-      frame,
-      mesh,
-      geometry,
-      positions: t.positions,
-      normals: t.normals,
-      colours: new Map(),
-      land: cellBox(frame, data.mask, all),
-      zone: cellBox(frame, data.zone, all),
-    };
-    this.scene.add(mesh);
+    if (this.mini) this.scene.remove(this.mini.group);
+    this.mini = new Miniature(data, this.variant);
+    this.mini.group.visible = this.subject === "mini";
+    this.scene.add(this.mini.group);
     this.applyLook();
   }
 
   get triangles(): number {
     if (this.subject === "film") return this.film?.info.triangles ?? 0;
-    return (this.mini?.geometry.index?.count ?? 0) / 3;
+    return this.mini?.triangles ?? 0;
   }
 
   setVariant(v: VariantName): void {
     this.variant = v;
-    const m = this.mini;
-    if (m) {
-      writeHeights(m.positions, m.normals, m.data.heights[v], m.frame);
-      m.geometry.attributes.position!.needsUpdate = true;
-      m.geometry.attributes.normal!.needsUpdate = true;
-      m.geometry.computeBoundingSphere();
-    }
+    // the miniature recolours itself for the new heights; the look (heat, forest) has not changed, so nothing else is read again
+    this.mini?.setVariant(v);
+    this.invalidate();
+  }
+
+  /**
+   * The ground's colouring: the seam heat on or off, and the forest view (read the way `forest` says; null: the tint). Both in
+   * one call, because the page changes them together and the colours are read off the field once per call.
+   */
+  setLook(heat: boolean, forest: ForestView | null): void {
+    this.overlay = heat;
+    this.forest = forest;
     this.applyLook();
   }
 
-  setOverlay(on: boolean): void {
-    this.overlay = on;
-    this.applyLook();
-  }
-
-  /** Vertex colours: the hypsometric tint, or with the overlay the seam heat on the zone and the tint elsewhere. */
-  private colours(v: VariantName, heat: boolean): Float32Array {
-    const m = this.mini!;
-    const k = `${v}:${heat}`;
-    const hit = m.colours.get(k);
-    if (hit) return hit;
-    const { heights, breaks, zone } = m.data;
-    const out = new Float32Array(heights[v].length * 3);
-    for (let i = 0; i < heights[v].length; i++) {
-      const c = heat && zone[i]! > 0.5 ? seamHeatRgb(breaks[v][i]!) : hypsometric(heights[v][i]! / HYPSO_TOP_M);
-      out[3 * i] = srgbToLinear(c[0]);
-      out[3 * i + 1] = srgbToLinear(c[1]);
-      out[3 * i + 2] = srgbToLinear(c[2]);
-    }
-    m.colours.set(k, out);
-    return out;
+  /** Land cells per forest mode in what is showing, or null when the forest view is off. */
+  get forestCells(): readonly number[] | null {
+    return this.mini?.forestCells ?? null;
   }
 
   private applyLook(): void {
     const heat = this.overlay && this.subject === "mini";
-    this.key.intensity = KEY * (heat ? HEAT_LIGHT : 1);
-    this.fill.intensity = FILL * (heat ? HEAT_LIGHT : 1);
-    this.glow.value = heat ? HEAT_GLOW : 0;
-    if (this.mini) {
-      const attr = this.mini.geometry.attributes.color as THREE.BufferAttribute;
-      (attr.array as Float32Array).set(this.colours(this.variant, heat));
-      attr.needsUpdate = true;
-    }
-    this.dirty = true;
+    lightLevel(this.lights, heat);
+    this.mini?.setLook(heat, this.forest);
+    this.invalidate();
   }
 
   // ---------------------------------------------------------------- film island
@@ -266,19 +167,17 @@ export class Stage {
     group.visible = this.subject === "film";
     this.scene.add(group);
     this.film = { group, box, info };
-    this.dirty = true;
+    this.invalidate();
     return info;
   }
 
   setSubject(s: Subject): void {
     this.subject = s;
-    if (this.mini) this.mini.mesh.visible = s === "mini";
-    this.water.visible = s === "mini";
+    if (this.mini) this.mini.group.visible = s === "mini";
     if (this.film) this.film.group.visible = s === "film";
     const r = this.radius();
     const fog = this.scene.fog as THREE.Fog;
-    fog.near = 2.6 * r;
-    fog.far = 7 * r;
+    ({ near: fog.near, far: fog.far } = fogFor(r));
     this.applyLook();
   }
 
@@ -367,11 +266,64 @@ export class Stage {
       this.camera.position.copy(p.position);
       this.controls.target.copy(p.target);
       this.controls.update();
-      this.dirty = true;
+      this.invalidate();
     } else {
       this.tween = { from: { position: this.camera.position.clone(), target: this.controls.target.clone() }, to: p, t0: performance.now(), ms: 750 };
     }
     return true;
+  }
+
+  // ---------------------------------------------------------------- flight
+
+  /** True while a flight has the camera: the orbit controls and the glides stand aside. */
+  get flying(): boolean {
+    return this.orbit !== null;
+  }
+
+  /** The miniature, for building the flight over: null until the world has arrived. */
+  get miniature(): Miniature | null {
+    return this.mini;
+  }
+
+  canFly(): boolean {
+    return this.subject === "mini" && this.mini !== null;
+  }
+
+  /**
+   * Put the camera on a flight frame: metres in, the stage's km out, the flight's own lens and clip planes. The first call
+   * keeps the orbit camera where it was; `null` gives it back, so leaving a flight returns to the view that was showing.
+   */
+  fly(cam: FlightCamera | null): void {
+    const k = 1 / 1000;
+    if (cam === null) {
+      const o = this.orbit;
+      if (!o) return;
+      this.orbit = null;
+      this.camera.fov = o.fov;
+      this.camera.near = o.near;
+      this.camera.far = o.far;
+      this.camera.updateProjectionMatrix();
+      this.camera.position.copy(o.position);
+      this.controls.target.copy(o.target);
+      this.controls.enabled = true;
+      this.controls.update();
+      this.invalidate();
+      return;
+    }
+    if (!this.orbit) {
+      this.tween = null;
+      const { fov, near, far } = this.camera;
+      this.orbit = { position: this.camera.position.clone(), target: this.controls.target.clone(), fov, near, far };
+      this.controls.enabled = false;
+    }
+    this.camera.fov = cam.fovDeg;
+    this.camera.near = cam.near * k;
+    this.camera.far = cam.far * k;
+    this.camera.updateProjectionMatrix();
+    this.camera.position.set(cam.position[0] * k, cam.position[1] * k, cam.position[2] * k);
+    this.camera.up.set(...cam.up);
+    this.camera.lookAt(cam.target[0] * k, cam.target[1] * k, cam.target[2] * k);
+    this.invalidate();
   }
 
   private stepTween(now: number): boolean {
@@ -387,12 +339,19 @@ export class Stage {
 
   private loop = (now: number): void => {
     requestAnimationFrame(this.loop);
-    const gliding = this.stepTween(now);
-    const moved = this.controls.update();
-    if (this.continuous || this.dirty || gliding || moved) {
+    const gliding = !this.orbit && this.stepTween(now);
+    const moved = !this.orbit && this.controls.update();
+    if (this.continuous || this.asked !== this.answered || gliding || moved) {
       this.renderer.render(this.scene, this.camera);
-      this.dirty = false;
+      this.answered = this.asked;
       this.frames++;
+      document.body.dataset.undrawn = "0";
     }
   };
+
+  /** Ask for a new picture. The count of the asks not yet drawn is on the page (`data-undrawn`), for the tests: a screenshot taken when it is 0 shows what was last changed. */
+  private invalidate(): void {
+    this.asked++;
+    document.body.dataset.undrawn = String(this.asked - this.answered);
+  }
 }

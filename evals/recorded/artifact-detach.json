@@ -1,0 +1,51 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {}
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_artifacts_get",
+          "input": {
+            "scene": "s07"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_artifact_detach",
+          "input": {
+            "scene": "s07",
+            "artifact": "aurora-tex",
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_artifact_detach",
+          "input": {
+            "scene": "s07",
+            "artifact": "aurora-tex",
+            "apply": true,
+            "planHash": "$planHash",
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Detached aurora-tex from Aurora; the file itself is untouched."
+    }
+  ]
+}

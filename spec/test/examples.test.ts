@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { FilmSpecSchema, hasErrors, sceneSpans, totalDurationMs, validate, resolveTime } from '../src/index.ts';
 import { loadExample } from './helpers.ts';
@@ -52,11 +54,48 @@ describe('lore-12', () => {
     expect(text('s12').endsWith('Pinky promise. Metaphorically.')).toBe(true);
     expect(spec.scenes.reduce((n, s) => n + s.sentences.length, 0)).toBeGreaterThan(75);
   });
-  it('points every scene at its still next to the repo root', () => {
+  it('keeps every scene\'s still as its bottom layer, the picture that shows when nothing above it can draw', () => {
     spec.scenes.forEach((s, i) => {
-      expect(s.layers).toHaveLength(1);
-      expect(s.layers[0]).toMatchObject({ kind: 'image', src: `../../examples/lore-film/media/scene-${String(i + 1).padStart(2, '0')}.jpg` });
+      expect(s.layers[0]).toMatchObject({ id: 'still', kind: 'image', z: 0, src: `../../examples/lore-film/media/scene-${String(i + 1).padStart(2, '0')}.jpg` });
     });
+  });
+  it('dresses every scene in real layers over the still, and gives it at least one artifact', () => {
+    for (const s of spec.scenes) {
+      expect(s.layers.length, s.id).toBeGreaterThanOrEqual(2);
+      expect(s.artifacts?.length ?? 0, s.id).toBeGreaterThanOrEqual(1);
+    }
+    const engineOf = (id: string) => spec.scenes.find((s) => s.id === id)!.layers.map((l) => l.generator).filter(Boolean);
+    expect(engineOf('s02')).toContain('traffic');
+    for (const id of ['s03', 's04', 's05', 's06']) expect(engineOf(id)).toContain('sphere');
+    expect(engineOf('s07')).toContain('island');
+    expect(engineOf('s08')).toContain('pickup');
+    expect(engineOf('s09')).toContain('pickup');
+    expect(engineOf('s10')).toContain('comic-flip');
+    expect(engineOf('s11')).toContain('papyrus');
+    expect(engineOf('s12')).toContain('city');
+    expect(spec.scenes.find((s) => s.id === 's01')!.masia).toBeDefined();
+  });
+  it('points every artifact at a file in the repo (its sha256 and size when it gives them) or at a public https URL', () => {
+    for (const s of spec.scenes) {
+      for (const a of s.artifacts ?? []) {
+        if (/^https:\/\//.test(a.src)) continue;
+        const path = new URL(`../examples/${a.src}`, import.meta.url);
+        expect(existsSync(path), `${s.id} ${a.id}: ${a.src}`).toBe(true);
+        if (a.sha256) {
+          const bytes = readFileSync(path);
+          expect({ sha256: createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length }, `${s.id} ${a.id}`).toEqual({ sha256: a.sha256, bytes: a.bytes });
+        }
+      }
+    }
+  });
+  it('carries the artifacts.json of the engine package a scene uses, as it is', () => {
+    const pkgOf: Record<string, string> = { sphere: 'sphere', island: 'island', pickup: 'pickup', 'comic-flip': 'comic-flip', papyrus: 'papyrus', city: 'city' };
+    for (const s of spec.scenes) {
+      const pkg = s.layers.map((l) => pkgOf[l.generator ?? '']).find(Boolean);
+      if (!pkg) continue;
+      const listed = JSON.parse(readFileSync(new URL(`../../${pkg}/artifacts.json`, import.meta.url), 'utf8'));
+      expect(s.artifacts, `${s.id} (${pkg})`).toEqual(listed);
+    }
   });
   it('resolves film time to the right scene, the pause and the transition', () => {
     expect(resolveTime(spec, 0)!.sceneId).toBe('s01');
@@ -67,7 +106,6 @@ describe('lore-12', () => {
     expect(resolveTime(spec, 268_484)).toBeNull();
   });
   it('is pure ASCII on disk (typographic characters are \\u escapes)', async () => {
-    const { readFileSync } = await import('node:fs');
     for (const f of ['lore-12.json', 'lore-short.json']) {
       expect(/[^\x00-\x7f]/.test(readFileSync(new URL(`../examples/${f}`, import.meta.url), 'utf8')), f).toBe(false);
     }

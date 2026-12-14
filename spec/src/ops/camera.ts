@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import { CameraKeySchema, LIMITS, type CameraKey, type FilmSpec } from '../schema.ts';
 import { sampleCamera, type CameraState } from '../camera.ts';
-import { checkDraft, clone, commit, parseArgs, refuse, roundTo, type OpResult, type Refusal, type WriteOpts } from './result.ts';
+import { checkDraft, clone, commit, parseArgs, refuse, roundTo, type Change, type OpResult, type Refusal, type WriteOpts } from './result.ts';
 import { findScene, isRefusal } from './util.ts';
 
 export const CameraReadArgs = z.object({
@@ -73,4 +73,56 @@ export function cameraSet(spec: FilmSpec, args: z.input<typeof CameraSetArgs>, o
   const next = clone(spec);
   next.scenes.find((s) => s.id === scene.id)!.camera = { keys };
   return commit(spec, next, [{ kind: 'camera.set', sceneId: scene.id, field: 'keys', from: scene.camera.keys.length, to: keys.length, note: `${keys.length} key(s)` }]);
+}
+
+const ms = z.number().int().min(0);
+
+export const CameraKeysSetArgs = z
+  .object({
+    sceneId: z.string().min(1),
+    /** Change keys: each names a key by the time it sits at now, and gives the fields that change (tMs moves it). */
+    set: z.array(z.object({ tMs: ms, to: CameraKeySchema.partial() })).optional(),
+    /** New keys. */
+    add: z.array(CameraKeySchema).optional(),
+    /** Times of the keys to remove. */
+    remove: z.array(ms).optional(),
+  })
+  .refine((a) => (a.set?.length ?? 0) + (a.add?.length ?? 0) + (a.remove?.length ?? 0) > 0, { message: 'name at least one key to set, add or remove' });
+
+/**
+ * Change a scene's camera key by key: the keys named by their time are changed or removed, the new ones added, the rest stay.
+ * The list is put in time order and judged like `cameraSet` (strictly ascending, inside the scene, within the limits).
+ */
+export function cameraKeysSet(spec: FilmSpec, args: z.input<typeof CameraKeysSetArgs>, opts: WriteOpts): OpResult {
+  const stale = checkDraft(spec, opts);
+  if (stale) return stale;
+  const a = parseArgs(CameraKeysSetArgs, args);
+  if (!a.ok) return a;
+  const scene = findScene(spec, a.value.sceneId);
+  if (isRefusal(scene)) return scene;
+  const keys = clone(scene.camera.keys);
+  const unknown = [...(a.value.remove ?? []), ...(a.value.set ?? []).map((s) => s.tMs)].filter((t) => !keys.some((k) => k.tMs === t));
+  if (unknown.length > 0) {
+    return refuse('CAMERA_KEY_UNKNOWN', `Scene ${scene.id} has no camera key at ${unknown.join(', ')} ms. Keys sit at: ${keys.map((k) => k.tMs).join(', ') || '(none)'} ms.`, { sceneId: scene.id, unknown });
+  }
+  const changes: Change[] = [];
+  const kept = keys.filter((k) => !(a.value.remove ?? []).includes(k.tMs));
+  for (const k of keys) if (!kept.includes(k)) changes.push({ kind: 'camera.key', sceneId: scene.id, field: `keys@${k.tMs}`, from: k, note: 'removed' });
+  for (const edit of a.value.set ?? []) {
+    const at = kept.findIndex((k) => k.tMs === edit.tMs);
+    if (at < 0) return refuse('BAD_ARGS', `The key at ${edit.tMs} ms is both removed and changed.`, { tMs: edit.tMs });
+    const before = kept[at]!;
+    const after: CameraKey = { ...before, ...edit.to };
+    if (JSON.stringify(before) === JSON.stringify(after)) continue;
+    kept[at] = after;
+    changes.push({ kind: 'camera.key', sceneId: scene.id, field: `keys@${edit.tMs}`, from: before, to: after });
+  }
+  for (const k of a.value.add ?? []) {
+    kept.push(k);
+    changes.push({ kind: 'camera.key', sceneId: scene.id, field: `keys@${k.tMs}`, to: k, note: 'added' });
+  }
+  kept.sort((x, y) => x.tMs - y.tMs);
+  const out = cameraSet(spec, { sceneId: scene.id, keys: kept }, opts);
+  if (!out.ok || out.changes.length === 0) return out;
+  return { ...out, changes };
 }

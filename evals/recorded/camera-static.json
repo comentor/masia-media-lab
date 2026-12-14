@@ -1,0 +1,51 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {}
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_frame_scene_read",
+          "input": {
+            "scene": "s09"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_frame_scene_set",
+          "input": {
+            "scene": "s09",
+            "keys": [],
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_frame_scene_set",
+          "input": {
+            "scene": "s09",
+            "keys": [],
+            "apply": true,
+            "planHash": "$planHash",
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "text": "The Heart camera is static now."
+    }
+  ]
+}

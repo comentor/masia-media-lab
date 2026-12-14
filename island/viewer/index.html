@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>island: seam viewer · masia-media-lab</title>
-<meta name="description" content="The terrain miniature of masia-media-lab's island package in 3D, with its seam meter: before and after the weld, as a heat overlay and as numbers.">
+<meta name="description" content="The terrain miniature of masia-media-lab's island package in 3D, with its seam meter: before and after the weld, as a heat overlay and as numbers, and the forest field that colours it by mode.">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="viewer.css">
 <script defer src="main.js"></script>
@@ -18,7 +18,7 @@
       <span id="hud-fps" hidden></span>
     </div>
     <p class="stage-note" id="stage-note" role="status"></p>
-    <div class="hud-foot"><span id="hud-foot"></span><span class="hint">drag: orbit · right-drag or two fingers: pan · wheel or pinch: zoom</span></div>
+    <div class="hud-foot"><span id="hud-foot"></span><span class="hint" id="hint">drag: orbit · right-drag or two fingers: pan · wheel or pinch: zoom</span></div>
   </div>
 
   <aside class="panel">
@@ -61,12 +61,43 @@
       </div>
     </section>
 
+    <section class="block" id="forest-block">
+      <label class="switch">
+        <input type="checkbox" id="forest">
+        <span>Forest field <small>the ground coloured by forest mode, read off one cold field</small></span>
+      </label>
+      <div class="forest off" id="forest-controls">
+        <div class="seg two" role="group" aria-label="How the forest is read">
+          <button type="button" data-forest-rule="field" aria-pressed="true">Field<small>northing, noise, height</small></button>
+          <button type="button" data-forest-rule="bands" aria-pressed="false">Latitude bands<small>northing alone</small></button>
+        </div>
+        <label class="slider">
+          <span>Cold offset <output id="forest-cold-out" for="forest-cold">0.0 km</output></span>
+          <input type="range" id="forest-cold" min="-6" max="6" step="0.1" value="0" aria-label="Cold offset in km">
+        </label>
+        <ul class="forest-legend" id="forest-legend"></ul>
+        <p class="note" id="forest-note"></p>
+      </div>
+    </section>
+
     <section class="block">
       <h2>Camera</h2>
-      <div class="seg three" role="group" aria-label="Camera view">
+      <div class="seg four" role="group" aria-label="Camera view">
         <button type="button" data-view="overview" aria-pressed="true">Overview</button>
         <button type="button" data-view="top" aria-pressed="false">Top-down</button>
         <button type="button" data-view="seam" aria-pressed="false">Along the seam</button>
+        <button type="button" data-view="flight" aria-pressed="false">Flight</button>
+      </div>
+      <div class="flight" id="flight" hidden>
+        <div class="flight-bar">
+          <button type="button" id="flight-play">Play</button>
+          <input type="range" id="flight-scrub" min="0" max="30" step="0.01" value="0" aria-label="Flight time in seconds">
+        </div>
+        <p class="flight-clock" id="flight-clock" aria-live="off"></p>
+        <p class="flight-clock muted" id="flight-eye"></p>
+        <div class="seg flight-beats" id="flight-beats" role="group" aria-label="Flight beats"></div>
+        <p class="note">A fixed route over the miniature, low over the ground, a pure function of time: the same camera the control pack
+          renders for each frame. The film island is a baked model and is not flown.</p>
       </div>
     </section>
 
@@ -100,7 +131,7 @@
     </section>
 
     <footer class="block foot">
-      <p class="keys">Keys: <kbd>B</kbd> before/after · <kbd>C</kbd> crossfade · <kbd>H</kbd> heat · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> camera</p>
+      <p class="keys">Keys: <kbd>B</kbd> before/after · <kbd>C</kbd> crossfade · <kbd>H</kbd> heat · <kbd>F</kbd> forest · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> camera · <kbd>4</kbd> flight · <kbd>P</kbd> play</p>
       <p>Source: <a href="https://github.com/comentor/masia-media-lab/tree/main/island/viewer">island/viewer</a> · MIT</p>
     </footer>
   </aside>

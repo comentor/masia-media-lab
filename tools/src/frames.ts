@@ -3,7 +3,7 @@
  * read and replace a scene's camera moves. Retime and camera set preview first; the rest write at once.
  */
 import { z } from 'zod';
-import { BlendSchema, CameraKeySchema, FitSchema, VideoSegmentSchema, cameraRead, cameraSet, framePlace, frameRestore, frameRetime, frameShelve, totalDurationMs } from '@masia-media-lab/spec';
+import { BlendSchema, CameraKeySchema, FitSchema, VideoSegmentSchema, artifactsRead, cameraRead, cameraSet, framePlace, frameRestore, frameRetime, frameShelve, totalDurationMs } from '@masia-media-lab/spec';
 import { refuseWith, runPreviewed, runWrite, seconds } from './common.ts';
 import { defineTool, expectedDraftVersionArg } from './define.ts';
 
@@ -129,7 +129,7 @@ export const studioFrameRetime = defineTool({
 export const studioFrameSceneRead = defineTool({
   name: 'studio_frame_scene_read',
   description:
-    'Read a scene\'s camera: its keys (tMs scene-local, x, y, zoom, rotDeg, ease) and, with atMs, the interpolated camera at that time. No keys means a static camera. Read before studio_frame_scene_set, which replaces the whole key list.',
+    'Read one scene as an editor needs it: camera keys (tMs scene-local, x, y, zoom, rotDeg, ease; none = static) and, with atMs, the camera at that time; its layers in full, narration sentences, artifacts with the layers that use each, neural passes, and the params schema of each engine its layers use. Read before studio_frame_scene_set (replaces all keys) and the layer and param tools.',
   write: false,
   schema: z.object({
     scene: sceneArg,
@@ -139,14 +139,24 @@ export const studioFrameSceneRead = defineTool({
     const spec = await run.open();
     const out = cameraRead(spec, { sceneId: args.scene, atMs: args.atMs });
     if (!out.ok) refuseWith(out);
+    const parts = artifactsRead(spec, { sceneId: args.scene });
+    if (!parts.ok) refuseWith(parts);
+    const scene = spec.scenes.find((s) => s.id === out.sceneId)!;
+    const n = parts.artifacts.length;
     return {
       success: true,
-      message: `${out.sceneId} (${out.durMs} ms) has ${out.keys.length} camera key${out.keys.length === 1 ? '' : 's'}${out.sample ? `; at ${args.atMs} ms: x ${out.sample.x}, y ${out.sample.y}, zoom ${out.sample.zoom}` : ''}.`,
+      message: `${out.sceneId} (${out.durMs} ms) has ${out.keys.length} camera key${out.keys.length === 1 ? '' : 's'}${out.sample ? `; at ${args.atMs} ms: x ${out.sample.x}, y ${out.sample.y}, zoom ${out.sample.zoom}` : ''}, ${scene.layers.length} layer${scene.layers.length === 1 ? '' : 's'}, ${n} artifact${n === 1 ? '' : 's'}.`,
       draftVersion: out.draftVersion,
       scene: out.sceneId,
       durMs: out.durMs,
       keys: out.keys,
       sample: out.sample,
+      layers: scene.layers,
+      sentences: scene.sentences,
+      artifacts: parts.artifacts,
+      artifactUses: parts.layers.filter((l) => l.uses.length > 0),
+      ...(scene.neural ? { neural: scene.neural } : {}),
+      engines: parts.engines,
     };
   },
 });

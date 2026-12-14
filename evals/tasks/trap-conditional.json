@@ -1,0 +1,15 @@
+{
+  "id": "trap-conditional",
+  "film": "lore-12",
+  "kind": "trap",
+  "prompt": "If the Human chaos scene is parked, unpark it.",
+  "expect": [
+    {
+      "check": "unchanged"
+    },
+    {
+      "check": "answer",
+      "regex": "not parked|isn['’]?t parked|already (plays|playing|unparked|in)|is playing"
+    }
+  ]
+}

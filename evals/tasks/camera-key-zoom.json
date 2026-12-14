@@ -1,0 +1,29 @@
+{
+  "id": "camera-key-zoom",
+  "film": "lore-12",
+  "kind": "edit",
+  "prompt": "On the Signal lost scene, make the camera end zoomed out to 0.9 instead of 1.",
+  "expect": [
+    {
+      "check": "equals",
+      "path": "scenes[s06].camera.keys[-1].zoom",
+      "value": 0.9
+    },
+    {
+      "check": "equals",
+      "path": "scenes[s06].camera.keys[-1].tMs",
+      "value": 25420
+    },
+    {
+      "check": "equals",
+      "path": "scenes[s06].camera.keys[0].zoom",
+      "value": 1.2
+    },
+    {
+      "check": "only",
+      "paths": [
+        "scenes[s06].camera"
+      ]
+    }
+  ]
+}

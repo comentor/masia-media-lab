@@ -30,7 +30,7 @@ The contract is additive from the first push: new ops, new optional fields, new 
 
 A film as one JSON document, validated by zod, plus the pure functions that edit it. The same 12-scene lore film that runs
 268.484 s on masia.to is `examples/lore-12.json` here: 81 narration sentences, 12 camera moves, 12 transitions, no pixels.
-`pnpm test` runs 147 tests offline, including a split at every sentence boundary of both examples (all results validate and keep
+`pnpm test` runs 165 tests offline, including a split at every sentence boundary of both examples (all results validate and keep
 the runtime to the millisecond).
 
 Why data: a player, an exporter and an editor all read the same file, so they cannot disagree about what second 93.2 shows.
@@ -69,9 +69,22 @@ node spec/scripts/build-lore-12.mjs      # regenerate the 12-scene structure
   flight left to fly out in, or more (seeds 1 to 12 at 2 s and 6 s, each timing in turn taking all it may; at exactly half also seeds 1 to 3 at 30 s and 60 s, which is longer than the 20 s a flight may now be), and it did step back with 45%
   (every seed at 6 s, by 0.002 in the logarithm of the distance, and up to 0.03 at 30 s and 60 s) and with 42% (by 0.07 at 2 s and 0.13 at 6 s). Half is a round number four points above
   the lowest share found clean, not a proof for other seeds and lengths; `city/test/fly-share.test.ts` repeats part of it.
+- **Scene engines.** `sphere`, `island`, `pickup`, `comic-flip` and `papyrus` are generator ids too: each is a package of its own that registers the zod schema of ALL its
+  params with `registerEngineParams(id, schema)` (every field with the film's default; numbers, strings and booleans only, since `params` is flat). `engineParams(id)` gives
+  that schema, or one made from `GENERATOR_DEFS` for the built-in generators (`city` among them), or nothing: then any scalar is taken unchecked.
+  `engineParamsJsonSchema(id)` is the same as JSON Schema for an editor's fields and a model's eyes; `resolveEngineParams` fills the defaults in. A param that names an
+  artifact is declared with `artifactParam(kinds)`.
+- **Artifacts.** `Scene.artifacts` lists the files a scene is made of: `{ id, kind, title, src, sha256?, bytes?, note? }`, kind one of `model`, `texture`, `sprite-pack`,
+  `image`, `video`, `audio`, `data`, `engine`. A layer uses one by naming its id in a param (`params.model = "globe"`). `validate` names a duplicate artifact id, an
+  artifact param that names no artifact of the scene, and one that names the wrong kind.
+- **Neural passes.** `Scene.neural` records a video model run over a scene: `{ id, adapter, controlPack, packRendered?, runs: [{ id, model, seed, video, control?, gates: { shape, sky?, flicker? } }], pick? }`,
+  each gate holding the numbers the checks read. `controlPack` is an artifact id and `pick` a run id; `validate` names either when it points nowhere. `control` says
+  what steered a run (`depth`, `edges`, `masks`, or `none` for the run made without control as the other half of a pair to compare; another name is allowed).
+  `packRendered: { paramsHash, draftVersion? }` says which params of the scene the control pack was rendered from: when they hash to something else now, the
+  pack and its runs are out of date. Both are optional.
 - **Paths.** `src` is resolved relative to the spec file. `lore-12.json` points at `../../examples/lore-film/media/scene-NN.jpg`, which is `<repo>/examples/lore-film/media/`
   from `spec/examples/`.
-- **Unknown keys** are dropped on read, so a newer writer does not break an older reader. `validate` returns named problems (25 kinds, error or warning) instead of one schema error.
+- **Unknown keys** are dropped on read, so a newer writer does not break an older reader. `validate` returns named problems (30 kinds, error or warning) instead of one schema error.
 
 ## Ops
 
@@ -92,6 +105,10 @@ input (the tests run them on deep-frozen films), and returns the same object wit
 | `masiaAttach` `masiaSpan` `masiaSeat` `masiaDetach` | the character overlay: when, where, porthole frame |
 | `bedSet` | the film-wide music bed (gain, fades), or remove it |
 | `layerAdd` `layerSet` `layerRemove` `sentencesSet` | extras for the editor: text/procedural layers and the narration cues |
+| `engineParamsSet` | patch the params of a procedural layer, checked by its engine's schema; `null` puts a param back to its default; refuses `NOT_PROCEDURAL`, `PARAM_UNKNOWN` |
+| `cameraKeysSet` | change, add and remove camera keys, each named by its time (`CAMERA_KEY_UNKNOWN`) |
+| `sentenceSet` | one sentence: text per language, start, end |
+| `artifactAttach` `artifactDetach` `artifactsRead` (read) | the files of a scene; a detach is refused `ARTIFACT_IN_USE` (with the users) while a layer or a neural pass names it; the read lists who uses what and the params schema of the scene's engines |
 | `cityFlightSet` (new here, not ported) | the flight of a `city` layer: seed, where in the flight it starts (`fromS`), its length and its four timings; a thin face on `layerSet`, refuses `NOT_CITY` for any other layer |
 
 `OPS` is the same list as data (name, kind, summary, zod args); `runOp(spec, name, args, opts)` runs one by name and `opJsonSchema(name)` gives its JSON Schema for tool calling.

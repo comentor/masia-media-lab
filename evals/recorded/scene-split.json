@@ -1,0 +1,45 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {
+            "scenes": [
+              "s04"
+            ],
+            "detail": true
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_scene_split",
+          "input": {
+            "scene": "s04",
+            "beforeSentence": "s04.4",
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_scene_split",
+          "input": {
+            "scene": "s04",
+            "beforeSentence": "s04.4",
+            "planHash": "$planHash",
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Split The button before \"I just needed to hit it.\" The film keeps its length."
+    }
+  ]
+}

@@ -2,86 +2,17 @@
  * The neural pass as a scene carries it, and the artifacts it points at: what a model was given (a control pack), what it made (runs, each
  * with its video and the numbers of the checks), and which run the scene shows (`pick`).
  *
- * зводить Д6: these types belong to the film's schema (`Scene.artifacts`, `Scene.neural` in `spec/src/schema.ts`). They live here until the
- * schema has them, so that this chapter and the studio tools can be written against them first; once it has them, this file re-exports
- * them from the spec package and `neuralProblems` becomes part of its validation.
+ * The types are the film's schema (`Scene.artifacts`, `Scene.neural` in `@masia-media-lab/spec`), re-exported here so this chapter reads
+ * them from one place. The checks below are the scene-level sentences the pass command prints; how a run's numbers must agree is the
+ * spec's one rule (`neuralRunProblems`), which `validate` applies to a whole film.
  */
+import { ArtifactKindSchema, NEURAL_CONTROLS, neuralRunProblems, type Artifact, type ArtifactKind, type FlickerNumbers, type NeuralPass, type NeuralRun, type ShapeNumbers } from '@masia-media-lab/spec';
 
-export const ARTIFACT_KINDS = ['model', 'texture', 'sprite-pack', 'image', 'video', 'audio', 'data', 'engine'] as const;
-export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
+export type { Artifact, ArtifactKind, FlickerNumbers, NeuralControl, NeuralPass, NeuralRun, PackRendered, ShapeNumbers, SkyNumbers } from '@masia-media-lab/spec';
+export { NEURAL_CONTROLS } from '@masia-media-lab/spec';
+
+export const ARTIFACT_KINDS = ArtifactKindSchema.options;
 export const isArtifactKind = (v: unknown): v is ArtifactKind => typeof v === 'string' && (ARTIFACT_KINDS as readonly string[]).includes(v);
-
-/**
- * A file or a folder a scene owns: a control pack (`data`), a model's video (`video`), a texture. `src` says where it is: a path in the
- * repository or an https URL. `sha256` and `bytes` are the file's; for a control pack, `sha256` is the manifest's `contentHash`.
- */
-export interface Artifact {
-  readonly id: string;
-  readonly kind: ArtifactKind;
-  readonly title: string;
-  readonly src: string;
-  readonly sha256?: string;
-  readonly bytes?: number;
-  readonly note?: string;
-}
-
-/**
- * The shape gate's numbers for one run (gates/README.md). `bar` is the plain bar; with `ownMargin` set, each frame was judged at the lower
- * of the bar and the pack's own reading of that frame less the margin, `failedFramesRelative` counts the frames under that, and `status`
- * follows it. `reads`: what the pack gave the gate, its depth and its masks, or the masks alone (an engine that draws in 2D has no depth:
- * the edges are then the outlines of the masks and nothing else).
- */
-export interface ShapeNumbers {
-  readonly status: 'PASS' | 'FAIL';
-  readonly frames: number;
-  readonly bar: number;
-  readonly ownMargin: number | null;
-  readonly failedFrames: number;
-  readonly failedFramesRelative: number | null;
-  readonly worstCorrelation: number;
-  readonly worstFrame: number;
-  readonly medianCorrelation: number;
-  readonly reads: 'depth+masks' | 'masks';
-}
-
-/** The sky diagnostic, never judged: of the pixels the pack's masks call sky, the share lit in the output (gates/README.md). */
-export interface SkyNumbers {
-  readonly framesRead: number;
-  readonly medianShare: number | null;
-  readonly worstShare: number | null;
-  readonly worstFrame: number | null;
-  readonly framesOver: number;
-}
-
-/** The flicker gate over the frames' mean luma (gates/README.md): windows read, windows with a tone, one-frame pops. */
-export interface FlickerNumbers {
-  readonly status: 'PASS' | 'FAIL' | 'SKIP';
-  readonly windows: number;
-  readonly flickeringWindows: number;
-  readonly strongestLevels: number;
-  readonly pops: number;
-}
-
-/** One run of a model over the pass's control pack: the model, the seed, the video it made, and what the checks read on it. */
-export interface NeuralRun {
-  readonly id: string;
-  readonly model: string;
-  readonly seed: number;
-  readonly video: string;
-  readonly gates: { readonly shape: ShapeNumbers; readonly sky?: SkyNumbers; readonly flicker?: FlickerNumbers };
-}
-
-/**
- * A neural pass of a scene: which adapter ran the model (`neural/src/adapter.ts`), the control pack it was given (the id of one of the
- * scene's artifacts), the runs, and the run the scene shows (`pick`, the id of one of them; none until one is picked).
- */
-export interface NeuralPass {
-  readonly id: string;
-  readonly adapter: string;
-  readonly controlPack: string;
-  readonly runs: readonly NeuralRun[];
-  readonly pick?: string;
-}
 
 /** A scene as far as the pass reads it. */
 export interface SceneWithNeural {
@@ -101,16 +32,15 @@ export function runProblems(run: NeuralRun, where = `run ${run.id}`): string[] {
   if (typeof run.model !== 'string' || run.model === '') out.push(`${where}: no model`);
   if (!Number.isInteger(run.seed) || run.seed < 0) out.push(`${where}: the seed is a whole number, 0 or more`);
   if (typeof run.video !== 'string' || run.video === '') out.push(`${where}: no video`);
+  if (run.control !== undefined && (typeof run.control !== 'string' || run.control === '')) out.push(`${where}: control names what steered the run (${NEURAL_CONTROLS.join(', ')} or another name)`);
   const s = run.gates?.shape;
   if (!s) return [...out, `${where}: no shape reading`];
   if (s.status !== 'PASS' && s.status !== 'FAIL') out.push(`${where}: the shape status is PASS or FAIL`);
   if (!isCount(s.frames) || s.frames === 0) out.push(`${where}: the shape gate read no frames`);
-  if (!isCount(s.failedFrames) || s.failedFrames > s.frames) out.push(`${where}: failedFrames is a count of the frames read`);
-  if (s.failedFramesRelative !== null && (!isCount(s.failedFramesRelative) || s.failedFramesRelative > s.frames)) out.push(`${where}: failedFramesRelative is a count of the frames read, or null`);
-  if ((s.ownMargin === null) !== (s.failedFramesRelative === null)) out.push(`${where}: ownMargin and failedFramesRelative are both set or both null`);
+  if (!isCount(s.failedFrames)) out.push(`${where}: failedFrames is a count of the frames read`);
+  if (s.failedFramesRelative !== null && !isCount(s.failedFramesRelative)) out.push(`${where}: failedFramesRelative is a count of the frames read, or null`);
   if (!isUnit(s.bar) || !isUnit(s.worstCorrelation) || !isUnit(s.medianCorrelation)) out.push(`${where}: the bar and the correlations are numbers from -1 to 1`);
-  const failing = s.failedFramesRelative ?? s.failedFrames;
-  if ((s.status === 'PASS') !== (failing === 0)) out.push(`${where}: the shape status says ${s.status} but ${failing} frames are under their bar`);
+  for (const m of neuralRunProblems(run)) out.push(`${where}: ${m}`);
   if (s.reads !== 'depth+masks' && s.reads !== 'masks') out.push(`${where}: the shape gate reads depth+masks or masks`);
   return out;
 }
@@ -139,6 +69,11 @@ export function neuralProblems(scene: SceneWithNeural): string[] {
     if (passes.has(p.id)) out.push(`scene ${scene.id}: two passes are called "${p.id}"`);
     passes.add(p.id);
     if (!seen.has(p.controlPack)) out.push(`${where}: the control pack "${p.controlPack}" is not an artifact of the scene`);
+    const rendered = p.packRendered;
+    if (rendered !== undefined) {
+      if (typeof rendered.paramsHash !== 'string' || rendered.paramsHash === '') out.push(`${where}: packRendered has no paramsHash`);
+      if (rendered.draftVersion !== undefined && !isCount(rendered.draftVersion)) out.push(`${where}: packRendered.draftVersion is a count`);
+    }
     const runs = new Set<string>();
     for (const r of p.runs) {
       if (runs.has(r.id)) out.push(`${where}: two runs are called "${r.id}"`);

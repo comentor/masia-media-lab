@@ -24,7 +24,7 @@ import type { AgentClient, RunEvent } from './llm/loop';
 import { OFF_HELP } from './llm/modes';
 import { apiRunner, type PromptRunner } from './llm/runner';
 import { escapesOrIsPrivate, isLocalHost, isPrivatePath, pipeFile } from '@masia-media-lab/player/node';
-import type { FilmSpec } from '@masia-media-lab/spec';
+import { GENERATORS, engineIds, engineParamsJsonSchema, type FilmSpec } from '@masia-media-lab/spec';
 import { REGISTRY, callTool, type FilmStore, type LogEntry, type Registry } from '@masia-media-lab/studio-tools';
 
 export interface AgentConfig {
@@ -147,6 +147,9 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
     canReset: opts.reseed !== undefined,
     tools: registry.tools.map((t) => ({ name: t.name, description: t.description, write: t.write })),
     running: running !== null,
+    /** Every generator id, and the params schema (JSON Schema) of each that has one: what the inspector draws a field for. Read in this process, the one that runs the tools. */
+    generators: [...GENERATORS],
+    engines: Object.fromEntries(engineIds().map((id) => [id, engineParamsJsonSchema(id)])),
   });
 
   async function snapshot(): Promise<{ spec: FilmSpec; log: LogEntry[] } & Record<string, unknown>> {

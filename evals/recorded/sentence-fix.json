@@ -1,0 +1,52 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {
+            "scenes": [
+              "s02"
+            ],
+            "detail": true
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_sentence_set",
+          "input": {
+            "scene": "s02",
+            "sentence": "s02.5",
+            "text": {
+              "en": "Don't judge."
+            },
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_sentence_set",
+          "input": {
+            "scene": "s02",
+            "sentence": "s02.5",
+            "text": {
+              "en": "Don't judge."
+            },
+            "apply": true,
+            "planHash": "$planHash",
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Changed s02.5 to \"Don't judge.\""
+    }
+  ]
+}

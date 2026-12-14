@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeLayers, activeSentence, basenameOf, clock, momentAt, moveId, pickLang, seconds, startOf } from '../app/model';
+import { activeLayers, activeSentence, artifactUsersOf, basenameOf, bytesText, clock, isPictureSrc, mediaUrl, momentAt, moveId, newCameraKey, paramValueOf, pickLang, seconds, startOf } from '../app/model';
 import { IDLE_RUN, reduceRun, type RunView } from '../app/run-view';
 import type { RunEvent } from '../src/llm/loop';
 import { film, seedSpan } from './helpers';
@@ -91,5 +91,40 @@ describe('run view reducer', () => {
       { type: 'start', runId: 'b', prompt: 'two', model: 'm' },
     ]);
     expect(view).toMatchObject({ runId: 'b', prompt: 'two', steps: [] });
+  });
+});
+
+describe('inspector helpers', () => {
+  it('adds a camera key in the longest stretch without one, framed as the camera is there now', () => {
+    const scene = film().scenes[0]!; // keys at 0 (zoom 1) and 6700 (zoom 1.18)
+    const k = newCameraKey(scene);
+    expect(k.tMs).toBe(3_350);
+    expect(k.zoom).toBeGreaterThan(1);
+    expect(k.zoom).toBeLessThan(1.18);
+    expect(newCameraKey({ ...scene, camera: { keys: [] } })).toEqual({ tMs: 0, x: 0, y: 0, zoom: 1 });
+  });
+
+  it('lists who uses an artifact: a param that names it, an engine default, a neural pass', () => {
+    const scene = film().scenes[0]!;
+    const withUse = {
+      ...scene,
+      layers: [...scene.layers, { id: 'ball', kind: 'procedural' as const, generator: 'sphere', params: { skin: 'sea' }, startMs: 0, endMs: 1_000, z: 0, opacity: 1 }],
+      neural: [{ id: 'n1', adapter: 'a', controlPack: 'globe', runs: [] }],
+    };
+    const engines = { sphere: { properties: { model: { artifact: ['model'], default: 'globe' }, skin: { artifact: true as const, default: '' } } } };
+    expect(artifactUsersOf(withUse, 'sea', engines)).toEqual(['ball (skin)']);
+    expect(artifactUsersOf(withUse, 'globe', engines)).toEqual(['ball (model by default)', 'neural n1']);
+    expect(artifactUsersOf(withUse, 'none', engines)).toEqual([]);
+  });
+
+  it('resolves media, sizes and the value a param field shows', () => {
+    expect(mediaUrl('media/a b.webp')).toBe('/media/media/a%20b.webp');
+    expect(mediaUrl('https://example.org/x.jpg')).toBe('https://example.org/x.jpg');
+    expect(bytesText(48_000)).toBe('47 KB');
+    expect(bytesText(3 * 1024 * 1024)).toBe('3.0 MB');
+    expect(isPictureSrc({ kind: 'texture', src: 'sea.webp' })).toBe(true);
+    expect(isPictureSrc({ kind: 'model', src: 'globe.glb' })).toBe(false);
+    expect(paramValueOf(undefined, { default: 4 })).toBe(4);
+    expect(paramValueOf(false, { default: true })).toBe(false);
   });
 });

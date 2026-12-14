@@ -7,7 +7,8 @@
  */
 import { z } from 'zod';
 import { BlendSchema, FitSchema, LIMITS, LayerSchema, SentenceSchema, VideoSegmentSchema, type FilmSpec, type Layer, type Scene } from '../schema.ts';
-import { isGeneratorId, paramProblem, crossParamProblems } from '../generators.ts';
+import { isGeneratorId } from '../generators.ts';
+import { engineCrossProblems, engineParamProblem } from '../engines.ts';
 import { videoMaxRate } from '../video.ts';
 import { checkDraft, clone, commit, parseArgs, refuse, roundTo, type Change, type OpResult, type Refusal, type WriteOpts } from './result.ts';
 import { findLayer, findScene, isRefusal, narrationWindow, nextLayerId, sceneErrorsAdded } from './util.ts';
@@ -266,10 +267,10 @@ function layerProblem(layer: Layer): Refusal | null {
   if (layer.kind === 'procedural') {
     if (!layer.generator || !isGeneratorId(layer.generator)) return refuse('LAYER_ILLEGAL', `Unknown generator "${layer.generator ?? ''}".`, { generator: layer.generator });
     for (const [name, value] of Object.entries(layer.params ?? {})) {
-      const p = paramProblem(layer.generator, name, value);
+      const p = engineParamProblem(layer.generator, name, value);
       if (p?.severity === 'error') return refuse('LAYER_ILLEGAL', p.message, { param: name });
     }
-    const together = crossParamProblems(layer.generator, layer.params).find((p) => p.severity === 'error');
+    const together = engineCrossProblems(layer.generator, layer.params).find((p) => p.severity === 'error');
     if (together) return refuse('LAYER_ILLEGAL', together.message, { generator: layer.generator });
   }
   return null;
@@ -344,5 +345,50 @@ export function sentencesSet(spec: FilmSpec, args: z.input<typeof SentencesSetAr
   return editScene(spec, scene.id, 'CUES_ILLEGAL', (s) => {
     s.sentences = a.value.sentences;
     return [{ kind: 'sentences.set', sceneId: s.id, field: 'sentences', from: scene.sentences.length, to: a.value.sentences.length, note: `${a.value.sentences.length} sentence(s)` }];
+  });
+}
+
+// -- sentenceSet ----------------------------------------------------------------------------------
+export const SentenceSetArgs = z
+  .object({
+    sceneId,
+    sentenceId: SentenceSchema.shape.id,
+    /** Text per language; the languages given are replaced, the others kept. */
+    text: SentenceSchema.shape.text.optional(),
+    startMs: ms.optional(),
+    endMs: ms.optional(),
+  })
+  .refine((a) => a.text !== undefined || a.startMs !== undefined || a.endMs !== undefined, { message: 'give text, startMs or endMs' });
+
+/** Change one narration sentence: its text in some languages, its start, its end. The rest of the narration stays. Same rules as sentencesSet. */
+export function sentenceSet(spec: FilmSpec, args: z.input<typeof SentenceSetArgs>, opts: WriteOpts): OpResult {
+  const stale = checkDraft(spec, opts);
+  if (stale) return stale;
+  const a = parseArgs(SentenceSetArgs, args);
+  if (!a.ok) return a;
+  const scene = findScene(spec, a.value.sceneId);
+  if (isRefusal(scene)) return scene;
+  const at = scene.sentences.findIndex((s) => s.id === a.value.sentenceId);
+  if (at < 0) {
+    return refuse('SENTENCE_UNKNOWN', `Scene ${scene.id} has no sentence "${a.value.sentenceId}". Sentences: ${scene.sentences.map((s) => s.id).join(', ') || '(none)'}.`, { sceneId: scene.id, sentenceId: a.value.sentenceId });
+  }
+  const before = scene.sentences[at]!;
+  const after = {
+    ...before,
+    text: { ...before.text, ...(a.value.text ?? {}) },
+    ...(a.value.startMs !== undefined ? { startMs: a.value.startMs } : {}),
+    ...(a.value.endMs !== undefined ? { endMs: a.value.endMs } : {}),
+  };
+  const changes: Change[] = [];
+  for (const [lang, text] of Object.entries(a.value.text ?? {})) {
+    if (before.text[lang] !== text) changes.push({ kind: 'sentence.set', sceneId: scene.id, field: `${before.id}.text.${lang}`, from: before.text[lang], to: text });
+  }
+  for (const key of ['startMs', 'endMs'] as const) {
+    if (a.value[key] !== undefined && a.value[key] !== before[key]) changes.push({ kind: 'sentence.set', sceneId: scene.id, field: `${before.id}.${key}`, from: before[key], to: a.value[key] });
+  }
+  if (changes.length === 0) return commit(spec, spec, []);
+  return editScene(spec, scene.id, 'CUES_ILLEGAL', (s) => {
+    s.sentences[at] = after;
+    return changes;
   });
 }

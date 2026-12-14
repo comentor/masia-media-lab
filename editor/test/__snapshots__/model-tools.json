@@ -1,0 +1,1903 @@
+[
+  {
+    "name": "studio_scenes_get",
+    "description": "Read the film: draftVersion, total length and every scene with its place, film start/end (ms), duration, pause, transition, counts of sentences/layers/shelf, whether Masia is on it, and the end of what is recorded in it (a scene cannot be shorter). With detail: true (narrow with scenes first) each scene also lists its sentences (id, ms, text), layers, shelf and Masia span. Read before every edit; scenes are addressed by id.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scenes": {
+          "description": "Only these scene ids; omit for all",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "includeParked": {
+          "description": "Include parked scenes (default true)",
+          "type": "boolean"
+        },
+        "detail": {
+          "description": "Also list sentences (id, startMs, endMs, text), layers, shelf and the Masia span of each shown scene",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_scene_add",
+    "description": "Add an empty scene of durMs milliseconds. after: the scene id to insert behind, null for the very start, omitted for the end. The new id is the next free sNN unless you give one. Fill it afterwards with frames, narration and camera.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "durMs": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Scene length in ms"
+        },
+        "after": {
+          "description": "Scene id to insert after; null = first; omit = last",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "id": {
+          "description": "Explicit scene id: letters, digits and . _ : - (default: next free sNN)",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "durMs"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_scene_set",
+    "description": "Change one scene: title, durMs (not below what is recorded in it), pauseMs (silence after it, the last frame is held), transitionIn {kind: cut|crossfade|dip, ms}. Only the fields you pass change. Later scenes shift by the difference. A picture or clip that ran to the end of the scene runs to its new end: a longer scene plays on into more of the footage, a shorter one stops sooner.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "title": {
+          "type": "string"
+        },
+        "durMs": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "pauseMs": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "transitionIn": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "cut",
+                "crossfade",
+                "dip"
+              ]
+            },
+            "ms": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "kind",
+            "ms"
+          ],
+          "additionalProperties": false
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_scene_park",
+    "description": "Park (parked: true) or unpark a scene. A parked scene keeps its id, layers and shelf but is skipped on playback; film time closes the gap. Reversible, unlike deleting.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "parked": {
+          "type": "boolean"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "parked"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_scenes_order",
+    "description": "Put ALL scenes (parked ones too) in a new order: order is the complete list of scene ids, each exactly once. Partial lists are refused. Each scene keeps its own transition and pause; film times follow the new order.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "order": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Every scene id, in the new order"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "order"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_scene_split",
+    "description": "Cut one scene in two before a sentence (beforeSentence: its id; not the scene's first). The cut falls in the silence before that sentence; layers crossing it are split so the seam does not show, the pause moves to the second half, the film keeps its length. Without planHash: a dry run (cut time, both halves, renamed sentence ids). Repeat with its planHash to apply.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id to cut"
+        },
+        "beforeSentence": {
+          "type": "string",
+          "description": "Sentence id the new (second) scene starts with"
+        },
+        "newId": {
+          "description": "Id of the second scene (default: next free sNN)",
+          "type": "string"
+        },
+        "title": {
+          "description": "Title of the second scene (default: \"<title> (2)\")",
+          "type": "string"
+        },
+        "planHash": {
+          "description": "The planHash a dry run returned; with it the call applies, without it the call is a dry run",
+          "type": "string"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "beforeSentence"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_scenes_renumber",
+    "description": "Give every scene the id of its place (s01, s02, ...) after reordering or splitting left gaps. One simultaneous rename: sentence and layer ids that start with a scene id follow it. Refuses if two ids in a scene would collide. Without planHash: a dry run with the old-to-new map (anything outside the film that stores a scene id needs it). Repeat with its planHash to apply.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "planHash": {
+          "description": "The planHash a dry run returned; with it the call applies, without it the call is a dry run",
+          "type": "string"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_scenes_relay",
+    "description": "Move everything after a scene: deltaMs > 0 pushes later scenes right (adds pause after it), deltaMs < 0 pulls them left using its pause, then its empty tail. Recorded material is never cut; a pull that would is refused with the amount that fits. Without planHash: a dry run listing each scene that moves. Repeat with its planHash to apply.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "The scene whose room changes; every played scene after it moves"
+        },
+        "deltaMs": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Positive pushes later scenes right, negative pulls them left"
+        },
+        "planHash": {
+          "description": "The planHash a dry run returned; with it the call applies, without it the call is a dry run",
+          "type": "string"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "deltaMs"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_frame_place",
+    "description": "Put an image or video on a scene's timeline. src is a media path or URL, kind is \"image\" or \"video\". Defaults: the whole scene, focal depth (z 0), opaque, cover fit, on top of the others (at: \"bottom\" puts it under). The layer id is img1, vid1, ... unless you give one. The window must lie inside the scene.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "src": {
+          "type": "string",
+          "description": "Media path (relative to the film file) or URL"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "image",
+            "video"
+          ]
+        },
+        "layer": {
+          "description": "Layer id (default: next free img<N> / vid<N>)",
+          "type": "string"
+        },
+        "startMs": {
+          "description": "Scene-local start, default 0",
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "endMs": {
+          "description": "Scene-local end, default the scene end",
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "z": {
+          "description": "Depth; 0 is the focal plane",
+          "type": "number"
+        },
+        "opacity": {
+          "description": "0..1",
+          "type": "number"
+        },
+        "fit": {
+          "type": "string",
+          "enum": [
+            "cover",
+            "contain"
+          ]
+        },
+        "blend": {
+          "type": "string",
+          "enum": [
+            "normal",
+            "screen",
+            "multiply"
+          ]
+        },
+        "at": {
+          "description": "Stacking position among the scene's layers, default top",
+          "type": "string",
+          "enum": [
+            "top",
+            "bottom"
+          ]
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "src",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_frame_shelve",
+    "description": "Take a picture (image or video layer) off a scene's timeline and keep it on the scene's shelf, so it can come back with studio_frame_restore. Its window, depth and opacity are not kept. Text and generated layers cannot be shelved.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "layer": {
+          "type": "string",
+          "description": "Layer id"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "layer"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_frame_restore",
+    "description": "Put a shelved picture back on the timeline of its scene. Defaults: the whole scene, depth 0, opaque, on top. The window must lie inside the scene. Refused when the layer id is already on the timeline.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "layer": {
+          "type": "string",
+          "description": "Id of the shelved picture"
+        },
+        "startMs": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "endMs": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "z": {
+          "type": "number"
+        },
+        "opacity": {
+          "type": "number"
+        },
+        "at": {
+          "type": "string",
+          "enum": [
+            "top",
+            "bottom"
+          ]
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "layer"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_frame_retime",
+    "description": "Change how a video layer plays. Give exactly one of: rate (constant, 0.25..2), segments (source ranges {fromMs,toMs,rate}, ascending), or fitToVoice (pick the rate that ends the clip with the narration; needs sourceDurationMs). Previews until you repeat it with apply: true and the preview's planHash.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "layer": {
+          "type": "string",
+          "description": "Video layer id"
+        },
+        "rate": {
+          "description": "Constant playback rate",
+          "type": "number"
+        },
+        "segments": {
+          "description": "Piecewise speed over source ranges",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "fromMs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "toMs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "rate": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": [
+              "fromMs",
+              "toMs",
+              "rate"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "fitToVoice": {
+          "type": "boolean"
+        },
+        "sourceDurationMs": {
+          "description": "Length of the source file in ms (the film file does not store it)",
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "apply": {
+          "description": "Write the change. Without it the call is a preview",
+          "type": "boolean"
+        },
+        "planHash": {
+          "description": "The planHash the preview returned; needed with apply: true",
+          "type": "string"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "layer"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_frame_scene_read",
+    "description": "Read one scene as an editor needs it: camera keys (tMs scene-local, x, y, zoom, rotDeg, ease; none = static) and, with atMs, the camera at that time; its layers in full, narration sentences, artifacts with the layers that use each, neural passes, and the params schema of each engine its layers use. Read before studio_frame_scene_set (replaces all keys) and the layer and param tools.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "atMs": {
+          "description": "Also sample the camera at this scene time",
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "scene"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_frame_scene_set",
+    "description": "Replace a scene's camera keys with the list you give ([] = static camera). Keys: tMs strictly ascending and inside the scene, x/y offsets, zoom, optional rotDeg and ease; values outside the camera limits are refused. Previews until you repeat it with apply: true and the preview's planHash.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "keys": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "tMs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "zoom": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "rotDeg": {
+                "type": "number"
+              },
+              "ease": {
+                "type": "string",
+                "enum": [
+                  "linear",
+                  "inOutSine",
+                  "outCubic"
+                ]
+              }
+            },
+            "required": [
+              "tMs",
+              "x",
+              "y",
+              "zoom"
+            ],
+            "additionalProperties": false
+          },
+          "description": "The whole new key list"
+        },
+        "apply": {
+          "description": "Write the change. Without it the call is a preview",
+          "type": "boolean"
+        },
+        "planHash": {
+          "description": "The planHash the preview returned; needed with apply: true",
+          "type": "string"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "keys"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_camera_keys_set",
+    "description": "Change a scene's camera key by key: set [{tMs: time of an existing key, to: {tMs?, x?, y?, zoom?, rotDeg?, ease?}}], add [full keys], remove [times of keys]. Keys not named stay. The list is put in time order; keys must stay strictly ascending, inside the scene and within the limits. To replace all keys at once use studio_frame_scene_set. Previews until you repeat it with apply: true and the preview's planHash.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "set": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "tMs": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Time of the key now"
+              },
+              "to": {
+                "type": "object",
+                "properties": {
+                  "tMs": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "x": {
+                    "type": "number"
+                  },
+                  "y": {
+                    "type": "number"
+                  },
+                  "zoom": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "rotDeg": {
+                    "type": "number"
+                  },
+                  "ease": {
+                    "type": "string",
+                    "enum": [
+                      "linear",
+                      "inOutSine",
+                      "outCubic"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "tMs",
+              "to"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "add": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "tMs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "zoom": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "rotDeg": {
+                "type": "number"
+              },
+              "ease": {
+                "type": "string",
+                "enum": [
+                  "linear",
+                  "inOutSine",
+                  "outCubic"
+                ]
+              }
+            },
+            "required": [
+              "tMs",
+              "x",
+              "y",
+              "zoom"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "remove": {
+          "description": "Times of the keys to remove",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "apply": {
+          "description": "Write the change. Without it the call is a preview",
+          "type": "boolean"
+        },
+        "planHash": {
+          "description": "The planHash the preview returned; needed with apply: true",
+          "type": "string"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_layer_set",
+    "description": "Change one layer of a scene: startMs, endMs (scene-local), z (depth, 0 = focal plane), opacity 0..1, blend, fit; for a video layer rate and inMs (source offset); for a text layer text {lang: string} (the languages given are replaced) and style. Fields you leave out keep their value. Engine params: studio_engine_params_set. Previews until you repeat it with apply: true and the preview's planHash.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "layer": {
+          "type": "string",
+          "description": "Layer id"
+        },
+        "startMs": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "endMs": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "z": {
+          "description": "Depth: 0 focal plane, larger is farther, negative closer",
+          "type": "number"
+        },
+        "opacity": {
+          "description": "0..1",
+          "type": "number"
+        },
+        "blend": {
+          "type": "string",
+          "enum": [
+            "normal",
+            "screen",
+            "multiply"
+          ]
+        },
+        "fit": {
+          "type": "string",
+          "enum": [
+            "cover",
+            "contain"
+          ]
+        },
+        "rate": {
+          "description": "Video layers: constant playback rate",
+          "type": "number"
+        },
+        "inMs": {
+          "description": "Video layers: source offset where the layer starts playing",
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "text": {
+          "description": "Text layers: text per language",
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]+)*$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "style": {
+          "description": "Text layers",
+          "type": "string",
+          "enum": [
+            "title",
+            "caption"
+          ]
+        },
+        "apply": {
+          "description": "Write the change. Without it the call is a preview",
+          "type": "boolean"
+        },
+        "planHash": {
+          "description": "The planHash the preview returned; needed with apply: true",
+          "type": "string"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "layer"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_layer_add",
+    "description": "Add a layer to a scene. kind: image or video (src: path, URL or the id of an image/video artifact of the scene), text (text {lang: string}, style), procedural (generator, params). Defaults: the whole scene, z 0, opaque, on top (at: \"bottom\" puts it under). The id is the next free img/vid/txt/gen<N> unless you give one. Previews until you repeat it with apply: true and the preview's planHash.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "image",
+            "video",
+            "text",
+            "procedural"
+          ]
+        },
+        "layer": {
+          "description": "Layer id (default: next free)",
+          "type": "string"
+        },
+        "startMs": {
+          "description": "Scene-local start, default 0",
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "endMs": {
+          "description": "Scene-local end, default the scene end",
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "z": {
+          "type": "number"
+        },
+        "opacity": {
+          "type": "number"
+        },
+        "blend": {
+          "type": "string",
+          "enum": [
+            "normal",
+            "screen",
+            "multiply"
+          ]
+        },
+        "fit": {
+          "type": "string",
+          "enum": [
+            "cover",
+            "contain"
+          ]
+        },
+        "src": {
+          "description": "image/video: media path, URL or artifact id",
+          "type": "string"
+        },
+        "generator": {
+          "description": "procedural: generator id",
+          "type": "string"
+        },
+        "params": {
+          "description": "procedural: params; left out = the defaults",
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": [
+              "number",
+              "string",
+              "boolean"
+            ]
+          }
+        },
+        "text": {
+          "description": "text: text per language",
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]+)*$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "style": {
+          "type": "string",
+          "enum": [
+            "title",
+            "caption"
+          ]
+        },
+        "at": {
+          "type": "string",
+          "enum": [
+            "top",
+            "bottom"
+          ]
+        },
+        "apply": {
+          "description": "Write the change. Without it the call is a preview",
+          "type": "boolean"
+        },
+        "planHash": {
+          "description": "The planHash the preview returned; needed with apply: true",
+          "type": "string"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_layer_remove",
+    "description": "Delete one layer from a scene, any kind. A picture can instead go to the scene's shelf with studio_frame_shelve and come back later; a removed layer does not. Previews until you repeat it with apply: true and the preview's planHash.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "layer": {
+          "type": "string",
+          "description": "Layer id"
+        },
+        "apply": {
+          "description": "Write the change. Without it the call is a preview",
+          "type": "boolean"
+        },
+        "planHash": {
+          "description": "The planHash the preview returned; needed with apply: true",
+          "type": "string"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "layer"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_engine_params_set",
+    "description": "Patch the params of a procedural layer (its engine: sphere, island, pickup, comic-flip, papyrus, city or a simple generator): params {name: value}, null puts a param back to its default; names left out keep their value. The engine's own schema checks names, types, ranges and the artifact ids they name (studio_artifacts_get lists the schema); an engine without a schema takes numbers, strings and booleans unchecked, and the answer says so. Previews until you repeat it with apply: true and the planHash.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "layer": {
+          "type": "string",
+          "description": "Id of a procedural layer"
+        },
+        "params": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": [
+              "number",
+              "string",
+              "boolean",
+              "null"
+            ]
+          },
+          "description": "Param name -> value; null = default"
+        },
+        "apply": {
+          "description": "Write the change. Without it the call is a preview",
+          "type": "boolean"
+        },
+        "planHash": {
+          "description": "The planHash the preview returned; needed with apply: true",
+          "type": "string"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "layer",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_sentence_set",
+    "description": "Change one narration sentence of a scene: text {lang: string} (the languages given are replaced, the others kept), startMs, endMs (scene-local). Sentences must stay inside the scene, in order and not overlapping. Fields you leave out keep their value. Previews until you repeat it with apply: true and the preview's planHash.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "sentence": {
+          "type": "string",
+          "description": "Sentence id"
+        },
+        "text": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]+)*$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "startMs": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "endMs": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "apply": {
+          "description": "Write the change. Without it the call is a preview",
+          "type": "boolean"
+        },
+        "planHash": {
+          "description": "The planHash the preview returned; needed with apply: true",
+          "type": "string"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "sentence"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_artifacts_get",
+    "description": "Read the artifacts of a scene (id, kind, title, src, sha256, bytes) with the layers and neural passes that use each, every layer with the artifact ids its params name (missing: the id is not attached), and the params schema of each engine the scene uses. Read it before studio_engine_params_set or studio_artifact_detach.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        }
+      },
+      "required": [
+        "scene"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_artifact_attach",
+    "description": "Attach a file to a scene as an artifact: kind (model, texture, sprite-pack, image, video, audio, data, engine), title, src (path or URL), optional id (default the next free <kind><n>), sha256, bytes, note. A taken id is refused unless replace: true, which swaps the file and keeps the layers that name it. Layers use it by naming its id in a param (studio_engine_params_set). Previews until you repeat it with apply: true and the planHash.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "model",
+            "texture",
+            "sprite-pack",
+            "image",
+            "video",
+            "audio",
+            "data",
+            "engine"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "src": {
+          "type": "string",
+          "description": "Path relative to the film file, or a URL"
+        },
+        "id": {
+          "description": "Artifact id (default: next free <kind><n>)",
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "note": {
+          "type": "string"
+        },
+        "replace": {
+          "description": "Replace the artifact with this id",
+          "type": "boolean"
+        },
+        "apply": {
+          "description": "Write the change. Without it the call is a preview",
+          "type": "boolean"
+        },
+        "planHash": {
+          "description": "The planHash the preview returned; needed with apply: true",
+          "type": "string"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "kind",
+        "title",
+        "src"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_artifact_detach",
+    "description": "Detach an artifact from a scene. Refused while a layer param or a neural pass still names it; the answer lists them. The file itself stays where it is. Previews until you repeat it with apply: true and the preview's planHash.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "artifact": {
+          "type": "string",
+          "description": "Artifact id"
+        },
+        "apply": {
+          "description": "Write the change. Without it the call is a preview",
+          "type": "boolean"
+        },
+        "planHash": {
+          "description": "The planHash the preview returned; needed with apply: true",
+          "type": "string"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "artifact"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_masia_attach",
+    "description": "Put the character on a scene (one per scene). By default she is on screen for the narration window (the whole scene when it has no narration), sitting lower right. startMs/endMs set another window; seat {x, y, scale, tiltDeg} moves her; porthole frames her. Refused when she is already there: use studio_masia_span.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "startMs": {
+          "description": "Scene-local start, default the first sentence",
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "endMs": {
+          "description": "Scene-local end, default the last sentence end",
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "seat": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "description": "0..1 across the frame",
+              "type": "number"
+            },
+            "y": {
+              "description": "0..1 down the frame",
+              "type": "number"
+            },
+            "scale": {
+              "type": "number"
+            },
+            "tiltDeg": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        "porthole": {
+          "type": "boolean"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_masia_span",
+    "description": "Change when the character is on screen in a scene: scene-local startMs and endMs, start before end, end inside the scene. She must already be attached (studio_masia_attach).",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "startMs": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "endMs": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "startMs",
+        "endMs"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_masia_porthole",
+    "description": "Turn the round porthole frame around the character on or off for one scene. She must already be attached (studio_masia_attach).",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "porthole": {
+          "type": "boolean",
+          "description": "true = framed in the porthole"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "porthole"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_bed_set",
+    "description": "Set the film's music bed: src (media path or URL; null removes it), gainDb (default -14, under the voice), fadeInMs and fadeOutMs. Fields you leave out keep their current value. The bed has its own length: it does not follow scene changes. Previews until you repeat it with apply: true and the preview's planHash.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "src": {
+          "description": "Media path or URL; null removes the bed",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "gainDb": {
+          "type": "number"
+        },
+        "fadeInMs": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "fadeOutMs": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "apply": {
+          "description": "Write the change. Without it the call is a preview",
+          "type": "boolean"
+        },
+        "planHash": {
+          "description": "The planHash the preview returned; needed with apply: true",
+          "type": "string"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "src"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_city_flight_set",
+    "description": "Change the flight of a \"city\" layer (a seeded 3D city flown by one camera move): seed, fromS (the flight second the layer starts at, 0 to flightS: which stretch of the flight shows), flightS (the whole flight) and the timings holdS, gronoS, nodeS, finalS. Fields you leave out keep their value. The four timings may take at most half of flightS. A scene split leaves each half its own layer: change one half and the seam moves. Previews until you repeat it with apply: true and the preview's planHash.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "layer": {
+          "type": "string",
+          "description": "Id of a procedural layer whose generator is \"city\""
+        },
+        "seed": {
+          "description": "City seed, a whole number 0..4294967295",
+          "type": "number"
+        },
+        "fromS": {
+          "description": "Flight second the layer starts at, 0 to flightS; 0 = from the first home",
+          "type": "number"
+        },
+        "flightS": {
+          "description": "Length of the whole flight, seconds, 1..20",
+          "type": "number"
+        },
+        "holdS": {
+          "description": "Hold on the first view before the camera pulls back, seconds",
+          "type": "number"
+        },
+        "gronoS": {
+          "description": "Near-stop at the second stop, a grono (a family: a heart sphere and nine homes), seconds",
+          "type": "number"
+        },
+        "nodeS": {
+          "description": "Near-stop at the third stop, a node (twelve families), seconds",
+          "type": "number"
+        },
+        "finalS": {
+          "description": "Slow drift at the end of the flight, seconds, at least 0.1",
+          "type": "number"
+        },
+        "apply": {
+          "description": "Write the change. Without it the call is a preview",
+          "type": "boolean"
+        },
+        "planHash": {
+          "description": "The planHash the preview returned; needed with apply: true",
+          "type": "string"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "layer"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_neural_attach",
+    "description": "Start a neural pass on a scene: its id, the adapter that runs the model (comfy-wan, fake) and the control pack it reads, as the id of one of the scene's artifacts or as a whole artifact (id, kind data, title, src, sha256 = the pack's contentHash), which is then added. Runs are added with studio_neural_run_add. Previews until you repeat it with apply: true and the preview's planHash.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "pass": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "description": "The pass's id, new on the scene"
+        },
+        "adapter": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The adapter id: comfy-wan or fake"
+        },
+        "controlPack": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "model",
+                    "texture",
+                    "sprite-pack",
+                    "image",
+                    "video",
+                    "audio",
+                    "data",
+                    "engine"
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "src": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "bytes": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "title",
+                "src"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "An artifact id of the scene, or a whole artifact to add"
+        },
+        "apply": {
+          "description": "Write the change. Without it the call is a preview",
+          "type": "boolean"
+        },
+        "planHash": {
+          "description": "The planHash the preview returned; needed with apply: true",
+          "type": "string"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "pass",
+        "adapter",
+        "controlPack"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_neural_run_add",
+    "description": "Add one run's record to a neural pass: id, model, seed, video (a path relative to the film file or an https URL) and the checks' numbers (gates.shape, gates.sky, gates.flicker), as the neural pass command prints it with --json. The record is checked: its shape status must agree with the frames under their bar. Previews until you repeat it with apply: true and the preview's planHash.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "pass": {
+          "type": "string",
+          "description": "The pass's id"
+        },
+        "run": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+            },
+            "model": {
+              "type": "string",
+              "minLength": 1
+            },
+            "seed": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "video": {
+              "type": "string",
+              "minLength": 1
+            },
+            "gates": {
+              "type": "object",
+              "properties": {
+                "shape": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "PASS",
+                        "FAIL"
+                      ]
+                    },
+                    "frames": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "bar": {
+                      "type": "number",
+                      "minimum": -1,
+                      "maximum": 1
+                    },
+                    "ownMargin": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "failedFrames": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "failedFramesRelative": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "worstCorrelation": {
+                      "type": "number",
+                      "minimum": -1,
+                      "maximum": 1
+                    },
+                    "worstFrame": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "medianCorrelation": {
+                      "type": "number",
+                      "minimum": -1,
+                      "maximum": 1
+                    },
+                    "reads": {
+                      "type": "string",
+                      "enum": [
+                        "depth+masks",
+                        "masks"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "frames",
+                    "bar",
+                    "ownMargin",
+                    "failedFrames",
+                    "failedFramesRelative",
+                    "worstCorrelation",
+                    "worstFrame",
+                    "medianCorrelation",
+                    "reads"
+                  ],
+                  "additionalProperties": false
+                },
+                "sky": {
+                  "type": "object",
+                  "properties": {
+                    "framesRead": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "medianShare": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "worstShare": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "worstFrame": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "framesOver": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "framesRead",
+                    "medianShare",
+                    "worstShare",
+                    "worstFrame",
+                    "framesOver"
+                  ],
+                  "additionalProperties": false
+                },
+                "flicker": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "PASS",
+                        "FAIL",
+                        "SKIP"
+                      ]
+                    },
+                    "windows": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "flickeringWindows": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "strongestLevels": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "pops": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "windows",
+                    "flickeringWindows",
+                    "strongestLevels",
+                    "pops"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "shape"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "id",
+            "model",
+            "seed",
+            "video",
+            "gates"
+          ],
+          "additionalProperties": false
+        },
+        "apply": {
+          "description": "Write the change. Without it the call is a preview",
+          "type": "boolean"
+        },
+        "planHash": {
+          "description": "The planHash the preview returned; needed with apply: true",
+          "type": "string"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "pass",
+        "run"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_neural_pick",
+    "description": "Pick the run a scene shows: it becomes the pass's pick and a video layer of the scene (neural-<pass> unless layerId names another), over the whole scene unless startMs/endMs say otherwise; picking again points that layer at the new run. A run that failed the shape gate is refused unless acceptFailed: true. Previews until you repeat it with apply: true and the preview's planHash.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "pass": {
+          "type": "string",
+          "description": "The pass's id"
+        },
+        "run": {
+          "type": "string",
+          "description": "The run's id"
+        },
+        "layerId": {
+          "description": "The video layer to use (default neural-<pass>)",
+          "type": "string"
+        },
+        "startMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "endMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "z": {
+          "type": "number"
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "fit": {
+          "type": "string",
+          "enum": [
+            "cover",
+            "contain"
+          ]
+        },
+        "acceptFailed": {
+          "description": "Show a run that failed the shape gate",
+          "type": "boolean"
+        },
+        "apply": {
+          "description": "Write the change. Without it the call is a preview",
+          "type": "boolean"
+        },
+        "planHash": {
+          "description": "The planHash the preview returned; needed with apply: true",
+          "type": "string"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "pass",
+        "run"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_neural_get",
+    "description": "Read the neural passes: for each scene that has any (or the one named), its artifacts, every pass with its adapter, control pack, runs (model, seed, video, the shape, sky and flicker numbers) and pick, and the layer that shows the pick.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "description": "Only this scene id",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  }
+]

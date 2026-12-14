@@ -1,0 +1,504 @@
+{
+  "format": "masia-media-lab/paired-control",
+  "version": 1,
+  "clip": "city-0000",
+  "world": "city",
+  "index": 0,
+  "seeds": {
+    "dataset": 1,
+    "world": 649969,
+    "path": 2058478211,
+    "derivation": "seed(label) = floor(2^32 * first output of mulberry32(fnv1a(label))); world = 1 + seed(`world/${dataset}/${world}/${index}`) mod 1e6; path = seed(`path/${dataset}/${world}/${index}`)"
+  },
+  "fps": 24,
+  "frames": 16,
+  "size": {
+    "width": 256,
+    "height": 144
+  },
+  "worldParams": {
+    "generator": "@masia-media-lab/city buildCity",
+    "seed": 649969,
+    "geometryHash": "3efa6e30b08e8bed",
+    "counts": {
+      "nodes": 846,
+      "gates": 42,
+      "avenues": 246,
+      "hoops": 2520,
+      "cradles": 10152,
+      "gronos": 9936,
+      "emptyNodes": 18,
+      "detailGronos": 60,
+      "spheres": 99360
+    },
+    "clearanceMarginM": 10,
+    "planes": "near = min(max(0.3, d / 200), clearance / 2), far = max(3 d, 40000) for an eye d metres from its look point"
+  },
+  "path": {
+    "kind": "drift",
+    "subject": "the whole city",
+    "formula": "eye(t) = F + T t + D0 exp(rho t) dir(az0 + az t, el0 + el t); look(t) = F + T t + P t; dir(a, e) = (cos e cos a, sin e, cos e sin a)",
+    "focus": [
+      0,
+      0,
+      0
+    ],
+    "distance0": 30233.36112884978,
+    "azimuth0": -2.637990742697365,
+    "elevation0": -0.40029902357005376,
+    "azimuthRate": 0.024865040066652,
+    "elevationRate": 0.001913974672788754,
+    "distanceRate": 0.028933285248931497,
+    "truck": [
+      -31.162480996287822,
+      285.4296875440518,
+      -193.71718333534778
+    ],
+    "pan": [
+      84.80308986660341,
+      -727.1057813569082,
+      483.64060275601474
+    ],
+    "attempts": 1,
+    "refused": [],
+    "minClearanceM": 15124.413,
+    "clearanceMarginM": 10
+  },
+  "render": {
+    "browser": "Chromium 148.0.7778.96",
+    "gl": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+    "softwareGl": true,
+    "zlib": "1.3.1-e00f703",
+    "triangles": 1394167,
+    "worldIdentity": "3efa6e30b08e8bed"
+  },
+  "masks": {
+    "idKind": "object classes: every pixel of a body carries its class id, and bodies of one class share it (all homes are 7)",
+    "legend": [
+      {
+        "id": 0,
+        "name": "sky",
+        "color": "#000000",
+        "what": "nothing solid: sky gradient, stars, aurora curtains, membrane"
+      },
+      {
+        "id": 1,
+        "name": "skin",
+        "color": "#1b7f4b",
+        "what": "the city sphere's panels, and the lit mint panels over them"
+      },
+      {
+        "id": 2,
+        "name": "gatePad",
+        "color": "#7a5230",
+        "what": "the pad where a gate avenue starts on the skin"
+      },
+      {
+        "id": 3,
+        "name": "avenue",
+        "color": "#e8531f",
+        "what": "a straight tube out along one direction"
+      },
+      {
+        "id": 4,
+        "name": "hoop",
+        "color": "#3aa0e0",
+        "what": "a strut between two neighbouring nodes of a layer"
+      },
+      {
+        "id": 5,
+        "name": "disc",
+        "color": "#f0c419",
+        "what": "one of the three discs of a node (transport, life, cradles)"
+      },
+      {
+        "id": 6,
+        "name": "blob",
+        "color": "#8e44ad",
+        "what": "one blob standing for a far grono"
+      },
+      {
+        "id": 7,
+        "name": "home",
+        "color": "#ecf0f1",
+        "what": "a home sphere, settled or dark"
+      },
+      {
+        "id": 8,
+        "name": "heart",
+        "color": "#e91e8c",
+        "what": "the Masia sphere, the heart of the hero grono"
+      },
+      {
+        "id": 9,
+        "name": "ember",
+        "color": "#00e5d0",
+        "what": "the glowing cap on the Masia sphere"
+      }
+    ],
+    "classified": {
+      "skin": 1,
+      "skin-lit": 1,
+      "discs": 5,
+      "avenues": 3,
+      "hoops": 4,
+      "gatePads": 2,
+      "blobs": 6,
+      "homesLit": 7,
+      "homesDark": 7,
+      "masia-sphere": 8,
+      "ember": 9
+    },
+    "blendedPixels": 0
+  },
+  "motion": "no solid surface moves; the aurora curtains change with time, and they are not solid (id 0, no depth)",
+  "encodings": {
+    "frames": "8-bit sRGB RGB PNG: the frame exactly as the renderer drew it (antialiased), its alpha (255 everywhere) dropped",
+    "depth": {
+      "file": "16-bit grey PNG, one sample per pixel",
+      "units": "metres",
+      "meaning": "eye-space depth (distance along the camera's -Z axis, not along the ray), log-encoded between that frame's own near and far",
+      "decode": "z = near * (far / near) ** ((code - 1) / 65534); near and far are per frame in camera.json",
+      "noGeometry": "code 0: no solid geometry (sky), never a surface on the eye"
+    },
+    "normals": {
+      "file": "8-bit RGB PNG",
+      "meaning": "view-space unit normal (same axes as the camera: +X right, +Y up, +Z towards the viewer), the normal the frame was shaded with",
+      "decode": "component = (code - 128) / 127",
+      "noGeometry": "code 128 in all three channels: the zero vector"
+    },
+    "masks": {
+      "file": "8-bit indexed PNG, drawn without antialiasing: one pixel is exactly one id",
+      "meaning": "the palette INDEX of a pixel is its object id in the world's legend (meta.json); the palette colours are only for viewing",
+      "noGeometry": "id 0 (sky)"
+    }
+  },
+  "files": [
+    {
+      "path": "camera.json",
+      "bytes": 24306,
+      "sha256": "57bb2016f2bab4c6ac1010b48a0dbdd1773592ec70fa572284b8971f59bf368c"
+    },
+    {
+      "path": "depth/0000.png",
+      "bytes": 22175,
+      "sha256": "9f2d6e2f3f2b0f4dc188aff296c56c9341fc83dc584fa6bebad52a315fc59f07"
+    },
+    {
+      "path": "depth/0001.png",
+      "bytes": 22158,
+      "sha256": "5c95c2e0b84e24dbc1e07fb2f6d9514cd6d8fa148c81a62282bf6144cda89d9e"
+    },
+    {
+      "path": "depth/0002.png",
+      "bytes": 22326,
+      "sha256": "5b558663d5dea113e80fa30cdff727aaa47b92b778fa2825e27dc48ce2ff92fb"
+    },
+    {
+      "path": "depth/0003.png",
+      "bytes": 22137,
+      "sha256": "9f26322b30738168708849e6281567eb8c511082999fc66cffd536719de49eaf"
+    },
+    {
+      "path": "depth/0004.png",
+      "bytes": 21923,
+      "sha256": "f450c118d42ba129f2b0299832315ae1dfa08944f7f52db719eddd3c770861dc"
+    },
+    {
+      "path": "depth/0005.png",
+      "bytes": 22298,
+      "sha256": "6f151f1ffa668432739ae82af15f1a704768f72d5bc2afe9c64a9abdbc49d195"
+    },
+    {
+      "path": "depth/0006.png",
+      "bytes": 22115,
+      "sha256": "6aec1a979a3bb21a231ae3cb5de8a8d29900429e67ca9d4a4da9046f7c5b3eed"
+    },
+    {
+      "path": "depth/0007.png",
+      "bytes": 22251,
+      "sha256": "432804abd3782376c55c29859a0e4b8b83ef6dd1ed93a40b0ba70dc7e421823d"
+    },
+    {
+      "path": "depth/0008.png",
+      "bytes": 22038,
+      "sha256": "4e79e76d0ed418b83d1b796940aca3a49b1b9da736dc28f5992bb0db5ff89297"
+    },
+    {
+      "path": "depth/0009.png",
+      "bytes": 21797,
+      "sha256": "b07f4362f9812fab409d3786956491a8f4f39eb60f319d4c44c11d8a94817d90"
+    },
+    {
+      "path": "depth/0010.png",
+      "bytes": 21810,
+      "sha256": "ed9d678d57c277b203f5ebd9b0fa06c033ffc873b0dcf1d53401f48b941c8344"
+    },
+    {
+      "path": "depth/0011.png",
+      "bytes": 21776,
+      "sha256": "07d52531e7ccec8367486811175d605341c397a5517a1de5b038fe4cc22a1e6d"
+    },
+    {
+      "path": "depth/0012.png",
+      "bytes": 21911,
+      "sha256": "c6750b0fe0dd5056081576958f0fafffdc003d3f853fd555ebd2247ecf2bede7"
+    },
+    {
+      "path": "depth/0013.png",
+      "bytes": 21511,
+      "sha256": "e4757851a0586da00ad9951f6776312a8c4177005bb1b363b8e7b15a39e98faa"
+    },
+    {
+      "path": "depth/0014.png",
+      "bytes": 21534,
+      "sha256": "b315191b0808c1969afc1772ad90aa72da3929d270e4e69f70fb604aa60a5595"
+    },
+    {
+      "path": "depth/0015.png",
+      "bytes": 21783,
+      "sha256": "0b24e063e0a8b309ccd41bfb90b2417fbdaebff58e65663e6b2c5dd4a955f931"
+    },
+    {
+      "path": "frames/0000.png",
+      "bytes": 56998,
+      "sha256": "42eaa267d4fba93260dc4f624e46aaab5f943e795fa3a55d52cc078f7b58b8cc"
+    },
+    {
+      "path": "frames/0001.png",
+      "bytes": 56460,
+      "sha256": "04a0a9ec9ea1aed192bc0ed278bf1a4b57828bdfe9e6af3d65f9e1fa731c78a6"
+    },
+    {
+      "path": "frames/0002.png",
+      "bytes": 56194,
+      "sha256": "5056012a445aadea7fd1b9507e2f93d3c04be9d88aef11241e87fb278292fc02"
+    },
+    {
+      "path": "frames/0003.png",
+      "bytes": 56357,
+      "sha256": "87d63cf00091cceb8ccbf14dea82b5001bd81e7851b6fe33521df40f850b716d"
+    },
+    {
+      "path": "frames/0004.png",
+      "bytes": 56083,
+      "sha256": "6b5378bf3f97c3488ad70956ce8eafd7c60a69737ac02e32ab1e898e583a9206"
+    },
+    {
+      "path": "frames/0005.png",
+      "bytes": 56259,
+      "sha256": "7ee01eb691ccfe3d3a1237c1fc6eaca0ab6bcff6b15ba3a2e30737081c38aca2"
+    },
+    {
+      "path": "frames/0006.png",
+      "bytes": 56108,
+      "sha256": "77404a3535db35b08ab92186db5b1a71e3589c22d9225c8086959e8ab14bdcb6"
+    },
+    {
+      "path": "frames/0007.png",
+      "bytes": 55862,
+      "sha256": "5ba031978f5509b3b3af22f770fee46418cefa357731f7d76582f66aa72185d0"
+    },
+    {
+      "path": "frames/0008.png",
+      "bytes": 55509,
+      "sha256": "07a6c223aa7c89c00a014008b7aa73f909a227766ee2801af746e476f1f8154c"
+    },
+    {
+      "path": "frames/0009.png",
+      "bytes": 55816,
+      "sha256": "8903d756d5445f5a6e7acf839874c83625479a1855ca366f6e1bb8db2a26b8ff"
+    },
+    {
+      "path": "frames/0010.png",
+      "bytes": 55376,
+      "sha256": "10bccb8fd46d5baf5bfa9f3e02c39113e6850835f218ae51c77ee6eac734a828"
+    },
+    {
+      "path": "frames/0011.png",
+      "bytes": 55598,
+      "sha256": "8174443b5bb9327068b1547872d10ad391a09ff06f28d2709b40c7236ca9518b"
+    },
+    {
+      "path": "frames/0012.png",
+      "bytes": 55117,
+      "sha256": "96a20a2d5b6f39f835a31e0407a15161e981e0f147d4f0304a16da22b99d9895"
+    },
+    {
+      "path": "frames/0013.png",
+      "bytes": 55573,
+      "sha256": "25dc4ccaa352d40a214e1e20ff2a24254028d8b7a76c9a9fb8f24cc748f8c533"
+    },
+    {
+      "path": "frames/0014.png",
+      "bytes": 55174,
+      "sha256": "f4d2c372fae06d14549e1893f9e9a31e95359f919883d6c73afb41323717e3e3"
+    },
+    {
+      "path": "frames/0015.png",
+      "bytes": 55308,
+      "sha256": "506275598d1651bf1bde421b17f742aee62ef42b2bf97136eb7ce7655f34bcaa"
+    },
+    {
+      "path": "masks/0000.png",
+      "bytes": 6204,
+      "sha256": "aec275dbeebed072e994bb076d959c31eb47873ae3ebda75f119caa080a186b5"
+    },
+    {
+      "path": "masks/0001.png",
+      "bytes": 6194,
+      "sha256": "3b94de09fc311aeb11dcaff4c86f99d4820c39c9191f853fa1a0649bed07c4d1"
+    },
+    {
+      "path": "masks/0002.png",
+      "bytes": 6276,
+      "sha256": "b3b0d9cdf1bfcdc9fd5047c91164e9cfb278ecf547b0eee86f0f0876991c434f"
+    },
+    {
+      "path": "masks/0003.png",
+      "bytes": 6203,
+      "sha256": "2b4485534dcf96cbc56bd03768cf76e51f836b303e5ca0610b84ffb16487af42"
+    },
+    {
+      "path": "masks/0004.png",
+      "bytes": 6174,
+      "sha256": "cffeae8cc1cdf310372727b9470fe24c77a2db6000a395f51a6946eb5af3ca7b"
+    },
+    {
+      "path": "masks/0005.png",
+      "bytes": 6282,
+      "sha256": "b405e7c38d5eef35a566f58686d36a6442c3ccbfec3a5f86a2729d8e73af37a8"
+    },
+    {
+      "path": "masks/0006.png",
+      "bytes": 6232,
+      "sha256": "1bff145f08403e02a65850b56cffcefc7cad5ee38e7a3d43651bd567ebf39abb"
+    },
+    {
+      "path": "masks/0007.png",
+      "bytes": 6189,
+      "sha256": "f41cda388eecbe2db26501c3ef0500e5eb1e8866ab1d0af75580b7410068c163"
+    },
+    {
+      "path": "masks/0008.png",
+      "bytes": 6122,
+      "sha256": "c93c28e85fa755b03b4b933472aece6f8903d574c0bd26d5717bbc1f488d374c"
+    },
+    {
+      "path": "masks/0009.png",
+      "bytes": 6110,
+      "sha256": "92b5ce709402f07bd3ea3dfdc79db4840156828eeb3a5b276243ed0747157cde"
+    },
+    {
+      "path": "masks/0010.png",
+      "bytes": 6108,
+      "sha256": "79f38c95ef0235828d104deae9e00b5ae8e7d4e42940e4a5dc4ff813bde0de78"
+    },
+    {
+      "path": "masks/0011.png",
+      "bytes": 6142,
+      "sha256": "20d71635fc785bfd3826f0fc9b07fccc005183d11e3fbcaf4a963c161e535721"
+    },
+    {
+      "path": "masks/0012.png",
+      "bytes": 6156,
+      "sha256": "2cb369fb75db09788e95a8a1180222df92f4138148cf5a149a45ea4e496dc155"
+    },
+    {
+      "path": "masks/0013.png",
+      "bytes": 6080,
+      "sha256": "e091e608693fd0880c8de7f502f5694d1d86f86f6edce960f931c34dae5ac974"
+    },
+    {
+      "path": "masks/0014.png",
+      "bytes": 6087,
+      "sha256": "7b57f9cd130c355d72f729c4bac1c22c55e55d51c6371bb5beecad85f95040e3"
+    },
+    {
+      "path": "masks/0015.png",
+      "bytes": 6148,
+      "sha256": "9e06d64a8aaa052873bfe651efce35456bec05aeabdb5c3f9c2c172aec5cd46d"
+    },
+    {
+      "path": "normals/0000.png",
+      "bytes": 36040,
+      "sha256": "3e0d647c6a87479312b74bd181a855041e4c030855b70541adee1d2c9b3119ae"
+    },
+    {
+      "path": "normals/0001.png",
+      "bytes": 35636,
+      "sha256": "6dc2d836ac3c5b1372dabfe006c0c5bc0cb27427cd2adb0106a8ba79084f34dc"
+    },
+    {
+      "path": "normals/0002.png",
+      "bytes": 36214,
+      "sha256": "4bae6212fda94981bd7edc73a8eacb9319a79266b093d228268b5537008f5342"
+    },
+    {
+      "path": "normals/0003.png",
+      "bytes": 35581,
+      "sha256": "e8ec6943e0b4e2c0e83eba4e0fb61b927d951ea75b77aafb0726f9b05b4f5742"
+    },
+    {
+      "path": "normals/0004.png",
+      "bytes": 35180,
+      "sha256": "7d8aa556e0bdbbc105d0ebd089e1eb30dd9f30b2742f2cf05bb99ab89769f402"
+    },
+    {
+      "path": "normals/0005.png",
+      "bytes": 35046,
+      "sha256": "b44fdc30002313c38af6e987ea72f7133403a6fe29c9b656cdcddc5c45473bee"
+    },
+    {
+      "path": "normals/0006.png",
+      "bytes": 35083,
+      "sha256": "cee75d329ddcb6d5f7e93a0c6ffb8fc564711a7e6be51c17bc9adec8baadd014"
+    },
+    {
+      "path": "normals/0007.png",
+      "bytes": 35605,
+      "sha256": "ca195b912941b1af3ae4f7022290aaec89a370267c61e348da744dc15c7c07bb"
+    },
+    {
+      "path": "normals/0008.png",
+      "bytes": 35197,
+      "sha256": "b759eee42a8bd5e0419ebb27512c369cf49b5c97a738f5d3f37aa01cc95eb622"
+    },
+    {
+      "path": "normals/0009.png",
+      "bytes": 34874,
+      "sha256": "9ddb1cc3691cf0a028921c87e0faa59d0f44b3c44f36d4a4040842aa3511803b"
+    },
+    {
+      "path": "normals/0010.png",
+      "bytes": 34788,
+      "sha256": "de90479b47219514659e26cde79fd11c6d87041e2cf5d97bdb95ce3aeb382d23"
+    },
+    {
+      "path": "normals/0011.png",
+      "bytes": 35126,
+      "sha256": "32f19104793826d6955ff1f87d0d53ec815dc02ea63359a5b6ab9bbc70f19792"
+    },
+    {
+      "path": "normals/0012.png",
+      "bytes": 35319,
+      "sha256": "41797833c3dda7b600f2db8ec6ca59d98bcab4513f7dfbc0eca42807632b4ccf"
+    },
+    {
+      "path": "normals/0013.png",
+      "bytes": 34676,
+      "sha256": "42ab958d55c9972ef07d70c1edc2ecac1ea57942539d7816be5bba5f2d2b295a"
+    },
+    {
+      "path": "normals/0014.png",
+      "bytes": 34565,
+      "sha256": "ad3aa4811d8f72a1c0cc66840f4c32ff1ae2715ec0ccb36e6b046af990a7237a"
+    },
+    {
+      "path": "normals/0015.png",
+      "bytes": 34839,
+      "sha256": "70b8d8298f9813b8821840a8a11c093f899914e62490a6f1db26d6acd2ea9d7c"
+    }
+  ],
+  "contentHash": "8dc4fa44bec482850ba1b4ad2cb846fbb88dc0e980c9b65877c8c35ab941fb24"
+}

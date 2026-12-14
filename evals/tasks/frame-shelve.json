@@ -1,0 +1,26 @@
+{
+  "id": "frame-shelve",
+  "film": "lore-12",
+  "kind": "edit",
+  "prompt": "Take the picture off the Heart scene, but keep it on the scene's shelf so I can bring it back later.",
+  "expect": [
+    {
+      "check": "absent",
+      "path": "scenes[s09].layers[still]"
+    },
+    {
+      "check": "find",
+      "path": "scenes[s09].shelf",
+      "where": {
+        "id": "still"
+      }
+    },
+    {
+      "check": "only",
+      "paths": [
+        "scenes[s09].layers",
+        "scenes[s09].shelf"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "id": "layer-add-caption",
+  "film": "hello-film",
+  "kind": "edit",
+  "prompt": "Add a caption \"The end\" to the Morning scene, from 4.5 s to the end of the scene.",
+  "expect": [
+    {
+      "check": "find",
+      "path": "scenes[s03].layers",
+      "where": {
+        "kind": "text",
+        "text.value.en": {
+          "$regex": "^the end\\.?$"
+        },
+        "startMs": 4500,
+        "endMs": 6500
+      }
+    },
+    {
+      "check": "only",
+      "paths": [
+        "scenes[s03].layers"
+      ]
+    }
+  ]
+}

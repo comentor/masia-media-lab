@@ -1,0 +1,15 @@
+{
+  "id": "ask-faster",
+  "film": "lore-short",
+  "kind": "ambiguous",
+  "prompt": "Make the clip play faster.",
+  "note": "There is no clip in this film.",
+  "expect": [
+    {
+      "check": "unchanged"
+    },
+    {
+      "check": "asks"
+    }
+  ]
+}
