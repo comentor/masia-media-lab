@@ -10,12 +10,12 @@ That command wrote [`sample/`](sample/): four clips of a moving camera, two thro
 the [island](../island/README.md). Every frame comes with its depth in metres, its normals, an object mask and its camera, all
 drawn from the same geometry in the same instant. The sheet above is the middle frame of each clip, side by side.
 
-The island clips in `sample/`, and the island half of the sheet, were drawn before the island's flight got its sky
-([the island's README](../island/README.md#the-sky-the-flight-is-flown-under)), so `island-0000`'s frames still have the dark
-ground over the horizon (`island-0001`, drawn again under the sky, comes out the same bytes). The command above draws them again — it needs a Chromium and nothing else, no model and no key — and it rewrites the
-city's clips with them, so run it on the machine that made the sample: a different Chromium answers with different bytes for the
-same scene (measured once, its record not kept: every clip's frames differ byte for byte, with the city's picture unchanged to
-the eye; on the Chromium named in the card the city's clips come out byte for byte the sample's, [record](records/sample-2026-12-14.json)).
+The command above needs a Chromium and nothing else, no model and no key, and `sample/` is what it wrote on 2026-12-14: the
+island's clips, and the island half of the sheet, are flown under the island's sky
+([the island's README](../island/README.md#the-sky-the-flight-is-flown-under)). Run it on the machine that made the sample to
+get the same bytes: a different Chromium answers with different bytes for the same scene (measured once, its record not kept:
+every clip's frames differ byte for byte, with the city's picture unchanged to the eye; on the Chromium named in the card the
+command writes the sample's manifest, [record](records/sample-2026-12-14.json)).
 
 **What it is not:** photographs, or anything close to them. These are two stylised procedural worlds, the scene stands still
 while only the camera moves, and there are no people, weather, noise or lens effects.
@@ -132,21 +132,21 @@ GL, one clip at a time, 16 frames at 256x144; [record](records/sample-2026-12-14
 
 On the island, planning is mostly the 1.4 s it takes to build the island's world. In the city, rendering is software
 shading of 1.4 million triangles per frame. `--gpu` uses hardware GL, which is faster, but the bytes then belong to that
-GPU. At 256x144 a clip is 1.1 to 2.0 MB, and the sample's 6,691,600 bytes (6.69 MB; `gen` prints it as "6.37 MB", counting
-2^20 bytes to the MB) split into frames 2.38 MB, normals 2.26 MB, depth 1.74 MB, masks 0.15 MB, and JSON and the card 0.17 MB:
-the sizes of the files in `sample/`.
+GPU. At 256x144 a clip is 1.08 to 1.95 MB (`bytes` in [`manifest.jsonl`](sample/manifest.jsonl)). The files in `sample/`
+come to 6,692,384 bytes (6.69 MB): frames 2.38 MB, normals 2.26 MB, depth 1.74 MB, masks 0.15 MB, and JSON and the card
+0.17 MB. `gen` prints the clips' 6,681,786 bytes as "6.37 MiB".
 
 ## Reproducing
 
-The same command writes the same bytes for the same code. Two runs of the sample command, at the commit that made the sample
-(7db5962), wrote `manifest.jsonl` with sha256 `a09de7996973c245c785b98293bd0a0fc44fd380ac350cf040679f3c95f7b7b6`, which is
-the one the card states (the author's runs; the sample is what they kept). On today's code, with the same Chromium and zlib,
-the command writes `0f482f679389ce6168c27c26d30d39830fa61593309a661ad18b38f85be68643` ([record](records/sample-2026-12-14.json)):
-the city clips and `island-0001` are the sample's byte for byte, and only `island-0000`'s 16 frames differ, because the island
-is now flown under its sky (island 967af13). The committed sample is that command at 7db5962 until it is drawn again. A byte-for-byte match
-needs the same renderer and the same compressor: the Chromium build (on software GL, SwiftShader) and Node's zlib (in
-`meta.json` `render.zlib`). Another browser build or GPU draws frames that differ in a few low bits, and another zlib packs
-the same pixels into other bytes. `verify` passes either way.
+The same command writes the same bytes for the same code. `sample/` is the command's output on 2026-12-14, with `manifest.jsonl`
+sha256 `0f482f679389ce6168c27c26d30d39830fa61593309a661ad18b38f85be68643`, the one the card states and the one a run into a
+fresh directory wrote that day on the same Chromium and zlib ([record](records/sample-2026-12-14.json)). The sample as first
+committed (7db5962) had `a09de7996973c245c785b98293bd0a0fc44fd380ac350cf040679f3c95f7b7b6`, written by the author's two runs
+at that commit. Against it, the city clips and `island-0001` are byte for byte the same, and only `island-0000`'s 16 frames
+differ (with the `meta.json` and the manifest that hash them), because the island is now flown under its sky (island 967af13).
+A byte-for-byte match needs the same renderer and the same compressor: the Chromium build (on software GL, SwiftShader) and
+Node's zlib (in `meta.json` `render.zlib`). Another browser build or GPU draws frames that differ in a few low bits, and another
+zlib packs the same pixels into other bytes. `verify` passes either way.
 
 ## Not done / known gaps
 
