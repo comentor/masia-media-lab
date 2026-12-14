@@ -30,10 +30,34 @@ no model and needs no key.
 | island, *old pack* | WAN 2.2 Fun Control 14B, 4-step LoRA (local) | without | **0/2 pass** · 160/162 frames under · worst 0.09 · median 0.12 | 0.00 median · 0.00 worst · 0/82 frames over 0.1 | 2 PASS | 2 | this machine |
 <!-- /bench-table -->
 
+**"Frames under their bar" is not the gate's 0.65.** The table's code (`shapeCell` in `src/bench.ts`) counts each record's
+`failedFramesRelative`: frame k is held to min(0.65, own_k − 0.10), own_k being the pack's own render's reading of that frame
+([the bar against the pack's own reading](#the-bar-against-the-packs-own-reading)), and at 832x480 that is under 0.65 on many
+frames. Read against 0.65 on every frame, the same records (`gates.shape.failedFrames` in each `bench.json`) give:
+
+| scene | model | frames under 0.65, with control | without control |
+|---|---|---|---|
+| city | WAN 2.2 Fun Control 14B (local) | 98/162 (46 and 52) | 162/162 |
+| city | Aleph 2.0 / Gen-4.5 (Runway) | 62/81 | 81/81 |
+| city | Seedance 2.5 Flash (Runway) | 63/81 | 80/81 |
+| city | LTX-Video 13B | 162/162 | 162/162 |
+| city | Topaz x2 of the local clip | 91/162 | 99/162 |
+| island, *old pack* | WAN 2.2 Fun Control 14B (local) | 162/162 | 162/162 |
+| island, *old pack* | Aleph 2.0 / Gen-4.5 (Runway) | 81/81 | 81/81 |
+| island, *old pack* | LTX-Video 13B | 162/162 | 162/162 |
+| island, *old pack* | Topaz x2 of the local clip | 162/162 | 162/162 |
+
+No run of the bench has every frame over either bar. **The 30 runs are not 30 generations.** Eight of them are the Topaz rows:
+four are x2 upscales of the local model's with-control clips (sent to Topaz), and the four "without" sides are those same local
+clips read again and sent nowhere, so they repeat the `comfy-wan` "with" readings (within one frame under 0.65, after a re-encode). The other 22
+are a video model's output.
+
 **What a row is.** One model, one scene, one side. Each record in `bench/<scene>/<model>-s<seed>/` is one clip run twice by
 `pnpm bench`, with the same prompt, seed, length and size:
 - **with**: the model is given the pack's motion (its depth, or its beauty frames as a video to follow);
-- **without**: the same model is given only what it can start from without control, the first frame or the text.
+- **without**: the same model is given only what it can start from without control, the first frame or the text. A side that has
+  only the first frame does not know where the camera goes, so it cannot follow the flight: its low reading is what the setup
+  predicts, not a finding about the model. The pair measures how far the control lifts the reading, not whether it is enough.
 
 Both sides are read by the gates every pass here uses:
 - the [shape gate](#the-shape-gate): does the clip keep the pack's geometry edges? A run passes when every frame reaches its bar.
@@ -79,10 +103,12 @@ Two of the pairs compare two models, not one model with a switch:
 
 **What the table says, model by model.** Every row is one run per seed, on one machine or one provider, and no run passed the shape
 gate.
-- **WAN 2.2 Fun Control 14B (local).** Control kept far more of the geometry on both scenes and both seeds (frames under the bar of
-  81, with control against without; seed 1, then seed 2):
-  - city: 29 against 80, then 31 against 80; median 0.63 against 0.05, then 0.62 against 0.05;
-  - island: 36 against 80, then 25 against 80; median 0.31 against 0.12, then 0.33 against 0.11.
+- **WAN 2.2 Fun Control 14B (local).** Control kept far more of the geometry on both scenes and both seeds (frames under their
+  own bar of 81, with control against without; seed 1, then seed 2):
+  - city: 29 against 80, then 31 against 80; median 0.63 against 0.05, then 0.62 against 0.05. Under 0.65: 46 against 81, then
+    52 against 81;
+  - island: 36 against 80, then 25 against 80; median 0.31 against 0.12, then 0.33 against 0.11. Under 0.65: 81 against 81 on
+    both seeds.
 
   Without control the model flies its own way from the first frame. With it, the city clip failed the flicker gate on seed 1 and
   passed it on seed 2.
@@ -90,15 +116,15 @@ gate.
   0.17; on the island from 0.08 to 0.20, then from 0.05 to 0.29. Every frame stayed under its bar on both sides, and the city with
   control failed the flicker gate on both seeds. On the city it holds the layout through the first half and ends as one large sphere.
 - **Aleph 2.0 / Gen-4.5 (Runway).** The two scenes went opposite ways:
-  - **City:** Aleph kept the pack's layout frame for frame and painted an aurora into the empty sky: 43 of 81 frames under, median 0.57.
-    Gen-4.5 from the first frame read 81 under, median 0.07.
+  - **City:** Aleph kept the pack's layout frame for frame and painted an aurora into the empty sky: 43 of 81 frames under their
+    own bar (62 under 0.65), median 0.57. Gen-4.5 from the first frame read 81 under, median 0.07.
   - **Island:** Aleph did not edit the input. It drew the prompt's island from scratch, a pull-back over a sea that the pack does not
     have: 81 under, median 0.08. The prompt describes a shot, and Aleph followed it over the video.
 
   Aleph answered the 81 frames it was sent at 16 fps with 81 frames labelled 24 fps, frame k being frame k of the input. Read by time,
   the first reading ran out at frame 54 and gave 66 under, median 0.05. The record is the same task read again frame for frame
   (`--set task=`), with no new generation.
-- **Seedance 2.5 Flash (Runway), city.** With control: 47 under, median 0.55, flicker FAIL. Without: 80 under, median 0.06. The edit
+- **Seedance 2.5 Flash (Runway), city.** With control: 47 under their own bar (63 under 0.65), median 0.55, flicker FAIL. Without: 80 under, median 0.06. The edit
   came back 4.7 s long, so its last 6 frames are held, and it lights the sky (0.93).
 - **Topaz.** The upscale kept the geometry it was given. Frames under, before and after: 29 and 29 on the city, 36 and 36 on the
   island (seed 1); 31 and 29 on the city, 25 and 25 on the island (seed 2). The medians moved by 0.02 at most. It neither repairs the
