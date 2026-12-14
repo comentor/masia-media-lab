@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { layerAdd, validate, type FilmSpec } from '@masia-media-lab/spec';
+import { layerAdd, registerEngineReads, validate, type FilmSpec } from '@masia-media-lab/spec';
+import { REGISTRY } from '../src/index.ts';
 import type { ToolResult } from '../src/index.ts';
 import { bench, film, type Bench } from './helpers';
 
@@ -155,6 +156,21 @@ describe('artifact tools', () => {
     } finally {
       await own.cleanup();
     }
+  });
+
+  it('counts a file an engine reads by itself as used, and says so in the read, the refusal and both descriptions', async () => {
+    const island = (await b.spec()).scenes[3]!.layers.find((l) => l.generator === 'gosper')!;
+    const undo = registerEngineReads('gosper', ['notes']);
+    try {
+      await applied('studio_artifact_attach', { scene: 's04', id: 'notes', kind: 'data', title: 'Notes', src: 'media/notes.json' });
+      const read = await b.call('studio_artifacts_get', { scene: 's04' });
+      expect(read['artifacts']).toMatchObject([{ id: 'notes', usedBy: [{ layerId: island.id, reads: true }] }]);
+      expect(read['message']).toContain(`layer ${island.id} (its engine reads it)`);
+      expect(await b.call('studio_artifact_detach', { scene: 's04', artifact: 'notes' })).toMatchObject({ success: false, code: 'ARTIFACT_IN_USE', details: { users: [{ layerId: island.id, reads: true }] } });
+    } finally {
+      undo();
+    }
+    for (const name of ['studio_artifacts_get', 'studio_artifact_detach']) expect(REGISTRY.get(name)!.description, name).toContain('a file its engine reads');
   });
 });
 

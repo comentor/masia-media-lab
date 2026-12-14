@@ -1,7 +1,7 @@
 /**
  * Artifact tools: the files a scene is made of (a model, a texture, a sprite pack, an image, a video, audio, data, an engine bundle).
- * A layer uses one by naming its id in a param, an engine layer the engine files of its scene. Attach and detach preview first;
- * the read lists who uses what.
+ * A layer uses one by naming its id in a param, an engine layer the engine files of its scene and the files its engine declares
+ * it reads (`registerEngineReads`). Attach and detach preview first; the read lists who uses what.
  */
 import { z } from 'zod';
 import { ArtifactKindSchema, artifactAttach, artifactDetach, artifactsRead, describeUser } from '@masia-media-lab/spec';
@@ -17,7 +17,7 @@ const kb = (bytes: number | undefined): string => (bytes === undefined ? '' : by
 export const studioArtifactsGet = defineTool({
   name: 'studio_artifacts_get',
   description:
-    'Read the artifacts of a scene (id, kind, title, src, sha256, bytes) with who uses each (a layer by a param or as its engine, a neural pass or the keyframes by their control pack, a voice take, an effect, the bed), every layer with the artifact ids its params name (missing: the id is not attached), and the params schema of each engine the scene uses. Read it before studio_engine_params_set or studio_artifact_detach.',
+    'Read the artifacts of a scene (id, kind, title, src, sha256, bytes) with who uses each (a layer by a param, as its engine or as a file its engine reads, a neural pass or the keyframes by their control pack, a voice take, an effect, the bed), every layer with the artifact ids its params name (missing: the id is not attached), and the params schema of each engine the scene uses. Read it before studio_engine_params_set or studio_artifact_detach.',
   write: false,
   schema: z.object({ scene: sceneArg }),
   async run(args, run) {
@@ -76,7 +76,7 @@ export const studioArtifactAttach = defineTool({
 export const studioArtifactDetach = defineTool({
   name: 'studio_artifact_detach',
   description:
-    'Detach an artifact from a scene. Refused while anything still uses it (a layer by a param or as its engine, a neural pass or the keyframes, a voice take, an effect, the bed); the answer lists them. The file itself stays where it is. Previews until you repeat it with apply: true and the preview\'s planHash.',
+    'Detach an artifact from a scene. Refused while anything still uses it (a layer by a param, as its engine or as a file its engine reads, a neural pass or the keyframes, a voice take, an effect, the bed); the answer lists them. The file itself stays where it is. Previews until you repeat it with apply: true and the preview\'s planHash.',
   write: true,
   schema: z.object({ scene: sceneArg, artifact: z.string().describe('Artifact id'), apply: applyArg, planHash: planHashArg, expectedDraftVersion: expectedDraftVersionArg }),
   run: (args, run) => {
