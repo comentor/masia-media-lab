@@ -83,7 +83,7 @@ pnpm film render examples/city-flight/city-flight.json --out examples/city-fligh
 cd gates && pnpm gates check ../examples/hello-film/out/hello-film.mp4 && pnpm gates sound ../examples/hello-film/hello-film.json && cd ..
 
 pnpm --filter @masia-media-lab/city dev        # the city viewer -> http://127.0.0.1:5180/
-pnpm --filter @masia-media-lab/island dev      # the island viewer -> http://localhost:5180/ (same port: one at a time)
+pnpm --filter @masia-media-lab/island dev      # the island viewer -> http://localhost:5180/ (same port: one at a time); the film's whole world -> /world.html
 pnpm --filter @masia-media-lab/city render     # the 40 s seeded city flight, 1,200 frames -> city/out/ (add -- --flight mini for the 6 s one)
 pnpm --filter @masia-media-lab/island demo     # the terrain weld and its seam meter -> island/out/
 pnpm --filter @masia-media-lab/sphere dev      # the home sphere and its capsule -> http://127.0.0.1:5181/
@@ -338,14 +338,19 @@ this with made-up keys: [`keys/README.md`](keys/README.md) lists them.
 
 1. Select scene s07 (the island) or s12 (the city) and press "Open island viewer" or "Open city viewer" in the scene's header.
    The viewer opens on that scene's engine layer (`/viewers/island/?scene=s07&layer=island`).
-2. Press Fly. W, A, S and D move, E and Q go up and down, Shift is five times faster, and a drag turns the camera (one finger
-   on a trackpad is enough; no right button). Record, or R, starts and stops a recording. Stop turns the frames into camera
+2. Press Fly. W, A, S and D move, E and Q go up and down, Shift is five times faster, and the arrows or a drag turn the camera (one finger
+   on a trackpad is enough; no right button). In the city, H goes back to the flight's first camera. Record, or R, starts and stops a recording. Stop turns the frames into camera
    keys that stay within 1% of the aim distance of every recorded eye (at least 5 cm), half a degree of aim and a quarter of a
    degree of lens.
 3. Save to scene writes the keys to that layer as its camera path through `studio_flight_keys_set`: a preview, then the apply
    with its `planHash`, the same calls a model makes. Back in the editor, "Render scene" renders the scene's engine layers alone
    and adds the video as a new parked layer. A viewer opened anywhere else, such as its own `dev` server or the published copy,
    downloads the keys as JSON instead.
+
+The island's layer also has "Explore the world": the [World explorer](island/README.md#the-world-explorer), the film's whole 52.8 MB world
+model at full scale (km), with the film's flight, places, a map and a recorder. Its "Save to scene" gives the layer its own Blender viewer
+flying the recording (`studio_viewer_set`), which the layer's Blender panel renders a frame of; the engine layer's own path stays the
+miniature's, in metres, and "Render scene" renders that. The three.js island layer cannot fly the full model.
 
 A model edits the same path with `studio_flight_get`, `studio_flight_keys_set` and `studio_flight_reset`, and renders it with
 `studio_scene_render` ([`tools/`](tools/README.md#the-tools)). Two such edits on a copy of the lore film, each rendered by `studio_scene_render` before and after, three frames of each:
@@ -419,8 +424,8 @@ And of the rest:
   into the next scene's footage, which then plays twice.
 - The island and the city are miniatures that share the production rules and numbers, not the look; of the production code
   only the city's camera flight and the island's Blender scene ([`blender/`](blender/README.md)) are here, ported by the same author. The
-  island's seam weld, measured in a trial run on the real tiles, was never made the default world. The film island in the island viewer is a 2.65 MB model
-  baked by the private pipeline and downloaded from `media.masia.to`; this repository does not build it.
+  island's seam weld, measured in a trial run on the real tiles, was never made the default world. The film island in the island viewer is a 2.65 MB model,
+  and the World explorer's world a 52.8 MB one, both baked by the private pipeline and downloaded from `media.masia.to`; this repository builds neither.
 - Pixel identity of the city is claimed for software GL with the Chromium that Playwright 1.60 installs. CI checks five frames
   of it, the render against the viewer on the same runner; the full renders and `render:check` do not run there.
 - Some scene-harness figures in [`examples/lore-film`](examples/lore-film/) are for the Ukrainian voice, whose cut is 12 s shorter.
