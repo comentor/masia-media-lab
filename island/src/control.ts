@@ -37,7 +37,7 @@ export async function runIslandPack(argv: readonly string[] = process.argv.slice
     legend: ID_LEGEND,
     pack: "island-control-pack",
     beauty:
-      "the miniature as the viewer draws it: 8-bit sRGB PNG off the canvas, antialiased, no tone mapping, the viewer's lights and fog, at the flight's camera",
+      "the miniature at the flight's camera: 8-bit sRGB PNG off the canvas, antialiased, no tone mapping, the viewer's meshes, lights and fog, under the flight's sky",
     normals:
       "view-space unit normal the beauty frame is shaded with: the terrain's vertex normals (central differences of the height grid) interpolated across each triangle, so smooth, not the faceted normal of the triangle; the water's is straight up",
     describe: (info) =>

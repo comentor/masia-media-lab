@@ -1,7 +1,9 @@
 /**
  * The miniature as a three.js scene part: the terrain's mesh (one piece, or one piece per id for the control pack), the
  * water, one material, the two lights and the fog. The viewer (`scene.ts`) and the control pack's page (`control-page.ts`)
- * both build what they draw from here, so the picture in the viewer and the pack's beauty frame are the same scene.
+ * both build what they draw from here, so the picture in the viewer and the pack's beauty frame are the same scene, in
+ * everything but what stands behind it: the viewer inspects the miniature in a dark room (`BG`), the flight is flown under a
+ * sky (`SKY`).
  *
  * The miniature is in km, as the viewer holds it (x east, y up, z south). The pack scales the whole `group` by 1000 and so
  * works in metres; nothing else in this file knows about the difference.
