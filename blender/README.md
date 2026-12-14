@@ -119,8 +119,11 @@ The model and the path need no conversion for three.js: `GLTFLoader` loads `isla
 vertices in five meshes), in km with +Y up. The far tiles colour by vertex, so their material needs `vertexColors: true`
 (GLTFLoader sets it when a primitive has `COLOR_0`); the near tile has a texture. The camera is a `PerspectiveCamera` with `fov = fovDeg`
 (vertical, as three.js takes it), placed at `eye` and `lookAt(look)`, near and far at 0.02 and 700 (km), and the shift by
-`setViewOffset` as above. Light, air and sky are Blender's here; a three.js scene draws its own. The island viewer does not do this today:
-its film-island button loads a smaller model of the near window, centred its own way, and its Flight camera flies the miniature.
+`setViewOffset` as above. Light, air and sky are Blender's here; a three.js scene draws its own. The island package's
+[World explorer](../island/README.md#the-world-explorer) does exactly this, with a port of `scene/island.json`'s moon, fill, sky and air,
+and records flight keys in km that `--path` takes as they are: one recording from it, 5 keys over 4.57 s, rendered here with
+`--path <file> --only 0,120 --size 960x540 --samples 16` (6.7 s a frame after 4.9 s of setup). The miniature's viewer still flies
+the miniature, and its film-island button loads a smaller model of the near window, centred its own way.
 
 ## The control pack
 
@@ -220,7 +223,8 @@ The Dockerfile tries download.blender.org and then two mirrors of it, each with 
   build was compared.
 - **The GPU path has not been run** (`--gpu`); nor the image on an ARM machine (the Blender build is x64 only).
 - **The film's look** (the list above): its painted sky, land materials, forest, ice, effects and post are not here.
-- **The three.js viewer does not fly `film.json`** over this model; what it would take is under
-  [Flying the same file in three.js](#flying-the-same-file-in-threejs).
+- **The three.js island engine layer does not fly this model**: it flies the miniature in metres. The
+  [World explorer](../island/README.md#the-world-explorer) flies `film.json` over it in a page, but a film's "Render scene" does not
+  use that page; a path saved from it goes to the layer's Blender viewer.
 - **The city (scene 12)** has no Blender scene: the film did not render it in Blender.
 - **No model has been run on a pack from here** (the list under [The control pack](#the-control-pack)).
