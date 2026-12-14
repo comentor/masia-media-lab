@@ -10,7 +10,7 @@
  * numbers, the trials run and what they cost, and nothing of this machine's paths; `steerTable` makes the README's table from them all.
  */
 import { readdir, readFile, writeFile, mkdir } from 'node:fs/promises';
-import { join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { pngFilesOf } from '@masia-media-lab/gates';
 import type { Rgba } from '@masia-media-lab/gen';
 import type { Cost } from './adapter.ts';
@@ -205,6 +205,7 @@ export async function steerSheet(pack: string, stepFrames: number, rows: readonl
     if (files.length !== p.written.length) throw new Error(`${r.label}: ${files.length} frames, the pack has ${p.written.length}`);
     out.push(await Promise.all(at.map((k) => pngFrame(files[k]!).catch(blank))));
   }
+  await mkdir(dirname(resolve(file)), { recursive: true });
   await jpegOf(sheetPng(contactSheet(out, cellWidth)), file);
   return file;
 }
