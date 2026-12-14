@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
-  FilmSpecSchema, KeyframeTrackSchema, NEURAL_CONTROLS, NeuralPassSchema, NeuralRunSchema, artifactAttach, artifactDetach, artifactParam, artifactsRead, cameraKeysSet, engineParams, engineParamsJsonSchema, engineParamsSet,
+  FilmSpecSchema, KeyframeTrackSchema, NEURAL_CONTROLS, NeuralPassSchema, NeuralRunSchema, artifactAttach, artifactDetach, artifactParam, artifactUsers, artifactsRead, describeUser, cameraKeysSet, engineParams, engineParamsJsonSchema, engineParamsSet,
   engineParamsSource, hasErrors, layerAdd, neuralPackStale, planSceneSplit, registerEngineParams, resolveEngineParams, sceneParamsHash, sceneSplit, sentenceSet, validate,
-  type Artifact, type Candidate, type FilmSpec, type KeyframeTrack, type NeuralPass,
+  type Artifact, type ArtifactUser, type Candidate, type FilmSpec, type KeyframeTrack, type NeuralPass,
 } from '../src/index.ts';
 import { deepFreeze, edit, loadExample, ok, refused, V0, V1 } from './helpers.ts';
 
@@ -153,6 +153,43 @@ describe('artifacts', () => {
     expect(Object.keys(r.engines).sort()).toEqual(['gradient', 'sphere', 'starfield']);
     expect(r.engines['sphere']!.source).toBe('registered');
     refused(artifactsRead(film, { sceneId: 'zz' }), 'SCENE_UNKNOWN');
+  });
+
+  it('counts the engine layer for the engine files of its scene, the keyframes for their control pack and the bed for its file', () => {
+    const film = deepFreeze(loadExample('lore-12'));
+    const users = (sceneId: string, id: string, spec: FilmSpec = film) => artifactUsers(spec.scenes.find((s) => s.id === sceneId)!, id, spec);
+    // the engine and the code it runs: named by its id, by the folder of its file, else the scene's one engine layer
+    expect(users('s12', 'city-engine')).toEqual([{ layerId: 'city', engine: true }]);
+    expect(users('s12', 'city-flight')).toEqual([{ layerId: 'city', engine: true }]);
+    expect(users('s04', 'sphere-mechanism')).toEqual([{ layerId: 'sphere', engine: true }]);
+    expect(users('s10', 'comic-flip')).toEqual([{ layerId: 'comic-flip', engine: true }]);
+    expect(users('s08', 'wheel')).toEqual([{ layerId: 'pickup', engine: true }]);
+    // as the editor's working copy names the files: flat, in media/
+    const flat = edit(film, (d) => {
+      for (const s of d.scenes) for (const a of s.artifacts ?? []) a.src = `media/${a.src.split('/').pop()}`;
+    });
+    expect(users('s08', 'wheel', flat)).toEqual([{ layerId: 'pickup', engine: true }]);
+    expect(users('s12', 'city-flight', flat)).toEqual([{ layerId: 'city', engine: true }]);
+    // a picture in an engine's scene is not the engine's for being there
+    expect(users('s12', 'whole-city')).toEqual([]);
+    // the scene take that plays
+    expect(users('s12', 'vo.s12.en.w1')).toEqual([{ lang: 'en', takeId: 'w1' }]);
+    // the keyframe track's control pack, and the bed playing the file of an audio artifact
+    const more = edit(film, (d) => {
+      const s12 = d.scenes.find((s) => s.id === 's12')!;
+      s12.keyframes = { controlPack: 'control-pack', model: 'm', prompt: 'p', keyframes: [], segments: [] };
+      d.bed = { src: s12.artifacts!.find((a) => a.id === 'vo.s12.en.w1')!.src, gainDb: -12, fadeInMs: 0, fadeOutMs: 0 };
+    });
+    expect(users('s12', 'control-pack', more)).toEqual([{ keyframes: true }]);
+    expect(users('s12', 'vo.s12.en.w1', more)).toEqual([{ lang: 'en', takeId: 'w1' }, { bed: true }]);
+    expect(([{ layerId: 'city', engine: true }, { keyframes: true }, { bed: true }] as ArtifactUser[]).map(describeUser)).toEqual(['layer city (its engine)', 'the keyframe track (control pack)', "the film's music bed"]);
+    // and so detaching any of them is refused, the users named
+    const r = refused(artifactDetach(film, { sceneId: 's12', artifactId: 'city-flight' }, V0), 'ARTIFACT_IN_USE');
+    expect(r.message).toContain('layer city (its engine)');
+    refused(artifactDetach(more, { sceneId: 's12', artifactId: 'control-pack' }, V0), 'ARTIFACT_IN_USE');
+    const read = artifactsRead(film, { sceneId: 's12' });
+    if (!read.ok) throw new Error(read.message);
+    expect(read.artifacts.filter((a) => a.usedBy.length === 0).map((a) => a.id)).toEqual(['home-sphere', 'node', 'whole-city', 'control-pack']);
   });
 
   it('goes with the second half of a split scene too', () => {

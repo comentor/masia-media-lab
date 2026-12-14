@@ -151,6 +151,21 @@ describe('inspector helpers', () => {
     expect(artifactUsersOf(withUse, 'none', engines)).toEqual([]);
   });
 
+  it('lists the users the film knows of too: the engine layer, the take that plays, the keyframes, the bed', () => {
+    const spec = structuredClone(lore12) as FilmSpec;
+    const s12 = spec.scenes.find((s) => s.id === 's12')!;
+    expect(artifactUsersOf(s12, 'city-engine', {}, spec)).toEqual(['city (its engine)']);
+    expect(artifactUsersOf(s12, 'city-flight', {}, spec)).toEqual(['city (its engine)']);
+    expect(artifactUsersOf(s12, 'vo.s12.en.w1', {}, spec)).toEqual(['English take w1 (whole scene)']);
+    expect(artifactUsersOf(s12, 'whole-city', {}, spec)).toEqual([]);
+    const s08 = spec.scenes.find((s) => s.id === 's08')!;
+    expect(artifactUsersOf(s08, 'wheel', {}, spec)).toEqual(['pickup (its engine)']);
+    s12.keyframes = { controlPack: 'control-pack', model: 'm', prompt: 'p', keyframes: [], segments: [] };
+    spec.bed = { src: s12.artifacts!.find((a) => a.id === 'vo.s12.uk.w1')!.src, gainDb: -12, fadeInMs: 0, fadeOutMs: 0 };
+    expect(artifactUsersOf(s12, 'control-pack', {}, spec)).toEqual(['keyframes (control pack)']);
+    expect(artifactUsersOf(s12, 'vo.s12.uk.w1', {}, spec)).toEqual(['Ukrainian take w1 (whole scene)', "the film's music bed"]);
+  });
+
   it('resolves media, sizes and the value a param field shows', () => {
     expect(mediaUrl('media/a b.webp')).toBe('/media/media/a%20b.webp');
     expect(mediaUrl('https://example.org/x.jpg')).toBe('https://example.org/x.jpg');

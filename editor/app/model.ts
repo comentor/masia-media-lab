@@ -1,5 +1,5 @@
 /** Pure helpers the components share; no React in here, so they are unit-tested in node. */
-import { resolveTime, roundTo, sampleCamera, sceneSpans, totalDurationMs, type FilmSpec, type Layer, type NeuralRun, type Scene, type Sentence } from '@masia-media-lab/spec';
+import { artifactUsers, resolveTime, roundTo, sampleCamera, sceneSpans, totalDurationMs, type ArtifactUser, type FilmSpec, type Layer, type NeuralRun, type Scene, type Sentence } from '@masia-media-lab/spec';
 import type { LogEntry } from '@masia-media-lab/studio-tools';
 import type { ParamSchema } from './api';
 
@@ -111,21 +111,34 @@ interface EngineProps {
 }
 
 /**
- * Who in a scene uses an artifact, as the inspector lists them: a layer whose param names it (or whose engine's default for an
- * artifact param does), a neural pass made from it. The same answer `studio_artifacts_get` gives, from what the page has.
+ * Who in a scene uses an artifact, as the inspector lists them: the spec's own answer (`artifactUsers`, the one
+ * `studio_artifacts_get` and the detach refusal give: a layer by a param or as the engine the artifact is part of, a neural pass or
+ * the keyframes by their control pack, a voice take, an effect, the film's bed), plus a layer whose engine's default for an artifact
+ * param names it, read from the engine schema the server sent (the page does not register the engines the spec would ask).
  */
-export function artifactUsersOf(scene: Scene, artifactId: string, engines: Record<string, EngineProps>): string[] {
-  const out: string[] = [];
+export function artifactUsersOf(scene: Scene, artifactId: string, engines: Record<string, EngineProps>, film?: Pick<FilmSpec, 'bed'>): string[] {
+  const users: ArtifactUser[] = artifactUsers(scene, artifactId, film);
   for (const layer of scene.layers) {
     const props = layer.generator ? engines[layer.generator]?.properties ?? {} : {};
-    const params = layer.params ?? {};
-    const named = Object.entries(params).filter(([, v]) => v === artifactId).map(([k]) => k);
     for (const [name, p] of Object.entries(props)) {
-      if (p.artifact !== undefined && params[name] === undefined && p.default === artifactId) named.push(`${name} by default`);
+      if (p.artifact === undefined || layer.params?.[name] !== undefined || p.default !== artifactId) continue;
+      if (!users.some((u) => u.layerId === layer.id && u.param === name)) users.push({ layerId: layer.id, param: name, explicit: false });
     }
+  }
+  const out: string[] = [];
+  for (const layer of scene.layers) {
+    const mine = users.filter((u) => u.layerId === layer.id);
+    const named = [...mine.filter((u) => u.param).map((u) => (u.explicit === false ? `${u.param} by default` : u.param!)), ...(mine.some((u) => u.engine) ? ['its engine'] : [])];
     if (named.length > 0) out.push(`${layer.id} (${named.join(', ')})`);
   }
-  for (const n of scene.neural ?? []) if (n.controlPack === artifactId) out.push(`neural ${n.id}`);
+  for (const u of users) {
+    if (u.layerId) continue;
+    if (u.neuralId) out.push(`neural ${u.neuralId}`);
+    else if (u.keyframes) out.push('keyframes (control pack)');
+    else if (u.takeId) out.push(`${langName(u.lang ?? '')} take ${u.takeId} ${u.sentenceId ? `of ${u.sentenceId}` : '(whole scene)'}`);
+    else if (u.sfxId) out.push(`effect ${u.sfxId}`);
+    else if (u.bed) out.push("the film's music bed");
+  }
   return out;
 }
 

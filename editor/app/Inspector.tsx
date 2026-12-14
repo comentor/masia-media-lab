@@ -535,7 +535,9 @@ function ArtifactCard({ scene, a, users, missing, onTool }: { scene: Scene; a: A
         </div>
         <div className="art-use">
           {users.length > 0 ? (
-            <>Used by {users.join(', ')}</>
+            <span title="Remove its users, or point them at another artifact, to detach it">
+              Used by {users.join(', ')} · cannot be detached while in use
+            </span>
           ) : (
             <>
               Not used in this scene · <RemoveButton label="Detach" onConfirm={() => void onTool('studio_artifact_detach', { scene: scene.id, artifact: a.id })} />
@@ -553,7 +555,7 @@ function ArtifactCard({ scene, a, users, missing, onTool }: { scene: Scene; a: A
   );
 }
 
-function ArtifactsTab({ scene, engines, missing, onTool }: { scene: Scene; engines: Record<string, EngineSchema>; missing: ReadonlySet<string>; onTool: RunTool }): React.ReactElement {
+function ArtifactsTab({ spec, scene, engines, missing, onTool }: { spec: FilmSpec; scene: Scene; engines: Record<string, EngineSchema>; missing: ReadonlySet<string>; onTool: RunTool }): React.ReactElement {
   const list = scene.artifacts ?? [];
   const [adding, setAdding] = useState(false);
   const [kind, setKind] = useState<Artifact['kind']>('image');
@@ -599,7 +601,7 @@ function ArtifactsTab({ scene, engines, missing, onTool }: { scene: Scene; engin
         </form>
       ) : null}
       {list.map((a) => (
-        <ArtifactCard key={a.id} scene={scene} a={a} users={artifactUsersOf(scene, a.id, engines)} missing={missing.has(a.src)} onTool={onTool} />
+        <ArtifactCard key={a.id} scene={scene} a={a} users={artifactUsersOf(scene, a.id, engines, spec)} missing={missing.has(a.src)} onTool={onTool} />
       ))}
       {list.length === 0 ? (
         <div className="empty">
@@ -1408,7 +1410,7 @@ export function Inspector({ spec, scene, hello, onTool, tab, onTab, layerId, onP
         ))}
       </div>
       {tab === 'layers' ? <LayersTab spec={spec} scene={scene} hello={hello} layerId={layerId} onPickLayer={onPickLayer} onTool={onTool} hiddenLayers={hiddenLayers} onToggleLayer={onToggleLayer} /> : null}
-      {tab === 'artifacts' ? <ArtifactsTab scene={scene} engines={engines} missing={missing} onTool={onTool} /> : null}
+      {tab === 'artifacts' ? <ArtifactsTab spec={spec} scene={scene} engines={engines} missing={missing} onTool={onTool} /> : null}
       {tab === 'neural' ? <NeuralTab scene={scene} log={log} onTool={onTool} /> : null}
       {tab === 'camera' ? <CameraTab scene={scene} localMs={localMs} onTool={onTool} /> : null}
       {tab === 'narration' ? <NarrationTab key={scene.id} spec={spec} scene={scene} lang={lang ?? spec.languages[0] ?? 'en'} log={log} pick={voicePick} onTool={onTool} /> : null}
