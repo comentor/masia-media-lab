@@ -366,8 +366,8 @@ Claude Code's own.
 
 ## Tests
 
-`pnpm --filter @masia-media-lab/studio-tools --filter @masia-media-lab/editor test` runs 426 tests in 43 files (209 in the tools
-package, 217 in the editor: one skips until the published sidecar is cached, and two more on a temporary folder whose drive has
+`pnpm --filter @masia-media-lab/studio-tools --filter @masia-media-lab/editor test` runs 427 tests in 44 files (209 in the tools
+package, 218 in the editor: one skips until the published sidecar is cached, and two more on a temporary folder whose drive has
 no links or short names, such as exFAT) with no key, no network and no GPU: every tool (happy path, dry run
 then apply, stale `expectedDraftVersion`, stale `planHash`), the same tools on the 12-scene film (268.484 s), the `FilmStore`
 contract against both stores plus the file store's lock and two-writer race, the footage mapping (scene to segment, split on a
@@ -378,7 +378,7 @@ the Keys endpoints (`test/keys.test.ts`, above), the choice of the footage's run
 the retiming plan of the demo video, the engine viewers under `/viewers/` (served, redirected, refused outside their folder, the
 published link when a build fails), a snapshot of the tool list the model is given (`test/__snapshots__/model-tools.json`), and
 the page in a real browser: a layer's opacity typed on the page reaches `film.json` as a preview and a write, a layer is parked
-and turned on, an artifact opens on a click and selects its layer, the Quality setting (nothing to pick while the cut is parked, the cut's rung once it is turned on, and the fallbacks) on rungs
+and turned on, an artifact opens on a click and selects its layer, Masia's row and her artifact on the lore film (her layer opens; the cut's clip opens and selects her, not the parked cut), the Quality setting (nothing to pick while the cut is parked, the cut's rung once it is turned on, and the fallbacks) on rungs
 served from a local clip, the Keys dialog, and the island and city viewers fly two seconds by synthetic keys, record, stop and save a
 camera path into `film.json` (`test/fly.page.test.ts`; these skip when no Chromium or Edge starts, and the flight one, like the
 viewers' own browser tests, takes Playwright's Chromium alone, so it skips on the Windows CI job). `test/render.test.ts` renders 0.2 s

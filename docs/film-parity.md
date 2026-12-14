@@ -43,7 +43,8 @@ Three things the film shows were wrong in the editor after the first import, and
   film draws her live now has a `masia` layer: the published cut, at the scene's page time, seen through a soft disc
   (`mask.circle`) around her seat that reaches the glyph's corners or the sphere's rim and then fades. Her face, lips and moods
   are the film's own, because they are its pixels. It is the last layer that plays, so it is on top, as in the film. Select it
-  in the Layers tab or click its artifact ("Masia: the published cut"). The editor treats it as a window, not as the scene's
+  in the Layers tab or click its artifact ("Masia: the published cut"): the artifact opens the cut's clip and selects her
+  layer before the parked cut that draws the same file (`editor/test/masia.page.test.ts`). The editor treats it as a window, not as the scene's
   footage: it is not the scene's sound, it does not make the page offer a Quality setting, and offline it stays a window rather
   than becoming the scene's still.
 - **The highway (s02) was a plain schedule.** The importer drove the ships down their lanes at fixed rates, with no paint on
