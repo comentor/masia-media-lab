@@ -149,7 +149,8 @@ the typed value, marks the field and says why under it, with Revert. The run in 
 
 Each row says **from the environment**, **saved** or **not set**, with Save and Delete. A saved key is kept in
 `~/.config/masia-media-lab/keys.json` (`$XDG_CONFIG_HOME` when set; `%APPDATA%\masia-media-lab\keys.json` on Windows;
-`MML_KEYS_FILE` moves it), the folder 0700 and the file 0600, never inside the project folder: a path there is refused. A variable
+`MML_KEYS_FILE` moves it), the folder 0700 and the file 0600 (on Windows, an access list of the user alone, set at every save; a
+drive that keeps no access rights, FAT or exFAT, is refused), never inside the project folder: a path there is refused. A variable
 set in the environment wins over the file. The page is never sent a saved key back, only its last four characters (`••••0001`);
 the field empties on Save. The film, the tools, the MCP server, the export and the local adapters need no key.
 
@@ -184,20 +185,32 @@ The cut is published at three rungs, one file each, with no HLS or DASH manifest
 | 720p | 1280x720, 60 fps | 4.0 Mb/s | 133 MB |
 | 1080p | 1920x1080, 60 fps | 7.0 Mb/s | 235 MB |
 
-The film's layers name the 540p file. The page draws the rung the **Quality** setting at the right of the transport picks:
-**Auto** (the default) takes the smallest rung at least as tall as the picture on the screen in device pixels (a 1440x900 window
-gives a stage about 356 px tall: 540p at DPR 1, 720p at DPR 2), among the rungs the network carries when the browser says what it
-carries (Chromium's `navigator.connection`: the rung's bit rate plus the 540p sound under the downlink; data saving or a 3G
-network stays on 540p). Picking 1080p, 720p or 540p there holds it; the pick is the page's own (`localStorage`), never written into
-the film. The canvas is drawn as tall as the rung. A rung that cannot be opened falls back to 540p, and the stage says so; 540p
-that cannot be opened falls back to the stills. The player reads only the byte ranges the playhead needs (the host answers range
-requests with CORS open). Every rung carries the same sound, so the footage's own sound (one track of the film's sound, next
-section) always plays from the 540p file.
+The rungs are the cut's only. The scenes' own clips (`story/scene/<sha256>.mp4`) are published once each, at the size they were
+made: 12 of the 13 at 1920x1080 (24 to 36 fps), the galaxy inset at 944x590. So the **Quality** setting at the right of the
+transport has something to pick only where the cut plays:
+
+- **Every cut parked** (the lore film as it opens): the control reads **As published** and is greyed out, and its tooltip says why.
+  The preview draws the scenes' clips and stills as they are, on a canvas as tall as the screen asks for (the rung that **Auto**
+  would take, below), and the stage names no footage rung.
+- **A cut turned on** (Turn on in a scene's layers, which writes it into the film): the control picks that scene's rung, and the
+  stage says `footage 720p` while such a scene plays. **Auto** (the default) takes the smallest rung at least as tall as the
+  picture on the screen in device pixels (in a 1440x900 window the stage is about 250 to 350 px tall, by what the prompt dock
+  holds: 540p at DPR 1, 540p or 720p at DPR 2), among the rungs the network carries when the browser says what it carries
+  (Chromium's `navigator.connection`: the rung's bit rate plus the 540p sound under the downlink; data saving or a 3G network stays
+  on 540p). Picking 1080p, 720p or 540p there holds it; the pick is the page's own (`localStorage`), never written into the film.
+  The canvas is drawn as tall as the rung. A rung that cannot be opened falls back to 540p, and the stage says so; 540p that cannot
+  be opened falls back to the stills.
+
+The film's cut layers name the 540p file, parked or not. While a cut plays, the page moves every cut layer to the rung it draws,
+so the player opens one file of the cut, not two; while every cut is parked, the player still opens the named file (it opens a
+parked layer's video too) and draws none of it. The player reads only the byte ranges the playhead needs (the host answers range requests with CORS
+open). Every rung carries the same sound, so the footage's own sound (one track of the film's sound, next section) always plays
+from the 540p file.
 
 | Setting | Effect |
 |---|---|
-| Quality under the picture | the rung the preview draws: Auto, 1080p, 720p or 540p |
-| `MML_FOOTAGE_RUNG=720p` or `1080p` | the rung the film's layers name (the export and anything else reading the film file use it) |
+| Quality under the picture | the rung of the cut where a scene has it turned on: Auto, 1080p, 720p or 540p; As published while every cut is parked |
+| `MML_FOOTAGE_RUNG=720p` or `1080p` | the rung the film's cut layers name (the export and anything else reading the film file use it) |
 | `MML_FOOTAGE=off` | stills, no network |
 | offline, or the host not answering within 8 s | the page falls back to the stills and says so; there is no sound |
 
@@ -346,8 +359,9 @@ Claude Code's own.
 
 ## Tests
 
-`pnpm --filter @masia-media-lab/studio-tools --filter @masia-media-lab/editor test` runs 416 tests in 42 files (203 in the tools
-package, 213 in the editor) with no key, no network and no GPU: every tool (happy path, dry run
+`pnpm --filter @masia-media-lab/studio-tools --filter @masia-media-lab/editor test` runs 423 tests in 43 files (209 in the tools
+package, 214 in the editor: one skips until the published sidecar is cached, and two more on a temporary folder whose drive has
+no links or short names, such as exFAT) with no key, no network and no GPU: every tool (happy path, dry run
 then apply, stale `expectedDraftVersion`, stale `planHash`), the same tools on the 12-scene film (268.484 s), the `FilmStore`
 contract against both stores plus the file store's lock and two-writer race, the footage mapping (scene to segment, split on a
 word boundary, audio source at a time, against a synthetic sidecar and against the real one when it is cached), the audio
@@ -357,8 +371,8 @@ the Keys endpoints (`test/keys.test.ts`, above), the choice of the footage's run
 the retiming plan of the demo video, the engine viewers under `/viewers/` (served, redirected, refused outside their folder, the
 published link when a build fails), a snapshot of the tool list the model is given (`test/__snapshots__/model-tools.json`), and
 the page in a real browser: a layer's opacity typed on the page reaches `film.json` as a preview and a write, a layer is parked
-and turned on, an artifact opens on a click and selects its layer, the Quality setting with its fallbacks on rungs served from a
-local clip, and the Keys dialog (these skip when no Chromium or Edge starts). `scripts/smoke-page.ts` drives the built page in a real browser
+and turned on, an artifact opens on a click and selects its layer, the Quality setting (nothing to pick while the cut is parked, the cut's rung once it is turned on, and the fallbacks) on rungs
+served from a local clip, and the Keys dialog (these skip when no Chromium or Edge starts). `scripts/smoke-page.ts` drives the built page in a real browser
 (manual check); `scripts/record-demo.ts` and `scripts/encode-demo.ts` make the video (see Demo).
 
 ## Not done / known gaps
@@ -381,8 +395,9 @@ local clip, and the Keys dialog (these skip when no Chromium or Edge starts). `s
 - It is one film on one machine and no accounts. Media referenced by a relative path must sit next to the film file (served
   read-only from there); `--demo lore-12` copies its stills there, and the video is an absolute URL. The server binds to 127.0.0.1 only.
 - Tool calls from the model run one at a time.
-- The Keys dialog and its file rights were checked on macOS only; on Windows the file lies in the user's profile, whose rights
-  apply. The quality switch was checked against the published rungs on macOS Chromium; the export renders the rung the film names.
+- The Keys dialog and its file rights were checked on macOS and on a Windows 11 machine. On Windows the rights are the file's
+  access list, set at every save and not checked again when the file is read ([`keys/README.md`](../keys/README.md)). The quality
+  switch was checked against the published rungs in Chromium on macOS and Windows; the export renders the rung the film names.
 
 ## Demo
 

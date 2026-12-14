@@ -322,7 +322,8 @@ Nothing in [Run it](#run-it) needs a key. Four providers take one:
 | Topaz | `TOPAZ_API_KEY` | the neural adapter `topaz` |
 
 Set the variable in the shell, or save the key in the editor under ⋯ → Keys: it is kept in `~/.config/masia-media-lab/keys.json`
-(`%APPDATA%\masia-media-lab\keys.json` on Windows), readable by your user only and never inside the project; the variable wins.
+(`%APPDATA%\masia-media-lab\keys.json` on Windows), readable by your user only (0600 on macOS and Linux, an access list of your user
+alone on Windows, where a drive that keeps no access rights is refused) and never inside the project; the variable wins.
 The page is only ever shown the last four characters. The process that calls the provider reads the key and sends it in the
 request's auth header; it is not written into a film, a job or run file, a bench record, a log, an error message, a URL, a command
 line or a child process's environment. Without a key, what needs one stops before sending anything and names the variable and the file. The tests check
