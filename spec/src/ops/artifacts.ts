@@ -3,20 +3,21 @@
  * scene's engines (what an editor and a model need before they change a scene).
  *
  * A layer uses an artifact by naming its id in a param, and an engine layer uses the engine files of its scene (artifacts of kind
- * `engine`: the engine and the code it runs). Detaching an artifact something still uses is refused, with the users listed;
+ * `engine`: the engine and the code it runs) and the files its engine declares it reads by itself (`registerEngineReads`: the data
+ * files of its package, a picture one of them names). Detaching an artifact something still uses is refused, with the users listed;
  * attaching over an existing id is refused unless `replace` is set (the layers that name it keep naming it).
  */
 import { z } from 'zod';
 import { ArtifactSchema, type Artifact, type FilmSpec, type Scene } from '../schema.ts';
-import { engineParamsJsonSchema, engineParamsSource, layerArtifactRefs } from '../engines.ts';
+import { engineParamsJsonSchema, engineParamsSource, engineReads, layerArtifactRefs } from '../engines.ts';
 import { checkDraft, clone, commit, parseArgs, refuse, type Change, type OpResult, type Refusal, type WriteOpts } from './result.ts';
 import { findScene, isRefusal, sceneErrorsAdded } from './util.ts';
 
 const sceneId = z.string().min(1);
 
 /**
- * Who uses an artifact: layers by a param, an engine layer by its engine files, neural passes and the keyframe track by their
- * control pack, voice takes and sound effects by their file, the film's bed by the same file.
+ * Who uses an artifact: layers by a param, an engine layer by its engine files and by what its engine reads by itself, neural passes
+ * and the keyframe track by their control pack, voice takes and sound effects by their file, the film's bed by the same file.
  */
 export interface ArtifactUser {
   layerId?: string;
@@ -25,6 +26,8 @@ export interface ArtifactUser {
   explicit?: boolean;
   /** The layer runs the engine the artifact is (or is part of). */
   engine?: true;
+  /** The layer's engine reads the artifact by itself, without a param naming it (`registerEngineReads`). */
+  reads?: true;
   /** The scene's keyframe track, by its control pack. */
   keyframes?: true;
   /** The film's music bed plays the artifact's file. */
@@ -40,6 +43,7 @@ export interface ArtifactUser {
 /** The user in a few words, for a refusal. */
 export function describeUser(u: ArtifactUser): string {
   if (u.engine) return `layer ${u.layerId} (its engine)`;
+  if (u.reads) return `layer ${u.layerId} (its engine reads it)`;
   if (u.keyframes) return 'the keyframe track (control pack)';
   if (u.bed) return "the film's music bed";
   if (u.neuralId) return `neural pass ${u.neuralId}`;
@@ -80,6 +84,10 @@ export function artifactUsers(scene: Scene, artifactId: string, film?: Pick<Film
     for (const ref of layerArtifactRefs(layer, ids)) if (ref.artifactId === artifactId) out.push({ layerId: layer.id, param: ref.param, explicit: ref.explicit });
   }
   for (const layer of engineLayersOf(scene, artifact)) out.push({ layerId: layer.id, engine: true });
+  for (const layer of scene.layers) {
+    if (!artifact || layer.kind !== 'procedural' || !layer.generator || !engineReads(layer.generator).includes(artifactId)) continue;
+    if (!out.some((u) => u.layerId === layer.id)) out.push({ layerId: layer.id, reads: true });
+  }
   for (const n of scene.neural ?? []) if (n.controlPack === artifactId) out.push({ neuralId: n.id });
   if (scene.keyframes?.controlPack === artifactId) out.push({ keyframes: true });
   for (const s of scene.sentences) {

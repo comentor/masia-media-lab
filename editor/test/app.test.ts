@@ -169,6 +169,19 @@ describe('inspector helpers', () => {
     expect(artifactUsersOf(s12, 'vo.s12.uk.w1', {}, spec)).toEqual(['Ukrainian take w1 (whole scene)', "the film's music bed"]);
   });
 
+  it('lists the engine layer for a file its engine says it reads by itself, from the engine schema the server sent', () => {
+    const spec = structuredClone(lore12) as FilmSpec;
+    const s11 = spec.scenes.find((s) => s.id === 's11')!;
+    expect(artifactUsersOf(s11, 'glyph-atlas', {}, spec)).toEqual([]);
+    const engines = { papyrus: { properties: {}, reads: ['glyphs', 'glyph-atlas', 'texts'] } };
+    expect(artifactUsersOf(s11, 'glyph-atlas', engines, spec)).toEqual(['papyrus (its engine reads it)']);
+    expect(artifactUsersOf(s11, 'texts', engines, spec)).toEqual(['papyrus (its engine reads it)']);
+    expect(artifactUsersOf(s11, 'source-video', engines, spec)).toEqual([]);
+    // a param that names it already lists the layer: once, by the param
+    const withParam = { papyrus: { properties: { glyphs: { artifact: true as const, default: 'glyphs' } }, reads: ['glyphs'] } };
+    expect(artifactUsersOf(s11, 'glyphs', withParam, spec)).toEqual(['papyrus (glyphs by default)']);
+  });
+
   it('resets a param to the value of the film the draft was opened from, else to the engine default, and says which', () => {
     // s04 of the 12-scene film: the film sets releaseM to 45; the sphere engine's default is 33.8
     const schema = { default: 33.8 };

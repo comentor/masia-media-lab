@@ -1,9 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
-import { engineParamsSource, validate, type FilmSpec, type NeuralPass } from '@masia-media-lab/spec';
+import { artifactUsers, engineIds, engineParamsJsonSchema, engineParamsSource, engineReads, validate, type FilmSpec, type NeuralPass } from '@masia-media-lab/spec';
 import lore12 from '@masia-media-lab/spec/examples/lore-12.json';
 import { FILM_SCENES, FILM_SCENE_IDS } from '@masia-media-lab/sphere/params';
 import { paramPatch } from '../app/model';
-import { registerSceneEngines, sceneEngineSchemas } from '../src/engines';
+import { registerSceneEngines, sceneEngineReads, sceneEngineSchemas } from '../src/engines';
 import { bench, type Bench } from './helpers';
 
 // What the editor's server and its MCP server do first (src/main.ts, src/mcp.ts).
@@ -116,5 +117,37 @@ describe('the scene engines in the editor', () => {
     expect(await uses('s08')).toEqual(expect.arrayContaining(['bg-far', 'car', 'pack-dad', 'strip-1', 'masia-panel']));
     expect(await uses('s10')).toEqual(expect.arrayContaining(['page-before', 'layout', 'after-s7']));
     expect(await uses('s11')).toEqual(expect.arrayContaining(['sheet', 'glyphs', 'stone-geometry']));
+  });
+
+  it('declares what each engine reads by itself: the data files of its package, and the glyph atlas the papyrus glyph map names', () => {
+    const dataOf = (pkg: string): string[] =>
+      (JSON.parse(readFileSync(new URL(`../../${pkg}/artifacts.json`, import.meta.url), 'utf8')) as { id: string; kind: string }[]).filter((a) => a.kind === 'data').map((a) => a.id);
+    const glyphMap = JSON.parse(readFileSync(new URL('../../papyrus/media/glyphs.json', import.meta.url), 'utf8')) as { image: string };
+    expect(sceneEngineReads()).toEqual({ pickup: dataOf('pickup'), 'comic-flip': dataOf('comic-flip'), papyrus: [...dataOf('papyrus'), glyphMap.image] });
+    for (const [id, reads] of Object.entries(sceneEngineReads())) {
+      expect(engineReads(id), id).toEqual(reads);
+      // the page registers no engine: the declaration goes to it in the schema the server sends (server.ts, `engines`)
+      expect(engineParamsJsonSchema(id), id).toMatchObject({ reads });
+    }
+  });
+
+  it('counts every file an engine reads as used, in the film and in the working copy that names its files flat in media/', () => {
+    // what is left unused in the 12 scenes: the film's own stills, the sphere's second skin, the pictures of the island and city
+    // packages (renders of the engines, not read by them), the comic-flip piece mask, and the source cut the frames came from
+    const UNUSED: Record<string, string[]> = {
+      s01: ['film-still'], s02: ['film-still'], s03: ['skin-contrast'], s04: ['skin-contrast'], s05: ['skin-contrast'], s06: ['skin-contrast'],
+      s07: ['terrain-map', 'flyover-valley', 'control-pack'], s08: [], s09: [], s10: ['pieces', 'source-video'], s11: ['source-video'],
+      s12: ['home-sphere', 'node', 'whole-city', 'control-pack'],
+    };
+    const flat = film();
+    for (const s of flat.scenes) for (const a of s.artifacts ?? []) a.src = `media/${a.src.split('/').pop()}`;
+    for (const spec of [film(), flat]) {
+      for (const scene of spec.scenes) {
+        const unused = (scene.artifacts ?? []).filter((a) => artifactUsers(scene, a.id, spec).length === 0).map((a) => a.id);
+        expect(unused, scene.id).toEqual(UNUSED[scene.id]);
+        for (const a of scene.artifacts ?? []) if (a.kind === 'data') expect(artifactUsers(scene, a.id, spec).length, `${scene.id} ${a.id}`).toBeGreaterThan(0);
+      }
+    }
+    expect(engineIds()).toEqual(expect.arrayContaining(['pickup', 'comic-flip', 'papyrus']));
   });
 });

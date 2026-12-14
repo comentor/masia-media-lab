@@ -49,6 +49,8 @@ export interface ParamSchema {
 export interface EngineSchema {
   type?: string;
   properties?: Record<string, ParamSchema>;
+  /** The artifact ids the engine reads by itself, without a param naming them (`registerEngineReads` in the spec). */
+  reads?: string[];
 }
 
 export interface ToolAnswer {

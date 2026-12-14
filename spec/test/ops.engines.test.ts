@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
   FilmSpecSchema, KeyframeTrackSchema, NEURAL_CONTROLS, NeuralPassSchema, NeuralRunSchema, artifactAttach, artifactDetach, artifactParam, artifactUsers, artifactsRead, describeUser, cameraKeysSet, engineParams, engineParamsJsonSchema, engineParamsSet,
-  engineParamsSource, hasErrors, layerAdd, neuralPackStale, planSceneSplit, registerEngineParams, resolveEngineParams, sceneParamsHash, sceneSplit, sentenceSet, validate,
+  engineParamsSource, engineReads, hasErrors, layerAdd, neuralPackStale, planSceneSplit, registerEngineParams, registerEngineReads, resolveEngineParams, sceneParamsHash, sceneSplit, sentenceSet, validate,
   type Artifact, type ArtifactUser, type Candidate, type FilmSpec, type KeyframeTrack, type NeuralPass,
 } from '../src/index.ts';
 import { deepFreeze, edit, loadExample, ok, refused, V0, V1 } from './helpers.ts';
@@ -190,6 +190,40 @@ describe('artifacts', () => {
     const read = artifactsRead(film, { sceneId: 's12' });
     if (!read.ok) throw new Error(read.message);
     expect(read.artifacts.filter((a) => a.usedBy.length === 0).map((a) => a.id)).toEqual(['home-sphere', 'node', 'whole-city', 'control-pack']);
+  });
+
+  it('counts the engine layer for the artifacts its engine declares it reads by itself (registerEngineReads), and the page sees the declaration', () => {
+    const film = deepFreeze(loadExample('lore-12'));
+    const users = (sceneId: string, id: string, spec: FilmSpec = film) => artifactUsers(spec.scenes.find((s) => s.id === sceneId)!, id, spec);
+    // undeclared, a file no param names is no one's: the papyrus engine reads its glyph atlas through its glyph map, not by a param
+    expect(users('s11', 'glyph-atlas')).toEqual([]);
+    expect(engineReads('papyrus')).toEqual([]);
+    undo.push(registerEngineReads('papyrus', ['glyphs', 'glyph-atlas', 'texts']));
+    expect(engineReads('papyrus')).toEqual(['glyphs', 'glyph-atlas', 'texts']);
+    expect(users('s11', 'glyph-atlas')).toEqual([{ layerId: 'papyrus', reads: true }]);
+    expect(users('s11', 'texts')).toEqual([{ layerId: 'papyrus', reads: true }]);
+    // the same ids in a scene without that engine are not its: s10 has words-en too, read by comic-flip only if comic-flip says so
+    expect(users('s10', 'words-en')).toEqual([]);
+    // as the editor's working copy names the files (flat, in media/): the id decides, not the path
+    const flat = edit(film, (d) => {
+      for (const s of d.scenes) for (const a of s.artifacts ?? []) a.src = `media/${a.src.split('/').pop()}`;
+    });
+    expect(users('s11', 'texts', flat)).toEqual([{ layerId: 'papyrus', reads: true }]);
+    expect(describeUser({ layerId: 'papyrus', reads: true })).toBe('layer papyrus (its engine reads it)');
+    const r = refused(artifactDetach(film, { sceneId: 's11', artifactId: 'glyph-atlas' }, V0), 'ARTIFACT_IN_USE');
+    expect(r.message).toContain('layer papyrus (its engine reads it)');
+    const read = artifactsRead(film, { sceneId: 's11' });
+    if (!read.ok) throw new Error(read.message);
+    expect(read.artifacts.find((a) => a.id === 'texts')!.usedBy).toEqual([{ layerId: 'papyrus', reads: true }]);
+    // a param that names the artifact already says so: the declaration does not list the layer twice
+    withSphere();
+    undo.push(registerEngineReads('sphere', ['globe', 'sea']));
+    const s = sphereFilm();
+    expect(artifactUsers(s.scenes[0]!, 'globe', s)).toEqual([{ layerId: 'ball', param: 'model', explicit: false }]);
+    expect(artifactUsers(s.scenes[0]!, 'sea', s)).toEqual([{ layerId: 'ball', reads: true }]);
+    // the JSON schema an editor page is sent carries the declaration, since the page registers no engine
+    expect(engineParamsJsonSchema('sphere')).toMatchObject({ reads: ['globe', 'sea'] });
+    expect(() => registerEngineReads('nope' as 'sphere', ['x'])).toThrow(/not a generator id/);
   });
 
   it('goes with the second half of a split scene too', () => {

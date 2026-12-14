@@ -105,16 +105,18 @@ export function isPictureSrc(a: { kind: string; src: string }): boolean {
   return (a.kind === 'image' || a.kind === 'texture') && /\.(png|jpe?g|webp|gif|avif|svg)(\?.*)?$/i.test(a.src);
 }
 
-/** The part of an engine's JSON Schema the page reads: which params name an artifact, and their defaults. */
+/** The part of an engine's JSON Schema the page reads: which params name an artifact, their defaults, and what the engine reads by itself. */
 interface EngineProps {
   properties?: Record<string, { artifact?: true | string[]; default?: unknown }>;
+  reads?: readonly string[];
 }
 
 /**
  * Who in a scene uses an artifact, as the inspector lists them: the spec's own answer (`artifactUsers`, the one
  * `studio_artifacts_get` and the detach refusal give: a layer by a param or as the engine the artifact is part of, a neural pass or
  * the keyframes by their control pack, a voice take, an effect, the film's bed), plus a layer whose engine's default for an artifact
- * param names it, read from the engine schema the server sent (the page does not register the engines the spec would ask).
+ * param names it, and a layer whose engine reads it by itself (`reads`), both read from the engine schema the server sent (the page
+ * does not register the engines the spec would ask).
  */
 export function artifactUsersOf(scene: Scene, artifactId: string, engines: Record<string, EngineProps>, film?: Pick<FilmSpec, 'bed'>): string[] {
   const users: ArtifactUser[] = artifactUsers(scene, artifactId, film);
@@ -125,10 +127,19 @@ export function artifactUsersOf(scene: Scene, artifactId: string, engines: Recor
       if (!users.some((u) => u.layerId === layer.id && u.param === name)) users.push({ layerId: layer.id, param: name, explicit: false });
     }
   }
+  const isArtifact = (scene.artifacts ?? []).some((a) => a.id === artifactId);
+  for (const layer of scene.layers) {
+    if (!isArtifact || !layer.generator || !engines[layer.generator]?.reads?.includes(artifactId)) continue;
+    if (!users.some((u) => u.layerId === layer.id)) users.push({ layerId: layer.id, reads: true });
+  }
   const out: string[] = [];
   for (const layer of scene.layers) {
     const mine = users.filter((u) => u.layerId === layer.id);
-    const named = [...mine.filter((u) => u.param).map((u) => (u.explicit === false ? `${u.param} by default` : u.param!)), ...(mine.some((u) => u.engine) ? ['its engine'] : [])];
+    const named = [
+      ...mine.filter((u) => u.param).map((u) => (u.explicit === false ? `${u.param} by default` : u.param!)),
+      ...(mine.some((u) => u.engine) ? ['its engine'] : []),
+      ...(mine.some((u) => u.reads) ? ['its engine reads it'] : []),
+    ];
     if (named.length > 0) out.push(`${layer.id} (${named.join(', ')})`);
   }
   for (const u of users) {

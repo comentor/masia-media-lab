@@ -11,7 +11,8 @@
  * string or boolean, unchecked: the answer of an edit says so.
  *
  * A param that names one of the scene's artifacts is marked with `artifactParam()`: `validate` refuses a value that names no
- * artifact of the scene, and the artifact list says which layer uses which artifact.
+ * artifact of the scene, and the artifact list says which layer uses which artifact. The files an engine reads without a param
+ * (the data files of its package, a picture one of them names) it declares with `registerEngineReads`, by artifact id.
  */
 import { z } from 'zod';
 import { GENERATOR_DEFS, RESERVED_PARAMS, crossParamProblems, isGeneratorId, paramProblem, type ParamDef, type ParamValue } from './generators.ts';
@@ -22,6 +23,7 @@ export type EngineParamsSchema = z.ZodObject;
 
 const registered = new Map<GeneratorId, EngineParamsSchema>();
 const fromTable = new Map<GeneratorId, EngineParamsSchema>();
+const declaredReads = new Map<GeneratorId, readonly string[]>();
 
 /** The marker `artifactParam` puts on a field: true, or the artifact kinds it accepts. */
 type ArtifactMarker = true | readonly ArtifactKind[];
@@ -88,6 +90,29 @@ export function registerEngineParams(id: GeneratorId, schema: EngineParamsSchema
   };
 }
 
+/**
+ * Declare the artifacts an engine reads by itself, by id: the files no param names, which the engine is handed whole (the data files
+ * of its package, `kind: 'data'` in its artifacts.json) or finds through one of them (the glyph atlas a glyph map names). In a scene,
+ * an artifact with one of these ids counts as used by each layer of the engine (`artifactUsers`), so it is not offered for detaching.
+ * A later call replaces the list. Returns the function that takes the declaration back (for tests).
+ */
+export function registerEngineReads(id: GeneratorId, artifactIds: readonly string[]): () => void {
+  if (!isGeneratorId(id)) throw new Error(`"${id}" is not a generator id; add it to GENERATORS first.`);
+  const before = declaredReads.get(id);
+  const list = Object.freeze([...artifactIds]);
+  declaredReads.set(id, list);
+  return () => {
+    if (declaredReads.get(id) !== list) return;
+    if (before) declaredReads.set(id, before);
+    else declaredReads.delete(id);
+  };
+}
+
+/** The artifact ids engine `id` declared it reads by itself (`registerEngineReads`); none when it declared nothing. */
+export function engineReads(id: string): readonly string[] {
+  return isGeneratorId(id) ? (declaredReads.get(id) ?? []) : [];
+}
+
 /** The params schema of a generator: the registered one, else the one made from `GENERATOR_DEFS`, else undefined. */
 export function engineParams(id: string): EngineParamsSchema | undefined {
   if (!isGeneratorId(id)) return undefined;
@@ -114,7 +139,10 @@ export function engineIds(): GeneratorId[] {
   return (Object.keys(GENERATOR_DEFS) as GeneratorId[]).filter((id) => engineParams(id) !== undefined);
 }
 
-/** JSON Schema of a generator's params (with the reserved `timeOffsetMs`), for an editor's fields and a model's eyes; null without one. */
+/**
+ * JSON Schema of a generator's params (with the reserved `timeOffsetMs`), for an editor's fields and a model's eyes; null without one.
+ * It carries what the engine declared it reads by itself as `reads` (artifact ids), for a page that registers no engine.
+ */
 export function engineParamsJsonSchema(id: string): Record<string, unknown> | null {
   const schema = engineParams(id);
   if (!schema) return null;
@@ -123,7 +151,8 @@ export function engineParamsJsonSchema(id: string): Record<string, unknown> | nu
   const props = { ...((json['properties'] as Record<string, unknown> | undefined) ?? {}) };
   const reserved = RESERVED_PARAMS['timeOffsetMs']!;
   props['timeOffsetMs'] = { type: 'integer', minimum: reserved.min, default: reserved.default, description: reserved.doc, ...paramLabels(reserved) };
-  return { ...json, properties: props };
+  const reads = engineReads(id);
+  return { ...json, properties: props, ...(reads.length > 0 ? { reads: [...reads] } : {}) };
 }
 
 const markerOf = (field: z.ZodType | undefined): ArtifactMarker | undefined => {
