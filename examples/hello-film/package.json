@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "license": "MIT",
   "private": true,
-  "description": "A 20 s film with no media files: seeded generators, camera moves, transitions and captions, in one JSON spec.",
+  "description": "A 20 s film in one JSON spec: seeded generators, camera moves, transitions, captions, and a voiceover in a stock voice.",
   "type": "module",
   "engines": {
     "node": ">=22"

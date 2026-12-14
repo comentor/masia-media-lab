@@ -16,7 +16,7 @@ export const DEMOS = {
   'lore-short': '@masia-media-lab/spec/examples/lore-short.json',
   /** Twelve scenes, 4:28: the full lore film. With the published cut reachable each scene plays its real picture and voice, otherwise one still each. */
   'lore-12': '@masia-media-lab/spec/examples/lore-12.json',
-  /** Three scenes, 20.5 s, drawn entirely by the engine: no media at all, so it starts instantly and works offline. */
+  /** Three scenes, 20.5 s, drawn entirely by the engine; its only media are a voiceover and two effects (840 KB) beside it, so it starts instantly and works offline. */
   'hello-film': '../../examples/hello-film/hello-film.json',
 } as const;
 export type DemoName = keyof typeof DEMOS;

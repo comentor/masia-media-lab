@@ -11,7 +11,31 @@
       "durMs": 7000,
       "pauseMs": 0,
       "parked": false,
-      "sentences": [],
+      "sentences": [
+        {
+          "id": "s01.1", "text": {"en": "Hello, film."}, "startMs": 800, "endMs": 2200,
+          "voice": {
+            "en": {
+              "takes": [
+                {"id": "t1", "artifact": "vo.s01.1.en.t1", "durMs": 1024, "sha256": "71eeacdc21677f2a480cc20b595337619db723449dd59e4105743dff801d5f9b", "made": {"adapter": "kokoro", "model": "kokoro-82m-v1.0", "voice": "af_heart", "seed": 1, "settings": {"speed": 1}, "textHash": "8d4c9de1eb1a2fbe40ed927a8e7d69d1982861e1ac3ac7fa4ba9116d1e1217e2"}},
+                {"id": "t2", "artifact": "vo.s01.1.en.t2", "durMs": 1195, "sha256": "ed963f1a4277cc2efac28dce379ecf6d0b1ad76ea88dee88457728f73af6dff4", "made": {"adapter": "kokoro", "model": "kokoro-82m-v1.0", "voice": "af_heart", "seed": 1, "settings": {"speed": 0.85}, "textHash": "8d4c9de1eb1a2fbe40ed927a8e7d69d1982861e1ac3ac7fa4ba9116d1e1217e2"}}
+              ],
+              "pick": "t1"
+            }
+          }
+        },
+        {
+          "id": "s01.2", "text": {"en": "A film is one JSON file: scenes, layers and camera keys."}, "startMs": 2600, "endMs": 6900,
+          "voice": {
+            "en": {
+              "takes": [
+                {"id": "t1", "artifact": "vo.s01.2.en.t1", "durMs": 4160, "sha256": "82dcfa79cb08f7c544a1a61c86ffffb650724a52139bf45b783407e25a61df40", "made": {"adapter": "kokoro", "model": "kokoro-82m-v1.0", "voice": "af_heart", "seed": 1, "settings": {"speed": 1}, "textHash": "3361887e85cb129fdec4f6e244e06d7bfee104af3b1be0de8fc99c2bafbb66ea"}}
+              ],
+              "pick": "t1"
+            }
+          }
+        }
+      ],
       "layers": [
         {
           "id": "sky", "kind": "procedural", "generator": "gradient", "startMs": 0, "endMs": 7000, "z": 9, "opacity": 1,
@@ -68,7 +92,12 @@
       ],
       "camera": { "keys": [ { "tMs": 0, "x": -0.04, "y": 0.06, "zoom": 1, "ease": "inOutSine" }, { "tMs": 7000, "x": 0.04, "y": 0, "zoom": 1.1 } ] },
       "transitionIn": { "kind": "dip", "ms": 1200 },
-      "shelf": []
+      "shelf": [],
+      "artifacts": [
+        {"id": "vo.s01.1.en.t1", "kind": "audio", "title": "Voice s01.1 (en), kokoro af_heart", "src": "media/vo/s01.1.en.kokoro-add144b5eb.wav", "sha256": "71eeacdc21677f2a480cc20b595337619db723449dd59e4105743dff801d5f9b", "bytes": 49196},
+        {"id": "vo.s01.2.en.t1", "kind": "audio", "title": "Voice s01.2 (en), kokoro af_heart", "src": "media/vo/s01.2.en.kokoro-923bfb8977.wav", "sha256": "82dcfa79cb08f7c544a1a61c86ffffb650724a52139bf45b783407e25a61df40", "bytes": 199724},
+        {"id": "vo.s01.1.en.t2", "kind": "audio", "title": "Voice s01.1 (en), kokoro af_heart", "src": "media/vo/s01.1.en.kokoro-b84d266466.wav", "sha256": "ed963f1a4277cc2efac28dce379ecf6d0b1ad76ea88dee88457728f73af6dff4", "bytes": 57388}
+      ]
     },
     {
       "id": "s02",
@@ -76,7 +105,30 @@
       "durMs": 7000,
       "pauseMs": 0,
       "parked": false,
-      "sentences": [],
+      "sentences": [
+        {
+          "id": "s02.1", "text": {"en": "Every frame is a pure function of time."}, "startMs": 1500, "endMs": 4200,
+          "voice": {
+            "en": {
+              "takes": [
+                {"id": "t1", "artifact": "vo.s02.1.en.t1", "durMs": 2134, "sha256": "a076be00e50be773056e3e067db9eebca82962bbd03d57206a459101415d3566", "made": {"adapter": "kokoro", "model": "kokoro-82m-v1.0", "voice": "af_heart", "seed": 1, "settings": {"speed": 1}, "textHash": "30152dee7b431c50045165b080f6474004870b66f5eed6b0a1b0ac19feb22f20"}}
+              ],
+              "pick": "t1"
+            }
+          }
+        },
+        {
+          "id": "s02.2", "text": {"en": "Generators are seeded."}, "startMs": 4500, "endMs": 6800,
+          "voice": {
+            "en": {
+              "takes": [
+                {"id": "t1", "artifact": "vo.s02.2.en.t1", "durMs": 1494, "sha256": "ce7763499bc649ead60ca0eca829e60692c6c21316cb04f6286b3d73c3b82da1", "made": {"adapter": "kokoro", "model": "kokoro-82m-v1.0", "voice": "af_heart", "seed": 1, "settings": {"speed": 1}, "textHash": "9d50177b658638af6b5b55167e73551e8e9865807c1ea413a41ce9d56ff0bd77"}}
+              ],
+              "pick": "t1"
+            }
+          }
+        }
+      ],
       "layers": [
         {
           "id": "sky", "kind": "procedural", "generator": "gradient", "startMs": 0, "endMs": 7000, "z": 9, "opacity": 1,
@@ -145,7 +197,15 @@
       ],
       "camera": { "keys": [ { "tMs": 0, "x": -0.07, "y": 0.1, "zoom": 1.04, "ease": "inOutSine" }, { "tMs": 7000, "x": 0.07, "y": -0.04, "zoom": 1.1 } ] },
       "transitionIn": { "kind": "crossfade", "ms": 1400 },
-      "shelf": []
+      "shelf": [],
+      "artifacts": [
+        {"id": "vo.s02.1.en.t1", "kind": "audio", "title": "Voice s02.1 (en), kokoro af_heart", "src": "media/vo/s02.1.en.kokoro-45a60f65a3.wav", "sha256": "a076be00e50be773056e3e067db9eebca82962bbd03d57206a459101415d3566", "bytes": 102444},
+        {"id": "vo.s02.2.en.t1", "kind": "audio", "title": "Voice s02.2 (en), kokoro af_heart", "src": "media/vo/s02.2.en.kokoro-e24662b076.wav", "sha256": "ce7763499bc649ead60ca0eca829e60692c6c21316cb04f6286b3d73c3b82da1", "bytes": 71724},
+        {"id": "sfx.whoosh", "kind": "audio", "title": "Whoosh into the sunrise", "src": "media/sfx/whoosh.wav", "sha256": "c2a3e0c26c54d1670d1bc10eb939790600b45314356babb7a61a80fa0fd9e45e", "bytes": 57644}
+      ],
+      "sfx": [
+        {"id": "whoosh", "artifact": "sfx.whoosh", "startMs": 0, "gainDb": -6, "durMs": 1200}
+      ]
     },
     {
       "id": "s03",
@@ -153,7 +213,30 @@
       "durMs": 6500,
       "pauseMs": 0,
       "parked": false,
-      "sentences": [],
+      "sentences": [
+        {
+          "id": "s03.1", "text": {"en": "Same file, same pixels."}, "startMs": 1200, "endMs": 3000,
+          "voice": {
+            "en": {
+              "takes": [
+                {"id": "t1", "artifact": "vo.s03.1.en.t1", "durMs": 1707, "sha256": "35f244fb64ae2cae5d06d78d19055ba1280af01cad946bf822979fc0c00766da", "made": {"adapter": "kokoro", "model": "kokoro-82m-v1.0", "voice": "af_heart", "seed": 1, "settings": {"speed": 1}, "textHash": "31f0aa41ea30ca89d87e6f0e38bd4620e889b2a0cffbf5e518e70b6030660525"}}
+              ],
+              "pick": "t1"
+            }
+          }
+        },
+        {
+          "id": "s03.2", "text": {"en": "Edit it by hand, by script or by prompt."}, "startMs": 3300, "endMs": 6300,
+          "voice": {
+            "en": {
+              "takes": [
+                {"id": "t1", "artifact": "vo.s03.2.en.t1", "durMs": 2582, "sha256": "aa67a9ca15ee44211104181c196b8fb97a9bc48259171b2cf162a9e979261ecb", "made": {"adapter": "kokoro", "model": "kokoro-82m-v1.0", "voice": "af_heart", "seed": 1, "settings": {"speed": 1}, "textHash": "7edf01f05d57ffc7717240378eaf4ae74e6c7c48383fd92879394dca1703cc45"}}
+              ],
+              "pick": "t1"
+            }
+          }
+        }
+      ],
       "layers": [
         {
           "id": "sky", "kind": "procedural", "generator": "gradient", "startMs": 0, "endMs": 6500, "z": 9, "opacity": 1,
@@ -218,7 +301,15 @@
       ],
       "camera": { "keys": [ { "tMs": 0, "x": 0.06, "y": -0.04, "zoom": 1.15, "ease": "inOutSine" }, { "tMs": 6500, "x": -0.04, "y": 0.03, "zoom": 1 } ] },
       "transitionIn": { "kind": "crossfade", "ms": 1400 },
-      "shelf": []
+      "shelf": [],
+      "artifacts": [
+        {"id": "vo.s03.1.en.t1", "kind": "audio", "title": "Voice s03.1 (en), kokoro af_heart", "src": "media/vo/s03.1.en.kokoro-5e555775a8.wav", "sha256": "35f244fb64ae2cae5d06d78d19055ba1280af01cad946bf822979fc0c00766da", "bytes": 81964},
+        {"id": "vo.s03.2.en.t1", "kind": "audio", "title": "Voice s03.2 (en), kokoro af_heart", "src": "media/vo/s03.2.en.kokoro-2d06d4b805.wav", "sha256": "aa67a9ca15ee44211104181c196b8fb97a9bc48259171b2cf162a9e979261ecb", "bytes": 123948},
+        {"id": "sfx.chime", "kind": "audio", "title": "Chime as the morning starts", "src": "media/sfx/chime.wav", "sha256": "ac31bf738d079ec79b8ad882f490ccd6994b49a969b3ea21024a30a13a27bb02", "bytes": 86444}
+      ],
+      "sfx": [
+        {"id": "chime", "artifact": "sfx.chime", "startMs": 300, "gainDb": -8, "durMs": 1800}
+      ]
     }
   ],
   "draft": { "version": 0 }

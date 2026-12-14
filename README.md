@@ -98,7 +98,7 @@ Node 22 or newer and pnpm 10.
 
 ```bash
 pnpm i && pnpm dev                      # the editor on the lore film; footage streams from media.masia.to
-pnpm dev --demo hello-film              # a 20.5 s procedural film, no network and no media files
+pnpm dev --demo hello-film              # a 20.5 s procedural film with a voiceover, no network
 pnpm dev --demo lore-short              # a 29 s procedural film
 pnpm test                               # every package, offline: no network, API key or GPU (export and gates need ffmpeg, below)
 ```
@@ -107,9 +107,9 @@ The export, the gates and the city render need `ffmpeg` and `ffprobe` on `PATH` 
 also need Playwright's Chromium: `pnpm --filter @masia-media-lab/export exec playwright install chromium`, once.
 
 ```bash
-pnpm film render examples/hello-film/hello-film.json --out examples/hello-film/out/hello-film.mp4
+pnpm film render examples/hello-film/hello-film.json --out examples/hello-film/out/hello-film.mp4 --loudness=-14
 pnpm film render examples/city-flight/city-flight.json --out examples/city-flight/out/city-flight.mp4   # the city as a layer of a film
-cd gates && pnpm gates check ../examples/hello-film/out/hello-film.mp4 --no-sound && cd ..   # the example is silent
+cd gates && pnpm gates check ../examples/hello-film/out/hello-film.mp4 && pnpm gates sound ../examples/hello-film/hello-film.json && cd ..
 
 pnpm --filter @masia-media-lab/city dev        # the city viewer -> http://127.0.0.1:5180/
 pnpm --filter @masia-media-lab/island dev      # the island viewer -> http://localhost:5180/ (same port: one at a time)
