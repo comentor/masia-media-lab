@@ -8,7 +8,7 @@ import {
   audioRead, bedSet, layerAudioSet, sfxAdd, sfxRemove, sfxSet, voiceTakeAdd, voiceTakePick, voiceTakeRemove,
   type FilmSpec, type OpResult,
 } from '@masia-media-lab/spec';
-import { refuseWith, runPreviewed } from './common.ts';
+import { refuseMissingSrc, refuseWith, runPreviewed } from './common.ts';
 import { Refusal, defineTool, expectedDraftVersionArg } from './define.ts';
 
 const sceneArg = z.string().describe('Scene id');
@@ -156,7 +156,7 @@ export const studioSfxAdd = defineTool({
     planHash: planHashArg,
     expectedDraftVersion: expectedDraftVersionArg,
   }),
-  run: (args, run) => {
+  run: async (args, run) => {
     const sfx = {
       startMs: args.startMs,
       ...(args.src !== undefined ? { src: args.src } : {}), ...(args.artifact !== undefined ? { artifact: args.artifact } : {}),
@@ -164,6 +164,7 @@ export const studioSfxAdd = defineTool({
       ...(args.id !== undefined ? { id: args.id } : {}), ...(args.anchor ? { anchor: anchorOf(args.anchor) } : {}),
     };
     const opArgs = { sceneId: args.scene, sfx };
+    await refuseMissingSrc(run, args.src);
     return runPreviewed(
       run, 'studio_sfx_add', args, opArgs,
       write((spec, o) => sfxAdd(spec, opArgs, o)),

@@ -577,7 +577,6 @@ are not in it.
 
 - No tool adds a narration sentence; step 5 writes them with `jq`.
 - `sound sfx --out` stops with ENOENT when the folder does not exist.
-- `studio_sfx_add` takes a `src` path without checking that the file is there. A missing file shows up later, in the mix.
 - `pnpm dev --spec` reads a relative path from `editor/`; without `--demo hello-film` the editor fetches the lore film's word
   timings over the network.
 - Only the city and the island write control packs.

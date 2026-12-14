@@ -2,6 +2,8 @@
  * What every write tool shares: read the draft, run one spec op on it, turn a refusal into an answer,
  * write the result, and say what changed in plain words.
  */
+import { access } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { planHashOf, totalDurationMs, type Change as OpChange, type FilmSpec, type OpOk, type OpResult, type PlanResult } from '@masia-media-lab/spec';
 import { Refusal, type ToolResult, type ToolRun } from './define.ts';
 
@@ -21,6 +23,24 @@ export function describeChange(c: OpChange): string {
 }
 
 export const seconds = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
+
+/**
+ * A `src` path is read from the film file's folder, so it has to be there when it goes into the film: a missing one
+ * would only show up later, as a silent hole in the mix. A URL (https:, data:, ...) is not checked, and neither is
+ * anything in a store that serves no folder.
+ */
+export async function refuseMissingSrc(run: ToolRun, src: string | undefined): Promise<void> {
+  const dir = run.store.mediaDir;
+  if (src === undefined || dir === null || /^[a-z][a-z0-9+.-]+:/i.test(src)) return;
+  try {
+    await access(resolve(dir, src));
+  } catch {
+    throw new Refusal(
+      `There is no file at ${src}. A src is read from the folder of the film file; put the file there first, or give its URL.`,
+      { code: 'FILE_MISSING', details: { src } },
+    );
+  }
+}
 
 /** The common tail of every write answer. */
 export function writeAnswer(message: string, after: FilmSpec, changes: OpChange[], extra: Record<string, unknown> = {}): ToolResult {

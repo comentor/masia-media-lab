@@ -1,3 +1,5 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AudioTimeline } from '@masia-media-lab/spec';
 import { bench, type Bench } from './helpers';
@@ -9,6 +11,12 @@ beforeEach(async () => {
 afterEach(async () => {
   await b.cleanup();
 });
+
+/** A sound file next to the film, so a src that names it is there. */
+async function onDisk(src: string): Promise<void> {
+  await mkdir(dirname(join(b.dir, src)), { recursive: true });
+  await writeFile(join(b.dir, src), 'RIFF');
+}
 
 /** Preview a write, then apply it with the preview's planHash. */
 async function applied(name: string, args: Record<string, unknown>) {
@@ -53,6 +61,7 @@ describe('studio_voice_take_*', () => {
 
 describe('studio_sfx_*', () => {
   it('adds, moves and removes an effect', async () => {
+    await onDisk('media/whoosh.wav');
     expect(await applied('studio_sfx_add', { scene: 's02', src: 'media/whoosh.wav', startMs: 1_000, durMs: 700, gainDb: -4 })).toMatchObject({ success: true });
     const tl = (await b.call('studio_audio_get', {}))['timeline'] as AudioTimeline;
     expect(tl.tracks[1]!.clips[0]).toMatchObject({ id: 'sfx:s02:fx1', gainDb: -4 });
@@ -65,8 +74,19 @@ describe('studio_sfx_*', () => {
   });
 
   it('refuses an effect past the end of its scene', async () => {
+    await onDisk('a.wav');
     expect(await b.call('studio_sfx_add', { scene: 's02', src: 'a.wav', startMs: 99_000 })).toMatchObject({ success: false, code: 'WINDOW_OUT_OF_SCENE' });
     expect(await b.call('studio_sfx_set', { scene: 's02', sfx: 'fx9', gainDb: 0 })).toMatchObject({ success: false, code: 'SFX_UNKNOWN' });
+  });
+
+  it('refuses a src that is not on disk, in the preview already, and writes nothing', async () => {
+    const r = await b.call('studio_sfx_add', { scene: 's02', src: 'media/nope.wav', startMs: 1_000 });
+    expect(r).toMatchObject({ success: false, code: 'FILE_MISSING', details: { src: 'media/nope.wav' } });
+    expect(String(r.message)).toContain('media/nope.wav');
+    expect(await b.call('studio_sfx_add', { scene: 's02', src: 'media/nope.wav', startMs: 1_000, apply: true, planHash: 'x' })).toMatchObject({ code: 'FILE_MISSING' });
+    expect(await b.version()).toBe(0);
+    // A URL is the player's to fetch, not a file to look for.
+    expect(await b.call('studio_sfx_add', { scene: 's02', src: 'https://example.org/whoosh.wav', startMs: 1_000 })).toMatchObject({ success: true, preview: true });
   });
 });
 
