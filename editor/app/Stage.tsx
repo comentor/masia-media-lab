@@ -8,6 +8,7 @@
  */
 import { FilmPlayer } from '@masia-media-lab/player';
 import { loadCityWorld } from '@masia-media-lab/player/city';
+import { ENGINE_LOADERS } from '@masia-media-lab/player/engines';
 import type { FilmSpec } from '@masia-media-lab/spec';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { withStills } from '../src/footage';
@@ -40,8 +41,9 @@ export function Stage({ spec, tMs, onReady }: { spec: FilmSpec; tMs: number; onR
         canvas,
         scale: Math.min(1, MAX_PREVIEW_WIDTH / spec.size.w),
         captions: 'sentence',
-        // fetched only when the film has a city layer
+        // fetched only when the film has a city layer, and each engine only when the film has its layer
         city: loadCityWorld,
+        engines: ENGINE_LOADERS,
       });
     create(spec)
       .then(async (first) => {
@@ -114,7 +116,7 @@ export function Stage({ spec, tMs, onReady }: { spec: FilmSpec; tMs: number; onR
       ) : null}
       {problem ? <div className="stage-note bad">{problem}</div> : null}
       {stillsOnly ? <div className="stage-note">The footage could not be opened (offline?): the stills are shown. Sound is off.</div> : null}
-      {!problem && !stillsOnly && missing.length > 0 ? <div className="stage-note">Media not found, placeholders drawn: {missing.join(', ')}</div> : null}
+      {!problem && !stillsOnly && missing.length > 0 ? <div className="stage-note">Not drawn (media not found or an engine that could not start): {missing.join(', ')}</div> : null}
     </div>
   );
 }

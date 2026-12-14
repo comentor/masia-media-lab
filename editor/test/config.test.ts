@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { validate, type FilmSpec } from '@masia-media-lab/spec';
-import { DEMOS, DEMO_PROMPTS, PACKAGE_DIR, demoSpec, isDemoWorkingCopy, openStore, resolveDemo, resolveSpecPath, seedDemo } from '../src/config';
+import { DEMOS, DEMO_PROMPTS, PACKAGE_DIR, demoSpec, isDemoWorkingCopy, mediaName, openStore, resolveDemo, resolveSpecPath, seedDemo } from '../src/config';
 import { cutUrl } from '../src/footage';
 import { createEditorServer, type EditorServer } from '../src/server';
 import { syntheticCue } from './helpers';
@@ -54,14 +54,30 @@ describe('seeding a working copy', () => {
     expect((JSON.parse(await readFile(target, 'utf8')) as FilmSpec).scenes.length).toBeGreaterThan(0);
   });
 
-  it('copies the twelve stills next to the 12-scene film and points the film at the copies', async () => {
+  it('copies the twelve stills and every artifact file next to the 12-scene film and points the film at the copies', async () => {
     const target = join(dir, 'film.json');
     await seedDemo('lore-12', target);
     const spec = JSON.parse(await readFile(target, 'utf8')) as FilmSpec;
     expect(spec.scenes).toHaveLength(12);
-    const sources = spec.scenes.flatMap((s) => s.layers.map((l) => l.src ?? ''));
+    const sources = spec.scenes.flatMap((s) => s.layers.filter((l) => l.src).map((l) => l.src!));
     expect(sources).toEqual(Array.from({ length: 12 }, (_, i) => `media/scene-${String(i + 1).padStart(2, '0')}.jpg`));
     for (const src of sources) expect((await stat(join(dir, src))).size).toBeGreaterThan(10_000);
+    const artifacts = spec.scenes.flatMap((s) => s.artifacts ?? []).filter((a) => !/^https:/.test(a.src));
+    expect(artifacts.length).toBeGreaterThan(50);
+    for (const a of artifacts) {
+      expect(a.src, a.id).toMatch(/^media\/[^/]+$/);
+      const size = (await stat(join(dir, a.src))).size;
+      if (a.bytes !== undefined) expect(size, a.id).toBe(a.bytes);
+    }
+    // two packages ship a words-en.json and an index.ts: each keeps its own copy
+    const wordsEn = new Set(spec.scenes.flatMap((s) => s.artifacts ?? []).filter((a) => a.id === 'words-en').map((a) => a.src));
+    expect(wordsEn.size).toBe(2);
+  });
+
+  it('names a copied file by its own name, and by its path when another file took the name', () => {
+    expect(mediaName('../../examples/lore-film/media/scene-01.jpg', new Set())).toBe('scene-01.jpg');
+    expect(mediaName('../../papyrus/media/words-en.json', new Set(['words-en.json']))).toBe('papyrus-media-words-en.json');
+    expect(mediaName('../../papyrus/media/words-en.json', new Set(['words-en.json', 'papyrus-media-words-en.json']))).toBe('2-papyrus-media-words-en.json');
   });
 
   it('never touches a film that is already there', async () => {

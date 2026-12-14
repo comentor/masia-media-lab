@@ -60,7 +60,10 @@ describe('the inspector in a browser', () => {
     if (!browser) ctx.skip(why ?? 'no browser');
     const page = await browser!.newPage({ viewport: { width: 1440, height: 900 } });
     const errors: string[] = [];
-    page.on('pageerror', (e) => errors.push(e.message));
+    // the dev server's own socket (/@vite/client) can lose a race for its port to another Vite on the machine: that is not the app
+    page.on('pageerror', (e) => {
+      if (!e.stack?.includes('/@vite/client')) errors.push(e.message);
+    });
     await page.goto(srv.url);
     const layer = page.getByTestId('layer-stars-near');
     await layer.getByRole('button', { name: /stars-near/ }).click();

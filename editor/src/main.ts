@@ -13,10 +13,12 @@ import { DEFAULT_MODEL } from './llm/loop';
 import { selectMode } from './llm/modes';
 import { apiRunner, type PromptRunner } from './llm/runner';
 import { openBrowser, shouldOpen } from './open-browser';
+import { registerSceneEngines } from './engines';
 import { createEditorServer } from './server';
 import { REGISTRY } from '@masia-media-lab/studio-tools';
 
 async function main(): Promise<void> {
+  registerSceneEngines();
   const envFile = join(PACKAGE_DIR, '.env');
   if (existsSync(envFile)) process.loadEnvFile(envFile);
 

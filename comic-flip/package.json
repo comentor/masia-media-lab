@@ -11,7 +11,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./params": "./src/params.ts",
-    "./scene": "./src/scene.ts"
+    "./scene": "./src/scene.ts",
+    "./artifacts.json": "./artifacts.json"
   },
   "scripts": {
     "test": "vitest run",

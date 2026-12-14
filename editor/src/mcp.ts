@@ -8,6 +8,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { pathToFileURL } from 'node:url';
 import { PACKAGE_DIR, openStore, resolveDemo, resolveSpecPath } from './config';
+import { registerSceneEngines } from './engines';
 import { resolveFootage } from './footage-source';
 import { join } from 'node:path';
 import { REGISTRY, callTool, resultText, type FilmStore, type Registry } from '@masia-media-lab/studio-tools';
@@ -33,6 +34,7 @@ export function buildMcpServer(store: FilmStore, registry: Registry = REGISTRY):
 }
 
 export async function main(): Promise<void> {
+  registerSceneEngines();
   const args = process.argv.slice(2);
   const specPath = resolveSpecPath(args, process.env);
   const demo = resolveDemo(args, process.env);

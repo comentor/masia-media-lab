@@ -98,8 +98,10 @@ export async function demoSpec(demo: DemoName, target: string, footage: FootageC
   const mediaDir = join(dirname(target), 'media');
   await mkdir(mediaDir, { recursive: true });
   const moved = new Map<string, string>();
+  const taken = new Set<string>();
   for (const original of wanted) {
-    const name = basename(original);
+    const name = mediaName(original, taken);
+    taken.add(name);
     await copyFile(resolve(dirname(source), original), join(mediaDir, name));
     moved.set(original, `media/${name}`);
   }
@@ -116,6 +118,18 @@ export async function seedDemo(demo: DemoName, target: string, footage: FootageC
   const film = await demoSpec(demo, target, footage);
   await mkdir(dirname(target), { recursive: true });
   await writeFile(target, `${JSON.stringify(film, null, 2)}\n`);
+}
+
+/**
+ * The file name a copied source gets in `media/`: its own name, or, when another source already has that name (two engines'
+ * `words-en.json`), its path without the climb, joined with dashes (`comic-flip-media-words-en.json`).
+ */
+export function mediaName(original: string, taken: ReadonlySet<string>): string {
+  const name = basename(original);
+  if (!taken.has(name)) return name;
+  const long = original.replace(/^(\.\.?\/)+/, '').replace(/[\\/]+/g, '-');
+  if (!taken.has(long)) return long;
+  for (let k = 2; ; k += 1) if (!taken.has(`${k}-${long}`)) return `${k}-${long}`;
 }
 
 function isRelativeMedia(src: string): boolean {
