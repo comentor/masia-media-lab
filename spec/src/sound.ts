@@ -221,7 +221,7 @@ export function audioTimeline(spec: FilmSpec, lang: string): AudioTimeline {
     }
 
     for (const l of scene.layers) {
-      if (l.kind !== 'video' || !l.src) continue;
+      if (l.kind !== 'video' || !l.src || l.parked) continue;
       const base = {
         track: 'footage' as const, src: l.src, gainDb: l.audio?.gainDb ?? 0, sceneId: scene.id, layerId: l.id,
         ...(l.audio?.muted ? { muted: true } : {}),

@@ -52,6 +52,7 @@ export type ProblemKind =
   | 'sfx-artifact'
   | 'sfx-anchor-unknown'
   | 'layer-audio'
+  | 'layer-place'
   | 'scene-take-marks';
 
 export interface Problem {
@@ -183,6 +184,17 @@ function validateScene(spec: FilmSpec, scene: Scene, si: number, add: (p: Proble
     if (l.opacity < LIMITS.opacity.min || l.opacity > LIMITS.opacity.max) add({ kind: 'value-range', severity: 'error', path: `${p}.opacity`, ...lb, message: `opacity ${l.opacity} is outside 0..1` });
     if (l.z < LIMITS.layerZ.min || l.z > LIMITS.layerZ.max) add({ kind: 'value-range', severity: 'error', path: `${p}.z`, ...lb, message: `z ${l.z} is outside ${LIMITS.layerZ.min}..${LIMITS.layerZ.max}` });
     if (l.video) validateVideo(l.video, l.endMs - l.startMs, scene, i, p, lb, add);
+    if ((l.place || l.placeKeys) && l.kind !== 'image' && l.kind !== 'video') {
+      add({ kind: 'layer-place', severity: 'error', path: `${p}.place`, ...lb, message: `${l.kind} layer ${l.id} cannot be placed: only a picture (image or video) has a size to place` });
+    }
+    (l.placeKeys ?? []).forEach((k, ki) => {
+      const prev = l.placeKeys![ki - 1];
+      if (prev && k.tMs < prev.tMs) add({ kind: 'layer-place', severity: 'error', path: `${p}.placeKeys[${ki}]`, ...lb, message: `place key ${ki} of layer ${l.id} (${k.tMs} ms) is before the key listed before it (${prev.tMs} ms)` });
+      if (k.tMs > l.endMs - l.startMs) add({ kind: 'layer-place', severity: 'warning', path: `${p}.placeKeys[${ki}]`, ...lb, message: `place key ${ki} of layer ${l.id} is at ${k.tMs} ms, after the layer ends (${l.endMs - l.startMs} ms in)` });
+    });
+    if ((l.fadeInMs ?? 0) + (l.fadeOutMs ?? 0) > l.endMs - l.startMs) {
+      add({ kind: 'layer-place', severity: 'warning', path: `${p}.fadeInMs`, ...lb, message: `layer ${l.id} fades in and out over ${(l.fadeInMs ?? 0) + (l.fadeOutMs ?? 0)} ms but lasts ${l.endMs - l.startMs} ms: it never reaches its opacity` });
+    }
   });
   scene.shelf.forEach((r, i) => {
     if (layerIds.has(r.id) || scene.shelf.findIndex((x) => x.id === r.id) !== i) {
@@ -192,7 +204,7 @@ function validateScene(spec: FilmSpec, scene: Scene, si: number, add: (p: Proble
   validateArtifacts(scene, at, add);
   validateSound(spec, scene, at, add);
 
-  const picture = scene.layers.some((l) => l.kind === 'image' || l.kind === 'video' || l.kind === 'procedural');
+  const picture = scene.layers.some((l) => !l.parked && (l.kind === 'image' || l.kind === 'video' || l.kind === 'procedural'));
   if (!scene.parked && !picture) add({ kind: 'no-picture', severity: 'warning', path: `${at}.layers`, ...base, message: `scene ${scene.id} has no picture: it will play as a blank frame` });
 
   // camera

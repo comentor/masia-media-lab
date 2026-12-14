@@ -46,6 +46,8 @@ node spec/scripts/build-lore-12.mjs      # regenerate the 12-scene structure
 
 The contract is additive from the first push: new ops, new optional fields, new refusal codes. Nothing below was removed or renamed.
 
+- **0.3.0** (not released): `Layer.place`, `placeKeys`, `fadeInMs`, `fadeOutMs`, `parked`; `layerPlaceAt`, `layerFadeAt`, `placeKeysAt`; problem kind
+  `layer-place`. A parked layer no longer counts as the scene's picture for `no-picture`.
 - **0.2.0**: the rest of the ops (frames, camera, character, bed, split, renumber, relay, layers, narration), `OPS` registry with
   `runOp` and `opJsonSchema`, `splitCamera`, `rewriteAddress`, `examples/lore-12.json`. `lore-short.json` re-paced to 29.4 s.
   New refusal codes `NOT_PICTURE`, `CUES_ILLEGAL`, `LAYER_ILLEGAL`; new change kinds `layer.set`, `layer.remove`, `sentences.set`.
@@ -60,6 +62,14 @@ The contract is additive from the first push: new ops, new optional fields, new 
 - **Camera.** Keys sorted by time, the ease of the earlier key, linear x/y/rotation, geometric zoom. A layer follows the camera by
   `1/(1+z)` (z 0 = focal plane, larger = farther); text layers are screen-locked. `sampleCamera` then `layerView`, so the browser and the encoder move a
   layer the same way.
+- **Placed, faded and parked layers.** By default an image or a video fills the frame by its `fit`. With `place: { cx, cy, h, rotDeg? }` it is
+  placed instead: its centre and height are fractions of the frame, its width comes from its own aspect, and it turns about its centre.
+  `placeKeys` move it: keys in time order (`tMs` from the layer's start), linear between two, the first held before it and the last after it,
+  each with an optional `opacity` that multiplies the layer's. `fadeInMs`/`fadeOutMs` fade the layer at its ends. `layerPlaceAt` and
+  `layerFadeAt` (`src/place.ts`) are the one place these are read, so the player and an exporter agree. A layer with `parked: true` stays in the
+  scene with its id, params and artifacts but is not drawn and its sound does not play: a reference, an alternative, or an experiment that
+  is turned on by clearing the flag. A split carries the keys on from where the layer was at the cut and gives each fade to its own end.
+  `validate` refuses a placed generator or text layer and keys out of order (`layer-place`).
 - **Procedural layers.** `starfield`, `gradient`, `gosper`, `traffic`, `solid`; `GENERATOR_DEFS` lists params, defaults and limits. A generator is a pure
   function of (params, layer-local time, frame size). The Gosper island's geometry is here too (`gosperCells`, `gosperBoundary`,
   `gosperOutline`: integer Eisenstein arithmetic, the same outline on every machine): the player draws it and comic-flip tiles with it. The reserved param `timeOffsetMs` is added to local time: a split scene keeps traffic moving

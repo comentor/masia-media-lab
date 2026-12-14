@@ -16,6 +16,6 @@ export { resolveTime, sceneSpans, totalDurationMs, type ResolvedTime, type Scene
  * local time is held on the last millisecond, so a layer that runs to the end of the scene stays on screen through the
  * pause and through the transition that follows it, with no special case.
  */
-export function layerVisible(layer: Pick<Layer, 'startMs' | 'endMs'>, _scene: Pick<Scene, 'durMs'>, localMs: number): boolean {
-  return localMs >= layer.startMs && localMs < layer.endMs;
+export function layerVisible(layer: Pick<Layer, 'startMs' | 'endMs' | 'parked'>, _scene: Pick<Scene, 'durMs'>, localMs: number): boolean {
+  return !layer.parked && localMs >= layer.startMs && localMs < layer.endMs;
 }
