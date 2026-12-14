@@ -177,8 +177,8 @@ Params of s02/home (sphere) changed: subject "both" -> "city", openAtS 0.1 -> -1
 The sphere's background is transparent (`bg` is empty) and nothing is under it, hence the black. `openAtS: -1` leaves the nest's
 petals at `open`, which is 0: shut.
 These params also leave the picture still, which the gates catch in [step 9](#9-export-and-the-gates). The sphere, the island,
-pickup, comic-flip and papyrus register a schema like this one. The city has its own tool (next step). The simple generators
-(gradient, starfield, gosper, traffic) are range-checked as in step 2. `studio_artifacts_get` says what uses each artifact.
+pickup, comic-flip and papyrus register a schema like this one. The simple generators (gradient, starfield, gosper, traffic,
+solid) and the city are range-checked as in step 2, and the city also has a tool of its own (next step). `studio_artifacts_get` says what uses each artifact.
 It was run after step 6, so it also lists the voice take and the effect:
 
 ```bash
