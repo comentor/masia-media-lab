@@ -1,8 +1,9 @@
 # Can a model be trusted to edit a film?
 
-One live run on 2026-12-13: Claude Code (`claude -p`, model `claude-opus-5-5`, Claude Code's default effort) typing
-into the editor's prompt box, 38 tasks, one fresh process per task. Every number about the run comes from its
-[`runs/2026-12-13T231558Z-claude-cli/results.json`](runs/2026-12-13T231558Z-claude-cli/results.json).
+Three live runs, one on 2026-12-13 and two on 2026-12-14: Claude Code (`claude -p`, model `claude-opus-5-5`, Claude Code's
+default effort) typing into the editor's prompt box, 38 tasks, one fresh process per task. The table is the first run, and every
+number in it comes from its [`runs/2026-12-13T231558Z-claude-cli/results.json`](runs/2026-12-13T231558Z-claude-cli/results.json);
+the other two are summed up under it.
 
 | | |
 |---|---|
@@ -152,7 +153,9 @@ machine was busy with other jobs during the run, so those two times say nothing 
 
 ### What one run does not show
 
-One run of one model. On 38 tasks one task is 2.6 points of pass rate, and a second run can differ. The tasks were
+Three runs of one model, started at 23:15, 00:55 and 01:01 UTC. On 38 tasks one task is 2.6 points of pass rate. The runs passed 37,
+38 and 38 (the one fail was the judge's check, fixed before the second run), cost $2.60, $2.48 and $2.33, and took a median of
+9.3, 8.4 and 9.1 s a task; three runs are too few to say how much a fourth would differ. The tasks were
 written alongside the tools and their descriptions, on three small demo films. The API runner (the
 editor's own loop on the Messages API) was not run live; CI runs the same loop on the recorded answers.
 
