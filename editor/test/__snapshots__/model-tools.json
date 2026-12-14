@@ -1445,8 +1445,472 @@
     "eager_input_streaming": true
   },
   {
+    "name": "studio_audio_get",
+    "description": "Read the film's sound in one language (default the first): the clips of the voice, sfx, footage and bed tracks in film ms (the same timeline the export mixes and the preview plays), the bed's duck windows, and per sentence its takes, the picked one and its state: ok, missing (no take), stale (the text changed after it was read) or too-long (it outlasts the sentence). Read it before any sound edit.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "lang": {
+          "type": "string",
+          "description": "Language code of the film, e.g. en"
+        }
+      },
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_voice_take_add",
+    "description": "Add a voice take to a sentence in one language: the file as src (attached as a new audio artifact) or as artifact (an audio artifact of the scene), durMs, and who made it (adapter, optional voice, model, seed). It records the hash of the sentence's text now, so a later text change shows the take as stale. Optional id (default t1, t2, ...), gainDb, pick (default true: it plays). Previews until you repeat it with apply: true and the planHash.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "sentence": {
+          "type": "string",
+          "description": "Sentence id, e.g. s02.1"
+        },
+        "lang": {
+          "type": "string",
+          "description": "Language code of the film, e.g. en"
+        },
+        "src": {
+          "description": "Audio file, relative to the film file, or a URL",
+          "type": "string"
+        },
+        "artifact": {
+          "description": "Or: an audio artifact of the scene",
+          "type": "string"
+        },
+        "durMs": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Length of the take, ms"
+        },
+        "adapter": {
+          "type": "string",
+          "description": "What made it: a synthesis adapter id, or \"recorded\""
+        },
+        "voice": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "id": {
+          "description": "Take id (default: next free t<n>)",
+          "type": "string"
+        },
+        "gainDb": {
+          "type": "number"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "pick": {
+          "description": "Make it the take that plays (default true)",
+          "type": "boolean"
+        },
+        "apply": {
+          "description": "Write the change. Without it the call is a preview",
+          "type": "boolean"
+        },
+        "planHash": {
+          "description": "The planHash the preview returned; needed with apply: true",
+          "type": "string"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "sentence",
+        "lang",
+        "durMs",
+        "adapter"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_voice_take_pick",
+    "description": "Pick which take of a sentence plays in a language (studio_audio_get lists them). Previews until you repeat it with apply: true and the planHash.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "sentence": {
+          "type": "string",
+          "description": "Sentence id, e.g. s02.1"
+        },
+        "lang": {
+          "type": "string",
+          "description": "Language code of the film, e.g. en"
+        },
+        "take": {
+          "type": "string",
+          "description": "Take id, e.g. t2"
+        },
+        "apply": {
+          "description": "Write the change. Without it the call is a preview",
+          "type": "boolean"
+        },
+        "planHash": {
+          "description": "The planHash the preview returned; needed with apply: true",
+          "type": "string"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "sentence",
+        "lang",
+        "take"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_voice_take_remove",
+    "description": "Remove a take of a sentence. If it was the picked one, the newest remaining take plays. Its audio artifact is detached when nothing else uses it (keepArtifact: true keeps it); the file stays on disk. Previews until you repeat it with apply: true and the planHash.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "sentence": {
+          "type": "string",
+          "description": "Sentence id, e.g. s02.1"
+        },
+        "lang": {
+          "type": "string",
+          "description": "Language code of the film, e.g. en"
+        },
+        "take": {
+          "type": "string",
+          "description": "Take id, e.g. t2"
+        },
+        "keepArtifact": {
+          "type": "boolean"
+        },
+        "apply": {
+          "description": "Write the change. Without it the call is a preview",
+          "type": "boolean"
+        },
+        "planHash": {
+          "description": "The planHash the preview returned; needed with apply: true",
+          "type": "string"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "sentence",
+        "lang",
+        "take"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_sfx_add",
+    "description": "Add a sound effect to a scene: the file as src (attached as a new audio artifact) or as artifact, startMs in scene time, optional gainDb (default 0), durMs, id (default fx1, fx2, ...), and anchor {layer, event, offsetMs} to play it on a named event of an engine layer instead (startMs is the fallback when the event is not there). Previews until you repeat it with apply: true and the planHash.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "src": {
+          "description": "Audio file, relative to the film file, or a URL",
+          "type": "string"
+        },
+        "artifact": {
+          "description": "Or: an audio artifact of the scene",
+          "type": "string"
+        },
+        "startMs": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Scene time, ms"
+        },
+        "gainDb": {
+          "type": "number"
+        },
+        "durMs": {
+          "description": "Length of the file, ms",
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "id": {
+          "type": "string"
+        },
+        "anchor": {
+          "type": "object",
+          "properties": {
+            "layer": {
+              "type": "string",
+              "description": "Engine layer id"
+            },
+            "event": {
+              "type": "string",
+              "description": "Name of the engine event"
+            },
+            "offsetMs": {
+              "description": "Before (<0) or after the event",
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "layer",
+            "event"
+          ],
+          "additionalProperties": false
+        },
+        "apply": {
+          "description": "Write the change. Without it the call is a preview",
+          "type": "boolean"
+        },
+        "planHash": {
+          "description": "The planHash the preview returned; needed with apply: true",
+          "type": "string"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "startMs"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_sfx_set",
+    "description": "Change a sound effect of a scene: startMs, gainDb, durMs, artifact (another audio artifact of the scene), or anchor ({layer, event, offsetMs}; null takes it off). Fields you leave out stay. Previews until you repeat it with apply: true and the planHash.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "sfx": {
+          "type": "string",
+          "description": "Sound effect id, e.g. fx1"
+        },
+        "startMs": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "gainDb": {
+          "type": "number"
+        },
+        "durMs": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "artifact": {
+          "type": "string"
+        },
+        "anchor": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "layer": {
+                  "type": "string",
+                  "description": "Engine layer id"
+                },
+                "event": {
+                  "type": "string",
+                  "description": "Name of the engine event"
+                },
+                "offsetMs": {
+                  "description": "Before (<0) or after the event",
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "layer",
+                "event"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "apply": {
+          "description": "Write the change. Without it the call is a preview",
+          "type": "boolean"
+        },
+        "planHash": {
+          "description": "The planHash the preview returned; needed with apply: true",
+          "type": "string"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "sfx"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_sfx_remove",
+    "description": "Remove a sound effect from a scene. Its audio artifact is detached when nothing else uses it (keepArtifact: true keeps it); the file stays on disk. Previews until you repeat it with apply: true and the planHash.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "sfx": {
+          "type": "string",
+          "description": "Sound effect id, e.g. fx1"
+        },
+        "keepArtifact": {
+          "type": "boolean"
+        },
+        "apply": {
+          "description": "Write the change. Without it the call is a preview",
+          "type": "boolean"
+        },
+        "planHash": {
+          "description": "The planHash the preview returned; needed with apply: true",
+          "type": "string"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "sfx"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_mix_set",
+    "description": "Set the mix, one of two per call. The bed's duck under the voice: duck {depthDb, attackMs, releaseMs} (left-out numbers keep their value; the first duck starts from 9 dB, 200 ms, 500 ms), or duck: null to take it off. Or a video layer's own sound: scene, layer, and gainDb and/or muted. The bed itself (file, gain, fades) is studio_bed_set. Previews until you repeat it with apply: true and the planHash.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "duck": {
+          "description": "How far the bed ducks under the voice; null: no duck",
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "depthDb": {
+                  "type": "number"
+                },
+                "attackMs": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "releaseMs": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "layer": {
+          "description": "Video layer id",
+          "type": "string"
+        },
+        "gainDb": {
+          "description": "Gain of the video layer's own sound",
+          "type": "number"
+        },
+        "muted": {
+          "type": "boolean"
+        },
+        "apply": {
+          "description": "Write the change. Without it the call is a preview",
+          "type": "boolean"
+        },
+        "planHash": {
+          "description": "The planHash the preview returned; needed with apply: true",
+          "type": "string"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
     "name": "studio_neural_attach",
-    "description": "Start a neural pass on a scene: its id, the adapter that runs the model (comfy-wan, fake) and the control pack it reads, as the id of one of the scene's artifacts or as a whole artifact (id, kind data, title, src, sha256 = the pack's contentHash), which is then added. Runs are added with studio_neural_run_add. Previews until you repeat it with apply: true and the preview's planHash.",
+    "description": "Start a neural pass on a scene: its id, the adapter that runs the model (comfy-wan, fake) and the control pack it reads, as the id of one of the scene's artifacts or as a whole artifact (id, kind data, title, src, sha256 = the pack's contentHash), which is then added; packRendered { paramsHash, draftVersion? } says which scene params the pack was rendered from. Runs are added with studio_neural_run_add. Previews until you repeat it with apply: true and the preview's planHash.",
     "input_schema": {
       "type": "object",
       "properties": {
@@ -1527,6 +1991,25 @@
           ],
           "description": "An artifact id of the scene, or a whole artifact to add"
         },
+        "packRendered": {
+          "description": "The hash of the scene params the pack was rendered from, and the draft version then",
+          "type": "object",
+          "properties": {
+            "paramsHash": {
+              "type": "string",
+              "minLength": 1
+            },
+            "draftVersion": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "paramsHash"
+          ],
+          "additionalProperties": false
+        },
         "apply": {
           "description": "Write the change. Without it the call is a preview",
           "type": "boolean"
@@ -1552,7 +2035,7 @@
   },
   {
     "name": "studio_neural_run_add",
-    "description": "Add one run's record to a neural pass: id, model, seed, video (a path relative to the film file or an https URL) and the checks' numbers (gates.shape, gates.sky, gates.flicker), as the neural pass command prints it with --json. The record is checked: its shape status must agree with the frames under their bar. Previews until you repeat it with apply: true and the preview's planHash.",
+    "description": "Add one run's record to a neural pass: id, model, seed, video (a path relative to the film file or an https URL), control (what steered it: depth, edges, masks, none for the uncontrolled half of a pair, or another name) and the checks' numbers (gates.shape, gates.sky, gates.flicker), as the neural pass command prints it with --json. The record is checked: its shape status must agree with the frames under their bar. Previews until you repeat it with apply: true and the preview's planHash.",
     "input_schema": {
       "type": "object",
       "properties": {
@@ -1585,6 +2068,23 @@
             "video": {
               "type": "string",
               "minLength": 1
+            },
+            "control": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "depth",
+                    "edges",
+                    "masks",
+                    "none"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "minLength": 1
+                }
+              ]
             },
             "gates": {
               "type": "object",
@@ -1887,7 +2387,7 @@
   },
   {
     "name": "studio_neural_get",
-    "description": "Read the neural passes: for each scene that has any (or the one named), its artifacts, every pass with its adapter, control pack, runs (model, seed, video, the shape, sky and flicker numbers) and pick, and the layer that shows the pick.",
+    "description": "Read the neural passes: for each scene that has any (or the one named), its artifacts, every pass with its adapter, control pack, packRendered (the params the pack was rendered from), runs (model, seed, video, control, the shape, sky and flicker numbers) and pick, and the layer that shows the pick.",
     "input_schema": {
       "type": "object",
       "properties": {
