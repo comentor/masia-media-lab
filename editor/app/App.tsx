@@ -126,6 +126,15 @@ export function App(): React.ReactElement {
   tNow.current = tMs;
   const playingNow = useRef(false);
   playingNow.current = playing;
+  /**
+   * The playing clock: film time `tMs` at wall time `at` (`performance.now()`), running at wall speed from there. Set by the press
+   * (the moment the sound starts) and by a seek while playing; null while stopped. Film time now is read from it, not from the
+   * last frame drawn: on a slow page a frame is drawn a good part of a second after its time, and the sound measured against
+   * the frame would look that far ahead and be pulled back (see `filmNow`).
+   */
+  const anchor = useRef<{ tMs: number; at: number } | null>(null);
+  /** Film time at this instant: the clock while playing, the playhead while stopped. */
+  const filmNow = (): number => (playingNow.current && anchor.current ? anchor.current.tMs + Math.max(0, performance.now() - anchor.current.at) : tNow.current);
   const runActive = useRef(false);
   runActive.current = run.active;
 
@@ -145,7 +154,7 @@ export function App(): React.ReactElement {
   useEffect(() => globalThis.localStorage?.setItem(SOUND_OPEN_KEY, soundOpen ? '1' : '0'), [soundOpen]);
   useEffect(() => globalThis.localStorage?.setItem(QUALITY_KEY, quality), [quality]);
   useEffect(() => {
-    audio.follow(tMs, playing);
+    audio.follow(playing ? filmNow() : tMs, playing);
   }, [audio, sound, tMs, playing, muted]);
   useEffect(() => () => audio.stop(), [audio]);
   useEffect(() => applyTheme(theme), [theme]);
@@ -172,8 +181,15 @@ export function App(): React.ReactElement {
     }
     audio.unlock();
     audio.follow(tNow.current, true);
+    anchor.current = { tMs: tNow.current, at: performance.now() };
     setPlaying(true);
   }, [audio]);
+
+  /** Move the playhead; while playing, the clock goes on from there. */
+  const seekTo = (at: number): void => {
+    if (playingNow.current && anchor.current) anchor.current = { tMs: at, at: performance.now() };
+    setTMs(at);
+  };
 
   // a click or key press anywhere lets the browser play sound: a start it refused earlier may go now
   useEffect(() => {
@@ -225,21 +241,27 @@ export function App(): React.ReactElement {
     if (at && at.scene.id !== selected) setSelected(at.scene.id);
   }, [spec, tMs, playing, selected]);
 
+  // the clock runs on wall time from the press (or the last seek), the moment the sound started there. Each frame draws the film
+  // at the clock's time for that frame. On a slow page the first frame comes a good part of a second after the press: a clock
+  // counting from that frame ran behind the sound for the whole play, or, past DRIFT_S, the mix pulled the sound back.
   useEffect(() => {
-    if (!playing) return;
-    let last = performance.now();
+    if (!playing) {
+      anchor.current = null;
+      return;
+    }
+    anchor.current ??= { tMs: tNow.current, at: performance.now() };
     let raf = 0;
     const frame = (now: number): void => {
-      const dt = now - last;
-      last = now;
-      setTMs((t) => {
-        const next = t + dt;
-        if (next >= total) {
-          setPlaying(false);
-          return 0;
-        }
-        return next;
-      });
+      const a = anchor.current;
+      if (!a) return;
+      // a frame's time is when the frame began, which can be a little before the press handled inside it
+      const next = a.tMs + Math.max(0, now - a.at);
+      if (next >= total) {
+        setPlaying(false);
+        setTMs(0);
+        return;
+      }
+      setTMs(next);
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
@@ -291,7 +313,7 @@ export function App(): React.ReactElement {
   const select = (id: string): void => {
     setSelected(id);
     const at = startOf(spec, id);
-    if (at !== null) setTMs(at);
+    if (at !== null) seekTo(at);
   };
   const selectLayer = (id: string): void => {
     if (scene) setLayerOf((m) => ({ ...m, [scene.id]: id }));
@@ -483,7 +505,7 @@ export function App(): React.ReactElement {
           tMs={tMs}
           selectedLayer={scene ? (layerOf[scene.id] ?? null) : null}
           onSeek={(at, id) => {
-            setTMs(at);
+            seekTo(at);
             setSelected(id);
           }}
           onPickLayer={pickLayer}

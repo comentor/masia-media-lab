@@ -15,7 +15,8 @@
  * (the export applies the gain), and elements start a few ms apart. The export never reads any of this.
  *
  * Wiring (App.tsx): one `new AudioMix(() => new Audio(), mediaUrl, setBlocked)` for the page, `setTimeline(...)` when the spec,
- * the language or the monitor (track mute, solo, level) changes, `follow(tMs, playing)` on every tick of the page's clock,
+ * the language or the monitor (track mute, solo, level) changes, `follow(tMs, playing)` on every tick of the page's clock (with
+ * the clock's time at that instant, wall time since the press, not the time of the frame just drawn, which a slow page draws late),
  * `setMuted` from the sound button, and `unlock()` on the click that lifts a blocked start. Play calls `follow(tMs, true)` inside
  * the click or key press itself: a browser starts sound only from a person's gesture, and an element started there plays at once.
  */

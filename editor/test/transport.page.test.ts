@@ -102,6 +102,8 @@ interface Played {
   src: string;
   /** Where the element stood when `play()` was called, seconds of its file, and how much of the file it had (`readyState`). */
   at: number;
+  /** When it was called, `performance.now()` of the page. */
+  now: number;
   ready: number;
   /** The call came inside a person's click or key press. */
   gesture: boolean;
@@ -110,13 +112,21 @@ interface Played {
   result?: string;
 }
 
+/** An element moved while it played (seconds of its file). */
+interface Moved {
+  src: string;
+  from: number;
+  to: number;
+}
+
 /** A page that keeps every audio element the page makes, and records every `play()` of a media element. */
 async function open(): Promise<Page> {
   const page = await browser!.newPage({ viewport: { width: 1440, height: 900 } });
   await page.addInitScript(() => {
-    const w = window as unknown as { __plays: Played[]; __made: HTMLMediaElement[]; Audio: typeof Audio };
+    const w = window as unknown as { __plays: Played[]; __made: HTMLMediaElement[]; __moved: Moved[]; Audio: typeof Audio };
     w.__plays = [];
     w.__made = [];
+    w.__moved = [];
     const Made = w.Audio;
     const Kept = function (src?: string): HTMLAudioElement {
       const el = new Made(src);
@@ -125,9 +135,21 @@ async function open(): Promise<Page> {
     } as unknown as typeof Audio;
     Kept.prototype = Made.prototype;
     w.Audio = Kept;
+    // an element moved while it plays: the mix pulling a clip back into step (app/audio-mix.ts, DRIFT_S)
+    const time = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime')!;
+    Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', {
+      configurable: true,
+      get(this: HTMLMediaElement) {
+        return time.get!.call(this) as number;
+      },
+      set(this: HTMLMediaElement, to: number) {
+        if (!this.paused) w.__moved.push({ src: this.src, from: time.get!.call(this) as number, to });
+        time.set!.call(this, to);
+      },
+    });
     const play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function (this: HTMLMediaElement): Promise<void> {
-      const rec: Played = { src: this.src, at: this.currentTime, ready: this.readyState, gesture: navigator.userActivation?.isActive ?? false, event: (window as unknown as { event?: Event }).event?.type ?? null };
+      const rec: Played = { src: this.src, at: this.currentTime, now: performance.now(), ready: this.readyState, gesture: navigator.userActivation?.isActive ?? false, event: (window as unknown as { event?: Event }).event?.type ?? null };
       w.__plays.push(rec);
       const p = play.call(this);
       p.then(
@@ -142,12 +164,20 @@ async function open(): Promise<Page> {
 }
 
 const plays = (page: Page): Promise<Played[]> => page.evaluate(() => (window as unknown as { __plays: Played[] }).__plays);
-/** Each audio element of the page: its file, where it is now, how much it has loaded, whether it plays; the clock read in the same moment. */
-const elements = (page: Page): Promise<{ clock: string; els: Array<{ src: string; at: number; ready: number; paused: boolean }> }> =>
-  page.evaluate(() => ({
-    clock: document.querySelector('.transport .clock')?.textContent ?? '',
-    els: (window as unknown as { __made: HTMLMediaElement[] }).__made.map((e) => ({ src: e.src, at: e.currentTime, ready: e.readyState, paused: e.paused })),
-  }));
+/**
+ * Each audio element of the page: its file, where it is now, how much it has loaded, whether it plays; read in one moment with
+ * the page's `performance.now()`, the clock's text, and the elements moved while they played so far.
+ */
+const elements = (page: Page): Promise<{ now: number; clock: string; moved: Moved[]; els: Array<{ src: string; at: number; ready: number; paused: boolean }> }> =>
+  page.evaluate(() => {
+    const w = window as unknown as { __made: HTMLMediaElement[]; __moved: Moved[] };
+    return {
+      now: performance.now(),
+      clock: document.querySelector('.transport .clock')?.textContent ?? '',
+      moved: w.__moved,
+      els: w.__made.map((e) => ({ src: e.src, at: e.currentTime, ready: e.readyState, paused: e.paused })),
+    };
+  });
 /** Film time from the clock's text, `film mm:ss.cc / ...`, ms. */
 const clockMs = (clock: string): number => {
   const m = /^film (\d+):(\d+)\.(\d+)/.exec(clock);
@@ -164,8 +194,11 @@ async function waiting(page: Page, tMs: number): Promise<string[]> {
     .sort();
 }
 
-/** Play was just pressed at `tMs` by `event`: the clips that sound there were started inside it, each at its source time. */
-async function startedAt(page: Page, from: number, tMs: number, event: 'click' | 'keydown'): Promise<void> {
+/**
+ * Play was just pressed at `tMs` by `event`: the clips that sound there were started inside it, each at its source time.
+ * Answers when the press was, the page's `performance.now()` of its first `play()`.
+ */
+async function startedAt(page: Page, from: number, tMs: number, event: 'click' | 'keydown'): Promise<number> {
   const inGesture = (await plays(page)).slice(from).filter((p) => p.event === event);
   expect(inGesture.length, 'play() calls on Play').toBeGreaterThan(0);
   expect(inGesture.every((p) => p.gesture)).toBe(true);
@@ -177,17 +210,34 @@ async function startedAt(page: Page, from: number, tMs: number, event: 'click' |
   await expect
     .poll(async () => (await plays(page)).slice(from).filter((p) => p.event === event).map((p) => p.result ?? 'pending'), { timeout: 10_000 })
     .toEqual(inGesture.map(() => 'ok'));
+  return inGesture[0]!.now;
 }
 
-/** A second on: every clip that sounds at the clock is playing, where the clock says it should be. */
-async function inStep(page: Page): Promise<void> {
+/**
+ * A second after Play was pressed at film time `fromMs` (page time `pressedAt`): every clip that sounds now is playing, where
+ * the clock says it should be. The clock is wall time since the press (App.tsx), so film time now is `fromMs` plus the time since
+ * the press, read in the same moment as the elements. Not the clock's text: that is the time of the last frame drawn, and on a
+ * slow runner a frame is drawn a good part of a second after its time, so a sound in step reads as that far ahead of it.
+ */
+async function inStep(page: Page, pressedAt: number, fromMs: number): Promise<void> {
   await page.waitForTimeout(1000);
-  const { clock, els } = await elements(page);
-  const t = clockMs(clock);
-  const want = soundingAt(t);
+  const { now, clock, moved, els } = await elements(page);
+  const t = fromMs + (now - pressedAt);
+  const shown = clockMs(clock);
+  const said = `at film ${(t / 1000).toFixed(3)} s (text ${clock}), moved while playing: ${JSON.stringify(moved.map((m) => `${name(m.src)} ${m.from.toFixed(3)}>${m.to.toFixed(3)}`))}`;
+  // the text is the last frame's time: never ahead of the clock (it shows centiseconds, rounded)
+  expect(shown, said).toBeLessThanOrEqual(t + 5);
+  // every clip that sounds both at the last frame and now plays, and nothing plays that sounds at neither
   const playing = els.filter((e) => !e.paused);
-  expect(playing.map((e) => name(e.src)).sort(), clock).toEqual(want);
-  for (const e of playing) expect(Math.abs(e.at - clipStateAt(clipOf(e.src)!, t)!.sourceS), `${name(e.src)} at ${clock}`).toBeLessThanOrEqual(DRIFT_S + 0.05);
+  const names = playing.map((e) => name(e.src));
+  for (const c of soundingAt(t).filter((c) => soundingAt(shown).includes(c))) expect(names, `${c} ${said}`).toContain(c);
+  for (const n of names) expect([...soundingAt(t), ...soundingAt(shown)], `${n} ${said}`).toContain(n);
+  for (const e of playing) {
+    const state = clipStateAt(clipOf(e.src)!, t);
+    if (!state) continue;
+    const off = e.at - state.sourceS;
+    expect(Math.abs(off), `${name(e.src)} ${off > 0 ? 'ahead' : 'behind'} by ${Math.abs(off).toFixed(3)} s ${said}`).toBeLessThanOrEqual(DRIFT_S + 0.05);
+  }
 }
 
 describe('the transport', () => {
@@ -221,8 +271,7 @@ describe('the transport', () => {
 
     // Play at the start
     await page.getByRole('button', { name: 'Play', exact: true }).click();
-    await startedAt(page, 0, 0, 'click');
-    await inStep(page);
+    await inStep(page, await startedAt(page, 0, 0, 'click'), 0);
     expect(await page.getByTestId('sound-pill').count()).toBe(0);
     await page.getByRole('button', { name: 'Pause', exact: true }).click();
 
@@ -238,8 +287,7 @@ describe('the transport', () => {
     await expect.poll(() => waiting(page, tMs), { timeout: 15_000 }).toEqual(soundingAt(tMs));
     const from = (await plays(page)).length;
     await page.keyboard.press('Space');
-    await startedAt(page, from, tMs, 'keydown');
-    await inStep(page);
+    await inStep(page, await startedAt(page, from, tMs, 'keydown'), tMs);
     expect(await page.getByTestId('sound-pill').count()).toBe(0);
     expect(errors).toEqual([]);
     await page.close();

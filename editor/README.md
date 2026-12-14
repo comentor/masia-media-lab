@@ -229,7 +229,9 @@ layers carry the URL.
 The preview plays the film's whole sound as `audioTimeline(spec, lang)` lays it out: the voice takes, the effects, the footage's
 own sound and the bed with its fades and duck. `app/audio-mix.ts` gives every clip an audio element that follows the page's
 clock: the clock is the master, an element is moved only when it drifts more than 0.25 s, a clip about to sound is loaded 2 s
-early, and the bed's envelope sets its element's volume. The sound button in the bar (and `M`) turns all of it on and off. It is
+early, and the bed's envelope sets its element's volume. The clock runs on wall time from the press of Play (or a seek while
+playing), the moment the sound starts, and the sound is held against the clock's time at that instant, not against the frame
+last drawn: a slow page draws its first frame a good part of a second after the press. The sound button in the bar (and `M`) turns all of it on and off. It is
 preview-side only: the player stays a pure function of `t`, and the export mixes the same timeline itself (`export/README.md`).
 A browser that keeps sound off until the first click gets a notice under the picture.
 
