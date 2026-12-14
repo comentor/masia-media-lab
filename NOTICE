@@ -53,7 +53,7 @@ in section 1. Sections 2 to 6 list what in them comes from elsewhere.
 5. The narrator's takes that examples/lore-12 points at
 
    spec/examples/lore-12.json points at the published takes of the voice of the film's narrator: one file a scene
-   and language (English, Ukrainian, German), at its https address on media.masia.to. The files are not stored in
+   in English and in Ukrainian, and in German for scenes 2, 10 and 11, at its https address on media.masia.to. The files are not stored in
    this repository; the waveform peaks drawn from them (examples/lore-film/media/peaks) are. The takes are the
    narration of section 1, and its terms apply to them. They are referenced here to the extent that the author
    holds rights in them.

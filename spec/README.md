@@ -25,7 +25,8 @@ if (out.ok) console.log(validate(out.spec), out.changes);
 
 A film as one JSON document, validated by zod, plus the pure functions that edit it. The same 12-scene lore film that runs
 268.484 s on masia.to is `examples/lore-12.json` here: 81 narration sentences, 12 camera moves, 12 transitions, no pixels, and the
-voice of the film's narrator as published: one take a scene in English and Ukrainian, in German for 3 of the 12 scenes.
+voice of the film's narrator as published: one take a scene in English and Ukrainian, in German for 3 of the 12 scenes (s02, s10,
+s11). The text is English and Ukrainian for all 81 sentences and German for the 22 sentences of those three scenes.
 `pnpm test` runs 208 tests offline, including a split at every sentence boundary of both examples (all results validate and keep
 the runtime to the millisecond).
 

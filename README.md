@@ -259,7 +259,7 @@ Quoted from the production logs and harnesses of the published film (the code th
 
 | | |
 |---|---|
-| Film | 268.484 s, 12 scenes, 81 narration sentences; published in 3 languages (the spec here is the English cut) |
+| Film | 268.484 s, 12 scenes, 81 narration sentences; published in 3 languages (the spec here is the English cut). The spec has English and Ukrainian text for all 81 sentences and German for 22 of them (scenes 2, 10 and 11), and the narrator's German voice for those three scenes only |
 | Island | 900 frames at 30 fps, 256 spp + OIDN, 88.41 s of render per frame, 23.0 h for the flight |
 | Delivery | 540p30 at 1700, 720p60 at 3900, 1080p60 at 7000 kb/s, two-pass x264 |
 | Generation | scene 3: 20 jobs for $9.21; scene 7: 31 generations for $20.52; one capsule-opening attempt spent $6.84 of a $10 allowance with no usable clip |
@@ -283,6 +283,8 @@ what is not (the model clips and the voice are not).
 - Pixel identity of the city is claimed for software GL with the Chromium that Playwright 1.60 installs. CI checks five frames
   of it, the render against the viewer on the same runner; the full renders and `render:check` do not run there.
 - Some scene-harness figures in [`examples/lore-film`](examples/lore-film/) are for the Ukrainian voice, whose cut is 12 s shorter.
+- German is partial: 22 of the 81 sentences have German text, and only scenes 2, 10 and 11 have the narrator's German take; for the
+  other nine scenes the German cut's files read other words (s01, s03 to s09) or end inside the last words (s12), so they are left out ([`spec/`](spec/README.md)).
 
 ## Authorship
 
