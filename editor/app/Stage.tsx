@@ -156,7 +156,7 @@ export function Stage({ spec, tMs, lang, onReady, onMissing }: Props): React.Rea
           <span>{moment.scene.id} has no layers. Add one in the inspector, or ask the prompt to build it.</span>
         </div>
       ) : null}
-      {loading && !problem ? <div className="stage-note">Loading the preview: the engines and media of this version. The picture is the last one drawn.</div> : null}
+      {loading && !problem ? <div className="stage-note">Loading the preview: the engines and media of this version.{player ? ' The picture is the last one drawn.' : ''}</div> : null}
       {problem ? <div className="stage-note bad">{problem}</div> : null}
       {loading ? null : stillsOnly ? <div className="stage-note">The footage could not be opened (offline?): the stills are shown. Sound is off.</div> : null}
       {!loading && !problem && !stillsOnly && missing.length > 0 ? <div className="stage-note">Not drawn (media not found or an engine that could not start): {missing.join(', ')}</div> : null}
