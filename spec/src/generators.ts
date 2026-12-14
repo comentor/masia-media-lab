@@ -8,6 +8,7 @@
  */
 import type { ArtifactKind, GeneratorId } from './schema.ts';
 import { GENERATORS } from './schema.ts';
+import { HIGHWAY_BOLT } from './highway.ts';
 
 export type ParamValue = number | string | boolean;
 
@@ -109,6 +110,42 @@ export const GENERATOR_DEFS: Record<GeneratorId, { doc: string; params: Record<s
   pickup: { doc: 'Scene engine: the pickup on the road, its background, the family on board and the gags timed to words.', params: {} },
   'comic-flip': { doc: 'Scene engine: comic panels flipping in a wave, timed to words.', params: {} },
   papyrus: { doc: 'Scene engine: the papyrus and its twelve-sided letters.', params: {} },
+  highway: {
+    doc: 'The paint and the light of a highway seen in perspective (a road picture laid over the frame): part "marks" paints the stop line, the lane arrows and the give-way triangle on the road; part "bolt" draws the light of a ball that flies off the road into the sky (its trail, the take-off flash, the twinkle where it vanishes). Road px are the road picture\'s own pixels; the road sits at `left` (moving from left0 to left1 over spanMs of layer time plus timeOffsetMs) and `top`, `k` frame heights per road px. The defaults are the highway of the lore film (scene 2).',
+    params: {
+      part: { type: 'string', default: 'marks', doc: 'What to draw: "marks" (the road paint) or "bolt" (the flight light).', title: 'Part' },
+      k: { type: 'number', default: 0.0010787, min: 0.00001, max: 1, doc: 'Scale: frame heights per road px.', title: 'Road scale', group: 'Road' },
+      left0: { type: 'number', default: 0, min: -10, max: 10, doc: 'Left edge of the road picture at time 0, frame heights from the left of the frame.', title: 'Road left at start', group: 'Road' },
+      left1: { type: 'number', default: -0.05876, min: -10, max: 10, doc: 'Left edge of the road picture at spanMs (the road drifts linearly between the two).', title: 'Road left at end', group: 'Road' },
+      top: { type: 'number', default: -0.00108, min: -10, max: 10, doc: 'Top edge of the road picture, frame heights from the top of the frame.', title: 'Road top', group: 'Road' },
+      spanMs: { type: 'number', default: 16800, min: 1, doc: 'Time over which the road drifts from left0 to left1 (layer time plus timeOffsetMs).', title: 'Drift time', unit: 'ms', group: 'Road' },
+      focal: { type: 'number', default: 1427, min: 1, doc: 'Perspective: a lane width in road px at depth Z is focal / Z.', title: 'Focal', group: 'Perspective' },
+      vanishY: { type: 'number', default: 35, doc: 'Perspective: the horizon row, road px.', title: 'Horizon', unit: 'px', group: 'Perspective' },
+      laneK: { type: 'number', default: 0.25566, min: 0.0001, doc: 'Perspective: lane width over the distance below the horizon.', title: 'Lane slope', group: 'Perspective' },
+      axisX0: { type: 'number', default: 1059, doc: 'The road\'s centre line at row axisY0, road px.', title: 'Axis x', unit: 'px', group: 'Perspective' },
+      axisK: { type: 'number', default: 0.0694, doc: 'The centre line leans: x grows by axisK per row upwards.', title: 'Axis lean', group: 'Perspective' },
+      axisY0: { type: 'number', default: 920, doc: 'The row axisX0 is measured at, road px.', title: 'Axis row', unit: 'px', group: 'Perspective' },
+      stopY: { type: 'number', default: 540, doc: 'The stop line\'s row, road px.', title: 'Stop line row', unit: 'px', group: 'Marks' },
+      line: { type: 'number', default: 0.24, min: 0.01, max: 2, doc: 'Stop line thickness, lane widths.', title: 'Line thickness', group: 'Marks' },
+      arrowLength: { type: 'number', default: 1.5, min: 0.1, max: 10, doc: 'Lane arrow length, lane widths.', title: 'Arrow length', group: 'Marks' },
+      arrowFromLine: { type: 'number', default: 2.4, min: 0, max: 20, doc: 'The arrows\' tails this far before the stop line, lane widths.', title: 'Arrow distance', group: 'Marks' },
+      yieldFromLine: { type: 'number', default: 4.2, min: 0, max: 20, doc: 'The give-way triangle\'s apex this far before the stop line, lane widths.', title: 'Triangle distance', group: 'Marks' },
+      yieldW: { type: 'number', default: 0.62, min: 0.05, max: 2, doc: 'Give-way triangle width, lane widths.', title: 'Triangle width', group: 'Marks' },
+      yieldL: { type: 'number', default: 1.25, min: 0.05, max: 5, doc: 'Give-way triangle length, lane widths.', title: 'Triangle length', group: 'Marks' },
+      color: { type: 'string', default: 'rgb(222,220,236)', doc: 'CSS color of the paint.', title: 'Paint', group: 'Marks' },
+      alpha: { type: 'number', default: 0.6, min: 0, max: 1, doc: 'Opacity of the paint.', title: 'Paint opacity', group: 'Marks' },
+      fromX: { type: 'number', default: 1114.09, doc: 'Where the ball takes off, road px.', title: 'Take-off x', unit: 'px', group: 'Bolt' },
+      fromY: { type: 'number', default: 506.64, doc: 'Where the ball takes off, road px.', title: 'Take-off y', unit: 'px', group: 'Bolt' },
+      ball: { type: 'number', default: 54.26, min: 0, doc: 'The ball\'s diameter at take-off, road px.', title: 'Ball size', unit: 'px', group: 'Bolt' },
+      targetX: { type: 'number', default: HIGHWAY_BOLT.target.x, doc: 'Where it vanishes, road px.', title: 'Target x', unit: 'px', group: 'Bolt' },
+      targetY: { type: 'number', default: HIGHWAY_BOLT.target.y, doc: 'Where it vanishes, road px.', title: 'Target y', unit: 'px', group: 'Bolt' },
+      controlDX: { type: 'number', default: HIGHWAY_BOLT.control.dx, doc: 'The arc bends towards take-off plus this, road px.', title: 'Arc bend x', unit: 'px', group: 'Bolt' },
+      controlDY: { type: 'number', default: HIGHWAY_BOLT.control.dy, doc: 'The arc bends towards take-off plus this, road px.', title: 'Arc bend y', unit: 'px', group: 'Bolt' },
+      boltMs: { type: 'number', default: 11428, min: 0, doc: 'Take-off (layer time plus timeOffsetMs).', title: 'Take-off', unit: 'ms', group: 'Bolt' },
+      boltEndMs: { type: 'number', default: 13450.4, min: 0, doc: 'Gone: the ball has reached the target.', title: 'Gone', unit: 'ms', group: 'Bolt' },
+      resumeMs: { type: 'number', default: 14398.4, min: 0, doc: 'The twinkle where it vanished lasts until halfway from boltEndMs to this.', title: 'Twinkle end', unit: 'ms', group: 'Bolt' },
+    },
+  },
 };
 
 /**

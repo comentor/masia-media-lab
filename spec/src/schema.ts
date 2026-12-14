@@ -23,10 +23,10 @@ import { z } from 'zod';
 export const SPEC_VERSION = 1 as const;
 
 /**
- * Procedural layer generators the player must implement. Additive: new ids may be appended. The last five are scene engines,
- * each its own package with a zod schema of its params that it registers with `registerEngineParams` (engines.ts).
+ * Procedural layer generators the player must implement. Additive: new ids may be appended. Five are scene engines (sphere to
+ * papyrus), each its own package with a zod schema of its params that it registers with `registerEngineParams` (engines.ts).
  */
-export const GENERATORS = ['starfield', 'gradient', 'gosper', 'traffic', 'solid', 'city', 'sphere', 'island', 'pickup', 'comic-flip', 'papyrus'] as const;
+export const GENERATORS = ['starfield', 'gradient', 'gosper', 'traffic', 'solid', 'city', 'sphere', 'island', 'pickup', 'comic-flip', 'papyrus', 'highway'] as const;
 export type GeneratorId = (typeof GENERATORS)[number];
 
 /** Numeric limits shared by schema, ops and validate (one home, no copies). */
@@ -178,6 +178,32 @@ export const LayerPlaceKeySchema = LayerPlaceSchema.extend({
   opacity: z.number().min(0).max(1).optional(),
 });
 
+/**
+ * How a picture is cut out (`Layer.key`): `luma`, black is see-through. Each pixel is as visible as its brightest channel (in place of
+ * any alpha the picture has), its colour divided back by that, so a clip made on black lays its lit parts over the scene in their own colours.
+ */
+export const LayerKeySchema = z.enum(['luma']);
+
+/** A soft disc: its centre in fractions of the picture's width and height, its radius and the width of its soft edge in fractions of the picture's height. */
+export const MaskCircleSchema = z.object({
+  cx: z.number(),
+  cy: z.number(),
+  /** Fully visible out to this radius. */
+  r: z.number().positive(),
+  /** From `r` the visibility falls to nothing over this width; 0 or left out: a hard edge. */
+  feather: z.number().min(0).optional(),
+});
+
+/**
+ * Where a layer's picture is visible, stretched over the picture (whatever its place): `src`, a picture whose brightness is the
+ * visibility (white shows, black hides), or `circle`, a soft disc (one of the two). With `key: 'luma'` too, a pixel is as visible as
+ * the larger of the two: the mask keeps a body solid, the luma carries the lit parts outside it.
+ */
+export const LayerMaskSchema = z.object({
+  src: z.string().min(1).optional(),
+  circle: MaskCircleSchema.optional(),
+});
+
 export const LayerSchema = z.object({
   id,
   kind: LayerKindSchema,
@@ -192,6 +218,10 @@ export const LayerSchema = z.object({
   z: z.number(),
   opacity: z.number().min(0).max(1),
   blend: BlendSchema.optional(),
+  /** An image or video cut out by its own brightness: see `LayerKeySchema`. */
+  key: LayerKeySchema.optional(),
+  /** An image or video seen through a mask: see `LayerMaskSchema`. */
+  mask: LayerMaskSchema.optional(),
   fit: FitSchema.optional(),
   video: z
     .object({
@@ -546,6 +576,8 @@ export type VideoSegment = z.infer<typeof VideoSegmentSchema>;
 export type Layer = z.infer<typeof LayerSchema>;
 export type LayerPlace = z.infer<typeof LayerPlaceSchema>;
 export type LayerPlaceKey = z.infer<typeof LayerPlaceKeySchema>;
+export type LayerMask = z.infer<typeof LayerMaskSchema>;
+export type MaskCircle = z.infer<typeof MaskCircleSchema>;
 export type LayerRef = z.infer<typeof LayerRefSchema>;
 export type CameraKey = z.infer<typeof CameraKeySchema>;
 export type Camera = z.infer<typeof CameraSchema>;

@@ -53,6 +53,7 @@ export type ProblemKind =
   | 'sfx-anchor-unknown'
   | 'layer-audio'
   | 'layer-place'
+  | 'layer-mask'
   | 'scene-take-marks';
 
 export interface Problem {
@@ -192,6 +193,12 @@ function validateScene(spec: FilmSpec, scene: Scene, si: number, add: (p: Proble
       if (prev && k.tMs < prev.tMs) add({ kind: 'layer-place', severity: 'error', path: `${p}.placeKeys[${ki}]`, ...lb, message: `place key ${ki} of layer ${l.id} (${k.tMs} ms) is before the key listed before it (${prev.tMs} ms)` });
       if (k.tMs > l.endMs - l.startMs) add({ kind: 'layer-place', severity: 'warning', path: `${p}.placeKeys[${ki}]`, ...lb, message: `place key ${ki} of layer ${l.id} is at ${k.tMs} ms, after the layer ends (${l.endMs - l.startMs} ms in)` });
     });
+    if ((l.key || l.mask) && l.kind !== 'image' && l.kind !== 'video') {
+      add({ kind: 'layer-mask', severity: 'error', path: `${p}.${l.key ? 'key' : 'mask'}`, ...lb, message: `${l.kind} layer ${l.id} cannot be cut out: only a picture (image or video) has pixels to key or mask` });
+    }
+    if (l.mask && (l.mask.src === undefined) === (l.mask.circle === undefined)) {
+      add({ kind: 'layer-mask', severity: 'error', path: `${p}.mask`, ...lb, message: `the mask of layer ${l.id} needs one of src (a picture) or circle (a disc), not ${l.mask.src === undefined ? 'neither' : 'both'}` });
+    }
     if ((l.fadeInMs ?? 0) + (l.fadeOutMs ?? 0) > l.endMs - l.startMs) {
       add({ kind: 'layer-place', severity: 'warning', path: `${p}.fadeInMs`, ...lb, message: `layer ${l.id} fades in and out over ${(l.fadeInMs ?? 0) + (l.fadeOutMs ?? 0)} ms but lasts ${l.endMs - l.startMs} ms: it never reaches its opacity` });
     }

@@ -43,6 +43,10 @@ describe('validate', () => {
     ['a placed generator', 'layer-place', (s) => { s.scenes[0]!.layers[0]!.place = { cx: 0.5, cy: 0.5, h: 0.3 }; }],
     ['place keys out of order', 'layer-place', (s) => { s.scenes[0]!.layers.push({ id: 'p', kind: 'image', src: 'a.webp', z: 0, opacity: 1, startMs: 0, endMs: 1000, placeKeys: [{ tMs: 500, cx: 0.5, cy: 0.5, h: 0.2 }, { tMs: 100, cx: 0.4, cy: 0.5, h: 0.2 }] }); }],
     ['only a parked picture', 'no-picture', (s) => { s.scenes[0]!.layers = s.scenes[0]!.layers.map((l) => ({ ...l, parked: true })); }],
+    ['a keyed generator', 'layer-mask', (s) => { s.scenes[0]!.layers[0]!.key = 'luma'; }],
+    ['a masked generator', 'layer-mask', (s) => { s.scenes[0]!.layers[0]!.mask = { circle: { cx: 0.5, cy: 0.5, r: 0.2 } }; }],
+    ['a mask with both a picture and a disc', 'layer-mask', (s) => { s.scenes[0]!.layers.push({ id: 'm', kind: 'image', src: 'a.webp', z: 0, opacity: 1, startMs: 0, endMs: 1000, mask: { src: 'm.png', circle: { cx: 0.5, cy: 0.5, r: 0.2 } } }); }],
+    ['a mask with neither', 'layer-mask', (s) => { s.scenes[0]!.layers.push({ id: 'm', kind: 'video', src: 'a.mp4', z: 0, opacity: 1, startMs: 0, endMs: 1000, mask: {} }); }],
     ['pause above the limit', 'value-range', (s) => { s.scenes[0]!.pauseMs = 60_000; }],
     ['everything parked', 'empty-film', (s) => { s.scenes.forEach((x) => { x.parked = true; }); }],
   ];
