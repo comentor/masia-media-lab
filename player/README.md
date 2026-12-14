@@ -14,7 +14,7 @@ Rendered by `pnpm --filter @masia-media-lab/export film still spec/examples/lore
 ```
 pnpm install
 pnpm --filter @masia-media-lab/player dev        # dev page with a scrubber: plays spec/examples/lore-short.json
-pnpm --filter @masia-media-lab/player test       # 160 tests (1 skips without a browser), no network
+pnpm --filter @masia-media-lab/player test       # 161 tests (1 skips without a browser), no network
 pnpm --filter @masia-media-lab/player typecheck
 ```
 

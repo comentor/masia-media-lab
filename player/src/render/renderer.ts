@@ -16,6 +16,9 @@ import { drawCaption, drawTextLayer } from './text.ts';
 /** Fade at each end of a text layer, ms. */
 export const TEXT_FADE_MS = 300;
 
+/** The language a film plays in: the one asked for, else the spec's first. Captions, text layers and the engines read it. */
+export const playingLang = (spec: Pick<FilmSpec, 'languages'>, lang: Lang | undefined): Lang => lang ?? spec.languages[0] ?? 'en';
+
 export interface RendererOptions {
   /** Where frames are drawn. Its pixel size sets the scale: pixels / spec.size. */
   surface: Surface;
@@ -69,7 +72,7 @@ export class FilmRenderer {
     readonly opts: RendererOptions,
   ) {
     this.totalMs = totalDurationMs(spec);
-    this.lang = opts.lang ?? spec.languages[0] ?? 'en';
+    this.lang = playingLang(spec, opts.lang);
     this.#frame = { w: spec.size.w, h: spec.size.h };
     for (const scene of spec.scenes) this.#sceneById.set(scene.id, scene);
     const { assets } = opts;

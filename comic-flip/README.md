@@ -57,7 +57,7 @@ the film's. An unknown key, an unknown language or a value out of range is refus
 
 | Knob | Default | What it moves |
 |---|---|---|
-| `lang` | `en` | narration: `en`, `uk`, `de` |
+| `lang` | the language the film plays in, else `en` | narration: `en`, `uk`, `de`. In a film, a layer without `lang` flips on the words of the voice the film plays (the player hands its language in, `withPlayingLang`); a language without a word table keeps `en` |
 | `durMs` | 24860 | scene length; every flip must end inside it |
 | `sN.on`, `sN.word.<lang>`, `sN.nth` | on, the film's words, 1 | which panels flip and on which word |
 | `sN.before`, `sN.after` | `before-sN`, `after-sN` | artifact ids of the panel's pictures |
@@ -87,9 +87,10 @@ frame at 221.533 s). The "after" pictures are frames of the H.264 cut, not the o
 
 ## Tests
 
-`pnpm --filter @masia-media-lab/comic-flip test`: 22 tests. The same t twice gives the same bytes; no piece turns before its
+`pnpm --filter @masia-media-lab/comic-flip test`: 23 tests. The same t twice gives the same bytes; no piece turns before its
 panel's word (in all three languages); outside the windows nothing moves; the last frame is the "after" of every turning piece;
-the schema refuses an unknown language and unknown keys; every artifact file matches its sha256 and size.
+the schema refuses an unknown language and unknown keys; a layer without `lang` takes the playing language; every artifact file
+matches its sha256 and size.
 
 `pnpm --filter @masia-media-lab/comic-flip frames -- --ffmpeg <ffmpeg> --out <dir> [--lang uk]` draws a contact sheet of eight
 moments.

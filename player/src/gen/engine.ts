@@ -24,6 +24,8 @@ export interface EngineInput {
   readonly artifacts: readonly Artifact[];
   /** An artifact's `src` as a URL the page can fetch (a relative one resolves against the spec's own URL). */
   readonly url: (src: string) => string;
+  /** The language the film plays in (its voice and captions). An engine with words of its own (comic-flip) reads them in it unless the layer names one. */
+  readonly lang?: string;
   /** The frame in surface pixels. */
   readonly width: number;
   readonly height: number;

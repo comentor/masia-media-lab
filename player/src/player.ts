@@ -2,7 +2,7 @@ import type { CityWorldLoader } from './gen/city.ts';
 import type { EngineLoaders } from './gen/engine.ts';
 import { countWallReads, type WallReads } from './guard.ts';
 import { Assets } from './render/assets.ts';
-import { FilmRenderer, type FrameInfo } from './render/renderer.ts';
+import { FilmRenderer, playingLang, type FrameInfo } from './render/renderer.ts';
 import { domSurface, surfaceOf, type Surface } from './render/surface.ts';
 import type { FilmSpec, Lang } from './types.ts';
 
@@ -14,6 +14,7 @@ export interface FilmPlayerOptions {
   canvas?: HTMLCanvasElement;
   /** Pixels per design pixel (1 = spec.size). 0.5 renders a half-size preview of the same layout. */
   scale?: number;
+  /** The language the film plays in: captions, text layers and the words an engine layer flips on (comic-flip). Default the spec's first. */
   lang?: Lang;
   captions?: 'off' | 'sentence' | 'karaoke';
   masia?: boolean;
@@ -56,7 +57,7 @@ export class FilmPlayer {
     } else {
       surface = domSurface(w, h);
     }
-    const assets = new Assets(opts.specUrl, { city: opts.city, engines: opts.engines, pixels: { w, h } });
+    const assets = new Assets(opts.specUrl, { city: opts.city, engines: opts.engines, pixels: { w, h }, lang: playingLang(opts.spec, opts.lang) });
     await assets.load(opts.spec);
     const renderer = new FilmRenderer(opts.spec, {
       surface,

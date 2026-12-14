@@ -389,7 +389,7 @@ export function App(): React.ReactElement {
 
       <main className="center">
         <section className="viewer" aria-label="Preview">
-          <Stage spec={shown} tMs={tMs} onReady={onStageReady} onMissing={(m) => setMissing(new Set(m))} />
+          <Stage spec={shown} tMs={tMs} lang={voiceLang} onReady={onStageReady} onMissing={(m) => setMissing(new Set(m))} />
           <div className="toasts" aria-live="polite">
             {toasts.map((t) => (
               <div key={t.id} className={`toast${t.bad ? ' bad' : ''}`}>

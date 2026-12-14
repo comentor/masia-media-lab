@@ -25,6 +25,7 @@ import {
   type ComicFlipInputs,
   type ComicFlipParamsInput,
   type Rgba,
+  withPlayingLang,
 } from '../src/index.ts';
 
 const PKG = resolve(import.meta.dirname, '..');
@@ -56,6 +57,13 @@ describe('params', () => {
     expect(COMIC_FLIP_DEFAULTS['wave.ms']).toBe(600);
     expect(COMIC_FLIP_DEFAULTS['wave.flipMs']).toBe(260);
     for (const id of PANEL_IDS) expect(panelParams(COMIC_FLIP_DEFAULTS, id).on).toBe(true);
+  });
+  it('a layer without lang flips on the language the film plays in; its own lang wins, and a language with no table keeps en', () => {
+    expect(withPlayingLang({}, 'uk')).toEqual({ lang: 'uk' });
+    expect(prepareComicFlip(inputs, withPlayingLang({ durMs: DUR.de }, 'de')).params.lang).toBe('de');
+    expect(withPlayingLang({ lang: 'de' }, 'uk')).toEqual({ lang: 'de' });
+    expect(parseComicFlipParams(withPlayingLang({}, 'fr')).lang).toBe('en');
+    expect(parseComicFlipParams(withPlayingLang({}, undefined)).lang).toBe('en');
   });
   it('refuses a language it has no word table for', () => {
     expect(() => parseComicFlipParams({ lang: 'fr' })).toThrow();

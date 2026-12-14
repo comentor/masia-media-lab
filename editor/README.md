@@ -146,7 +146,8 @@ duck dips included). The Sound row folds the four into one row of marks, and the
 dB (-60 to +6), M and S: this is the monitor, how the page listens. Solo silences every track without it, the browser keeps the
 monitor, and it never reaches the film, so the export does not hear it. An empty track says what fills it and with which tool
 (`studio_voice_take_add`, `studio_sfx_add`, `studio_layer_add`, `studio_bed_set`). The language select in the timeline's head picks
-the voice the preview plays and the language of the narration text; the picture does not change with it.
+the voice the preview plays, the language of the narration text and of the stage's captions, and the words a comic-flip layer
+without its own `lang` flips on.
 
 ![At 1440x900, dark theme: scene s04 of lore-12 at 6.02 s with the Sound group open under the Narration lane: the waveform of the English take for the whole scene, an empty SFX track naming studio_sfx_add, the muted footage, and an empty Bed track naming studio_bed_set](../docs/media/studio/1440-dark-sound-tracks.jpg)
 

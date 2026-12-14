@@ -143,5 +143,15 @@ export function panelParams(p: ComicFlipParams, id: PanelId): { on: boolean; wor
   return { on: r[`${id}.on`] as boolean, word: r[`${id}.word.${p.lang}`] as string, nth: r[`${id}.nth`] as number, before: r[`${id}.before`] as string, after: r[`${id}.after`] as string };
 }
 
+/**
+ * A film layer's params with `lang` filled in from the language the film plays in (its voice, and the preview's), so a German
+ * cut flips on the German words without a German copy of the layer. A layer that names its own `lang` keeps it; a playing
+ * language without a word table leaves the default (`en`).
+ */
+export function withPlayingLang<P extends Readonly<Record<string, unknown>>>(params: P, playing: string | undefined): P {
+  if (params['lang'] !== undefined || playing === undefined || !(LANGS as readonly string[]).includes(playing)) return params;
+  return { ...params, lang: playing };
+}
+
 /** The artifact id of the word table of the chosen language. */
 export const wordsRef = (p: ComicFlipParams): string => (p as unknown as Record<string, string>)[`words.${p.lang}`] as string;

@@ -102,6 +102,19 @@ describe('Assets and the scene engines', () => {
     expect(assets.missing.size).toBe(0);
   });
 
+  it('hands every engine layer the language the film plays in, and keeps the shots of two languages apart', async () => {
+    const e = fakeEngine();
+    const spec = filmWith({ s01: [engineLayer('a', 'comic-flip')] });
+    for (const lang of ['uk', 'de', 'uk']) {
+      const assets = new Assets('http://x/lang/film.json', { engines: { 'comic-flip': e.load }, pixels: { w: 64, h: 36 }, lang });
+      await assets.load(spec);
+      expect(assets.engineShot(engineKey('comic-flip', {}, []))).not.toBeNull();
+      assets.dispose();
+    }
+    // uk, then de, then uk again from the shot already prepared
+    expect(e.shots.map((s) => s.input.lang)).toEqual(['uk', 'de']);
+  });
+
   it('keeps a prepared shot for the next player of the same film (an editor makes one per version)', async () => {
     const e = fakeEngine();
     const spec = filmWith({ s01: [engineLayer('a', 'island')] });

@@ -1,7 +1,8 @@
 /**
  * The preview: the film's own renderer (the player package) drawing the draft into a canvas at the playhead.
  *
- * One player per spec version: it loads the pictures the spec names, so an edit that adds or swaps media needs a fresh one.
+ * One player per spec version and language: it loads the pictures the spec names, so an edit that adds or swaps media needs a
+ * fresh one, and so does another language (a comic-flip layer flips on the words of the language the preview plays).
  * When the footage a scene points at cannot be opened (offline, blocked), the film is drawn from the stills on the scenes'
  * shelves instead, and the stage says so.
  * Drawing is asynchronous only when a clip frame has to be decoded; a procedural film draws in the same tick.
@@ -19,12 +20,14 @@ const MAX_PREVIEW_WIDTH = 960;
 interface Props {
   spec: FilmSpec;
   tMs: number;
+  /** The language the preview plays (the timeline's pick): the captions and a comic-flip layer's words follow it. */
+  lang?: string;
   onReady?: () => void;
   /** The media the player could not open, each time a player is made: the artifacts panel marks them. */
   onMissing?: (srcs: string[]) => void;
 }
 
-export function Stage({ spec, tMs, onReady, onMissing }: Props): React.ReactElement {
+export function Stage({ spec, tMs, lang, onReady, onMissing }: Props): React.ReactElement {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [player, setPlayer] = useState<FilmPlayer | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -51,6 +54,7 @@ export function Stage({ spec, tMs, onReady, onMissing }: Props): React.ReactElem
         canvas,
         scale: Math.min(1, MAX_PREVIEW_WIDTH / spec.size.w),
         captions: 'sentence',
+        ...(lang !== undefined ? { lang } : {}),
         // fetched only when the film has a city layer, and each engine only when the film has its layer
         city: loadCityWorld,
         engines: ENGINE_LOADERS,
@@ -83,7 +87,7 @@ export function Stage({ spec, tMs, onReady, onMissing }: Props): React.ReactElem
       cancelled = true;
       made?.dispose();
     };
-  }, [spec, played]);
+  }, [spec, played, lang]);
 
   const pump = useCallback(async (p: FilmPlayer): Promise<void> => {
     if (busy.current) return;

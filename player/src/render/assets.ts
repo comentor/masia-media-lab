@@ -25,6 +25,8 @@ export interface AssetsOptions {
   engines?: EngineLoaders;
   /** The frame in surface pixels: a `city` flight and an engine layer are prepared at this size. */
   pixels?: { w: number; h: number };
+  /** The language the film plays in, handed to every engine layer (`EngineInput.lang`). */
+  lang?: string;
 }
 
 /** What `missing` names, followed by the reason in brackets, when the 3D world of a `city` layer is not available. */
@@ -102,7 +104,7 @@ export class Assets implements AssetView {
    */
   async #prepareEngines(scenes: Pick<FilmSpec, 'scenes'>['scenes']): Promise<void> {
     const wanted = new Map<string, { id: EngineId; input: EngineInput }>();
-    const { engines, pixels } = this.opts;
+    const { engines, pixels, lang } = this.opts;
     for (const scene of scenes) {
       for (const l of scene.layers) {
         if (l.kind !== 'procedural' || !isEngineId(l.generator)) continue;
@@ -110,7 +112,7 @@ export class Assets implements AssetView {
         const params = engineParamsOf(l.params);
         const key = engineKey(l.generator, params, artifacts);
         if (wanted.has(key)) continue;
-        wanted.set(key, { id: l.generator, input: { params, artifacts, url: (src) => this.resolve(src), width: pixels?.w ?? 0, height: pixels?.h ?? 0 } });
+        wanted.set(key, { id: l.generator, input: { params, artifacts, url: (src) => this.resolve(src), ...(lang !== undefined ? { lang } : {}), width: pixels?.w ?? 0, height: pixels?.h ?? 0 } });
       }
     }
     const why = (id: string, e: unknown): string => `${ENGINE_MISSING} ${id} (${e instanceof Error ? e.message : String(e)})`;
@@ -122,7 +124,7 @@ export class Assets implements AssetView {
           return;
         }
         try {
-          const shot = await cachedShot(loader, `${key}|${input.width}x${input.height}|${this.baseUrl}`, (world) => world.shot(input));
+          const shot = await cachedShot(loader, `${key}|${input.width}x${input.height}|${this.baseUrl}|${input.lang ?? ''}`, (world) => world.shot(input));
           this.#engineShots.set(key, shot);
         } catch (e) {
           this.missing.add(why(id, e));

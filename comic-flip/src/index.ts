@@ -6,6 +6,7 @@ export {
   PANEL_IDS,
   panelParams,
   parseComicFlipParams,
+  withPlayingLang,
   wordsRef,
   type ComicFlipParams,
   type ComicFlipParamsInput,
