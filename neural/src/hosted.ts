@@ -145,11 +145,19 @@ export interface Fitted {
   readonly note: string;
 }
 
+export interface FitOptions {
+  /**
+   * For a model that was sent the pack's frames as a video and may answer frame for frame: a clip with exactly the pack's frame count
+   * is read in order, frame k as the pack's frame k, whatever rate its header says. Any other clip is sampled by time as usual.
+   */
+  readonly frameForFrame?: boolean;
+}
+
 /**
  * A provider's clip made into the pack's frames (see the top of this file). `dir` is a folder the model keeps its files in; the clip is
  * written there as `answer.mp4`, the fitted frames under `fitted/`.
  */
-export async function fitClip(video: Uint8Array, target: Target, fps: number, dir: string): Promise<Fitted> {
+export async function fitClip(video: Uint8Array, target: Target, fps: number, dir: string, opts: FitOptions = {}): Promise<Fitted> {
   await mkdir(dir, { recursive: true });
   const file = join(dir, 'answer.mp4');
   await writeFile(file, video);
@@ -158,12 +166,22 @@ export async function fitClip(video: Uint8Array, target: Target, fps: number, di
   await rm(out, { recursive: true, force: true });
   await mkdir(out, { recursive: true });
   const { width, height, count } = target;
-  await ffmpeg([
-    '-hide_banner', '-v', 'error', '-y', '-i', file,
-    '-vf', `scale=${width}:${height}:force_original_aspect_ratio=increase:flags=lanczos,crop=${width}:${height},fps=${fps}`,
-    '-frames:v', String(count), '-pix_fmt', 'rgb24', join(out, 'f%04d.png'),
-  ]);
-  const names = (await readdir(out)).filter((f) => f.endsWith('.png')).sort();
+  const picture = `scale=${width}:${height}:force_original_aspect_ratio=increase:flags=lanczos,crop=${width}:${height}`;
+  // frame for frame: every decoded frame once (no rate change); by time: the fps filter picks the frame shown at k / fps
+  const decode = (vf: string, most: number, everyFrame: boolean): Promise<string> =>
+    ffmpeg(['-hide_banner', '-v', 'error', '-y', '-i', file, '-vf', vf, ...(everyFrame ? ['-fps_mode', 'passthrough'] : []), '-frames:v', String(most), '-pix_fmt', 'rgb24', join(out, 'f%04d.png')]);
+  const pngs = async (): Promise<string[]> => (await readdir(out)).filter((f) => f.endsWith('.png')).sort();
+  let byFrame = false;
+  if (opts.frameForFrame) {
+    await decode(picture, count + 1, true);
+    byFrame = (await pngs()).length === count;
+    if (!byFrame) {
+      await rm(out, { recursive: true, force: true });
+      await mkdir(out, { recursive: true });
+    }
+  }
+  if (!byFrame) await decode(`${picture},fps=${fps}`, count, false);
+  const names = await pngs();
   if (names.length === 0) throw new Error(`${file}: ffmpeg gave no frames`);
   const frames = await Promise.all(names.map(async (f) => new Uint8Array(await readFile(join(out, f)))));
   const held = count - frames.length;
@@ -171,6 +189,6 @@ export async function fitClip(video: Uint8Array, target: Target, fps: number, di
   const cover = width / height === info.width / info.height ? 'scaled' : 'scaled to cover and cut from the middle';
   return {
     frames,
-    note: `the clip came back ${info.width}x${info.height}${info.fps !== null ? ` at ${info.fps} fps` : ''}; ${cover} to ${width}x${height} and sampled at ${fps} fps${held > 0 ? `; it was ${held} frames short, its last frame held` : ''}`,
+    note: `the clip came back ${info.width}x${info.height}${info.fps !== null ? ` at ${info.fps} fps` : ''}; ${cover} to ${width}x${height} and ${byFrame ? `read frame for frame (it has the input's ${count} frames)` : `sampled at ${fps} fps`}${held > 0 ? `; it was ${held} frames short, its last frame held` : ''}`,
   };
 }

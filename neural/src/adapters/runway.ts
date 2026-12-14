@@ -18,6 +18,10 @@
  * An input over 3.3 MB goes up first as an ephemeral upload (`POST /v1/uploads`, then a multipart POST of the file to the address it
  * gives) and is sent as its `runway://` address.
  *
+ * The answer is fitted to the pack by time, except that a video-to-video answer with exactly the pack's frame count is read frame for
+ * frame: Aleph 2.0 answered the 81 frames it was sent (at 16 fps) with 81 frames labelled 24 fps, frame k being frame k of the input.
+ * `--set task=<id>` reads a task sent before again (`GET /v1/tasks/<id>` and its output; nothing is generated or paid for again).
+ *
  * Price (https://docs.dev.runwayml.com/guides/pricing, 1 credit = $0.01; `RATES`): Aleph 2.0 28 credits a second, 56 at least;
  * Gen-4.5 12 a second; Seedance 2.5 Flash at 720p 20 a second of output plus 10 a second of input video, 52 at least. The output is
  * counted in whole seconds up (`runwayPrice`), as the API estimated the first Seedance edit. The record's cost is the task's own
@@ -74,6 +78,8 @@ export interface RunwayJob {
   readonly priced: number;
   /** The input video's size when it was scaled up from the pack's, else null. */
   readonly scaledTo: string | null;
+  /** A task sent before, read again (`--set task=`): nothing was sent for it this time. */
+  readonly reread: boolean;
   readonly target: Target;
 }
 
@@ -95,7 +101,9 @@ function configOf(config: AdapterConfig) {
   if (!(pairId in RUNWAY_PAIRS)) throw new Error(`runway: models is ${Object.keys(RUNWAY_PAIRS).join(' or ')}, got ${pairId}`);
   const pair = RUNWAY_PAIRS[pairId as RunwayPairId];
   const control = controlOf('runway', config);
-  return { control, pairId, pair, model: control === 'on' ? pair.on : pair.off, url: addressOf('runway', config, 'url', RUNWAY_URL), max: maxCostOf('runway', config), inlineMax };
+  const task = config['task'] === undefined ? null : String(config['task']);
+  if (task !== null && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(task)) throw new Error(`runway: task is the id of a task sent before, got ${task}`);
+  return { control, pairId, pair, model: control === 'on' ? pair.on : pair.off, url: addressOf('runway', config, 'url', RUNWAY_URL), max: maxCostOf('runway', config), inlineMax, task };
 }
 
 const headers = (env: Readonly<Record<string, string>>): Record<string, string> => ({
@@ -134,20 +142,23 @@ const runway: ModelAdapter<RunwayJob> = {
   },
   async submit(pack, opts) {
     const c = configOf(opts.config);
+    const input = runwayInputSize(pack.width, pack.height);
+    const scaled = c.control === 'on' && (input.width !== pack.width || input.height !== pack.height) ? `${input.width}x${input.height}` : null;
+    if (c.task !== null) {
+      opts.progress(`runway: reading the task ${c.task} again (sent before); nothing is sent`);
+      return { id: c.task, url: c.url, model: c.model, control: c.control, priced: 0, scaledTo: scaled, reread: true, target: targetOf(pack) };
+    }
     const seconds = pack.written.length / opts.fps;
     const priced = c.control === 'on' ? runwayPrice(c.model, seconds, seconds) : runwayPrice(c.model, 0, OFF_SECONDS);
     checkPrice('runway', priced, 'credits', c.max);
     const promptText = opts.prompt ?? 'a slow cinematic camera flight';
     let path: string;
     let body: Record<string, unknown>;
-    let scaledTo: string | null = null;
     if (c.control === 'on') {
-      const size = runwayInputSize(pack.width, pack.height);
       let video = await beautyVideo(pack, opts.fps, join(opts.out, 'input-pack.mp4'));
-      if (size.width !== pack.width || size.height !== pack.height) {
-        video = await scaledVideo(join(opts.out, 'input-pack.mp4'), join(opts.out, 'input.mp4'), size.width, size.height);
-        scaledTo = `${size.width}x${size.height}`;
-        opts.progress(`runway: the input is scaled up from ${pack.width}x${pack.height} to ${scaledTo}, the smallest Runway takes`);
+      if (scaled !== null) {
+        video = await scaledVideo(join(opts.out, 'input-pack.mp4'), join(opts.out, 'input.mp4'), input.width, input.height);
+        opts.progress(`runway: the input is scaled up from ${pack.width}x${pack.height} to ${scaled}, the smallest Runway takes`);
       }
       path = '/v1/video_to_video';
       const uri = await videoInput(video, 'input.mp4', c, opts.env, opts.signal);
@@ -162,7 +173,7 @@ const runway: ModelAdapter<RunwayJob> = {
     opts.progress(`runway: ${c.model} ${path}, seed ${opts.seed}, priced at ${priced} credits`);
     const t = await requestJson<{ id: string; estimatedCost?: { credits: number } }>(`runway: ${path}`, `${c.url}${path}`, { method: 'POST', headers: headers(opts.env), body: JSON.stringify(body), signal: opts.signal });
     if (t.estimatedCost) opts.progress(`runway: the task ${t.id} is estimated at ${t.estimatedCost.credits} credits`);
-    return { id: t.id, url: c.url, model: c.model, control: c.control, priced, scaledTo, target: targetOf(pack) };
+    return { id: t.id, url: c.url, model: c.model, control: c.control, priced, scaledTo: scaled, reread: false, target: targetOf(pack) };
   },
   async poll(job, opts) {
     const t = await requestJson<Task>('runway: asking about the task', `${job.url}/v1/tasks/${encodeURIComponent(job.id)}`, { headers: headers(opts.env), signal: opts.signal });
@@ -170,16 +181,17 @@ const runway: ModelAdapter<RunwayJob> = {
     if (t.status !== 'SUCCEEDED') return { state: 'running', ...(t.progress !== undefined ? { progress: t.progress } : {}) };
     const out = t.output?.[0];
     if (!out) return { state: 'failed', error: 'the task succeeded without an output address' };
-    const fitted = await fitClip(await download('runway: downloading the clip', out, opts.signal), job.target, opts.fps, opts.out);
+    const fitted = await fitClip(await download('runway: downloading the clip', out, opts.signal), job.target, opts.fps, opts.out, { frameForFrame: job.control === 'on' });
     const credits = t.cost?.credits ?? t.estimatedCost?.credits;
     return {
       state: 'done',
       frames: fitted.frames,
-      notes: [`runway task ${t.id} (${job.model}, ${job.control === 'on' ? 'video_to_video' : 'image_to_video'}), priced at ${job.priced} credits before it was sent`, ...(job.scaledTo ? [`the input video was scaled up to ${job.scaledTo} (Runway's smallest)`] : []), fitted.note],
+      notes: [`runway task ${t.id} (${job.model}, ${job.control === 'on' ? 'video_to_video' : 'image_to_video'}), ${job.reread ? 'read again: it was sent and paid for before, and nothing was sent this time' : `priced at ${job.priced} credits before it was sent`}`, ...(job.scaledTo ? [`the input video was scaled up to ${job.scaledTo} (Runway's smallest)`] : []), fitted.note],
       ...(credits !== undefined ? { cost: { amount: credits, unit: 'credits' as const, basis: t.cost ? "the task's cost.credits" : "the task's estimatedCost.credits (no cost.credits on it)" } } : {}),
     };
   },
   async cancel(job, opts) {
+    if (job.reread) return; // a task read again is not this run's to cancel
     const res = await fetch(`${job.url}/v1/tasks/${encodeURIComponent(job.id)}`, { method: 'DELETE', headers: headers(opts.env), signal: opts.signal });
     await res.arrayBuffer().catch(() => undefined);
   },

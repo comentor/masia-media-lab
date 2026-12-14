@@ -316,6 +316,20 @@ describe.skipIf(why !== null)('the hosted models on recorded answers', () => {
     expect(short.note).toMatch(/3 frames short, its last frame held/);
   });
 
+  it('reads a clip with the frame count of the pack frame for frame when asked, whatever rate it says; any other clip by time', async () => {
+    const p = await readControlPack(pack);
+    const relabelled = await beautyVideo(p, 24, join(root, 'relabelled.mp4')); // the pack's N frames, said to be at 24 fps
+    const byTime = await fitClip(relabelled, targetOf(p), 16, join(root, 'fit-by-time'));
+    expect(byTime.note).toMatch(/sampled at 16 fps; it was \d+ frames short/);
+    const byFrame = await fitClip(relabelled, targetOf(p), 16, join(root, 'fit-by-frame'), { frameForFrame: true });
+    expect(byFrame.note.endsWith(`at 24 fps; scaled to 192x112 and read frame for frame (it has the input's ${N} frames)`)).toBe(true);
+    const b64 = (fit: { frames: Uint8Array[] }): string[] => fit.frames.map((x) => Buffer.from(x).toString('base64'));
+    expect(new Set(b64(byFrame)).size).toBe(N); // every frame its own: none dropped, none held
+    expect(b64(byTime).at(-1)).toBe(b64(byTime).at(-2)); // by time the clip ends early, its last frame held
+    const other = await fitClip(clip24, targetOf(p), 16, join(root, 'fit-other'), { frameForFrame: true });
+    expect(other.note).toMatch(/sampled at 16 fps$/);
+  });
+
   it('replicate: the IC-LoRA with the beauty frames as its reference video, then the distilled model from text, each priced by its seconds', async () => {
     const out = join(root, 'replicate-on');
     service.answer({
@@ -448,6 +462,20 @@ describe.skipIf(why !== null)('the hosted models on recorded answers', () => {
       'GET /v1/tasks/t-3': [{ status: 200, json: { id: 't-3', status: 'FAILED', failure: 'the input was refused', failureCode: 'SAFETY.INPUT' } }],
     });
     await expect(runPass({ pack, adapter: 'runway', adapterConfig: { url: service.url, pollMs: 5 }, out: join(root, 'runway-failed'), seed: 1, video: false })).rejects.toThrow(/runway: the job failed: FAILED SAFETY\.INPUT: the input was refused/);
+  });
+
+  it('runway: a task sent before is read again with GETs alone, its cost its own, and nothing is sent', async () => {
+    const id = '70b97eb1-a4d0-4ddd-8542-f6f905194bd5';
+    service.answer({
+      [`GET /v1/tasks/${id}`]: [{ status: 200, json: { id, status: 'SUCCEEDED', output: [`${service.url}/out/again.mp4`], cost: { credits: 140 } } }],
+      'GET /out/again.mp4': [{ status: 200, body: clip16 }],
+    });
+    const again = await runPass({ pack, adapter: 'runway', adapterConfig: { url: service.url, pollMs: 5, task: id, maxCost: 0 }, out: join(root, 'runway-again'), seed: 1, video: false });
+    expect(service.asked.map((a) => a.what)).toEqual([`GET /v1/tasks/${id}`, 'GET /out/again.mp4']);
+    expect(again.notes.join(' ')).toMatch(/read again: it was sent and paid for before, and nothing was sent this time/);
+    expect(again.notes.join(' ')).toMatch(/read frame for frame/);
+    expect(again.cost).toMatchObject({ amount: 140, unit: 'credits' });
+    await expect(adapterOf('runway', { task: 'not-a-task' })).rejects.toThrow(/task is the id of a task sent before/);
   });
 
   it('topaz: the request, accepted, the clip put to its address, the upload completed, then the clip read back; off sends nothing', async () => {

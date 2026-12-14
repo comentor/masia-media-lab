@@ -45,7 +45,8 @@ comfy-wan:  --url <address> (default http://127.0.0.1:8188), --model 5b|14b, --s
             The pack has 4k + 1 frames.
 replicate:  REPLICATE_API_TOKEN; --set controlType=depth|canny|pose (default depth), --set maxCost=<usd>, --set inlineMax=<bytes>
 runway:     RUNWAY_API_KEY; --set maxCost=<credits>; --set models=aleph (Aleph 2.0 with control, Gen-4.5 without; the default)
-            or models=seedance (Seedance 2.5 Flash on both sides). Runway takes a video at least 480 high.
+            or models=seedance (Seedance 2.5 Flash on both sides); --set task=<id> reads a task sent before again, sending nothing.
+            Runway takes a video at least 480 high.
 topaz:      TOPAZ_API_KEY; --set source=<mp4> (the clip to upscale; default the pack's frames), --set scale=<x> (default 2),
             --set maxCost=<credits>
 fake:       --shift-px <n> moves the picture sideways, on every frame or on the clip places --shift-frames <i,j,...> lists; --grain <levels>.`;
