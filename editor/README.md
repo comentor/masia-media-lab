@@ -35,9 +35,19 @@ host as it plays. Three suggested prompts sit under the preview, and clicking on
    scene brings its own footage and voice with it, a parked scene is skipped. Splits fall in the silence between words
    (the sidecar has 741 word cues), so no word is chopped.
 
+While the preview is rebuilt for a new version of the film (its engines and media; only when that takes longer than 250 ms, so a
+quick edit does not flash it), the stage's label reads "s03 · loading…" and a note under it says "Loading the preview: the engines
+and media of this version.", adding "The picture is the last one drawn." only when there is one. A caption shown in another
+language than the one picked, because its line has no text in that one, is marked on the stage: "Caption in English · no German
+text". The Narration tab's header names only the languages the scene's lines have text in (`12 lines · English, Ukrainian`), and
+adds "no German text" when the picked language is not among them.
+
 Other films: `pnpm dev --demo lore-short` (4 scenes, 29 s, procedural) and `pnpm dev --demo hello-film` (3 scenes, 20.5 s, no
 media at all, three suggested prompts of its own). The page is at http://localhost:4310 (`PORT` changes it; when the port is taken
 and `PORT` is not set, the next free one is used) and opens by itself when started from a terminal (`MML_NO_OPEN=1` stops that).
+A second editor on the same machine works beside the first: it takes the next free port, and the page's hot-reload socket rides on
+the editor's own port, not on a fixed one that only the first editor gets. Until the page is ready, a request is answered 503
+"The page is still starting. Reload in a second.".
 
 ## The inspector
 
@@ -50,10 +60,14 @@ and `PORT` is not set, the next free one is used) and opens by itself when start
 
 Scene s04 with its `sphere` layer open: its params are typed fields (the `model` and `skin` selects offer only the scene's
 artifacts of the right kind). The Artifacts tab lists the scene's artifacts as cards: kind, size, short hash with a copy button,
-the layer that uses each, and a file that did not load says so under its card. At 1024 px the scene list folds to thumbnails.
+the layer that uses each, and a file that did not load says so under its card. An artifact in use has no Detach: its card says
+"Used by … · cannot be detached while in use" (the tool refuses it too); only "Not used in this scene" offers Detach. Who counts
+as a user is the spec's `artifactUsers` (spec/README.md), plus the files an engine declares it reads. At 1024 px the scene list folds to thumbnails.
 A field shows the param's `title`, `unit` and `group` when its schema carries them (the key stays the field's accessible name):
 the fields sit under their groups, a group with a changed param opens by itself and counts its changes, and ↺ next to a changed
-param puts back the film's value, named in its tooltip. Change a field and press Enter: the page calls the tool a model would (`studio_engine_params_set`
+param puts back the value of the film the draft was opened from, named in its tooltip (a demo: its example file, not its working
+copy; a film of yours: the file as it was when the server started, so edits made since do not move it). Where that film does not
+set the key, ↺ puts back the engine's default and its tooltip says so: "engine default <value> (the film does not set it)". Change a field and press Enter: the page calls the tool a model would (`studio_engine_params_set`
 here), first as a preview, then for real with the preview's planHash, and the Activity tab shows both calls. A param whose schema
 carries `alsoSet` writes that too: the sphere's `open`, `eject` and `hatch` also write their start (`openAtS`, `ejectAtS`,
 `hatchAtS`) as -1, so the knob holds where the field put it instead of ramping to 1; ↺ resets the param alone. An engine that
@@ -144,8 +158,11 @@ The timeline draws that same timeline for the selected scene, under the Narratio
 changed since it was made is hatched), SFX, Footage (the video layers' own sound) and Bed (its gain drawn as an envelope, the
 duck dips included). The Sound row folds the four into one row of marks, and the page remembers which. Each track has a level in
 dB (-60 to +6), M and S: this is the monitor, how the page listens. Solo silences every track without it, the browser keeps the
-monitor, and it never reaches the film, so the export does not hear it. An empty track says what fills it and with which tool
-(`studio_voice_take_add`, `studio_sfx_add`, `studio_layer_add`, `studio_bed_set`). The language select in the timeline's head picks
+monitor, and it never reaches the film, so the export does not hear it. An empty track says in words what is missing, and its tooltip
+names the tool that fills it (`studio_voice_take_add`, `studio_sfx_add`, `studio_layer_add`, `studio_bed_set`): "No voice take in
+this scene yet — ask for one in the prompt", "No effects yet — add one from the prompt", "No video layer in this scene — its sound
+would play here", "No music bed yet — set one from the prompt". A Voice track in a scene voiced in other languages names them: "No
+German take in this scene — only English and Ukrainian are voiced". The language select in the timeline's head picks
 the voice the preview plays, the language of the narration text and of the stage's captions, and the words a comic-flip layer
 without its own `lang` flips on.
 
@@ -266,8 +283,8 @@ Claude Code's own.
 
 ## Tests
 
-`pnpm --filter @masia-media-lab/studio-tools --filter @masia-media-lab/editor test` runs 363 tests in 34 files (193 in the tools
-package, 170 in the editor) with no key, no network and no GPU: every tool (happy path, dry run
+`pnpm --filter @masia-media-lab/studio-tools --filter @masia-media-lab/editor test` runs 386 tests in 37 files (201 in the tools
+package, 185 in the editor) with no key, no network and no GPU: every tool (happy path, dry run
 then apply, stale `expectedDraftVersion`, stale `planHash`), the same tools on the 12-scene film (268.484 s), the `FilmStore`
 contract against both stores plus the file store's lock and two-writer race, the footage mapping (scene to segment, split on a
 word boundary, audio source at a time, against a synthetic sidecar and against the real one when it is cached), the audio
