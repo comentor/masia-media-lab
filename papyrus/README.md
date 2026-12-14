@@ -122,6 +122,13 @@ sheet of eight moments.
 
 ## Mounting it in a film
 
+Scene s11 of [`spec/examples/lore-12.json`](../spec/examples/lore-12.json) mounts it as one layer with the default knobs; the
+scene's 15 artifacts are the 12 that `artifacts.json` lists and the narrator's audio in three languages:
+
+```json
+{ "id": "papyrus", "kind": "procedural", "generator": "papyrus", "params": {}, "startMs": 0, "endMs": 27060, "z": 0, "opacity": 1 }
+```
+
 A procedural layer with generator `papyrus` and the scene's `artifacts` from `artifacts.json`. The host resolves them by
 artifact id into `PapyrusInputs`: images and textures decoded to RGBA (`images`), data files parsed from JSON (`json`), the GLB
 as bytes (`bytes`). Then `papyrusFrame(inputs, layer.params, t)` or, for many frames, `preparePapyrus` once and

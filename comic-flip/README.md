@@ -96,6 +96,13 @@ moments.
 
 ## Mounting it in a film
 
+Scene s10 of [`spec/examples/lore-12.json`](../spec/examples/lore-12.json) mounts it as one layer with the default knobs; the
+scene's 25 artifacts are the 22 that `artifacts.json` lists and the narrator's audio in three languages:
+
+```json
+{ "id": "comic-flip", "kind": "procedural", "generator": "comic-flip", "params": {}, "startMs": 0, "endMs": 24860, "z": 0, "opacity": 1 }
+```
+
 A procedural layer with generator `comic-flip` and the scene's `artifacts` from `artifacts.json`. The host decodes the images to
 RGBA and parses the data files, keyed by artifact id (`ComicFlipInputs`), then calls `comicFlipFrame(inputs, layer.params, t)`
 or, for many frames, `prepareComicFlip` once and `renderComicFlip(prep, t)` per frame.
