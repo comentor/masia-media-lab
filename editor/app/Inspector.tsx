@@ -352,7 +352,7 @@ function AddLayer({ spec, scene, hello, onTool, onDone }: { spec: FilmSpec; scen
   );
 }
 
-function LayersTab({ spec, scene, hello, layerId, onPickLayer, onTool }: { spec: FilmSpec; scene: Scene; hello: Hello | null; layerId: string | null; onPickLayer: (id: string) => void; onTool: RunTool }): React.ReactElement {
+function LayersTab({ spec, scene, hello, layerId, onPickLayer, onTool, hiddenLayers, onToggleLayer }: { spec: FilmSpec; scene: Scene; hello: Hello | null; layerId: string | null; onPickLayer: (id: string) => void; onTool: RunTool; hiddenLayers?: ReadonlySet<string> | undefined; onToggleLayer?: ((id: string) => void) | undefined }): React.ReactElement {
   const [adding, setAdding] = useState(false);
   const [doc, setDoc] = useState<string | null>(null);
   const engines = hello?.engines ?? {};
@@ -385,8 +385,15 @@ function LayersTab({ spec, scene, hello, layerId, onPickLayer, onTool }: { spec:
               const props = l.generator ? engines[l.generator]?.properties : undefined;
               const changed = props ? Object.keys(props).filter((n) => changedParam(l, n, props[n]!)).length : 0;
               const extras = [l.opacity !== 1 ? `opacity ${l.opacity}` : '', l.blend && l.blend !== 'normal' ? l.blend : ''].filter(Boolean);
+              const off = hiddenLayers?.has(l.id) ?? false;
               return (
-                <li key={l.id} data-testid={`layer-${l.id}`}>
+                <li key={l.id} data-testid={`layer-${l.id}`} className={off ? 'hidden' : undefined}>
+                  {onToggleLayer ? (
+                    // named Hide/Show only: the row's own button is the one named by the layer
+                    <button type="button" className="ibtn sm eye" aria-pressed={!off} aria-label={off ? 'Show' : 'Hide'} title={`${off ? 'Show' : 'Hide'} ${l.id} in the preview (the film keeps it)`} onClick={() => onToggleLayer(l.id)}>
+                      <Icon name={off ? 'eyeOff' : 'eye'} small />
+                    </button>
+                  ) : null}
                   <button type="button" className="lyr" aria-current={l.id === layer?.id} onClick={() => onPickLayer(l.id)}>
                     <span className="kind">
                       <Icon name={kindIcon(l.kind)} />
@@ -1076,9 +1083,12 @@ interface Props {
   tabMark?: (tab: InspectorTab) => React.ReactNode;
   /** The change log: what changed since a control pack was rendered. */
   log?: readonly LogEntry[];
+  /** Layers hidden in the preview, and the eye that hides one. */
+  hiddenLayers?: ReadonlySet<string>;
+  onToggleLayer?: (layerId: string) => void;
 }
 
-export function Inspector({ spec, scene, hello, onTool, tab, onTab, layerId, onPickLayer, localMs, missing, tabMark, log = [] }: Props): React.ReactElement {
+export function Inspector({ spec, scene, hello, onTool, tab, onTab, layerId, onPickLayer, localMs, missing, tabMark, log = [], hiddenLayers, onToggleLayer }: Props): React.ReactElement {
   if (!scene) {
     return (
       <aside className="insp" aria-label="Inspector" data-testid="inspector">
@@ -1154,7 +1164,7 @@ export function Inspector({ spec, scene, hello, onTool, tab, onTab, layerId, onP
           </button>
         ))}
       </div>
-      {tab === 'layers' ? <LayersTab spec={spec} scene={scene} hello={hello} layerId={layerId} onPickLayer={onPickLayer} onTool={onTool} /> : null}
+      {tab === 'layers' ? <LayersTab spec={spec} scene={scene} hello={hello} layerId={layerId} onPickLayer={onPickLayer} onTool={onTool} hiddenLayers={hiddenLayers} onToggleLayer={onToggleLayer} /> : null}
       {tab === 'artifacts' ? <ArtifactsTab scene={scene} engines={engines} missing={missing} onTool={onTool} /> : null}
       {tab === 'neural' ? <NeuralTab scene={scene} log={log} onTool={onTool} /> : null}
       {tab === 'camera' ? <CameraTab scene={scene} localMs={localMs} onTool={onTool} /> : null}

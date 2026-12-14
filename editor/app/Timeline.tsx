@@ -16,6 +16,8 @@ interface Props {
   onPickLayer: (layerId: string) => void;
   /** More lanes under the camera, such as the keyframes: each a head and a body. */
   extra?: { key: string; head: React.ReactNode; body: React.ReactNode; tall?: boolean }[];
+  /** Layers hidden in the preview (the eye in the stack): their bars are dimmed. */
+  hiddenLayers?: ReadonlySet<string>;
 }
 
 function barText(layer: Layer): string {
@@ -32,7 +34,7 @@ function rulerSteps(durMs: number): { tick: number; label: number } {
   return { tick: 10_000, label: 30_000 };
 }
 
-export function Timeline({ spec, scene, tMs, selectedLayer, onSeek, onPickLayer, extra = [] }: Props): React.ReactElement {
+export function Timeline({ spec, scene, tMs, selectedLayer, onSeek, onPickLayer, extra = [], hiddenLayers }: Props): React.ReactElement {
   const total = Math.max(1, totalDurationMs(spec));
   const spans = sceneSpans(spec);
   const span = scene ? spans.find((s) => s.sceneId === scene.id) : undefined;
@@ -121,11 +123,12 @@ export function Timeline({ spec, scene, tMs, selectedLayer, onSeek, onPickLayer,
 
       {layers.map((layer) => {
         const sel = layer.id === selectedLayer;
+        const off = hiddenLayers?.has(layer.id) ?? false;
         return (
           <LaneRow key={layer.id} head={<><Icon name={kindIcon(layer.kind)} /><span className="nm">{layer.id}</span></>} sel={sel} scrub={scrub}>
             <button
               type="button"
-              className={`barx${sel ? ' sel' : ''}`}
+              className={`barx${sel ? ' sel' : ''}${off ? ' off' : ''}`}
               style={{ left: pct(layer.startMs), width: `calc(${pct(layer.endMs)} - ${pct(layer.startMs)})` }}
               title={`${layer.id} · ${(layer.startMs / 1000).toFixed(2)}–${(layer.endMs / 1000).toFixed(2)} s`}
               onClick={() => onPickLayer(layer.id)}

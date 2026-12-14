@@ -266,6 +266,7 @@ button.barx { text-align: left; }
 .barx .ic { width: 11px; height: 11px; }
 .barx span { overflow: hidden; text-overflow: ellipsis; }
 .barx.sel { background: var(--st-accent-soft); box-shadow: inset 0 0 0 1px var(--st-accent); color: var(--st-ink); }
+.barx.off { opacity: 0.45; }
 /* narration bars: the text clipped to its own bar (never the inspector's .sent row) */
 .barx.nar { padding: 0 4px; color: var(--st-ink-3); min-width: 0; }
 .barx.nar .nar-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -431,6 +432,10 @@ textarea.area:focus { outline: none; box-shadow: inset 0 0 0 1.5px var(--st-acce
 /* layer row */
 .stack { list-style: none; padding: 0; margin: 0 calc(-1 * var(--st-4)); }
 .lyr { display: grid; grid-template-columns: 16px minmax(0, auto) minmax(0, 1fr) auto; align-items: center; column-gap: var(--st-6); width: 100%; height: var(--st-row); padding: 0 var(--st-6); border-radius: var(--st-r-m); text-align: left; }
+.stack li { display: flex; align-items: center; gap: 2px; }
+.stack li .lyr { flex: 1; min-width: 0; }
+.stack .eye { color: var(--st-ink-3); }
+.stack li.hidden .lyr .nm, .stack li.hidden .lyr .ds { opacity: 0.5; }
 .lyr:hover { background: var(--st-plane-2); }
 .lyr[aria-current="true"] { background: var(--st-accent-soft); }
 .lyr .kind { color: var(--st-ink-3); display: grid; }

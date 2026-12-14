@@ -99,6 +99,8 @@ export function App(): React.ReactElement {
   const [missing, setMissing] = useState<ReadonlySet<string>>(() => new Set());
   const [keysOpen, setKeysOpen] = useState(false);
   const [lang, setLang] = useState<string | null>(null);
+  /** Layers hidden in the preview, `<scene>/<layer>`: the page's own view, never the film. */
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
   const audio = useMemo(() => new AudioMix(() => new Audio(), mediaUrl, setBlocked), []);
   const touched = useRef(false);
   const autoplayed = useRef(false);
@@ -242,7 +244,13 @@ export function App(): React.ReactElement {
   /** The scenes with a neural pass whose control pack was rendered from other params than the scene has now. */
   const stalePacks = useMemo(() => new Set((spec?.scenes ?? []).filter((s) => (s.neural ?? []).some((p) => neuralPackStale(s, p))).map((s) => s.id)), [spec]);
   const keyframes = useMemo(() => (scene ? [keyframesLane(scene)] : []), [scene]);
-  if (!spec) return <Boot connected={connected} />;
+  /** The film the preview draws: the film without the layers hidden with the eye in the stack. */
+  const shown = useMemo(
+    () => (spec && hidden.size > 0 ? { ...spec, scenes: spec.scenes.map((s) => ({ ...s, layers: s.layers.filter((l) => !hidden.has(`${s.id}/${l.id}`)) })) } : spec),
+    [spec, hidden],
+  );
+  const hiddenHere = useMemo(() => new Set([...hidden].filter((k) => k.startsWith(`${selected}/`)).map((k) => k.slice(`${selected}/`.length))), [hidden, selected]);
+  if (!spec || !shown) return <Boot connected={connected} />;
 
   const span = scene ? sceneSpans(spec).find((s) => s.sceneId === scene.id) : undefined;
   const localMs = span && tMs >= span.startMs && tMs < span.pauseEndMs ? Math.min(scene!.durMs, tMs - span.startMs) : null;
@@ -256,6 +264,15 @@ export function App(): React.ReactElement {
     if (!scene) return;
     setLayerOf((m) => ({ ...m, [scene.id]: id }));
     setTab('layers');
+  };
+  const toggleLayer = (id: string): void => {
+    if (!scene) return;
+    const key = `${scene.id}/${id}`;
+    setHidden((h) => {
+      const next = new Set(h);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
   };
 
   return (
@@ -362,7 +379,7 @@ export function App(): React.ReactElement {
 
       <main className="center">
         <section className="viewer" aria-label="Preview">
-          <Stage spec={spec} tMs={tMs} onReady={onStageReady} onMissing={(m) => setMissing(new Set(m))} />
+          <Stage spec={shown} tMs={tMs} onReady={onStageReady} onMissing={(m) => setMissing(new Set(m))} />
           <div className="toasts" aria-live="polite">
             {toasts.map((t) => (
               <div key={t.id} className={`toast${t.bad ? ' bad' : ''}`}>
@@ -409,6 +426,7 @@ export function App(): React.ReactElement {
           }}
           onPickLayer={pickLayer}
           extra={keyframes}
+          hiddenLayers={hiddenHere}
         />
         <Dock hello={hello} run={run} log={log} />
       </main>
@@ -425,6 +443,8 @@ export function App(): React.ReactElement {
         localMs={localMs}
         missing={missing}
         log={log}
+        hiddenLayers={hiddenHere}
+        onToggleLayer={toggleLayer}
         tabMark={(t) => (t === 'neural' && scene && stalePacks.has(scene.id) ? <span className="dot stale" title="The control pack is out of date" /> : null)}
       />
     </div>
