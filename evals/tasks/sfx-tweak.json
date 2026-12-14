@@ -1,0 +1,25 @@
+{
+  "id": "sfx-tweak",
+  "film": "hello-film",
+  "kind": "edit",
+  "prompt": "Make the chime 4 dB quieter and take the whoosh out.",
+  "expect": [
+    {
+      "check": "equals",
+      "path": "scenes[s03].sfx[chime].gainDb",
+      "value": -12
+    },
+    {
+      "check": "absent",
+      "path": "scenes[s02].sfx[whoosh]"
+    },
+    {
+      "check": "only",
+      "paths": [
+        "scenes[s03].sfx[chime].gainDb",
+        "scenes[s02].sfx",
+        "scenes[s02].artifacts"
+      ]
+    }
+  ]
+}

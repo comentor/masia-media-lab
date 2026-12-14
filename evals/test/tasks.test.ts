@@ -36,12 +36,12 @@ describe('the task set', () => {
   });
 
   // The four neural tools joined the registry after the answers were recorded; no task asks for them yet.
-  it('uses every one of the 28 editing tools in its recorded answers', async () => {
+  it('uses every one of the 36 editing tools in its recorded answers', async () => {
     const used = new Set<string>();
     for (const t of tasks) for (const name of recordedTools(await loadRecording(t.id))) used.add(name);
     const neural = new Set<string>(NEURAL_TOOLS.map((t) => t.name));
     const all = REGISTRY.tools.map((t) => t.name).filter((name) => !neural.has(name));
-    expect(all).toHaveLength(28);
+    expect(all).toHaveLength(36);
     expect(all.filter((name) => !used.has(name))).toEqual([]);
   });
 

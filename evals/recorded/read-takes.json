@@ -1,0 +1,15 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_audio_get",
+          "input": {}
+        }
+      ]
+    },
+    {
+      "text": "s01.1 (\"Hello, film.\") has two takes: t1 (1.02 s) plays, t2 (1.2 s, slower) does not."
+    }
+  ]
+}

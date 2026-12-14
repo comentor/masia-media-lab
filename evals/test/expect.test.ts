@@ -1,10 +1,16 @@
 /** Every kind of check passes on the film it describes and fails once the film is shifted away from it. */
-import { describe, expect, it } from 'vitest';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
 import type { FilmSpec } from '@masia-media-lab/spec';
 import { demoSpec } from '@masia-media-lab/editor/src/config.ts';
 import { resolvePath, runCheck, type Check } from '../src/expect.ts';
 
-const hello = await demoSpec('hello-film', 'unused/film.json');
+// hello-film copies its sound files next to the target, so the target lives in a folder of its own.
+const seedDir = await mkdtemp(join(tmpdir(), 'mml-expect-'));
+afterAll(() => rm(seedDir, { recursive: true, force: true }));
+const hello = await demoSpec('hello-film', join(seedDir, 'film.json'));
 const film = (): FilmSpec => structuredClone(hello);
 
 function verdict(check: Check, after: FilmSpec, answer = '', before: FilmSpec = hello): boolean {

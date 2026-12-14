@@ -1,0 +1,29 @@
+{
+  "id": "voice-take-swap",
+  "film": "hello-film",
+  "kind": "edit",
+  "prompt": "For \"Hello, film.\" use the slower take, and delete the take that plays now.",
+  "expect": [
+    {
+      "check": "equals",
+      "path": "scenes[s01].sentences[s01.1].voice.en.pick",
+      "value": "t2"
+    },
+    {
+      "check": "length",
+      "path": "scenes[s01].sentences[s01.1].voice.en.takes",
+      "value": 1
+    },
+    {
+      "check": "absent",
+      "path": "scenes[s01].artifacts[vo.s01.1.en.t1]"
+    },
+    {
+      "check": "only",
+      "paths": [
+        "scenes[s01].sentences[s01.1].voice",
+        "scenes[s01].artifacts"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "id": "voice-take-add",
+  "film": "hello-film",
+  "kind": "edit",
+  "prompt": "There is a new take of \"Generators are seeded.\" at media/vo/s02.2-slow.wav: 1.9 s long, made with kokoro, voice af_heart. Add it and make it the one that plays.",
+  "expect": [
+    {
+      "check": "find",
+      "path": "scenes[s02].sentences[s02.2].voice.en.takes",
+      "where": {
+        "durMs": 1900,
+        "made.adapter": "kokoro",
+        "made.voice": "af_heart"
+      }
+    },
+    {
+      "check": "length",
+      "path": "scenes[s02].sentences[s02.2].voice.en.takes",
+      "value": 2
+    },
+    {
+      "check": "match",
+      "path": "scenes[s02].sentences[s02.2].voice.en.pick",
+      "regex": "^(?!t1$).+"
+    },
+    {
+      "check": "find",
+      "path": "scenes[s02].artifacts",
+      "where": {
+        "kind": "audio",
+        "src": "media/vo/s02.2-slow.wav"
+      }
+    },
+    {
+      "check": "only",
+      "paths": [
+        "scenes[s02].sentences[s02.2].voice",
+        "scenes[s02].artifacts"
+      ]
+    }
+  ]
+}
