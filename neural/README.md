@@ -148,6 +148,82 @@ path), and Aleph 2.0 on the pack's frames (the same layout, restyled, with an au
 The island clip, the local model. Without control (middle) it pulls back to a whole island of its own. With control (right) it
 follows the pack's camera and ridge, with the cliffs smeared into streaks.
 
+## Steering a clip step by step
+
+`pnpm steer -- table --records steer --into README.md` (in `neural/`) writes the table below from the records in [`steer/`](steer/). It
+reads no model and needs no key. The loop itself (`plan`, `step`, `pick`, `stitch`), the contract and what goes stale are in
+[STEER.md](STEER.md).
+
+<!-- steer-table -->
+5 clips, each made once with one seed (a steered clip: one seed a trial). **The shape median is the gate's median correlation over a step's new frames against the whole pack (the bar is 0.65); the seam is the mean difference in levels from the frame a step starts on to its first new frame, beside it in brackets the median difference between neighbouring frames inside the step.** One clip a mode is not a measure of a model: it says what these clips did.
+
+| scene | model | mode | step 1: shape · seam (motion) | step 2: shape · seam (motion) | step 3: shape · seam (motion) | step 4: shape · seam (motion) | step 5: shape · seam (motion) | clip: frames under their bar · median | flicker | jobs | price |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| city | LTX-Video 13B 0.9.7 depth IC-LoRA | one shot, with control | 0.35 · - (13.8) | 0.24 · 27.9 (19.3) | 0.26 · 14.8 (22.5) | -0.04 · 53.3 (49.0) | -0.34 · 3.4 (0.3) | 81/81 · 0.21 | FAIL | 1 | $0.222 |
+| city | LTX-Video 13B 0.9.7 depth IC-LoRA | steps, no selection | 0.23 · - (13.6) | 0.22 · 73.6 (17.6) | 0.23 · 64.3 (26.3) | 0.03 · 66.5 (53.1) | -0.44 · 47.1 (0.5) | 81/81 · 0.19 | FAIL | 5 | $0.178 |
+| city | LTX-Video 13B 0.9.7 depth IC-LoRA | steps, the gates pick | 0.23 · - (13.6) · s1 of 3 | 0.22 · 73.6 (17.6) · s1 of 3 | 0.17 · 56.0 (20.0) · s2 of 3 | 0.13 · 67.5 (45.7) · s2 of 3 | -0.32 · 37.2 (1.0) · s2 of 3 | 81/81 · 0.17 | FAIL | 15 | $0.565 |
+| city | WAN 2.2 Fun Control 14B | one shot, with control | 0.61 · - (13.9) | 0.56 · 29.8 (23.8) | 0.66 · 22.5 (26.2) | 0.62 · 28.2 (30.0) | 0.90 · 5.7 (2.2) | 29/81 · 0.63 | FAIL | 1 | this machine |
+| city | WAN 2.2 Fun Control 14B | steps, no selection | 0.61 · - (15.4) | 0.43 · 23.7 (18.5) | 0.33 · 12.3 (15.0) | 0.25 · 8.6 (10.7) | 0.70 · 3.8 (1.1) | 52/81 · 0.49 | PASS | 5 | this machine |
+<!-- /steer-table -->
+
+**The three modes.** One clip, the city of the bench (81 frames at 16 fps), cut into five steps of 16 new frames (step 1 is frames 0
+to 16, step 5 frames 64 to 80). Every clip is read the same way, whatever made it (`record`): the shape gate over the whole clip against
+the whole pack, its frame-by-frame correlations cut into the steps.
+- **one shot, with control**: the bench's seed-1 run with control (`bench/city/<model>-s1`), read step by step; not made again.
+- **steps, no selection**: one trial a step (seed 1), locked whatever it reached (`plan --trials 1 --no-floor`).
+- **steps, the gates pick**: three trials a step (seeds 1 to 3), the best score locked (`plan --trials 3 --no-floor`). The score is the
+  shape median less 0.01 per level of seam, less 0.1 when the flicker gate fails (STEER.md). No floor, as in the mode before, so the
+  two steered modes differ only in the number of trials. Where a step's inputs were exactly those of the no-selection clip's step (the
+  same start frame, the same stretch, model and prompt: the same `inputsHash`), its seed-1 trial is that clip's trial, copied and not
+  made again; its record's notes say so, and its jobs and price count it.
+
+The two models start a step differently. WAN 2.2 Fun Control 14B is given the locked frame as frame 0 of the step. LTX-Video's IC-LoRA
+on Replicate takes no start frame (`describe().steps.start` is false), so each of its steps is a new picture under the same control,
+and the seam is whatever the model draws at the joint.
+
+**What the numbers say.**
+- **WAN, steps against one shot.** Stepping lost geometry step after step: shape medians 0.61, 0.43, 0.33, 0.25 over steps 1 to 4,
+  where the one-shot clip holds 0.56 to 0.66. Step 5 is the far view, which scores high in both (0.70 and 0.90) and, as the chapter
+  below found, cannot tell a wrong picture from a right one. Frames under their bar: 52 of 81 stepped, 29 of 81 in one shot. The
+  stepped clip passed the flicker gate and the one-shot clip failed it; its seams (24, 12, 9, 4 levels) fall with the motion inside
+  the steps (19, 15, 11, 1).
+- **WAN, the gates' pick.** Not in the table yet: the clip is being made (step 1 is locked, on seed 2 of 3: shape 0.63 against
+  0.61 and 0.60).
+- **LTX-Video.** All three clips have every frame under its bar (81 of 81) and clip medians of 0.21 (one shot), 0.19 (steps) and 0.17
+  (the gates' pick). Without a start frame every joint is a cut: seams of 47 to 74 levels with no selection, 37 to 74 with it, against a
+  motion of 0.5 to 53 levels inside the steps. Three trials a step did not raise the shape: on step 1 the three seeds read 0.23, 0.17 and 0.11
+  and the gates kept seed 1; on steps 3 to 5 they kept seed 2, which lowered the seam at steps 3 and 5 (64 to 56, 47 to 37 levels) and
+  moved the shape both ways (0.23 to 0.17 at step 3, 0.03 to 0.13 at step 4, -0.44 to -0.32 at step 5). At this model's seams the
+  score's seam term outweighs its shape term: at step 3 the gates took seed 2 (shape 0.17, trial seam 55 levels) over seed 3 (0.25, 64).
+
+![The city, LTX-Video: the pack's frame at the end of each step, then one shot, steps, the gates' pick](steer/city/sheet-replicate.jpg)
+
+The city on LTX-Video, the last frame of each of the five steps (columns). Rows: the pack, one shot with control, steps with no
+selection, steps with the gates' pick. The two stepped rows share steps 1 and 2 (the same trial) and both end on towers the pack does
+not have. `pnpm steer -- sheet --pack <pack> --step 16 --row "one shot=<frames>" --row ... --out <file.jpg>` draws it.
+
+**What this does not show.** One scene, one clip a mode, three seeds a step, on one machine for WAN and on Replicate for LTX-Video. It
+does not measure a model: a different seed series could reorder the rows. The island has not been steered. The floor (`plan --floor`)
+was not used, so nothing here says what a step that stays open costs. A person's pick (`pick`) was not exercised on these clips, only
+in the tests.
+
+**Run it again.** The records are the result: `pnpm steer -- table --records steer` prints the table from them with no model and no key.
+To make a clip again (in `neural/`; the pack as for the bench, a ComfyUI with the 14B pair and the 4-step LoRAs, or the Replicate key in
+the environment):
+
+```bash
+pnpm steer -- plan <pack> --step 16 --fps 16 --trials 3 --no-floor --dir <board>
+pnpm steer -- step --dir <board> --adapter comfy-wan --set model=14b --set lightning=true --set free=false   # once a step, five times
+pnpm steer -- step --dir <board> --adapter replicate --set frames=pack                                       # the same on LTX-Video
+pnpm steer -- record --scene city --mode picked --pack <pack> --step 16 --label "<model>" --adapter comfy-wan --dir <board> --out steer/city/comfy-wan-picked
+pnpm steer -- record --scene city --mode one-shot --pack <pack> --step 16 --label "<model>" --adapter comfy-wan --frames <bench run's frames> --bench bench/city/comfy-wan-s1/bench.json --out steer/city/comfy-wan-one-shot
+pnpm steer -- table --records steer --into README.md
+```
+
+What was spent on Replicate for the steered clips: $0.18 for the five steps with no selection and $0.46 for the twelve trials the
+gates' pick sent (three seed-1 trials were the no-selection clip's), by each prediction's `predict_time`. A record's price counts every
+trial it holds, copied ones too, so the picked row says $0.565.
+
 ## The chapter: a local model and the shape gate
 
 > **Status: run twenty-one times on two local models; the shape gate failed nineteen runs, and two runs passed it (the same settings, two seeds).** The first nine runs used a Wan 2.2 Fun Control 5B model in ComfyUI, which was given the
