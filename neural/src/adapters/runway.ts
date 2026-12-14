@@ -3,10 +3,10 @@
  * `RUNWAY_API_KEY`, from the environment only; every request carries `X-Runway-Version`. Two pairs (`--set models=`):
  *
  *   aleph (the default)  Runway's own models. Control on: Aleph 2.0 (`aleph2`), `POST /v1/video_to_video` with the pack's beauty
- *                        frames as `videoUri`; it edits the video in context and keeps its size (up to 1080p) and length (2 to 30 s,
- *                        30 fps or less; the input guide). Control off: Gen-4.5 (`gen4.5`), `POST /v1/image_to_video` from the
- *                        pack's first frame. Aleph has no side without a video, so the pair is two of Runway's models, the newest
- *                        image-to-video one for the side that starts from a frame.
+ *                        frames as `videoUri`; it edits the video in context. The input is 2 to 30 s at 30 fps or less (the input
+ *                        guide, which also says the output keeps the input's size; an 854x494 input came back 1882x1088).
+ *                        Control off: Gen-4.5 (`gen4.5`), `POST /v1/image_to_video` from the pack's first frame. Aleph has no side
+ *                        without a video, so the pair is two of Runway's models, the newest image-to-video one for that side.
  *   seedance             Seedance 2.5 Flash on both sides: `POST /v1/video_to_video` with `mode: "edit"` ("edit modifies the input
  *                        video in place", the API reference), `duration: "auto"` (the input's length), rendered at 720p; and image-to-
  *                        video from the first frame. It has an edit mode, takes a seed and does image-to-video, so one model answers
@@ -23,9 +23,9 @@
  * `--set task=<id>` reads a task sent before again (`GET /v1/tasks/<id>` and its output; nothing is generated or paid for again).
  *
  * Price (https://docs.dev.runwayml.com/guides/pricing, 1 credit = $0.01; `RATES`): Aleph 2.0 28 credits a second, 56 at least;
- * Gen-4.5 12 a second; Seedance 2.5 Flash at 720p 20 a second of output plus 10 a second of input video, 52 at least. The output is
- * counted in whole seconds up (`runwayPrice`), as the API estimated the first Seedance edit. The record's cost is the task's own
- * `cost.credits` once it has one, else its `estimatedCost`.
+ * Gen-4.5 12 a second; Seedance 2.5 Flash at 720p 20 a second of output plus 10 a second of input video, 52 at least. The price here
+ * counts the output in whole seconds up (`runwayPrice`), the most it can be: the API estimated a 5.06 s Seedance edit as 6 s of
+ * output and a 5.06 s Aleph edit as 5. The record's cost is the task's own `cost.credits` once it has one, else its `estimatedCost`.
  */
 import { join } from 'node:path';
 import type { AdapterConfig, ModelAdapter } from '../adapter.ts';
@@ -136,7 +136,7 @@ const runway: ModelAdapter<RunwayJob> = {
       needs: 'api-key',
       deterministic: false,
       what: c.control === 'on'
-        ? `${c.pair.onName} through Runway, video-to-video on the pack's beauty frames, ${c.pairId === 'seedance' ? 'edit mode, 720p' : "at the input's size"}`
+        ? `${c.pair.onName} through Runway, video-to-video on the pack's beauty frames, ${c.pairId === 'seedance' ? 'edit mode, 720p' : 'which it edits in context'}`
         : `${c.pair.offName} through Runway, image-to-video from the pack's first frame, ${OFF_SECONDS} s at ${OFF_RATIO}`,
     };
   },
