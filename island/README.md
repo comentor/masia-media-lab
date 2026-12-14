@@ -230,6 +230,8 @@ whole route from a world took 10 to 24 ms in node (one machine, two runs). The v
 **What is flown.** The procedural miniature, the same mesh the viewer draws, over the weld variant that is showing (the pack flies the weld
 by default, the viewer opens on the paste). The film island is not flown and is not in the pack: it is a 2.65 MB model the page downloads from
 another host when its button is pressed, this repository does not hold it, and the Flight button is disabled while it is shown.
+The film's own flight, all 900 frames of route `s7v4`, is in [`flights/film.json`](flights/film.json) as a flight path of the spec; it is flown
+over a model of the whole film world by the Blender render in [`blender/`](../blender/README.md), not by this viewer.
 
 **The route is read off the world, not typed in.** Its six keys are placed from the seam's centre line, the coast where the seam leaves the
 island, the highest cell and the centre of the land, so no number in `routeKeys` is a cell of one seed (`test/flight.test.ts` builds another
