@@ -73,7 +73,13 @@ or `pickup` engine has "Open <engine> viewer": the editor serves that package's 
 it from the package's own build script the first time it is asked for. The island and the city also link their published
 viewer. Their local link opens on the scene's layer (`/viewers/island/?scene=s07&layer=island`): there the viewer's Fly mode
 records a hand-flown camera and "Save to scene" writes it into that layer as its camera path, through `studio_flight_keys_set`
-(a preview, then the apply with its `planHash`; the server refuses a POST from another origin). A scene with an engine layer
+(a preview, then the apply with its `planHash`; the server refuses a POST from another origin). An island layer also has "Explore the
+world", the island package's [World explorer](../island/README.md#the-world-explorer) at `/viewers/island/world.html?scene=&layer=` (a
+package lists such pages under `mediaLab.viewer.explores`, by Blender scene; a layer whose Blender viewer shows that scene has the
+link in its Blender panel too). The page reads the 52.8 MB world model from `/lab-assets/<package>/<sha12>-<name>`: the editor answers
+any asset a workspace package lists in its `assets.json` from the lab's asset cache, fetching it into the cache first when it is not
+there (202 with how far it is, then the file; 502 once when the fetch fails; 404 for a key no package lists). Its "Save to scene" gives
+the layer its own Blender viewer through `studio_viewer_set`, km in the film world's frame, not the engine's camera path. A scene with an engine layer
 also has "Render scene": `studio_scene_render` renders the scene's engine layers alone at a third of the film's size, the button
 counts the frames as the export reports them, and the video comes back as a new parked video layer of the scene, with its
 artifact (`renders/<scene>-engine-<hash>.mp4` next to the film file). How to fly: [Fly it yourself](../README.md#fly-it-yourself). An artifact in use has no Detach: its card says
@@ -379,7 +385,8 @@ follower, the sound lanes and the monitor (mute, solo, levels, what the browser 
 an in-memory transport, the model loop against a scripted client, the HTTP server (SSE, media route, loopback guard, port fallback),
 the Keys endpoints (`test/keys.test.ts`, above), the choice of the footage's rung (`test/quality.test.ts`), the `--demo` seeding,
 the retiming plan of the demo video, the engine viewers under `/viewers/` (served, redirected, refused outside their folder, the
-published link when a build fails), a snapshot of the tool list the model is given (`test/__snapshots__/model-tools.json`), and
+published link when a build fails), the lab assets under `/lab-assets/` (`test/lab-assets.test.ts`: from the cache, fetched with
+progress, a failed fetch, unknown keys), a snapshot of the tool list the model is given (`test/__snapshots__/model-tools.json`), and
 the page in a real browser: a layer's opacity typed on the page reaches `film.json` as a preview and a write, a layer is parked
 and turned on, an artifact opens on a click and selects its layer, the film opens paused at 00:00.00 and Play (a click, or Space mid-film after a seek) starts every clip that sounds at the playhead inside the press, at its source time, Masia's row and her artifact on the lore film (her layer opens; the cut's clip opens and selects her, not the parked cut), the Quality setting (nothing to pick while the cut is parked, the cut's rung once it is turned on, and the fallbacks) on rungs
 served from a local clip, the Keys dialog, and the island and city viewers fly two seconds by synthetic keys, record, stop and save a
