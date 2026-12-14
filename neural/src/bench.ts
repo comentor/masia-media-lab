@@ -262,6 +262,17 @@ export function priceCell(sides: readonly BenchSide[], where: BenchRecord['where
   return [usd > 0 ? `$${usd.toFixed(3)}` : '', credits > 0 ? `${Math.round(credits * 100) / 100} credits` : ''].filter(Boolean).join(' + ') || '0';
 }
 
+/**
+ * Packs that records were read from and that no command writes any more, by `pack.contentHash`. A row with such a record says
+ * "old pack" in its scene cell, and the caption says what that means. Recording the pairs again from a fresh pack drops the mark by
+ * itself, since the new records carry the new hash.
+ */
+export const RETIRED_PACKS: ReadonlySet<string> = new Set([
+  // the island's 832x480 and 1248x704 packs, drawn while its scene stood in a dark room, before it was flown under a sky
+  'd498f7e758969ba1f451c72ac4738864dc0db2de81c4dda51ee1ed16e2447f1c',
+  '968ed6e369cc4e8b42bd6eec34ba9323ca4641bac26e4f2e57712bf09147f787',
+]);
+
 export const TABLE_START = '<!-- bench-table -->';
 export const TABLE_END = '<!-- /bench-table -->';
 
@@ -269,27 +280,29 @@ export const TABLE_END = '<!-- /bench-table -->';
  * The Markdown table of the records: one row per scene, model and side, every clip of that scene in it (N), in the order scene, model,
  * with before without. The caption says what N is and that each clip was run once.
  */
-export function benchTable(records: readonly BenchRecord[]): string {
-  const rows = new Map<string, { scene: string; label: string; arm: Arm; where: BenchRecord['where']; sides: BenchSide[]; clips: Set<string> }>();
+export function benchTable(records: readonly BenchRecord[], retired: ReadonlySet<string> = RETIRED_PACKS): string {
+  const rows = new Map<string, { scene: string; label: string; arm: Arm; where: BenchRecord['where']; sides: BenchSide[]; clips: Set<string>; old: boolean }>();
   for (const r of records) {
     for (const arm of ARMS) {
       const side = r.sides[arm];
       if (!side) continue;
       const key = `${r.scene}\u0000${r.label}\u0000${arm}`;
-      const row = rows.get(key) ?? { scene: r.scene, label: r.label, arm, where: r.where, sides: [], clips: new Set<string>() };
+      const row = rows.get(key) ?? { scene: r.scene, label: r.label, arm, where: r.where, sides: [], clips: new Set<string>(), old: false };
       row.sides.push(side);
       row.clips.add(r.clip);
+      row.old ||= retired.has(r.pack.contentHash);
       rows.set(key, row);
     }
   }
   const sorted = [...rows.values()].sort((a, b) => a.scene.localeCompare(b.scene) || a.label.localeCompare(b.label) || ARMS.indexOf(a.arm) - ARMS.indexOf(b.arm));
   const runs = [...rows.values()].reduce((n, r) => n + r.sides.length, 0);
+  const anyOld = sorted.some((r) => r.old);
   const lines = [
-    `${runs} runs from ${records.length} records. **N is the number of runs in the row; each is one run of one clip with one seed, on one machine for the local model and on the provider's for the hosted ones.** One run a clip is not a measure of a model: it says what these runs did, not what the model does.`,
+    `${runs} runs from ${records.length} records. **N is the number of runs in the row; each is one run of one clip with one seed, on one machine for the local model and on the provider's for the hosted ones.** One run a clip is not a measure of a model: it says what these runs did, not what the model does.${anyOld ? ' A scene marked *old pack* was read from a pack no command writes any more: its rows are not to be read against the others until its pairs are run again from a fresh pack.' : ''}`,
     '',
     '| scene | model | control | shape gate (pass/N · frames under their bar · worst · median) | sky lit share (not judged) | flicker | N | price |',
     '|---|---|---|---|---|---|---|---|',
-    ...sorted.map((r) => `| ${r.scene} | ${r.label} | ${r.arm} | ${shapeCell(r.sides)} | ${skyCell(r.sides)} | ${flickerCell(r.sides)} | ${r.sides.length} | ${priceCell(r.sides, r.where)} |`),
+    ...sorted.map((r) => `| ${r.old ? `${r.scene}, *old pack*` : r.scene} | ${r.label} | ${r.arm} | ${shapeCell(r.sides)} | ${skyCell(r.sides)} | ${flickerCell(r.sides)} | ${r.sides.length} | ${priceCell(r.sides, r.where)} |`),
   ];
   return lines.join('\n');
 }

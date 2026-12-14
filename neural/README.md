@@ -6,7 +6,7 @@
 no model and needs no key.
 
 <!-- bench-table -->
-30 runs from 15 records. **N is the number of runs in the row; each is one run of one clip with one seed, on one machine for the local model and on the provider's for the hosted ones.** One run a clip is not a measure of a model: it says what these runs did, not what the model does.
+30 runs from 15 records. **N is the number of runs in the row; each is one run of one clip with one seed, on one machine for the local model and on the provider's for the hosted ones.** One run a clip is not a measure of a model: it says what these runs did, not what the model does. A scene marked *old pack* was read from a pack no command writes any more: its rows are not to be read against the others until its pairs are run again from a fresh pack.
 
 | scene | model | control | shape gate (pass/N · frames under their bar · worst · median) | sky lit share (not judged) | flicker | N | price |
 |---|---|---|---|---|---|---|---|
@@ -20,14 +20,14 @@ no model and needs no key.
 | city | Topaz Proteus x2 of the local WAN clip | without | **0/2 pass** · 60/162 frames under · worst 0.35 · median 0.63 | 0.00 median · 1.00 worst · 54/162 frames over 0.1 | 1 FAIL, 1 PASS | 2 | none sent |
 | city | WAN 2.2 Fun Control 14B, 4-step LoRA (local) | with | **0/2 pass** · 60/162 frames under · worst 0.35 · median 0.63 | 0.01 median · 1.00 worst · 55/162 frames over 0.1 | 1 FAIL, 1 PASS | 2 | this machine |
 | city | WAN 2.2 Fun Control 14B, 4-step LoRA (local) | without | **0/2 pass** · 160/162 frames under · worst -0.20 · median 0.05 | 0.72 median · 0.77 worst · 158/162 frames over 0.1 | 2 PASS | 2 | this machine |
-| island | Aleph 2.0 v2v / Gen-4.5 i2v (Runway) | with | **0/1 pass** · 81/81 frames under · worst 0.05 · median 0.08 | 1.00 median · 1.00 worst · 41/41 frames over 0.1 | PASS | 1 | 140 credits |
-| island | Aleph 2.0 v2v / Gen-4.5 i2v (Runway) | without | **0/1 pass** · 79/81 frames under · worst 0.05 · median 0.11 | 0.00 median · 0.00 worst · 0/41 frames over 0.1 | PASS | 1 | 60 credits |
-| island | LTX-Video 13B 0.9.7: depth IC-LoRA / distilled | with | **0/2 pass** · 162/162 frames under · worst 0.12 · median 0.24 | 1.00 median · 1.00 worst · 82/82 frames over 0.1 | 2 PASS | 2 | $0.289 |
-| island | LTX-Video 13B 0.9.7: depth IC-LoRA / distilled | without | **0/2 pass** · 162/162 frames under · worst -0.00 · median 0.07 | 1.00 median · 1.00 worst · 82/82 frames over 0.1 | 2 PASS | 2 | $0.113 |
-| island | Topaz Proteus x2 of the local WAN clip | with | **0/2 pass** · 61/162 frames under · worst 0.27 · median 0.32 | 0.00 median · 0.00 worst · 0/82 frames over 0.1 | 2 PASS | 2 | 2 credits |
-| island | Topaz Proteus x2 of the local WAN clip | without | **0/2 pass** · 61/162 frames under · worst 0.27 · median 0.32 | 0.00 median · 0.00 worst · 0/82 frames over 0.1 | 2 PASS | 2 | none sent |
-| island | WAN 2.2 Fun Control 14B, 4-step LoRA (local) | with | **0/2 pass** · 61/162 frames under · worst 0.27 · median 0.32 | 0.00 median · 0.00 worst · 0/82 frames over 0.1 | 2 PASS | 2 | this machine |
-| island | WAN 2.2 Fun Control 14B, 4-step LoRA (local) | without | **0/2 pass** · 160/162 frames under · worst 0.09 · median 0.12 | 0.00 median · 0.00 worst · 0/82 frames over 0.1 | 2 PASS | 2 | this machine |
+| island, *old pack* | Aleph 2.0 v2v / Gen-4.5 i2v (Runway) | with | **0/1 pass** · 81/81 frames under · worst 0.05 · median 0.08 | 1.00 median · 1.00 worst · 41/41 frames over 0.1 | PASS | 1 | 140 credits |
+| island, *old pack* | Aleph 2.0 v2v / Gen-4.5 i2v (Runway) | without | **0/1 pass** · 79/81 frames under · worst 0.05 · median 0.11 | 0.00 median · 0.00 worst · 0/41 frames over 0.1 | PASS | 1 | 60 credits |
+| island, *old pack* | LTX-Video 13B 0.9.7: depth IC-LoRA / distilled | with | **0/2 pass** · 162/162 frames under · worst 0.12 · median 0.24 | 1.00 median · 1.00 worst · 82/82 frames over 0.1 | 2 PASS | 2 | $0.289 |
+| island, *old pack* | LTX-Video 13B 0.9.7: depth IC-LoRA / distilled | without | **0/2 pass** · 162/162 frames under · worst -0.00 · median 0.07 | 1.00 median · 1.00 worst · 82/82 frames over 0.1 | 2 PASS | 2 | $0.113 |
+| island, *old pack* | Topaz Proteus x2 of the local WAN clip | with | **0/2 pass** · 61/162 frames under · worst 0.27 · median 0.32 | 0.00 median · 0.00 worst · 0/82 frames over 0.1 | 2 PASS | 2 | 2 credits |
+| island, *old pack* | Topaz Proteus x2 of the local WAN clip | without | **0/2 pass** · 61/162 frames under · worst 0.27 · median 0.32 | 0.00 median · 0.00 worst · 0/82 frames over 0.1 | 2 PASS | 2 | none sent |
+| island, *old pack* | WAN 2.2 Fun Control 14B, 4-step LoRA (local) | with | **0/2 pass** · 61/162 frames under · worst 0.27 · median 0.32 | 0.00 median · 0.00 worst · 0/82 frames over 0.1 | 2 PASS | 2 | this machine |
+| island, *old pack* | WAN 2.2 Fun Control 14B, 4-step LoRA (local) | without | **0/2 pass** · 160/162 frames under · worst 0.09 · median 0.12 | 0.00 median · 0.00 worst · 0/82 frames over 0.1 | 2 PASS | 2 | this machine |
 <!-- /bench-table -->
 
 **What a row is.** One model, one scene, one side. Each record in `bench/<scene>/<model>-s<seed>/` is one clip run twice by
@@ -155,8 +155,9 @@ scene stood in a dark room, so the first third of the clip carries a near-black 
 first frame, gone by frame 680), and the side without control, which starts from that frame, carries it to the end. The island is
 flown under a sky since ([the island's README](../island/README.md#the-sky-the-flight-is-flown-under)); the seven island records and
 their sheets are therefore of an input the command no longer writes, and their `pack.contentHash` no longer matches a pack this
-repository can make. Draw the pack again and run the seven pairs again, on a machine with the models, before reading the island rows
-of the table against the city's. The city's records are untouched: its flight is in space, where nothing stands behind the city but
+repository can make. The table marks their rows *old pack* (`RETIRED_PACKS` in `src/bench.ts` lists the two hashes). Draw
+the pack again and run the seven pairs again, on a machine with the models, before reading the island rows of the table against
+the city's. The city's records are untouched: its flight is in space, where nothing stands behind the city but
 the scene itself, and no side carries a band.
 
 ```bash
@@ -812,7 +813,7 @@ What failed is the middle of the flight, among the spheres.
 
 ## Tests
 
-`pnpm --filter @masia-media-lab/neural test` runs 223 tests in five files.
+`pnpm --filter @masia-media-lab/neural test` runs 225 tests in five files.
 
 - **`test/units.test.ts`, 83 tests; needs nothing.** Which flight frames a clip is made of, the depth-to-control map, the graph's placeholders against the request, the contact sheet and which moments it shows, the controls' makers, the command lines' refusals, and `--frames-dir`'s refusals.
 - **`test/pipeline.test.ts`, 80 tests.** A real pack at 1280x704 from Chromium, the dry run through the ComfyUI dialect against the fake worker, exit codes, the gate on controls, and frames supplied from disk scored against a kept pack with no worker. It takes a minute and a half on the machine above, and seven and a half on a shared one under load.
@@ -827,7 +828,7 @@ What failed is the middle of the flight, among the spheres.
   - `comfy-wan` against gen's fake ComfyUI, which must get one job and then `POST /free`. This test needs ffmpeg;
   - a model plugged in as one file, against a recorded service: refused without its key, run with it, the key kept out of `run.json` and `job.json`, and a job that fails.
 - **`test/keyframes.test.ts`, 17 tests; about 10 s.** The contract in [`KEYFRAMES.md`](KEYFRAMES.md) on a board of three moving discs: a keyframe planned on the pack frame at its time, candidates read by the shape gate, an approval locked to the sha256 of its bytes (a picture changed on disk is refused), a segment that will not run until both its ends are approved, the seam gate on the first and last frame, stitching to the sum of the segments' frames less one a seam, approving another picture for a middle keyframe making exactly its two neighbouring segments stale, a new prompt doing the same, the board drawn as one sheet, an image model plugged in as one file against a recorded service with its key kept off the board, and the command's exit codes (a refusal 2, a failed check 1).
-- **`test/bench.test.ts`, 28 tests; about a minute.** The control bench and the three hosted models, with no network and no GPU:
+- **`test/bench.test.ts`, 30 tests; about a minute.** The control bench and the three hosted models, with no network and no GPU:
   - the prices, the settings and the switch;
   - `replicate`, `runway` (both pairs, the upload, a task read again) and `topaz` against recorded answers, each refused without its key; `runway` and `topaz` also refused over `maxCost` before anything is billed;
   - how an answer is fitted to the pack, by time or frame for frame;

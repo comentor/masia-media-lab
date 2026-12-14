@@ -204,6 +204,23 @@ describe('a bench with the fake adapter', () => {
     expect(lines[5]).toMatch(/^\| discs \| fake \| without \| \*\*0\/1 pass\*\* · [1-9]\/9 frames under · /);
   });
 
+  it('marks the rows read from a pack no command writes any more, and says what the mark means', async () => {
+    const [a, b] = (await benchRecords(join(root, 'records'))).map((f) => f.record);
+    const moved: BenchRecord = { ...b!, scene: 'discs2', pack: { ...b!.pack, contentHash: 'retired' } };
+    const lines = benchTable([a!, moved], new Set(['retired'])).split('\n');
+    expect(lines[0]).toContain('A scene marked *old pack* was read from a pack no command writes any more');
+    expect(lines.filter((l) => l.startsWith('| discs2, *old pack* | fake |')).length).toBeGreaterThan(0);
+    expect(lines.filter((l) => l.startsWith('| discs | fake |')).length).toBeGreaterThan(0);
+    expect(benchTable([a!])).not.toContain('old pack');
+  });
+
+  it('marks the island rows of the published records, read before the island had a sky, and no city row', async () => {
+    const table = benchTable((await benchRecords(join(import.meta.dirname, '..', 'bench'))).map((f) => f.record));
+    const rows = table.split('\n').filter((l) => l.startsWith('| city') || l.startsWith('| island'));
+    expect(rows.filter((l) => l.startsWith('| island, *old pack* |'))).toHaveLength(rows.filter((l) => l.startsWith('| island')).length);
+    expect(rows.filter((l) => l.startsWith('| city |')).length).toBe(rows.filter((l) => l.startsWith('| city')).length);
+  });
+
   it('puts the table between the README\'s markers and nowhere else', async () => {
     const file = join(root, 'README.md');
     await writeFile(file, `# Bench\n\n${TABLE_START}\nold\n${TABLE_END}\n\nbelow\n`);
