@@ -6,7 +6,8 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEMO_PROMPTS, NoFilmFileError, PACKAGE_DIR, demoSpec, isDemoWorkingCopy, openStore, resolveDemo, resolveSpecPath } from './config';
+import { DEMO_PROMPTS, NoFilmFileError, PACKAGE_DIR, demoSource, demoSpec, isDemoWorkingCopy, openStore, resolveDemo, resolveSpecPath } from './config';
+import { attachDevPage, lateMiddleware } from './dev';
 import { resolveFootage } from './footage-source';
 import { ClaudeSession, cliRunner } from './llm/claude-cli';
 import { DEFAULT_MODEL } from './llm/loop';
@@ -47,12 +48,8 @@ async function main(): Promise<void> {
 
   const explicitPort = process.env['PORT'] !== undefined;
   const port = Number(process.env['PORT'] ?? 4310);
-  let fallback;
-  if (dev) {
-    const { createServer: createVite } = await import('vite');
-    const vite = await createVite({ root: join(PACKAGE_DIR, 'app'), configFile: join(PACKAGE_DIR, 'vite.config.ts'), server: { middlewareMode: true }, appType: 'spa' });
-    fallback = vite.middlewares;
-  }
+  // the dev page is handed in once the server listens: Vite's hot-reload socket goes on that server, on whatever port was free
+  const late = dev ? lateMiddleware() : null;
   const server = await createEditorServer({
     store,
     agent: null,
@@ -63,8 +60,11 @@ async function main(): Promise<void> {
     portTries: explicitPort ? 1 : 10,
     // "reset demo" is offered on the demo's own working copy only, never over a film file the person chose
     ...(ours ? { reseed: () => demoSpec(demo, store.path, footage) } : {}),
-    ...(dev ? { fallback } : { staticDir: join(PACKAGE_DIR, 'dist') }),
+    // a param reset puts back the demo's own value, whatever its working copy went through; a person's film: as it was at start
+    ...(ours ? { base: await demoSource(demo) } : {}),
+    ...(late ? { fallback: late.handle } : { staticDir: join(PACKAGE_DIR, 'dist') }),
   });
+  if (late) late.set((await attachDevPage(server.server)).middlewares);
   console.log(`Media editor (experimental) at ${server.url}`);
   console.log(`Film file: ${store.path}`);
   console.log(

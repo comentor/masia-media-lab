@@ -8,7 +8,7 @@ import { useRef, useState } from 'react';
 import { Icon, kindIcon } from './icons';
 import { basenameOf, langName, pickLang, topFirst } from './model';
 import { SoundLanes, type VoicePick } from './SoundLanes';
-import type { Monitor, TrackMonitor } from './sound-lanes';
+import { sceneTakeLangs, type Monitor, type TrackMonitor } from './sound-lanes';
 
 /** The sound part of the timeline: the timeline the preview plays, the language it speaks, and the monitor it listens through. */
 export interface TimelineSound {
@@ -240,6 +240,7 @@ export function Timeline({ spec, scene, tMs, selectedLayer, onSeek, onPickLayer,
           <SoundLanes
             sound={sound.timeline}
             sceneId={scene.id}
+            takeLangs={sceneTakeLangs(scene)}
             sceneStartMs={span.startMs}
             durMs={dur}
             monitor={sound.monitor}

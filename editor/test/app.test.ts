@@ -6,29 +6,36 @@ import {
   basenameOf,
   bytesText,
   cameraKeyAt,
+  captionFallback,
   clock,
+  filmValueOf,
   framesUnder,
   isPictureSrc,
   layerWhat,
   mediaUrl,
   momentAt,
   moveId,
+  narrationHeader,
   neuralPair,
   neuralRunPassed,
   newCameraKey,
+  paramChanged,
   paramChangesSince,
   paramPatch,
   paramValueOf,
+  resetPatch,
   pickLang,
   sceneThumb,
   secText,
   seconds,
   shortModels,
+  stageLabel,
   startOf,
   timecode,
   topFirst,
 } from '../app/model';
-import type { NeuralRun } from '@masia-media-lab/spec';
+import type { FilmSpec, NeuralRun } from '@masia-media-lab/spec';
+import lore12 from '@masia-media-lab/spec/examples/lore-12.json';
 import type { LogEntry } from '@masia-media-lab/studio-tools';
 import { IDLE_RUN, reduceRun, type RunView } from '../app/run-view';
 import type { RunEvent } from '../src/llm/loop';
@@ -145,6 +152,42 @@ describe('inspector helpers', () => {
     expect(artifactUsersOf(withUse, 'sea', engines)).toEqual(['ball (skin)']);
     expect(artifactUsersOf(withUse, 'globe', engines)).toEqual(['ball (model by default)', 'neural n1']);
     expect(artifactUsersOf(withUse, 'none', engines)).toEqual([]);
+  });
+
+  it('lists the users the film knows of too: the engine layer, the take that plays, the keyframes, the bed', () => {
+    const spec = structuredClone(lore12) as FilmSpec;
+    const s12 = spec.scenes.find((s) => s.id === 's12')!;
+    expect(artifactUsersOf(s12, 'city-engine', {}, spec)).toEqual(['city (its engine)']);
+    expect(artifactUsersOf(s12, 'city-flight', {}, spec)).toEqual(['city (its engine)']);
+    expect(artifactUsersOf(s12, 'vo.s12.en.w1', {}, spec)).toEqual(['English take w1 (whole scene)']);
+    expect(artifactUsersOf(s12, 'whole-city', {}, spec)).toEqual([]);
+    const s08 = spec.scenes.find((s) => s.id === 's08')!;
+    expect(artifactUsersOf(s08, 'wheel', {}, spec)).toEqual(['pickup (its engine)']);
+    s12.keyframes = { controlPack: 'control-pack', model: 'm', prompt: 'p', keyframes: [], segments: [] };
+    spec.bed = { src: s12.artifacts!.find((a) => a.id === 'vo.s12.uk.w1')!.src, gainDb: -12, fadeInMs: 0, fadeOutMs: 0 };
+    expect(artifactUsersOf(s12, 'control-pack', {}, spec)).toEqual(['keyframes (control pack)']);
+    expect(artifactUsersOf(s12, 'vo.s12.uk.w1', {}, spec)).toEqual(['Ukrainian take w1 (whole scene)', "the film's music bed"]);
+  });
+
+  it('resets a param to the value of the film the draft was opened from, else to the engine default, and says which', () => {
+    // s04 of the 12-scene film: the film sets releaseM to 45; the sphere engine's default is 33.8
+    const schema = { default: 33.8 };
+    const base = { openS: 0.3, releaseM: 45 };
+    expect(filmValueOf('releaseM', schema, base)).toEqual({ value: 45, from: 'film' });
+    expect(resetPatch('releaseM', base)).toEqual({ releaseM: 45 });
+    // a param the film does not set goes back to the engine default
+    expect(filmValueOf('hatch', { default: 0 }, base)).toEqual({ value: 0, from: 'engine' });
+    expect(resetPatch('hatch', base)).toEqual({ hatch: null });
+    // no film known (a layer added since): the engine default
+    expect(filmValueOf('releaseM', schema, undefined)).toEqual({ value: 33.8, from: 'engine' });
+    expect(resetPatch('releaseM', undefined)).toEqual({ releaseM: null });
+    // changed = not what the film has: the film's own 45 is not a change, 50 is, and so is a param the film leaves to the engine
+    expect(paramChanged(45, 'releaseM', schema, base)).toBe(false);
+    expect(paramChanged(50, 'releaseM', schema, base)).toBe(true);
+    expect(paramChanged(undefined, 'releaseM', schema, base)).toBe(true);
+    expect(paramChanged(undefined, 'hatch', { default: 0 }, base)).toBe(false);
+    expect(paramChanged(2, 'hatch', { default: 0 }, base)).toBe(true);
+    expect(paramChanged(45, 'releaseM', schema, undefined)).toBe(true);
   });
 
   it('resolves media, sizes and the value a param field shows', () => {
@@ -292,5 +335,41 @@ describe('neural pass helpers', () => {
     ]);
     expect(paramChangesSince(log, 's04', 14)).toEqual([]);
     expect(paramChangesSince([], 's04', 0)).toEqual([]);
+  });
+});
+describe('the languages a scene has, as the page tells them', () => {
+  const lore = (): FilmSpec => structuredClone(lore12) as FilmSpec;
+  const at = (spec: FilmSpec, sceneId: string, sentence = 0) => {
+    const scene = spec.scenes.find((s) => s.id === sceneId)!;
+    return { scene, localMs: scene.sentences[sentence]!.startMs + 10, inPause: false };
+  };
+
+  it('lists in the Narration header only the languages the lines have text in', () => {
+    const spec = lore();
+    const s04 = spec.scenes.find((s) => s.id === 's04')!;
+    const n = s04.sentences.length;
+    expect(narrationHeader(s04, 'de', spec.languages)).toBe(`${n} lines · English, Ukrainian · no German text`);
+    expect(narrationHeader(s04, 'en', spec.languages)).toBe(`${n} lines · English, Ukrainian`);
+    const s02 = spec.scenes.find((s) => s.id === 's02')!;
+    expect(narrationHeader(s02, 'de', spec.languages)).toBe(`${s02.sentences.length} lines · German, English, Ukrainian`);
+    expect(narrationHeader({ ...s04, sentences: s04.sentences.map((x) => ({ ...x, text: {} })) }, 'en', spec.languages)).toBe(`${n} lines · no text`);
+    expect(narrationHeader({ ...s04, sentences: [] }, 'en', spec.languages)).toBe('0 lines · no text');
+  });
+
+  it('marks a caption shown in another language than the one picked', () => {
+    const spec = lore();
+    expect(captionFallback(at(spec, 's04'), 'de')).toEqual({ sentenceId: spec.scenes[3]!.sentences[0]!.id, shown: 'en' });
+    expect(captionFallback(at(spec, 's04'), 'en')).toBeNull();
+    expect(captionFallback(at(spec, 's02'), 'de')).toBeNull();
+    // no line spoken: nothing to mark
+    expect(captionFallback({ ...at(spec, 's04'), localMs: -1 }, 'de')).toBeNull();
+  });
+
+  it('says the preview is loading instead of naming a layer it has not drawn yet', () => {
+    const spec = lore();
+    const m = at(spec, 's12');
+    expect(stageLabel(m, false)).toBe('s12 · city');
+    expect(stageLabel(m, true)).toBe('s12 · loading…');
+    expect(stageLabel({ ...m, inPause: true }, false)).toBe('s12 · pause');
   });
 });

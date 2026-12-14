@@ -87,12 +87,69 @@ function sideOf(j: PassJournal): BenchSide {
   return { model: j.model, what: withoutPaths(j.adapter.what), pass: j.pass, gates: j.record.gates, cost: j.cost, wallTimeS: j.wallTimeS.total, notes: j.notes.map(withoutPaths) };
 }
 
-async function readJson<T>(file: string): Promise<T | null> {
-  try {
-    return JSON.parse(await readFile(file, 'utf8')) as T;
-  } catch {
-    return null;
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isText = (v: unknown): v is string => typeof v === 'string' && v !== '';
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** What is wrong with the shape of one side of a record, as sentences (none: nothing). */
+function sideProblems(side: unknown, arm: string): string[] {
+  if (!isObject(side)) return [`sides.${arm} is not an object`];
+  const out: string[] = [];
+  if (!isText(side['model'])) out.push(`sides.${arm}.model is not a name`);
+  if (typeof side['pass'] !== 'boolean') out.push(`sides.${arm}.pass is not true or false`);
+  const gates = side['gates'];
+  const shape = isObject(gates) ? gates['shape'] : undefined;
+  if (!isObject(shape)) out.push(`sides.${arm}.gates.shape is not an object`);
+  else {
+    for (const key of ['frames', 'failedFrames', 'worstCorrelation', 'medianCorrelation'] as const) if (!isNum(shape[key])) out.push(`sides.${arm}.gates.shape.${key} is not a number`);
+    if (shape['status'] !== 'PASS' && shape['status'] !== 'FAIL') out.push(`sides.${arm}.gates.shape.status is not PASS or FAIL`);
   }
+  if (side['cost'] !== null && !isObject(side['cost'])) out.push(`sides.${arm}.cost is neither null nor an object`);
+  return out;
+}
+
+/** What is wrong with the shape of a `bench.json` that says it is a control bench, as sentences (none: nothing). Only what the table reads. */
+export function recordProblems(r: unknown): string[] {
+  if (!isObject(r)) return ['it is not an object'];
+  const out: string[] = [];
+  if (r['kind'] !== 'control-bench') out.push(`kind is not "control-bench"`);
+  if (r['version'] !== 1) out.push('version is not 1');
+  for (const key of ['scene', 'clip', 'label', 'adapter'] as const) if (!isText(r[key])) out.push(`${key} is not a name`);
+  if (r['where'] !== 'this machine' && r['where'] !== 'provider') out.push('where is neither "this machine" nor "provider"');
+  if (!isNum(r['seed'])) out.push('seed is not a number');
+  const pack = r['pack'];
+  if (!isObject(pack) || !isText(pack['contentHash'])) out.push('pack.contentHash is missing');
+  const sides = r['sides'];
+  if (!isObject(sides)) out.push('sides is not an object');
+  else {
+    const present = ARMS.filter((arm) => sides[arm] !== undefined);
+    if (present.length === 0) out.push('sides has neither with nor without');
+    for (const arm of present) out.push(...sideProblems(sides[arm], arm));
+  }
+  return out;
+}
+
+/**
+ * The JSON of a file, or null when there is no such file. A file that is there and cannot be read as JSON, or is not a record of a
+ * control bench, is an error naming it: a record that is skipped or written over without a word is a table that is wrong without a word.
+ */
+async function readRecord(file: string): Promise<BenchRecord | null> {
+  let text: string;
+  try {
+    text = await readFile(file, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch (error) {
+    throw new Error(`${file} is not JSON (${(error as Error).message}): mend or remove it`);
+  }
+  const problems = recordProblems(parsed);
+  if (problems.length > 0) throw new Error(`${file} is not a record of a control bench: ${problems.join('; ')}`);
+  return parsed as BenchRecord;
 }
 
 async function pngFrame(file: string): Promise<Rgba> {
@@ -151,8 +208,8 @@ export async function runBench(opts: BenchOptions): Promise<BenchRecord> {
   const out = resolve(opts.out);
   const keep = resolve(opts.record ?? opts.out);
   await mkdir(keep, { recursive: true });
-  const before = await readJson<BenchRecord>(join(keep, 'bench.json'));
-  const kept = before && before.kind === 'control-bench' && before.adapter === opts.adapter && before.seed === opts.seed && before.clip === clip ? before.sides : {};
+  const before = await readRecord(join(keep, 'bench.json'));
+  const kept = before && before.adapter === opts.adapter && before.seed === opts.seed && before.clip === clip ? before.sides : {};
   const sides: { with?: BenchSide; without?: BenchSide } = { ...kept };
   for (const arm of arms) {
     say(`bench: ${arm} control, ${opts.adapter}, ${clip}, seed ${opts.seed}`);
@@ -205,13 +262,20 @@ export async function runBench(opts: BenchOptions): Promise<BenchRecord> {
 export async function benchRecords(dir: string): Promise<{ path: string; record: BenchRecord }[]> {
   const root = resolve(dir);
   const found: { path: string; record: BenchRecord }[] = [];
+  const seen = new Map<string, string>();
   const walk = async (at: string): Promise<void> => {
     for (const e of (await readdir(at, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name))) {
       const p = join(at, e.name);
       if (e.isDirectory()) await walk(p);
       else if (e.name === 'bench.json') {
-        const r = await readJson<BenchRecord>(p);
-        if (r?.kind === 'control-bench') found.push({ path: relative(root, p).replace(/\\/g, '/'), record: r });
+        const record = await readRecord(p);
+        const rel = relative(root, p).replace(/\\/g, '/');
+        // one run recorded twice (the same clip, seed, adapter and model name in two folders) is counted twice by the table
+        const key = [record!.scene, record!.clip, record!.label, record!.adapter, record!.seed].join('\u0000');
+        const twin = seen.get(key);
+        if (twin !== undefined) throw new Error(`${p} records the same run as ${join(root, twin)} (scene ${record!.scene}, clip ${record!.clip}, ${record!.label}, seed ${record!.seed}): one of the two is to go`);
+        seen.set(key, rel);
+        found.push({ path: rel, record: record! });
       }
     }
   };

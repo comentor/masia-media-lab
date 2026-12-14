@@ -6,7 +6,7 @@
  * ffmpeg with libx264: it skips without it unless MML_REQUIRE_RENDER is set.
  */
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -18,7 +18,7 @@ import { H100_USD_PER_S, LTX_DISTILLED, LTX_FPS, LTX_FRAMES, LTX_ICLORA, distill
 import { OFF_RATIO, RUNWAY_PAIRS, RUNWAY_VERSION, runwayInputSize, runwayPrice } from '../src/adapters/runway.ts';
 import { scaleStep, TOPAZ_MODEL, topazPrice } from '../src/adapters/topaz.ts';
 import { benchMain } from '../src/bench-cli.ts';
-import { benchRecords, benchTable, runBench, TABLE_END, TABLE_START, withoutPaths, writeTableInto, type BenchRecord } from '../src/bench.ts';
+import { benchRecords, benchTable, recordProblems, runBench, TABLE_END, TABLE_START, withoutPaths, writeTableInto, type BenchRecord } from '../src/bench.ts';
 import { FFMPEG } from '../src/control.ts';
 import { beautyVideo, controlOf, fitClip, maxCostOf, resampleIndexes, targetOf } from '../src/hosted.ts';
 import { grey8Png, readControlPack, writeControlPack, type PackInput } from '../src/pack.ts';
@@ -228,6 +228,91 @@ describe('a bench with the fake adapter', () => {
     expect(await readFile(file, 'utf8')).toBe(`# Bench\n\n${TABLE_START}\n| a |\n|---|\n${TABLE_END}\n\nbelow\n`);
     await writeFile(join(root, 'plain.md'), '# no markers\n');
     await expect(writeTableInto(join(root, 'plain.md'), 'x')).rejects.toThrow(/no <!-- bench-table -->/);
+  });
+});
+
+describe('a record that is not what the table reads', () => {
+  const good = async (): Promise<BenchRecord> => (await benchRecords(join(import.meta.dirname, '..', 'bench')))[0]!.record;
+  const put = async (name: string, body: string): Promise<string> => {
+    const dir = join(root, 'corrupt', name);
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, 'bench.json'), body);
+    return dir;
+  };
+
+  it('is named by the table, whatever is wrong with it: no JSON, a file of another kind, a shape the table cannot read', async () => {
+    const r = await good();
+    const withoutSide = { ...r, sides: { with: { ...r.sides.with!, gates: { shape: { status: 'PASS' } } } } };
+    const cases: Array<[string, string, RegExp]> = [
+      ['truncated', '{"kind": "control-bench", "ver', /bench\.json is not JSON/],
+      ['empty', '', /bench\.json is not JSON/],
+      ['other-kind', JSON.stringify({ kind: 'something-else' }), /not a record of a control bench: kind is not "control-bench"/],
+      ['array', '[]', /not a record of a control bench: it is not an object/],
+      ['no-sides', JSON.stringify({ ...r, sides: {} }), /sides has neither with nor without/],
+      ['no-numbers', JSON.stringify(withoutSide), /sides\.with\.gates\.shape\.worstCorrelation is not a number/],
+      ['no-scene', JSON.stringify({ ...r, scene: undefined }), /scene is not a name/],
+    ];
+    for (const [name, body, message] of cases) {
+      const dir = await put(name, body);
+      await expect(benchRecords(dir), name).rejects.toThrow(message);
+      await expect(benchRecords(dir), name).rejects.toThrow(join(dir, 'bench.json'));
+    }
+  });
+
+  it('is named when one corrupt record sits among good ones, not skipped', async () => {
+    const r = await good();
+    const dir = join(root, 'among');
+    await mkdir(join(dir, 'a'), { recursive: true });
+    await mkdir(join(dir, 'b'), { recursive: true });
+    await writeFile(join(dir, 'a', 'bench.json'), JSON.stringify(r));
+    await writeFile(join(dir, 'b', 'bench.json'), '{nope');
+    await expect(benchRecords(dir)).rejects.toThrow(join(dir, 'b', 'bench.json'));
+  });
+
+  it('is named when the same run is recorded twice, since the table would count it twice', async () => {
+    const r = await good();
+    const dir = join(root, 'twice');
+    for (const name of ['a', 'b']) {
+      await mkdir(join(dir, name), { recursive: true });
+      await writeFile(join(dir, name, 'bench.json'), JSON.stringify(r));
+    }
+    await expect(benchRecords(dir)).rejects.toThrow(new RegExp(`${join(dir, 'b', 'bench.json')} records the same run as ${join(dir, 'a', 'bench.json')}`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  });
+
+  it('is not written over by a bench that would keep its sides: runBench stops and names the file', async () => {
+    for (const [name, body] of [['bench-bad-json', '{"kind":'], ['bench-other-kind', '{"kind":"x"}']] as const) {
+      const dir = await put(name, body);
+      await expect(runBench({ pack, adapter: 'fake', out: join(root, `${name}-out`), record: dir, scene: 'discs', seed: 3 })).rejects.toThrow(join(dir, 'bench.json'));
+      expect(await readFile(join(dir, 'bench.json'), 'utf8')).toBe(body);
+    }
+  });
+
+  it('is reported by the table command with the file in its message, and exit code 2', async () => {
+    const dir = await put('cmd', '{nope');
+    const errs: string[] = [];
+    expect(await benchMain(['table', '--dir', dir], () => undefined, (l) => void errs.push(l))).toBe(2);
+    expect(errs.join('\n')).toContain(join(dir, 'bench.json'));
+  });
+
+  it('says what it finds wrong, and nothing of a published record', async () => {
+    expect(recordProblems(await good())).toEqual([]);
+    expect(recordProblems({ ...(await good()), seed: 'one', where: 'moon' })).toEqual(['where is neither "this machine" nor "provider"', 'seed is not a number']);
+  });
+});
+
+describe('the published table', () => {
+  it('is the output of `bench table` over the published records: README.md holds nothing the records do not say', async () => {
+    const neural = join(import.meta.dirname, '..');
+    const text = await readFile(join(neural, 'README.md'), 'utf8');
+    const a = text.indexOf(TABLE_START);
+    const b = text.indexOf(TABLE_END);
+    expect(a, `README.md has ${TABLE_START}`).toBeGreaterThanOrEqual(0);
+    expect(b, `README.md has ${TABLE_END} after it`).toBeGreaterThan(a);
+    const lines: string[] = [];
+    expect(await benchMain(['table', '--dir', join(neural, 'bench')], (l) => void lines.push(l), () => undefined)).toBe(0);
+    const readme = text.slice(a + TABLE_START.length, b).trim();
+    expect(readme.split('\n')).toEqual(lines.join('\n').trim().split('\n'));
+    expect(readme).toBe(benchTable((await benchRecords(join(neural, 'bench'))).map((f) => f.record)));
   });
 });
 

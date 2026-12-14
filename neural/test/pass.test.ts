@@ -23,7 +23,7 @@ import { iterationTable, neuralProblems, runProblems, type SceneWithNeural } fro
 import { FFMPEG } from '../src/control.ts';
 import { gateView, grey8Png, maskIds, PackError, readControlPack, writeControlPack, type PackInput } from '../src/pack.ts';
 import { passMain } from '../src/pass-cli.ts';
-import { neuralPassOf, runPass, type PassJournal } from '../src/pass.ts';
+import { neuralPassOf, runPass, shapeNumbersOf, type PassJournal } from '../src/pass.ts';
 import { PROFILES } from '../src/workflow.ts';
 import { REQUIRE_RENDER } from './env.ts';
 import { recorded } from './recorded.ts';
@@ -239,6 +239,31 @@ describe('a pass with the fake adapter', () => {
     expect(j.pass).toBe(true);
     expect(j.record.gates.shape).toMatchObject({ status: 'PASS', reads: 'depth+masks', failedFrames: 0 });
     expect(j.files.gateView).toBe('gate-pack/');
+  });
+});
+
+describe('a reading the shape gate did not give', () => {
+  const gate = (data: Record<string, unknown>): Parameters<typeof shapeNumbersOf>[0] => ({ id: 'shape', status: 'PASS', measured: 'm', rule: 'r', detail: [], data: data as never });
+  const whole = { frames: 5, failedFrames: 0, worstCorrelation: 0.7, worstFrame: 2, medianCorrelation: 0.8 };
+
+  it('is not recorded as a correlation of 0', () => {
+    expect(shapeNumbersOf(gate(whole), 0.65, null, 'masks')).toMatchObject({ worstCorrelation: 0.7, worstFrame: 2, medianCorrelation: 0.8 });
+    expect(shapeNumbersOf(gate({ ...whole, worstCorrelation: 0 }), 0.65, null, 'masks').worstCorrelation).toBe(0);
+    for (const key of ['worstCorrelation', 'worstFrame', 'medianCorrelation']) {
+      const { [key]: _gone, ...rest } = whole as Record<string, number>;
+      expect(() => shapeNumbersOf(gate(rest), 0.65, null, 'masks'), key).toThrow(new RegExp(`${key}: not measured`));
+      expect(() => shapeNumbersOf(gate({ ...whole, [key]: Number.NaN }), 0.65, null, 'masks'), key).toThrow(/not measured/);
+    }
+  });
+
+  it('is not read back from a neural:run report as 0 either', async () => {
+    const dir = join(root, 'Run-18');
+    await mkdir(dir, { recursive: true });
+    const gateOf = (extra: object) => ({ status: 'FAIL', minCorrelation: 0.65, failedFrames: 1, correlations: [0.8, 0.5], ...extra });
+    await writeFile(join(dir, 'report.json'), JSON.stringify({ kind: 'neural-run', seed: 1, gate: gateOf({ worstCorrelation: null, worstFrame: null, medianCorrelation: null }) }));
+    await expect(neuralPassOf(dir)).rejects.toThrow(/Run-18: the run's gate has no worstCorrelation, worstFrame, medianCorrelation: not measured/);
+    await writeFile(join(dir, 'report.json'), JSON.stringify({ kind: 'neural-run', seed: 1, gate: gateOf({ worstCorrelation: 0, worstFrame: 1, medianCorrelation: 0.65 }) }));
+    expect((await neuralPassOf(dir)).gates.shape).toMatchObject({ worstCorrelation: 0, worstFrame: 1 });
   });
 });
 

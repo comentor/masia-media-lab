@@ -9,13 +9,14 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { DEFAULT_MODEL } from '@masia-media-lab/editor/src/llm/loop.ts';
+import { provenance as runProvenance, type Provenance } from './provenance.ts';
 import { markdown, substitutions, summarize, type RunFile } from './report.ts';
 import { runAll, writeJson, type TaskResult } from './run.ts';
 import { apiEvalRunner } from './runners/api.ts';
 import { claudeCliRunner } from './runners/claude-cli.ts';
 import { fakeRunner } from './runners/fake.ts';
 import { RUNNERS, type EvalRunner, type RunnerName } from './runners/types.ts';
-import { loadRecording, loadTasks, PACKAGE_DIR, recordedTools } from './tasks.ts';
+import { loadRecording, loadTasks, PACKAGE_DIR, recordedTools, TASKS_DIR } from './tasks.ts';
 
 function parseArgs(argv: string[]): Map<string, string> {
   const args = argv[0] === '--' ? argv.slice(1) : argv;
@@ -43,7 +44,7 @@ async function expectedTools(ids: readonly string[]): Promise<Map<string, string
   return out;
 }
 
-export async function buildRunFile(runner: EvalRunner, results: TaskResult[], startedAt: Date, finishedAt: Date, stoppedEarly: string | null): Promise<RunFile> {
+export async function buildRunFile(runner: EvalRunner, results: TaskResult[], startedAt: Date, finishedAt: Date, stoppedEarly: string | null, provenance?: Provenance): Promise<RunFile> {
   const models = [...new Set(results.filter((r) => r.ran).map((r) => r.model))];
   return {
     runner: runner.name,
@@ -51,6 +52,7 @@ export async function buildRunFile(runner: EvalRunner, results: TaskResult[], st
     startedAt: startedAt.toISOString(),
     finishedAt: finishedAt.toISOString(),
     stoppedEarly,
+    ...(provenance ? { provenance } : {}),
     summary: summarize(results),
     substitutions: substitutions(results, await expectedTools(results.map((r) => r.id))),
     tasks: results,
@@ -87,6 +89,8 @@ async function main(): Promise<void> {
   const id = `${stamp(startedAt)}-${name}`;
   const workDir = resolve(args.get('work') ?? join(PACKAGE_DIR, '.work'), id);
   const outDir = resolve(args.get('out') ?? join(PACKAGE_DIR, 'runs', id));
+  // taken before the run writes anything, over the whole task set (not only --only)
+  const provenance = await runProvenance({ tasksDir: TASKS_DIR, films: (await loadTasks()).map((t) => t.film), outputDirs: [outDir, workDir], cwd: PACKAGE_DIR });
   console.log(`${tasks.length} task(s), runner ${name}${name === 'fake' ? '' : `, model ${model}`}; films in ${workDir}`);
 
   const { results, stoppedEarly } = await runAll({
@@ -101,7 +105,7 @@ async function main(): Promise<void> {
     },
   });
 
-  const run = await buildRunFile(runner, results, startedAt, new Date(), stoppedEarly);
+  const run = await buildRunFile(runner, results, startedAt, new Date(), stoppedEarly, provenance);
   await mkdir(outDir, { recursive: true });
   await writeJson(join(outDir, 'results.json'), run);
   await writeFile(join(outDir, 'summary.md'), markdown(run));

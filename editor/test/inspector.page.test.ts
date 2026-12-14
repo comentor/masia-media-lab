@@ -6,26 +6,12 @@
  * Needs a Chromium (the one Playwright installs, else the system Edge). Without one the test skips, unless MML_REQUIRE_RENDER is
  * set (CI sets it), which turns a missing browser into a failure.
  */
-import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { chromium, type Browser } from 'playwright-core';
+import type { Browser } from 'playwright-core';
 import { createEditorServer, type EditorServer } from '../src/server';
-import { PACKAGE_DIR } from '../src/config';
+import { attachDevPage, lateMiddleware } from '../src/dev';
+import { REQUIRE_RENDER, launch } from './browser';
 import { bench, type Bench } from './helpers';
-
-const REQUIRE_RENDER = 'MML_REQUIRE_RENDER';
-
-async function launch(): Promise<Browser | string> {
-  const tried: string[] = [];
-  for (const channel of [undefined, 'msedge', 'chrome']) {
-    try {
-      return await chromium.launch(channel ? { channel } : {});
-    } catch (err) {
-      tried.push(`${channel ?? 'playwright chromium'}: ${(err instanceof Error ? err.message : String(err)).split('\n')[0]}`);
-    }
-  }
-  return tried.join('; ');
-}
 
 let browser: Browser | undefined;
 let why: string | null = null;
@@ -42,10 +28,11 @@ beforeAll(async () => {
   }
   browser = got;
   b = await bench();
-  const { createServer: createVite } = await import('vite');
-  const vite = await createVite({ root: join(PACKAGE_DIR, 'app'), configFile: join(PACKAGE_DIR, 'vite.config.ts'), server: { middlewareMode: true }, appType: 'spa', logLevel: 'error' });
-  closeVite = () => vite.close();
-  srv = await createEditorServer({ store: b.store, agent: null, fallback: vite.middlewares });
+  const late = lateMiddleware();
+  srv = await createEditorServer({ store: b.store, agent: null, fallback: late.handle });
+  const page = await attachDevPage(srv.server, { logLevel: 'error' });
+  closeVite = () => page.close();
+  late.set(page.middlewares);
 }, 60_000);
 
 afterAll(async () => {
@@ -60,10 +47,8 @@ describe('the inspector in a browser', () => {
     if (!browser) ctx.skip(why ?? 'no browser');
     const page = await browser!.newPage({ viewport: { width: 1440, height: 900 } });
     const errors: string[] = [];
-    // the dev server's own socket (/@vite/client) can lose a race for its port to another Vite on the machine: that is not the app
-    page.on('pageerror', (e) => {
-      if (!e.stack?.includes('/@vite/client')) errors.push(e.message);
-    });
+    // the dev server's own socket is on the editor's port (src/dev.ts), so the page has no error of its own to forgive
+    page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(srv.url);
     const layer = page.getByTestId('layer-stars-near');
     await layer.getByRole('button', { name: /stars-near/ }).click();

@@ -35,8 +35,10 @@ describe('cadence', () => {
 
   it('does not judge a still picture, in either direction', () => {
     const r = gateCadence(makeSeries({ frames: 300, fps: FPS, ydif: (i) => (i % 7 === 0 ? 0.2 : 0.05) }), FPS);
-    expect(r.status).toBe('PASS');
+    // nothing judged is not a pass: SKIP (see fail-closed.test.ts)
+    expect(r.status).toBe('SKIP');
     expect(r.data.judgedFrames).toBe(0);
+    expect(r.data.repeated).toBe(0);
   });
 
   it('never judges the first frame of a span: a cut is not motion', () => {

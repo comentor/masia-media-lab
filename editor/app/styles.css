@@ -214,6 +214,8 @@ kbd { font: 500 var(--st-t-11)/1 var(--st-font); color: inherit; opacity: 0.8; }
 .pic canvas.film { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .hud { position: absolute; display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: var(--st-r-s); background: var(--st-hud); color: var(--st-hud-ink); font-size: var(--st-t-11); white-space: nowrap; max-width: calc(50% - 12px); overflow: hidden; text-overflow: ellipsis; }
 .hud.at-l { top: 8px; left: 8px; } .hud.at-r { top: 8px; right: 8px; }
+.hud.at-l2 { top: 34px; left: 8px; box-shadow: inset 2px 0 0 var(--st-stale); }
+.hud.wait { opacity: 0.75; }
 .pic-empty { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 6px; padding: var(--st-16); color: var(--st-hud-ink); background: color-mix(in oklch, var(--st-stage) 80%, transparent); }
 .pic-empty b { font-size: var(--st-t-13); font-weight: 500; }
 .pic-empty span { opacity: 0.8; }
@@ -240,7 +242,8 @@ kbd { font: 500 var(--st-t-11)/1 var(--st-font); color: inherit; opacity: 0.8; }
 @media (max-width: 1279px) { .tc-film { display: none; } }
 
 /* ── Timeline (the selected scene; the film overview on top) ── */
-.tl { position: relative; background: var(--st-plane-1); border-top: 1px solid var(--st-line); user-select: none; max-height: 232px; overflow-y: auto; overflow-x: hidden; }
+/* tall enough on a laptop screen (1440 × 900) for a scene's layers and the four sound lanes; past that it scrolls, with a scrollbar one can see */
+.tl { position: relative; background: var(--st-plane-1); border-top: 1px solid var(--st-line); user-select: none; max-height: clamp(232px, 38vh, 400px); overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; scrollbar-color: var(--st-ink-3) transparent; }
 .tl-g { display: grid; grid-template-columns: var(--lane-hw) minmax(0, 1fr); align-content: start; position: relative; }
 .lh { height: var(--st-lane); display: flex; align-items: center; gap: 5px; padding: 0 var(--st-8); color: var(--st-ink-2); font-size: var(--st-t-11); border-right: 1px solid var(--st-line); border-bottom: 1px solid color-mix(in oklch, var(--st-line) 55%, transparent); white-space: nowrap; overflow: hidden; min-width: 0; background: var(--st-plane-1); }
 .lh .ic { width: 12px; height: 12px; color: var(--st-ink-3); }
@@ -332,16 +335,16 @@ button.aclip:hover { box-shadow: inset 0 0 0 1px var(--st-ink-3); }
 .aclip.muted { background: none; box-shadow: inset 0 0 0 1px var(--st-line); color: var(--st-ink-3); }
 .aclip.cut0 { border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .aclip.cut1 { border-top-right-radius: 0; border-bottom-right-radius: 0; }
-.aclip .wave { position: absolute; inset: 1px 0; width: 100%; height: calc(100% - 2px); }
+/* the clip's name has the top strip to itself; the waveform and the bed's line are drawn under it */
+.aclip .wave { position: absolute; left: 0; top: 13px; width: 100%; height: calc(100% - 14px); }
 .aclip .wave path { stroke: currentColor; stroke-width: 1px; vector-effect: non-scaling-stroke; opacity: 0.55; fill: none; }
 .aclip.voice .wave path { stroke: var(--st-accent); opacity: 0.7; }
 .aclip.stale .wave path { stroke: var(--st-stale); }
-.aclip .env { position: absolute; inset: 2px 0; width: 100%; height: calc(100% - 4px); }
+.aclip .env { position: absolute; left: 0; top: 13px; width: 100%; height: calc(100% - 15px); }
 .aclip .env polygon { fill: color-mix(in oklch, var(--st-accent) 16%, transparent); }
 .aclip .env polyline { fill: none; stroke: var(--st-accent); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
 .aclip .mk { position: absolute; top: 0; bottom: 0; width: 1px; background: color-mix(in oklch, var(--st-ink) 40%, transparent); }
 .aclip .cl { position: absolute; left: 4px; top: 1px; right: 4px; line-height: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 0 3px var(--st-plane-1); pointer-events: none; }
-.lb.snd .empty-lane code { font-family: var(--st-mono); font-size: var(--st-t-11); margin-left: 4px; color: var(--st-ink-2); }
 
 /* ── Dock (prompt · activity) ── */
 .dock { background: var(--st-plane-1); border-top: 1px solid var(--st-line); display: flex; flex-direction: column; min-height: 0; max-height: 200px; }

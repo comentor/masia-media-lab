@@ -1,5 +1,5 @@
 /** Pure helpers the components share; no React in here, so they are unit-tested in node. */
-import { resolveTime, roundTo, sampleCamera, sceneSpans, totalDurationMs, type FilmSpec, type Layer, type NeuralRun, type Scene, type Sentence } from '@masia-media-lab/spec';
+import { artifactUsers, resolveTime, roundTo, sampleCamera, sceneSpans, totalDurationMs, type ArtifactUser, type FilmSpec, type Layer, type NeuralRun, type Scene, type Sentence } from '@masia-media-lab/spec';
 import type { LogEntry } from '@masia-media-lab/studio-tools';
 import type { ParamSchema } from './api';
 
@@ -44,6 +44,36 @@ export function momentAt(spec: FilmSpec, tMs: number): Moment | null {
   return scene ? { scene, localMs: at.localMs, inPause: at.inPause } : null;
 }
 
+/** The preview's corner label: the scene, and the layer on top at the moment, or that the preview is still loading what it draws. */
+export function stageLabel(moment: Moment, loading: boolean): string {
+  if (moment.inPause) return `${moment.scene.id} · pause`;
+  if (loading) return `${moment.scene.id} · loading…`;
+  const top = topFirst(activeLayers(moment.scene, moment.localMs))[0];
+  return top ? `${moment.scene.id} · ${top.id}` : moment.scene.id;
+}
+
+/**
+ * The language the caption of the line spoken at the moment is shown in, when the picked one has no text for it: the player shows
+ * the first language the line has (player `sentenceText`). Null when the line has the picked language, or no line is spoken.
+ */
+export function captionFallback(moment: Moment, lang: string): { sentenceId: string; shown: string } | null {
+  if (moment.inPause) return null;
+  const s = activeSentence(moment.scene, moment.localMs);
+  if (!s || s.text[lang] !== undefined) return null;
+  const shown = Object.keys(s.text)[0];
+  return shown ? { sentenceId: s.id, shown } : null;
+}
+
+/** The Narration header: the lines, and only the languages they have text in; the picked one is named when it has none. */
+export function narrationHeader(scene: Scene, lang: string, languages: readonly string[]): string {
+  const lines = `${scene.sentences.length} lines`;
+  const order = [...new Set([lang, ...languages, ...scene.sentences.flatMap((s) => Object.keys(s.text))])];
+  const withText = order.filter((l) => scene.sentences.some((s) => (s.text[l] ?? '').trim() !== ''));
+  if (withText.length === 0) return `${lines} · no text`;
+  const names = withText.map(langName).join(', ');
+  return withText.includes(lang) ? `${lines} · ${names}` : `${lines} · ${names} · no ${langName(lang)} text`;
+}
+
 /** Film time of the start of scene `id`, or null when it is parked (the film does not play it). */
 export function startOf(spec: FilmSpec, id: string): number | null {
   return sceneSpans(spec).find((s) => s.sceneId === id)?.startMs ?? null;
@@ -81,22 +111,54 @@ interface EngineProps {
 }
 
 /**
- * Who in a scene uses an artifact, as the inspector lists them: a layer whose param names it (or whose engine's default for an
- * artifact param does), a neural pass made from it. The same answer `studio_artifacts_get` gives, from what the page has.
+ * Who in a scene uses an artifact, as the inspector lists them: the spec's own answer (`artifactUsers`, the one
+ * `studio_artifacts_get` and the detach refusal give: a layer by a param or as the engine the artifact is part of, a neural pass or
+ * the keyframes by their control pack, a voice take, an effect, the film's bed), plus a layer whose engine's default for an artifact
+ * param names it, read from the engine schema the server sent (the page does not register the engines the spec would ask).
  */
-export function artifactUsersOf(scene: Scene, artifactId: string, engines: Record<string, EngineProps>): string[] {
-  const out: string[] = [];
+export function artifactUsersOf(scene: Scene, artifactId: string, engines: Record<string, EngineProps>, film?: Pick<FilmSpec, 'bed'>): string[] {
+  const users: ArtifactUser[] = artifactUsers(scene, artifactId, film);
   for (const layer of scene.layers) {
     const props = layer.generator ? engines[layer.generator]?.properties ?? {} : {};
-    const params = layer.params ?? {};
-    const named = Object.entries(params).filter(([, v]) => v === artifactId).map(([k]) => k);
     for (const [name, p] of Object.entries(props)) {
-      if (p.artifact !== undefined && params[name] === undefined && p.default === artifactId) named.push(`${name} by default`);
+      if (p.artifact === undefined || layer.params?.[name] !== undefined || p.default !== artifactId) continue;
+      if (!users.some((u) => u.layerId === layer.id && u.param === name)) users.push({ layerId: layer.id, param: name, explicit: false });
     }
+  }
+  const out: string[] = [];
+  for (const layer of scene.layers) {
+    const mine = users.filter((u) => u.layerId === layer.id);
+    const named = [...mine.filter((u) => u.param).map((u) => (u.explicit === false ? `${u.param} by default` : u.param!)), ...(mine.some((u) => u.engine) ? ['its engine'] : [])];
     if (named.length > 0) out.push(`${layer.id} (${named.join(', ')})`);
   }
-  for (const n of scene.neural ?? []) if (n.controlPack === artifactId) out.push(`neural ${n.id}`);
+  for (const u of users) {
+    if (u.layerId) continue;
+    if (u.neuralId) out.push(`neural ${u.neuralId}`);
+    else if (u.keyframes) out.push('keyframes (control pack)');
+    else if (u.takeId) out.push(`${langName(u.lang ?? '')} take ${u.takeId} ${u.sentenceId ? `of ${u.sentenceId}` : '(whole scene)'}`);
+    else if (u.sfxId) out.push(`effect ${u.sfxId}`);
+    else if (u.bed) out.push("the film's music bed");
+  }
   return out;
+}
+
+/**
+ * The value a param has in the film the draft was opened from (`base`: that film's params of the layer), and where it comes from:
+ * the film sets it, or leaves it to the engine's default. What a reset puts back, and what a param counts as changed against.
+ */
+export function filmValueOf(name: string, schema: Pick<ParamSchema, 'default'>, base: Readonly<Record<string, unknown>> | undefined): { value: unknown; from: 'film' | 'engine' } {
+  return base && Object.hasOwn(base, name) ? { value: base[name], from: 'film' } : { value: schema.default, from: 'engine' };
+}
+
+/** The `params` patch a reset writes: the film's own value, alone; a param the film does not set is cleared to the engine default. */
+export function resetPatch(name: string, base: Readonly<Record<string, number | string | boolean>> | undefined): Record<string, number | string | boolean | null> {
+  return { [name]: base && Object.hasOwn(base, name) ? base[name]! : null };
+}
+
+/** Whether a param of the draft (`explicit`: what the layer sets, if anything) is not what the film it was opened from has. */
+export function paramChanged(explicit: unknown, name: string, schema: Pick<ParamSchema, 'default'>, base: Readonly<Record<string, unknown>> | undefined): boolean {
+  const now = explicit !== undefined ? explicit : schema.default;
+  return JSON.stringify(now) !== JSON.stringify(filmValueOf(name, schema, base).value);
 }
 
 /**

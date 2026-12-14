@@ -106,6 +106,13 @@ export function shapeNumbersOf(gate: GateResult, bar: number, ownMargin: number 
   if (frames === null || frames === 0 || failed === null) throw new Error(`the shape gate read no frames: ${gate.measured}`);
   const relative = ownMargin === null ? null : num(d['failedFramesRelative']);
   if (ownMargin !== null && relative === null) throw new Error('the shape gate was asked for the bar against the pack\'s own reading and did not give it');
+  // a reading the gate did not give is not a zero (a correlation of 0 is a measured picture that does not follow the pack): the record's
+  // numbers are plain numbers (the spec's ShapeNumbers), so a missing one is an error naming it, not a value
+  const worst = num(d['worstCorrelation']);
+  const worstAt = num(d['worstFrame']);
+  const median = num(d['medianCorrelation']);
+  const missing = [worst === null ? 'worstCorrelation' : '', worstAt === null ? 'worstFrame' : '', median === null ? 'medianCorrelation' : ''].filter(Boolean);
+  if (missing.length > 0) throw new Error(`the shape gate did not give ${missing.join(', ')}: not measured, and not recorded as 0 (${gate.measured})`);
   return {
     status: gate.status === 'PASS' ? 'PASS' : 'FAIL',
     frames,
@@ -113,9 +120,9 @@ export function shapeNumbersOf(gate: GateResult, bar: number, ownMargin: number 
     ownMargin,
     failedFrames: failed,
     failedFramesRelative: relative,
-    worstCorrelation: num(d['worstCorrelation']) ?? 0,
-    worstFrame: num(d['worstFrame']) ?? 0,
-    medianCorrelation: num(d['medianCorrelation']) ?? 0,
+    worstCorrelation: worst!,
+    worstFrame: worstAt!,
+    medianCorrelation: median!,
     reads,
   };
 }
@@ -239,6 +246,8 @@ export async function neuralPassOf(runDir: string, opts: { readonly id?: string;
   const frames = g.correlations?.length ?? 0;
   if (frames === 0 || typeof g.failedFrames !== 'number') throw new Error(`${dir}: the run's gate read no frames`);
   const ownMargin = typeof g.ownMargin === 'number' ? g.ownMargin : null;
+  const missing = (['worstCorrelation', 'worstFrame', 'medianCorrelation'] as const).filter((k) => typeof g[k] !== 'number' || !Number.isFinite(g[k]));
+  if (missing.length > 0) throw new Error(`${dir}: the run's gate has no ${missing.join(', ')}: not measured, and not recorded as 0`);
   const shape: ShapeNumbers = {
     status: g.status === 'PASS' ? 'PASS' : 'FAIL',
     frames,
@@ -246,9 +255,9 @@ export async function neuralPassOf(runDir: string, opts: { readonly id?: string;
     ownMargin,
     failedFrames: g.failedFrames,
     failedFramesRelative: ownMargin === null ? null : (g.failedFramesRelative ?? null),
-    worstCorrelation: g.worstCorrelation ?? 0,
-    worstFrame: g.worstFrame ?? 0,
-    medianCorrelation: g.medianCorrelation ?? 0,
+    worstCorrelation: g.worstCorrelation!,
+    worstFrame: g.worstFrame!,
+    medianCorrelation: g.medianCorrelation!,
     reads: 'depth+masks',
   };
   const framesDir = join(dir, r.files?.frames ?? 'frames/');

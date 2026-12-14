@@ -8,7 +8,7 @@ import { AUDIO_TRACKS, type AudioTimeline, type AudioTrackKind } from '@masia-me
 import { useEffect, useState } from 'react';
 import { Icon } from './icons';
 import { usePeaks } from './peaks';
-import { MONITOR_DB, TRACK_LANES, clipLabel, envelopeIn, laneClips, sentenceAt, waveColumns, type LaneClip, type Monitor, type TrackMonitor } from './sound-lanes';
+import { MONITOR_DB, TRACK_LANES, clipLabel, emptyLane, envelopeIn, laneClips, sentenceAt, waveColumns, type LaneClip, type Monitor, type TrackMonitor } from './sound-lanes';
 
 /** A voice clip was picked: the take, and the sentence under the pointer. */
 export interface VoicePick {
@@ -24,6 +24,8 @@ export interface VoicePick {
 interface Props {
   sound: AudioTimeline;
   sceneId: string;
+  /** The languages the scene has a voice take in (sceneTakeLangs). */
+  takeLangs: string[];
   sceneStartMs: number;
   durMs: number;
   monitor: Monitor;
@@ -38,7 +40,7 @@ interface Props {
 const pctOf = (ms: number, dur: number): number => Math.max(0, Math.min(100, (ms / dur) * 100));
 const place = (lc: Pick<LaneClip, 'fromMs' | 'toMs'>, dur: number): React.CSSProperties => ({ left: `${pctOf(lc.fromMs, dur)}%`, width: `${pctOf(lc.toMs, dur) - pctOf(lc.fromMs, dur)}%` });
 
-export function SoundLanes({ sound, sceneId, sceneStartMs, durMs, monitor, onMonitor, open, onOpen, onPickVoice, onPickLayer, scrub }: Props): React.ReactElement {
+export function SoundLanes({ sound, sceneId, takeLangs, sceneStartMs, durMs, monitor, onMonitor, open, onOpen, onPickVoice, onPickLayer, scrub }: Props): React.ReactElement {
   const lanes = AUDIO_TRACKS.map((kind) => ({ kind, clips: laneClips(sound.tracks.find((t) => t.kind === kind)?.clips ?? [], sceneId, sceneStartMs, durMs) }));
   const anySolo = AUDIO_TRACKS.some((k) => monitor[k].solo);
   const count = lanes.reduce((n, l) => n + l.clips.length, 0);
@@ -82,11 +84,7 @@ export function SoundLanes({ sound, sceneId, sceneStartMs, durMs, monitor, onMon
                   </span>
                 </div>
                 <div className={`lb lane snd${silent ? ' silent' : ''}`} data-track={kind} {...scrub}>
-                  {clips.length === 0 ? (
-                    <span className="barx empty-lane">
-                      {lane.empty} · <code>{lane.tool}</code>
-                    </span>
-                  ) : null}
+                  {clips.length === 0 ? <EmptyLane {...emptyLane(kind, sound.lang, takeLangs)} /> : null}
                   {clips.map((lc) => (
                     <Clip key={lc.clip.id} lc={lc} durMs={durMs} sceneId={sceneId} sceneStartMs={sceneStartMs} onPickVoice={onPickVoice} onPickLayer={onPickLayer} />
                   ))}
@@ -96,6 +94,14 @@ export function SoundLanes({ sound, sceneId, sceneStartMs, durMs, monitor, onMon
           })
         : null}
     </>
+  );
+}
+
+function EmptyLane({ text, hint }: { text: string; hint: string }): React.ReactElement {
+  return (
+    <span className="barx empty-lane" title={hint}>
+      {text}
+    </span>
   );
 }
 

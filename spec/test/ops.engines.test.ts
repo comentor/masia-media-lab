@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
-  FilmSpecSchema, KeyframeTrackSchema, NEURAL_CONTROLS, NeuralPassSchema, NeuralRunSchema, artifactAttach, artifactDetach, artifactParam, artifactsRead, cameraKeysSet, engineParams, engineParamsJsonSchema, engineParamsSet,
+  FilmSpecSchema, KeyframeTrackSchema, NEURAL_CONTROLS, NeuralPassSchema, NeuralRunSchema, artifactAttach, artifactDetach, artifactParam, artifactUsers, artifactsRead, describeUser, cameraKeysSet, engineParams, engineParamsJsonSchema, engineParamsSet,
   engineParamsSource, hasErrors, layerAdd, neuralPackStale, planSceneSplit, registerEngineParams, resolveEngineParams, sceneParamsHash, sceneSplit, sentenceSet, validate,
-  type Artifact, type Candidate, type FilmSpec, type KeyframeTrack, type NeuralPass,
+  type Artifact, type ArtifactUser, type Candidate, type FilmSpec, type KeyframeTrack, type NeuralPass,
 } from '../src/index.ts';
 import { deepFreeze, edit, loadExample, ok, refused, V0, V1 } from './helpers.ts';
 
@@ -153,6 +153,43 @@ describe('artifacts', () => {
     expect(Object.keys(r.engines).sort()).toEqual(['gradient', 'sphere', 'starfield']);
     expect(r.engines['sphere']!.source).toBe('registered');
     refused(artifactsRead(film, { sceneId: 'zz' }), 'SCENE_UNKNOWN');
+  });
+
+  it('counts the engine layer for the engine files of its scene, the keyframes for their control pack and the bed for its file', () => {
+    const film = deepFreeze(loadExample('lore-12'));
+    const users = (sceneId: string, id: string, spec: FilmSpec = film) => artifactUsers(spec.scenes.find((s) => s.id === sceneId)!, id, spec);
+    // the engine and the code it runs: named by its id, by the folder of its file, else the scene's one engine layer
+    expect(users('s12', 'city-engine')).toEqual([{ layerId: 'city', engine: true }]);
+    expect(users('s12', 'city-flight')).toEqual([{ layerId: 'city', engine: true }]);
+    expect(users('s04', 'sphere-mechanism')).toEqual([{ layerId: 'sphere', engine: true }]);
+    expect(users('s10', 'comic-flip')).toEqual([{ layerId: 'comic-flip', engine: true }]);
+    expect(users('s08', 'wheel')).toEqual([{ layerId: 'pickup', engine: true }]);
+    // as the editor's working copy names the files: flat, in media/
+    const flat = edit(film, (d) => {
+      for (const s of d.scenes) for (const a of s.artifacts ?? []) a.src = `media/${a.src.split('/').pop()}`;
+    });
+    expect(users('s08', 'wheel', flat)).toEqual([{ layerId: 'pickup', engine: true }]);
+    expect(users('s12', 'city-flight', flat)).toEqual([{ layerId: 'city', engine: true }]);
+    // a picture in an engine's scene is not the engine's for being there
+    expect(users('s12', 'whole-city')).toEqual([]);
+    // the scene take that plays
+    expect(users('s12', 'vo.s12.en.w1')).toEqual([{ lang: 'en', takeId: 'w1' }]);
+    // the keyframe track's control pack, and the bed playing the file of an audio artifact
+    const more = edit(film, (d) => {
+      const s12 = d.scenes.find((s) => s.id === 's12')!;
+      s12.keyframes = { controlPack: 'control-pack', model: 'm', prompt: 'p', keyframes: [], segments: [] };
+      d.bed = { src: s12.artifacts!.find((a) => a.id === 'vo.s12.en.w1')!.src, gainDb: -12, fadeInMs: 0, fadeOutMs: 0 };
+    });
+    expect(users('s12', 'control-pack', more)).toEqual([{ keyframes: true }]);
+    expect(users('s12', 'vo.s12.en.w1', more)).toEqual([{ lang: 'en', takeId: 'w1' }, { bed: true }]);
+    expect(([{ layerId: 'city', engine: true }, { keyframes: true }, { bed: true }] as ArtifactUser[]).map(describeUser)).toEqual(['layer city (its engine)', 'the keyframe track (control pack)', "the film's music bed"]);
+    // and so detaching any of them is refused, the users named
+    const r = refused(artifactDetach(film, { sceneId: 's12', artifactId: 'city-flight' }, V0), 'ARTIFACT_IN_USE');
+    expect(r.message).toContain('layer city (its engine)');
+    refused(artifactDetach(more, { sceneId: 's12', artifactId: 'control-pack' }, V0), 'ARTIFACT_IN_USE');
+    const read = artifactsRead(film, { sceneId: 's12' });
+    if (!read.ok) throw new Error(read.message);
+    expect(read.artifacts.filter((a) => a.usedBy.length === 0).map((a) => a.id)).toEqual(['home-sphere', 'node', 'whole-city', 'control-pack']);
   });
 
   it('goes with the second half of a split scene too', () => {
@@ -319,6 +356,40 @@ describe('engineParamsSet', () => {
     const moon = refused(engineParamsSet(film, { sceneId: 's01', layerId: 'ball', patch: { model: 'moon' } }, { expectedDraftVersion: 3 }), 'LAYER_ILLEGAL');
     expect(moon.message).toContain('moon');
     expect(ok(engineParamsSet(film, { sceneId: 's01', layerId: 'ball', patch: { skin: 'sea', timeOffsetMs: 500 } }, { expectedDraftVersion: 3 })).spec.scenes[0]!.layers.at(-1)!.params).toEqual({ skin: 'sea', timeOffsetMs: 500 });
+  });
+});
+
+describe('a value a param pattern refuses', () => {
+  /** An engine whose patterns carry no words of their own, as zod reports them: `Invalid string: must match pattern /…/`. */
+  const patterned = z.object({
+    bg: z.string().regex(/^(#[0-9a-fA-F]{6})?$/).default('').describe("Background colour '#rrggbb'; empty = transparent"),
+    rim: z.string().regex(/^#[0-9a-fA-F]{6}$/).default('#3b3f9a'),
+    code: z.string().regex(/^[A-Z]{3}$/).default('ABC').describe('Three capital letters'),
+    tag: z.string().regex(/^t\d+$/).default('t1'),
+    named: z.string().regex(/^n\d+$/, 'a name is n and a number').default('n1'),
+  });
+  const film = (): FilmSpec => {
+    const s = loadExample('lore-short');
+    return deepFreeze(ok(layerAdd(s, { sceneId: 's01', layer: { id: 'ball', kind: 'procedural', generator: 'sphere', params: {}, startMs: 0, endMs: 6_700 } }, V0)).spec);
+  };
+  const said = (patch: Record<string, string>): string => refused(engineParamsSet(film(), { sceneId: 's01', layerId: 'ball', patch }, V1), 'LAYER_ILLEGAL').message;
+
+  it('is told in words, never as the raw pattern', () => {
+    undo.push(registerEngineParams('sphere', patterned));
+    for (const patch of [{ bg: 'red' }, { rim: 'blue' }, { code: 'x' }, { tag: 'q' }] as Record<string, string>[]) {
+      const message = said(patch);
+      expect(message, JSON.stringify(patch)).not.toMatch(/must match pattern|\/\^|\$\//);
+      expect(message).toContain(Object.keys(patch)[0]!);
+    }
+    // a colour is named as one, and the empty value when the pattern takes it
+    expect(said({ bg: 'red' })).toMatch(/colour.*#rrggbb.*empty/);
+    expect(said({ rim: 'blue' })).toMatch(/colour.*#rrggbb/);
+    expect(said({ rim: 'blue' })).not.toMatch(/empty/);
+    // any other pattern: the param's own words, else a plain sentence
+    expect(said({ code: 'x' })).toContain('Three capital letters');
+    expect(said({ tag: 'q' })).toMatch(/not in the form/);
+    // words a pattern brought along are kept as they are
+    expect(said({ named: 'x' })).toContain('a name is n and a number');
   });
 });
 

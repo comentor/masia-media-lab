@@ -2,8 +2,9 @@
  * The files a scene is made of: attach one, detach one, and read them together with who uses them and the params schema of the
  * scene's engines (what an editor and a model need before they change a scene).
  *
- * A layer uses an artifact by naming its id in a param. Detaching an artifact a layer or a neural pass still uses is refused, with
- * the users listed; attaching over an existing id is refused unless `replace` is set (the layers that name it keep naming it).
+ * A layer uses an artifact by naming its id in a param, and an engine layer uses the engine files of its scene (artifacts of kind
+ * `engine`: the engine and the code it runs). Detaching an artifact something still uses is refused, with the users listed;
+ * attaching over an existing id is refused unless `replace` is set (the layers that name it keep naming it).
  */
 import { z } from 'zod';
 import { ArtifactSchema, type Artifact, type FilmSpec, type Scene } from '../schema.ts';
@@ -13,12 +14,21 @@ import { findScene, isRefusal, sceneErrorsAdded } from './util.ts';
 
 const sceneId = z.string().min(1);
 
-/** Who uses an artifact: layers by a param, neural passes by their control pack, voice takes and sound effects by their file. */
+/**
+ * Who uses an artifact: layers by a param, an engine layer by its engine files, neural passes and the keyframe track by their
+ * control pack, voice takes and sound effects by their file, the film's bed by the same file.
+ */
 export interface ArtifactUser {
   layerId?: string;
   param?: string;
   /** false when the layer does not set the param and the engine's default names the artifact. */
   explicit?: boolean;
+  /** The layer runs the engine the artifact is (or is part of). */
+  engine?: true;
+  /** The scene's keyframe track, by its control pack. */
+  keyframes?: true;
+  /** The film's music bed plays the artifact's file. */
+  bed?: true;
   neuralId?: string;
   /** A voice take: its sentence (none: a take of the whole scene), language and id. */
   sentenceId?: string;
@@ -29,25 +39,55 @@ export interface ArtifactUser {
 
 /** The user in a few words, for a refusal. */
 export function describeUser(u: ArtifactUser): string {
+  if (u.engine) return `layer ${u.layerId} (its engine)`;
+  if (u.keyframes) return 'the keyframe track (control pack)';
+  if (u.bed) return "the film's music bed";
   if (u.neuralId) return `neural pass ${u.neuralId}`;
   if (u.takeId) return u.sentenceId ? `take ${u.takeId} of sentence ${u.sentenceId} (${u.lang})` : `scene take ${u.takeId} (${u.lang})`;
   if (u.sfxId) return `sound effect ${u.sfxId}`;
   return `layer ${u.layerId} (params.${u.param}${u.explicit === false ? ', by default' : ''})`;
 }
 
-export function artifactUsers(scene: Scene, artifactId: string): ArtifactUser[] {
+/** Whether `text` names `generator` as a word of its own (`city-flight`, `../../city/src/flight.ts`, `generator "city"`). */
+function namesGenerator(text: string | undefined, generator: string): boolean {
+  if (!text) return false;
+  const g = generator.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(^|[^a-z0-9])${g}([^a-z0-9]|$)`).test(text.toLowerCase());
+}
+
+/**
+ * The engine layers an `engine` artifact belongs to: the layers whose generator its id or file names (`city-flight`,
+ * `../../city/src/flight.ts`), else whose generator its title names; an engine file that names none (the pickup's `wheel`, flat
+ * in media/) belongs to the scene's engine layer when there is one. Any other kind of artifact belongs to no engine this way.
+ */
+function engineLayersOf(scene: Scene, artifact: Artifact | undefined): Scene['layers'] {
+  if (!artifact || artifact.kind !== 'engine') return [];
+  const engines = scene.layers.filter((l) => l.kind === 'procedural' && l.generator);
+  for (const fields of [[artifact.id, artifact.src], [artifact.title]]) {
+    const named = engines.filter((l) => fields.some((f) => namesGenerator(f, l.generator!)));
+    if (named.length > 0) return named;
+  }
+  return engines.length === 1 ? engines : [];
+}
+
+/** Who uses artifact `artifactId` of `scene`; with the film, its bed too (the bed plays a file, not an artifact id). */
+export function artifactUsers(scene: Scene, artifactId: string, film?: Pick<FilmSpec, 'bed'>): ArtifactUser[] {
   const ids = new Set((scene.artifacts ?? []).map((a) => a.id));
   ids.add(artifactId);
+  const artifact = (scene.artifacts ?? []).find((a) => a.id === artifactId);
   const out: ArtifactUser[] = [];
   for (const layer of scene.layers) {
     for (const ref of layerArtifactRefs(layer, ids)) if (ref.artifactId === artifactId) out.push({ layerId: layer.id, param: ref.param, explicit: ref.explicit });
   }
+  for (const layer of engineLayersOf(scene, artifact)) out.push({ layerId: layer.id, engine: true });
   for (const n of scene.neural ?? []) if (n.controlPack === artifactId) out.push({ neuralId: n.id });
+  if (scene.keyframes?.controlPack === artifactId) out.push({ keyframes: true });
   for (const s of scene.sentences) {
     for (const [lang, v] of Object.entries(s.voice ?? {})) for (const t of v.takes) if (t.artifact === artifactId) out.push({ sentenceId: s.id, lang, takeId: t.id });
   }
   for (const [lang, v] of Object.entries(scene.voice ?? {})) for (const t of v.takes) if (t.artifact === artifactId) out.push({ lang, takeId: t.id });
   for (const fx of scene.sfx ?? []) if (fx.artifact === artifactId) out.push({ sfxId: fx.id });
+  if (artifact?.kind === 'audio' && film?.bed && film.bed.src === artifact.src) out.push({ bed: true });
   return out;
 }
 
@@ -117,7 +157,7 @@ export function artifactDetach(spec: FilmSpec, args: z.input<typeof ArtifactDeta
   if (!artifact) {
     return refuse('ARTIFACT_UNKNOWN', `Scene ${scene.id} has no artifact "${a.value.artifactId}". Artifacts: ${(scene.artifacts ?? []).map((x) => x.id).join(', ') || '(none)'}.`, { sceneId: scene.id, artifactId: a.value.artifactId });
   }
-  const users = artifactUsers(scene, artifact.id);
+  const users = artifactUsers(scene, artifact.id, spec);
   if (users.length > 0) {
     const named = users.map(describeUser);
     return refuse('ARTIFACT_IN_USE', `Artifact ${artifact.id} is still used by ${named.join(', ')}. Point them at another artifact or remove them first.`, { sceneId: scene.id, artifactId: artifact.id, users });
@@ -158,7 +198,7 @@ export function artifactsRead(spec: FilmSpec, args: z.input<typeof ArtifactsRead
     ok: true,
     draftVersion: spec.draft.version,
     sceneId: scene.id,
-    artifacts: (scene.artifacts ?? []).map((x) => ({ ...clone(x), usedBy: artifactUsers(scene, x.id) })),
+    artifacts: (scene.artifacts ?? []).map((x) => ({ ...clone(x), usedBy: artifactUsers(scene, x.id, spec) })),
     layers: scene.layers.map((l) => ({
       layerId: l.id,
       kind: l.kind,
