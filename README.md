@@ -361,7 +361,7 @@ And of the rest:
   into the next scene's footage, which then plays twice.
 - The island and the city are miniatures that share the production rules and numbers, not the look; of the production code
   only the city's camera flight is here, ported by the same author. The
-  island's seam weld (run R4c) was never made the default world. The film island in the island viewer is a 2.65 MB model
+  island's seam weld, measured in a trial run on the real tiles, was never made the default world. The film island in the island viewer is a 2.65 MB model
   baked by the private pipeline and downloaded from `media.masia.to`; this repository does not build it.
 - Pixel identity of the city is claimed for software GL with the Chromium that Playwright 1.60 installs. CI checks five frames
   of it, the render against the viewer on the same runner; the full renders and `render:check` do not run there.
