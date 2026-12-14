@@ -21,7 +21,11 @@
     "./passes": "./src/passes.ts",
     "./png": "./src/png.ts",
     "./control-run": "./src/control-run.ts",
-    "./control-quant": "./src/control-quant.ts"
+    "./control-quant": "./src/control-quant.ts",
+    "./frame": "./src/frame.ts",
+    "./city": "./src/city.ts",
+    "./clearance": "./src/clearance.ts",
+    "./scene": "./src/scene.ts"
   },
   "scripts": {
     "test": "vitest run",

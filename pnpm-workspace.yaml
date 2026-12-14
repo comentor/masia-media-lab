@@ -12,6 +12,7 @@ packages:
   - "comic-flip"
   - "papyrus"
   - "neural"
+  - "dataset"
   - "site"
   - "examples/*"
 onlyBuiltDependencies:

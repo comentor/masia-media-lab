@@ -95,6 +95,40 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.8)(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
+  dataset:
+    dependencies:
+      '@masia-media-lab/city':
+        specifier: workspace:*
+        version: link:../city
+      '@masia-media-lab/island':
+        specifier: workspace:*
+        version: link:../island
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 22.20.8
+      '@types/three':
+        specifier: ^0.185.0
+        version: 0.185.4
+      esbuild:
+        specifier: 'catalog:'
+        version: 0.28.2
+      playwright:
+        specifier: 'catalog:'
+        version: 1.60.0
+      three:
+        specifier: ^0.185.1
+        version: 0.185.1
+      tsx:
+        specifier: 'catalog:'
+        version: 4.23.15
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.8)(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+
   editor:
     dependencies:
       '@anthropic-ai/sdk':

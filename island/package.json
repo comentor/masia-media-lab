@@ -7,7 +7,11 @@
   "type": "module",
   "engines": { "node": ">=22" },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./flight": "./src/flight.ts",
+    "./classes": "./src/classes.ts",
+    "./control-page": "./viewer/control-page.ts",
+    "./crypto-stub": "./viewer/node-crypto-stub.mjs"
   },
   "scripts": {
     "test": "vitest run",

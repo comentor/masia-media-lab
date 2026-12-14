@@ -1,0 +1,485 @@
+{
+  "format": "masia-media-lab/paired-control",
+  "version": 1,
+  "clip": "island-0000",
+  "world": "island",
+  "index": 0,
+  "seeds": {
+    "dataset": 1,
+    "world": 234975,
+    "path": 1370044724,
+    "derivation": "seed(label) = floor(2^32 * first output of mulberry32(fnv1a(label))); world = 1 + seed(`world/${dataset}/${world}/${index}`) mod 1e6; path = seed(`path/${dataset}/${world}/${index}`)"
+  },
+  "fps": 24,
+  "frames": 16,
+  "size": {
+    "width": 256,
+    "height": 144
+  },
+  "worldParams": {
+    "generator": "@masia-media-lab/island buildWorld",
+    "seed": 234975,
+    "weld": "weld",
+    "heightsHash": "b25b1039a11c329a",
+    "grid": {
+      "w": 512,
+      "h": 384,
+      "cellM": 60
+    },
+    "landCells": 101470,
+    "clearanceMarginM": 60,
+    "clearanceRingM": 300,
+    "planes": "near = min(150, max(20, min(clearance, 300) / 2)), far = 120000"
+  },
+  "path": {
+    "kind": "truck",
+    "subject": "a point of land",
+    "formula": "eye(t) = F + T t + D0 exp(rho t) dir(az0 + az t, el0 + el t); look(t) = F + T t + P t; dir(a, e) = (cos e cos a, sin e, cos e sin a)",
+    "focus": [
+      -5910,
+      739.5223999023438,
+      4290
+    ],
+    "distance0": 3054.9518503044537,
+    "azimuth0": 1.5237119704796065,
+    "elevation0": 0.2454985547042115,
+    "azimuthRate": 0,
+    "elevationRate": 0,
+    "distanceRate": 0,
+    "truck": [
+      220.42539276494836,
+      70.68684769271006,
+      -28.11667741136548
+    ],
+    "pan": [
+      0,
+      0,
+      0
+    ],
+    "attempts": 1,
+    "refused": [],
+    "minClearanceM": 300,
+    "clearanceMarginM": 60
+  },
+  "render": {
+    "browser": "Chromium 148.0.7778.96",
+    "gl": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+    "softwareGl": true,
+    "zlib": "1.3.1-e00f703",
+    "triangles": 205034,
+    "worldIdentity": "b25b1039a11c329a"
+  },
+  "masks": {
+    "idKind": "land-cover zones of one continuous surface: a border between two land ids is a change of what the ground is called, not an edge in the geometry; only sky, sea and land borders are edges",
+    "legend": [
+      {
+        "id": 0,
+        "name": "sky",
+        "color": "#000000",
+        "what": "nothing solid: the sky, and the sea beyond the far plane"
+      },
+      {
+        "id": 1,
+        "name": "sea",
+        "color": "#1f5a9c",
+        "what": "the water plane, 5 m above the datum"
+      },
+      {
+        "id": 2,
+        "name": "shore",
+        "color": "#e3d28f",
+        "what": "land on the coast ramp (within 1.5 km of the sea) and the cells the coast mask cuts through"
+      },
+      {
+        "id": 3,
+        "name": "broadleaf",
+        "color": "#4f9a3c",
+        "what": "forest mode broadleaf: the cold field is below 0.2"
+      },
+      {
+        "id": 4,
+        "name": "mixed",
+        "color": "#2f7a55",
+        "what": "forest mode mixed: the cold field is 0.2 to 0.55"
+      },
+      {
+        "id": 5,
+        "name": "conifer",
+        "color": "#1c4a3a",
+        "what": "forest mode conifer: the cold field is 0.55 to 0.9"
+      },
+      {
+        "id": 6,
+        "name": "bare",
+        "color": "#b3a9a0",
+        "what": "forest mode bare: the cold field is 0.9 or more, above or beyond the tree line"
+      },
+      {
+        "id": 7,
+        "name": "seam",
+        "color": "#e8531f",
+        "what": "the cells the seam meter scores: a band on the seam centre line, away from the coast"
+      }
+    ],
+    "classified": {
+      "land-shore": 2,
+      "land-broadleaf": 3,
+      "land-mixed": 4,
+      "land-conifer": 5,
+      "land-bare": 6,
+      "land-seam": 7,
+      "sea": 1
+    },
+    "blendedPixels": 0
+  },
+  "motion": "nothing moves: the ground and the sea are still",
+  "encodings": {
+    "frames": "8-bit sRGB RGB PNG: the frame exactly as the renderer drew it (antialiased), its alpha (255 everywhere) dropped",
+    "depth": {
+      "file": "16-bit grey PNG, one sample per pixel",
+      "units": "metres",
+      "meaning": "eye-space depth (distance along the camera's -Z axis, not along the ray), log-encoded between that frame's own near and far",
+      "decode": "z = near * (far / near) ** ((code - 1) / 65534); near and far are per frame in camera.json",
+      "noGeometry": "code 0: no solid geometry (sky), never a surface on the eye"
+    },
+    "normals": {
+      "file": "8-bit RGB PNG",
+      "meaning": "view-space unit normal (same axes as the camera: +X right, +Y up, +Z towards the viewer), the normal the frame was shaded with",
+      "decode": "component = (code - 128) / 127",
+      "noGeometry": "code 128 in all three channels: the zero vector"
+    },
+    "masks": {
+      "file": "8-bit indexed PNG, drawn without antialiasing: one pixel is exactly one id",
+      "meaning": "the palette INDEX of a pixel is its object id in the world's legend (meta.json); the palette colours are only for viewing",
+      "noGeometry": "id 0 (sky)"
+    }
+  },
+  "files": [
+    {
+      "path": "camera.json",
+      "bytes": 23781,
+      "sha256": "4bb30a29ba1d6c34c9150f21ae2704caca1a2d7b4199cc05f29dfc816bb06717"
+    },
+    {
+      "path": "depth/0000.png",
+      "bytes": 32749,
+      "sha256": "a49aa883084e90857333660fc9381205b561232abbcd5198b31e524a7fdbec48"
+    },
+    {
+      "path": "depth/0001.png",
+      "bytes": 32877,
+      "sha256": "e8aaa8b9af76e9c5fb262abf49a7412635a881c5a8b5d8ef8b35ef32a3b5ba08"
+    },
+    {
+      "path": "depth/0002.png",
+      "bytes": 32838,
+      "sha256": "27199a1fe90891eeade1d7b01fd4e9dece9fbba29db15623800a00a872a13e60"
+    },
+    {
+      "path": "depth/0003.png",
+      "bytes": 32730,
+      "sha256": "e9a3a977ba76dbefdb4ed96e27911b5531870323b12b0fb0648afa26d9aa80c3"
+    },
+    {
+      "path": "depth/0004.png",
+      "bytes": 32778,
+      "sha256": "00991268987cd1fd4696aea9356aad046af85ddf6c524d4d12398dc702d1bf8c"
+    },
+    {
+      "path": "depth/0005.png",
+      "bytes": 32678,
+      "sha256": "fcd5a3c9f9074f75beea83458953c8c9d5a36a059c2d6d717723015054a5e938"
+    },
+    {
+      "path": "depth/0006.png",
+      "bytes": 32684,
+      "sha256": "89f1c2585d1fcf66ab5bb85ec743cb4eb9c8a4d20d596203b2125496ace29d7c"
+    },
+    {
+      "path": "depth/0007.png",
+      "bytes": 32672,
+      "sha256": "99ef0a9daeeeb27f280eb677072e2dbdac1649dbad7bf86a73eec93ac93e1269"
+    },
+    {
+      "path": "depth/0008.png",
+      "bytes": 32737,
+      "sha256": "65a8d94ea2445fff9fece38dbb02535a5f8cca73cb059a0fa20486eb1f8d3288"
+    },
+    {
+      "path": "depth/0009.png",
+      "bytes": 32625,
+      "sha256": "02d18e3b361dc1ae4f73d3b396f21e2a42631dc25c72891130505ca97ddf8075"
+    },
+    {
+      "path": "depth/0010.png",
+      "bytes": 32709,
+      "sha256": "44b67390cdec0e708824299a8b4194e874d79ce7916eb46e15a3f07d75209053"
+    },
+    {
+      "path": "depth/0011.png",
+      "bytes": 32756,
+      "sha256": "61d916a127afbc785f1b5942f91ff6a260a0a13d2d9bbd26ee57745777b4ac09"
+    },
+    {
+      "path": "depth/0012.png",
+      "bytes": 32639,
+      "sha256": "592e5b8ff64a1b2eda49beacc71bad1ada09cb373c4465cb497d9027c4e8b1bb"
+    },
+    {
+      "path": "depth/0013.png",
+      "bytes": 32638,
+      "sha256": "8546086b37244bb1e48b8fa653ad2a23197fa4e0cd33e405f940bc42392dfc2a"
+    },
+    {
+      "path": "depth/0014.png",
+      "bytes": 32671,
+      "sha256": "453ce79ee44b6f664da30337e58eee6e8849a0d9eb778c0cc7db0a1da142e687"
+    },
+    {
+      "path": "depth/0015.png",
+      "bytes": 32673,
+      "sha256": "91592df2b8ecd12330494a85bb2ad0210b3b35db6b2bfaee219807f69da1f16b"
+    },
+    {
+      "path": "frames/0000.png",
+      "bytes": 32647,
+      "sha256": "dba5ae489a1682a8cf3260df32af7a2ba14781bba8dbb1dd17f4c3ec81c2fa02"
+    },
+    {
+      "path": "frames/0001.png",
+      "bytes": 32824,
+      "sha256": "5975175970d118bb2e7efd5346655b0c385608ffb55687c8e01a27769618b9e8"
+    },
+    {
+      "path": "frames/0002.png",
+      "bytes": 32774,
+      "sha256": "95cde20208c2c514c00f725b6d979712fd6fad98d1f2272c64e839ce70ad1656"
+    },
+    {
+      "path": "frames/0003.png",
+      "bytes": 32955,
+      "sha256": "dbde0e9a6ed9b8ffd65959a412e9ecf36c63f70f5a36f20d4e0b6e8310115a11"
+    },
+    {
+      "path": "frames/0004.png",
+      "bytes": 32816,
+      "sha256": "55da6c438a46ffc2e0c4233a9773b9375a651307e4568227768ecb49841d22bc"
+    },
+    {
+      "path": "frames/0005.png",
+      "bytes": 32803,
+      "sha256": "499e656185ba2aba579e3427f00c45acacfa07e410be43a17d3ea6e68f242228"
+    },
+    {
+      "path": "frames/0006.png",
+      "bytes": 32859,
+      "sha256": "8fc514d52aa036344deb4b7ffd4e7b56c1fd35cf873b283b2bdc09bbb16d1101"
+    },
+    {
+      "path": "frames/0007.png",
+      "bytes": 32839,
+      "sha256": "70c471a219ee7079322a56886dd15fc880c2a691d0cf3b560a0ba0073d77adb2"
+    },
+    {
+      "path": "frames/0008.png",
+      "bytes": 32852,
+      "sha256": "f38cdd0e8b00d229577bc69c4d8ac4cb35660618b27788d139302263f31197d5"
+    },
+    {
+      "path": "frames/0009.png",
+      "bytes": 32908,
+      "sha256": "fb6fcf2439a29e6d56560f127bb0c96f528c83a01c55a5d2b62d70b5e964177c"
+    },
+    {
+      "path": "frames/0010.png",
+      "bytes": 32899,
+      "sha256": "8fb82ba2a09fb72bc6a8a3983fc561ed9f190dcda7e84af0253afbadcb1b064d"
+    },
+    {
+      "path": "frames/0011.png",
+      "bytes": 32779,
+      "sha256": "848a4c0d8b0381669aaf3bd5d6df0f5490e8a8f24f2cca57841802317684d8ac"
+    },
+    {
+      "path": "frames/0012.png",
+      "bytes": 32900,
+      "sha256": "c3fdd236c1245b2f6d87f3dac9d59f2855c1f4c86036a12d87e95e5af672f542"
+    },
+    {
+      "path": "frames/0013.png",
+      "bytes": 32788,
+      "sha256": "083ec7ddf3e9151fa8527611ac340a4560f8a67b8f53ccfdac2f43e4ff6fc18e"
+    },
+    {
+      "path": "frames/0014.png",
+      "bytes": 32911,
+      "sha256": "89d41f512d5b5a958aabad1906014291ac4fe908d731c9a3f50cb1b120c86ad7"
+    },
+    {
+      "path": "frames/0015.png",
+      "bytes": 32989,
+      "sha256": "56e873dc29553cea9f5c83b0523aee28a5a6274ce548b76202dda5ad1df3cab8"
+    },
+    {
+      "path": "masks/0000.png",
+      "bytes": 1060,
+      "sha256": "d794a2e467d21c35b83e24700c3b202b8d97aecc99e0d97a9c8d8611ad848c26"
+    },
+    {
+      "path": "masks/0001.png",
+      "bytes": 1054,
+      "sha256": "bc53a4302421cfc06825f8c44964ae5bb086f48a2f3412d5e2a6befdf30ffca3"
+    },
+    {
+      "path": "masks/0002.png",
+      "bytes": 1057,
+      "sha256": "b27eec48435d9077ec9876753181ffea2ad3ae9792bc318636e24d19239b2abc"
+    },
+    {
+      "path": "masks/0003.png",
+      "bytes": 1048,
+      "sha256": "7c5c1805165181fd65db03af1994f166f80e88e507bc829196d0dc2bffb5af68"
+    },
+    {
+      "path": "masks/0004.png",
+      "bytes": 1048,
+      "sha256": "8274b5a96ca0e71e01041f4dfe6c3b8d4d26885cf375faa54596af0f73d1a1ee"
+    },
+    {
+      "path": "masks/0005.png",
+      "bytes": 1015,
+      "sha256": "22972e41db5cd6294f11535a0c9aee0e1e157677f835b6f42cba7c023a267d3c"
+    },
+    {
+      "path": "masks/0006.png",
+      "bytes": 1016,
+      "sha256": "fb665153782164fe87090247cc32d367fda5437cc6bb34abaf1ac9fd5f89a7de"
+    },
+    {
+      "path": "masks/0007.png",
+      "bytes": 1018,
+      "sha256": "b31643f536579093b9b9a0e78c36551814581c42998fcb69449126226b405426"
+    },
+    {
+      "path": "masks/0008.png",
+      "bytes": 1014,
+      "sha256": "7885cb846b2548b7fa4edd4dc4bd10d1894da7a4fe4a34d838ac4e3cbcbe0ce8"
+    },
+    {
+      "path": "masks/0009.png",
+      "bytes": 998,
+      "sha256": "919ef70a83ca314bd36d5bd5598462f184034b047a409815a9cabefd10b1ecc0"
+    },
+    {
+      "path": "masks/0010.png",
+      "bytes": 995,
+      "sha256": "f0b6ebf2d9d42da4e194ec9c6ab3edbad676338da51e724e74e877313594d6db"
+    },
+    {
+      "path": "masks/0011.png",
+      "bytes": 1013,
+      "sha256": "b6628f177892aefd3c719d5a3b38aff574ce8e97289fa34ae8cba94aabfb3428"
+    },
+    {
+      "path": "masks/0012.png",
+      "bytes": 1035,
+      "sha256": "eb325e71a6f91e24b87c6c374e93c7bb061536b1124ee97273acd1d0e6cd5768"
+    },
+    {
+      "path": "masks/0013.png",
+      "bytes": 1038,
+      "sha256": "b30915bbce85241dc6a976b75c2800d6eedf2052260307b5184e69b0fe4df3e3"
+    },
+    {
+      "path": "masks/0014.png",
+      "bytes": 1031,
+      "sha256": "bfc17720435952c166221625a2326c31fc603cd6d19adf2913429f28d3d1ac03"
+    },
+    {
+      "path": "masks/0015.png",
+      "bytes": 1001,
+      "sha256": "26d959f77d327b02c302f4a711a4dac81bb022198145e6bc63865b4b8bc347a9"
+    },
+    {
+      "path": "normals/0000.png",
+      "bytes": 44192,
+      "sha256": "f6f304a4a95bd238764ff414f48ec51edcdb7b283e1abc3af95d309e10b6484d"
+    },
+    {
+      "path": "normals/0001.png",
+      "bytes": 44206,
+      "sha256": "d3d9dc07de7172ac2f07a74235f2a791f2b5957c9b2aa6c8855a4fc536284d20"
+    },
+    {
+      "path": "normals/0002.png",
+      "bytes": 44249,
+      "sha256": "10b5f46b5d6b4fe53d400fb2b5e58980b415d77052088e9f953dd20728d0e5df"
+    },
+    {
+      "path": "normals/0003.png",
+      "bytes": 44268,
+      "sha256": "93c083b4e9fda484a9178e9abb50f59d616d854dc2b3c042e7d92b77bb193139"
+    },
+    {
+      "path": "normals/0004.png",
+      "bytes": 44245,
+      "sha256": "fc4eee668b8bf4a1b01decb3aa222b22c8a605892841f039dbca80831903acc6"
+    },
+    {
+      "path": "normals/0005.png",
+      "bytes": 44223,
+      "sha256": "516286913687ce12dd21c839f25c2522ce39836cc64972151c4fdb02779286ed"
+    },
+    {
+      "path": "normals/0006.png",
+      "bytes": 44280,
+      "sha256": "1e5fbc86574defa2cdfe006ecdc7f2effaa902e3de01af5c15c2795fce5bbdfd"
+    },
+    {
+      "path": "normals/0007.png",
+      "bytes": 44320,
+      "sha256": "d695cbffe49f4d695df3bf21a49d7ee65a3f3dd58369fd4a6a2be867180df39d"
+    },
+    {
+      "path": "normals/0008.png",
+      "bytes": 44355,
+      "sha256": "429028d857d7ae6ffb5dfb8d97d0adef8609f177e0752ee61dddbc352bd493e6"
+    },
+    {
+      "path": "normals/0009.png",
+      "bytes": 44372,
+      "sha256": "a94278e8bc50644ce9fb74974a7f1c9436d964a524038e245f82f3d1812ba445"
+    },
+    {
+      "path": "normals/0010.png",
+      "bytes": 44392,
+      "sha256": "a513918d5cd7bb6824d518a870591a7ae9ddf7f7a7fdc57c07d40d2d4e5d6ff2"
+    },
+    {
+      "path": "normals/0011.png",
+      "bytes": 44407,
+      "sha256": "018006d2eb74054f75e53dce15e61b4562c9779bc82ad68c2ea625f62acf5699"
+    },
+    {
+      "path": "normals/0012.png",
+      "bytes": 44500,
+      "sha256": "bf4dd9f7ef60912db292265b8589fcc498eadd194ee46442a10cbdc0bf2e16a3"
+    },
+    {
+      "path": "normals/0013.png",
+      "bytes": 44442,
+      "sha256": "548df148fd3c8be27fc54ceb9aaa646c91b114093fc9f9f553c3e960924bc21b"
+    },
+    {
+      "path": "normals/0014.png",
+      "bytes": 44483,
+      "sha256": "1c4c1dee01714d1c1ddbea57d434078cfe1d0a8af7b553fd92319f4e8c7c3276"
+    },
+    {
+      "path": "normals/0015.png",
+      "bytes": 44592,
+      "sha256": "6f9d17971dff28b3ccab0bceff4b7d99f1c59ceadbd228b14a8af9e47fe8dcd2"
+    }
+  ],
+  "contentHash": "dea31ad3eb1661c8f53447094db16f0f86258df70073fc1dbc10f1a4871fea7b"
+}
