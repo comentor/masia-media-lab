@@ -233,7 +233,7 @@ reads no model and needs no key. The loop itself (`plan`, `step`, `pick`, `stitc
 [STEER.md](STEER.md).
 
 <!-- steer-table -->
-8 clips, each made once with one seed (a steered clip: one seed a trial). **The shape median is the gate's median correlation over a step's new frames against the whole pack (the bar is 0.65); the seam is the mean difference in levels from the frame a step starts on to its first new frame, beside it in brackets the median difference between neighbouring frames inside the step; the thirds are the shape median over the clip's first, middle and last third of its frames, whatever its steps, beside each in brackets its frames under their bar.** One clip a mode is not a measure of a model: it says what these clips did.
+9 clips, each made once with one seed (a steered clip: one seed a trial). **The shape median is the gate's median correlation over a step's new frames against the whole pack (the bar is 0.65); the seam is the mean difference in levels from the frame a step starts on to its first new frame, beside it in brackets the median difference between neighbouring frames inside the step; the thirds are the shape median over the clip's first, middle and last third of its frames, whatever its steps, beside each in brackets its frames under their bar.** One clip a mode is not a measure of a model: it says what these clips did.
 
 **Clips of 81 frames.**
 
@@ -248,10 +248,11 @@ reads no model and needs no key. The loop itself (`plan`, `step`, `pick`, `stitc
 
 **Clips of 177 frames.**
 
-| scene | model | mode | step 1: shape · seam (motion) | step 2: shape · seam (motion) | step 3: shape · seam (motion) | thirds: shape (frames under) | clip: frames under their bar · median | flicker | jobs | price |
-|---|---|---|---|---|---|---|---|---|---|---|
-| city | WAN 2.2 Fun Control 14B | steps of 80, no selection | 0.61 · - (13.6) | 0.60 · 14.6 (18.2) | 0.77 · 3.4 (1.1) | 0.62 (10) · 0.59 (29) · 0.77 (16) | 55/177 · 0.61 | PASS | 3 | this machine, 19 min |
-| city | WAN 2.2 Fun Control 14B | steps of 80, the gates pick | 0.62 · - (14.1) · s2 of 3 | 0.66 · 16.3 (20.0) · s3 of 3 | 0.87 · 2.7 (1.0) · s1 of 3 | 0.63 (10) · 0.61 (13) · 0.87 (10) | 33/177 · 0.64 | PASS | 9 | this machine, 51 min |
+| scene | model | mode | shape by step | seams: median · worst (motion) | thirds: shape (frames under) | clip: frames under their bar · median | flicker | jobs | price |
+|---|---|---|---|---|---|---|---|---|---|
+| city | WAN 2.2 Fun Control 14B | steps of 80, no selection | 0.61 0.60 0.77 | 9.0 · 14.6 (13.6) | 0.62 (10) · 0.59 (29) · 0.77 (16) | 55/177 · 0.61 | PASS | 3 | this machine, 19 min |
+| city | WAN 2.2 Fun Control 14B | steps of 80, the gates pick | 0.62 0.66 0.87 (s2 s3 s1 of 3) | 9.5 · 16.3 (14.1) | 0.63 (10) · 0.61 (13) · 0.87 (10) | 33/177 · 0.64 | PASS | 9 | this machine, 51 min |
+| city | WAN 2.2 Fun Control 14B | steps of 16, the gates pick | 0.65 0.60 0.52 0.50 0.30 0.33 0.38 0.13 0.57 0.63 0.63 (s2 s3 s2 s2 s3 s3 s3 s1 s3 s2 s1 of 3) | 9.6 · 28.3 (10.4) | 0.55 (31) · 0.33 (59) · 0.63 (59) | 149/177 · 0.52 | PASS | 33 | this machine, 123 min |
 <!-- /steer-table -->
 
 **The three modes.** One clip, the city of the bench (81 frames at 16 fps), cut into five steps of 16 new frames (step 1 is frames 0
@@ -272,7 +273,9 @@ machine). There is no one-shot row, as the flight does not fit one job.
 - **steps of 80, no selection**: the model's window, joined end to end. Three jobs of 80, 80 and 16 new frames, each started on the
   last frame of the one before; seed 1.
 - **steps of 80, the gates pick**: the same windows, three trials each; seed 1 is the no-selection clip's trial where the inputs are the same.
-- **steps of 16, the gates pick**: eleven steps of 16, three trials each, as in the first table. Not finished, and not in the table.
+- **steps of 16, the gates pick**: eleven steps of 16, three trials each (seeds 1 to 3), as in the first table. Steps 1 to 3 were made
+  before the ComfyUI worker crashed (an access violation in its VAE decode); steps 4 to 11 went on from the same board, with the same
+  model and settings, once it ran again.
 
 The two models start a step differently. WAN 2.2 Fun Control 14B is given the locked frame as frame 0 of the step. LTX-Video's IC-LoRA
 on Replicate takes no start frame (`describe().steps.start` is false), so each of its steps is a new picture under the same control,
@@ -296,8 +299,14 @@ and the seam is whatever the model draws at the joint.
   10, 13 and 10 frames under against 10, 29 and 16. One clip a mode cannot separate that from seed noise: it is one seed series, the
   records keep only the trial each step locked, and from the second window on the picked clip starts each window on another frame
   than the clip without selection does.
-- **The third mode on the whole flight, steps of 16 with the gates' pick, was not finished**: the ComfyUI worker crashed partway
-  (an access violation in its VAE decode) and no record of it is kept, so nothing is said here about how it ends.
+- **The third mode on the whole flight, steps of 16 with the gates' pick, reads worst of the three**: 149 of 177 frames under their
+  bar, clip median 0.52 ([record](steer/city-177/comfy-wan-picked-16/steer.json)), against 55 and 33 for the model's window joined end
+  to end. It lost geometry step after step, as on the 81-frame clip: shape medians 0.65, 0.60, 0.52, 0.50 over steps 1 to 4, then 0.30
+  to 0.38, and 0.13 at step 8 (flight frames 112 to 128; the worst frame, 122, reads 0.00). From step 3 on every new frame is under
+  its bar, the far view too: the last third reads 0.63 with all 59 of its frames under, where the two window clips read 0.77 (16
+  under) and 0.87 (10 under). Seams: median 9.6 levels, worst 28.3 (step 5). It passed the flicker gate. Thirty-three jobs, 7,403 s
+  of wall time, against 1,110 s and 3,032 s for the two window clips. It is one clip on one seed series, like the others: it says
+  what this clip did, not that steps of 16 lose more on every flight.
 
 The flight's last third is the far view, where the gate reads high whatever is drawn, so drift there is read by the frames under
 their bar, not by the median. The short clip spreads 81 frames over the 180-frame flight (2.2 flight frames to a frame), while the
@@ -314,15 +323,17 @@ not have. `pnpm steer -- sheet --pack <pack> --step 16 --row "one shot=<frames>"
 The same on WAN 2.2 Fun Control 14B. The two stepped rows look alike and keep the pack's darkening; the one-shot clip brightens again
 at steps 4 and 5 with a cyan haze the pack does not have.
 
-![The whole city flight on WAN 2.2 Fun Control 14B: the pack every 32 frames, then the windows joined end to end with no selection and with the gates' pick](steer/city-177/sheet-comfy-wan.jpg)
+![The whole city flight on WAN 2.2 Fun Control 14B: the pack every 32 frames, then the windows joined end to end with no selection and with the gates' pick, then steps of 16 with the gates' pick](steer/city-177/sheet-comfy-wan.jpg)
 
 The whole flight on WAN, every 32nd frame and the last (columns; frames 32 to 176). Rows: the pack, the model's window joined end to
-end with no selection, the same with the gates' pick. Both keep the cluster, the strut and the ring of spheres the whole way. In the
-far view both draw the cluster as a glowing ball without the pack's aurora plumes, and the picked clip adds a diagonal streak of light.
+end with no selection, the same with the gates' pick, steps of 16 with the gates' pick. All three keep the cluster, the strut and the
+ring of spheres the whole way. In the far view the two window rows draw the cluster as a glowing ball without the pack's aurora plumes,
+and the picked one adds a diagonal streak of light; the steps of 16 wash the frame to a flat blue haze from frame 128 on and draw the
+cluster as a dim ball with a violet rim.
 
 **What this does not show.** One scene, one clip a mode, three seeds a step, on one machine for WAN and on Replicate for LTX-Video. It
-does not measure a model: a different seed series could reorder the rows. The whole flight was steered on WAN alone, and its steps of
-16 were not finished. The island has not been steered. The floor (`plan --floor`)
+does not measure a model: a different seed series could reorder the rows. The whole flight was steered on WAN alone. The island has
+not been steered. The floor (`plan --floor`)
 was not used, so nothing here says what a step that stays open costs. A person's pick (`pick`) was not exercised on these clips, only
 in the tests.
 
@@ -341,7 +352,7 @@ pnpm steer -- table --records steer --into README.md
 
 The whole flight's pack is the dry run's (`pnpm neural:run -- --dry --window 0..176 --size 832x480 --seed 1 --out <dir>`, from the repo
 root); its boards are planned with `--step 80` (the model's window) or `--step 16`, and recorded with the same `--step` into
-`steer/city-177/`.
+`steer/city-177/`; its sheet is `sheet --step 32` with one `--row` a clip.
 
 What was spent on Replicate for the steered clips: $0.18 for the five steps with no selection and $0.46 for the twelve trials the
 gates' pick sent (three seed-1 trials were the no-selection clip's), by each prediction's `predict_time`. A record's price counts every
