@@ -5,7 +5,7 @@ a camera path flies from a single home out to the whole city, and three.js draws
 it for scene 12, the last scene (4:09 to 4:28 of the 268.5 s cut): a camera that starts on one home, pulls back through
 a family, a node and the city floor, and lands on the whole city under an aurora. This folder explains how, with real numbers, and ships a
 miniature of the same idea that you can run: a seeded city, three flights (a 40 s zoom-out by default, 1,200 frames, and a 22.5 s one, both under
-the film's flight law, and the first 6 s miniature under its own first law), and a deterministic headless render (identical bytes on every run of the 6 s flight, whose 180 frames took about 80 s on software GL; see Determinism for what was checked on the others).
+the film's flight law, and the first 6 s miniature under its own first law), and a deterministic headless render (identical bytes in three runs of the 6 s flight, whose 180 frames took 77 to 79 s on software GL, [record](records/mini-render-3x-2026-12-14.json); see Determinism for what was checked on the others).
 
 ![The Masia sphere, first beat](media/01-sphere.jpg) ![The node: three discs and twelve cradles](media/02-node.jpg)
 ![The city floor](media/03-floor.jpg) ![The whole city](media/04-city.jpg)
@@ -242,8 +242,8 @@ pnpm --filter @masia-media-lab/city render:check      # the six beat frames of t
 ```
 
 Options: `--flight zoomout|short|mini`, `--gpu` (faster, pixels may differ), `--size 640x360`, `--only 0,60,120` (frames only), `--seed 7`.
-Measured here: the geometry hash of seed 1 is `8bb53039830db463` in node 22 and in the Chromium that Playwright 1.60 installs; three full renders of the first miniature gave the same
-render hash (`ce04a99c21d0...`) with 0 of 180 frames different, and `render:check` matched 4 of 4 on it; a fresh render of the miniature at 1280x720 after the first law was restored gave that hash again (one run);
+Measured here: the geometry hash of seed 1 is `8bb53039830db463` in node 22 and in the Chromium that Playwright 1.60 installs; three full renders of the first miniature on 2026-12-14 gave the same
+render hash (`2a01e5e4cf9f...`) with 0 of 180 frames different ([record](records/mini-render-3x-2026-12-14.json), one machine, software GL). An earlier set of three gave `ce04a99c21d0...`, `render:check` matched 4 of 4 on it, and a fresh render of the miniature at 1280x720 after the first law was restored gave that hash again (records not kept; today's renders give the hash of the record);
 the film's-law flights were not rendered in full three times: their frames are held to the bake by the viewer test and the control pack's
 reproducibility test (below); `render:check` matched the six beat frames of the zoom-out, 6 of 6, in two fresh browsers and two orders (one run, one machine). The tests pin the numbers of the
 world (846, 42, 2520, 10152, 9936, 99360), same seed same hash, different seed different hash, beats on `round(at x fps)`,
