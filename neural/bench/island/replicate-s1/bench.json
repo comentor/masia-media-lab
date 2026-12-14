@@ -11,7 +11,7 @@
   "prompt": "A slow cinematic aerial flight pulling back from a mountain ridge to reveal a whole green island with snowy peaks and steep coastal cliffs, alone in a calm deep blue sea. Painterly gouache illustration, soft light, green and white and deep blue, calm and clear.",
   "pack": {
     "engine": "island-control-pack",
-    "contentHash": "968ed6e369cc4e8b42bd6eec34ba9323ca4641bac26e4f2e57712bf09147f787",
+    "contentHash": "0783510f1b037cef64c592bd6eb592aafe1bb33bbde509094eaced84416db8d7",
     "frames": 81,
     "width": 1248,
     "height": 704
@@ -29,9 +29,9 @@
           "ownMargin": 0.1,
           "failedFrames": 81,
           "failedFramesRelative": 81,
-          "worstCorrelation": 0.1201,
-          "worstFrame": 621,
-          "medianCorrelation": 0.1958,
+          "worstCorrelation": 0.1231,
+          "worstFrame": 598,
+          "medianCorrelation": 0.1753,
           "reads": "depth+masks"
         },
         "sky": {
@@ -50,13 +50,13 @@
         }
       },
       "cost": {
-        "amount": 0.1406,
+        "amount": 0.1445,
         "unit": "usd",
-        "basis": "predict_time 92.2 s x the H100 price, $0.001525/s"
+        "basis": "predict_time 94.8 s x the H100 price, $0.001525/s"
       },
-      "wallTimeS": 348.8,
+      "wallTimeS": 287.9,
       "notes": [
-        "replicate prediction hj09xp8egnrp20d2e7vag2hwwm (lucataco/ltx-video-iclora, version 4cb7ff7f0a3c)",
+        "replicate prediction rcd982axpdrne0d2ej0b17v438 (lucataco/ltx-video-iclora, version 4cb7ff7f0a3c)",
         "the clip came back 1664x896 at 24 fps; scaled to cover and cut from the middle to 1248x704 and sampled at 16 fps"
       ]
     },
@@ -93,17 +93,17 @@
         }
       },
       "cost": {
-        "amount": 0.0533,
+        "amount": 0.0519,
         "unit": "usd",
-        "basis": "predict_time 35.0 s x the H100 price, $0.001525/s"
+        "basis": "predict_time 34.0 s x the H100 price, $0.001525/s"
       },
-      "wallTimeS": 197.5,
+      "wallTimeS": 102.4,
       "notes": [
-        "replicate prediction 9rt40hb7snrne0d2e7xvy4yar0 (lightricks/ltx-video-0.9.7-distilled, version e7f2778ec419)",
+        "replicate prediction q06beadf29rne0d2ej2a2xzpjc (lightricks/ltx-video-0.9.7-distilled, version e7f2778ec419)",
         "the clip came back 1280x720 at 24 fps; scaled to cover and cut from the middle to 1248x704 and sampled at 16 fps"
       ]
     }
   },
-  "ranAt": "2026-12-14T00:40:14.063Z",
+  "ranAt": "2026-12-14T12:28:04.588Z",
   "sheet": "sheet.jpg"
 }

@@ -18,7 +18,7 @@ import { H100_USD_PER_S, LTX_DISTILLED, LTX_FPS, LTX_FRAMES, LTX_ICLORA, distill
 import { OFF_RATIO, RUNWAY_PAIRS, RUNWAY_VERSION, runwayInputSize, runwayPrice } from '../src/adapters/runway.ts';
 import { scaleStep, TOPAZ_MODEL, topazPrice } from '../src/adapters/topaz.ts';
 import { benchMain } from '../src/bench-cli.ts';
-import { benchRecords, benchTable, recordProblems, runBench, TABLE_END, TABLE_START, withoutPaths, writeTableInto, type BenchRecord } from '../src/bench.ts';
+import { benchRecords, benchTable, recordProblems, RETIRED_PACKS, runBench, TABLE_END, TABLE_START, withoutPaths, writeTableInto, type BenchRecord } from '../src/bench.ts';
 import { FFMPEG } from '../src/control.ts';
 import { beautyVideo, controlOf, fitClip, maxCostOf, resampleIndexes, targetOf } from '../src/hosted.ts';
 import { grey8Png, readControlPack, writeControlPack, type PackInput } from '../src/pack.ts';
@@ -219,10 +219,12 @@ describe.skipIf(why !== null)('a bench with the fake adapter', () => {
     expect(benchTable([a!])).not.toContain('old pack');
   });
 
-  it('marks the island rows of the published records, read before the island had a sky, and no city row', async () => {
-    const table = benchTable((await benchRecords(join(import.meta.dirname, '..', 'bench'))).map((f) => f.record));
-    const rows = table.split('\n').filter((l) => l.startsWith('| city') || l.startsWith('| island'));
-    expect(rows.filter((l) => l.startsWith('| island, *old pack* |'))).toHaveLength(rows.filter((l) => l.startsWith('| island')).length);
+  it('marks the published rows still read from a retired pack, and only those; every retired pack is one a published record reads', async () => {
+    const records = (await benchRecords(join(import.meta.dirname, '..', 'bench'))).map((f) => f.record);
+    const old = new Set(records.filter((r) => RETIRED_PACKS.has(r.pack.contentHash)).map((r) => `| ${r.scene}, *old pack* | ${r.label} |`));
+    const rows = benchTable(records).split('\n').filter((l) => l.startsWith('| city') || l.startsWith('| island'));
+    for (const row of rows) expect(row.includes('*old pack*'), row).toBe([...old].some((head) => row.startsWith(head)));
+    for (const hash of RETIRED_PACKS) expect(records.some((r) => r.pack.contentHash === hash), hash).toBe(true);
     expect(rows.filter((l) => l.startsWith('| city |')).length).toBe(rows.filter((l) => l.startsWith('| city')).length);
   });
 

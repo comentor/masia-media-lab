@@ -22,13 +22,24 @@ no model and needs no key.
 | city | WAN 2.2 Fun Control 14B, 4-step LoRA (local) | without | **0/2 pass** · 160/162 frames under · worst -0.20 · median 0.05 | 0.72 median · 0.77 worst · 158/162 frames over 0.1 | 2 PASS | 2 | this machine |
 | island, *old pack* | Aleph 2.0 v2v / Gen-4.5 i2v (Runway) | with | **0/1 pass** · 81/81 frames under · worst 0.05 · median 0.08 | 1.00 median · 1.00 worst · 41/41 frames over 0.1 | PASS | 1 | 140 credits |
 | island, *old pack* | Aleph 2.0 v2v / Gen-4.5 i2v (Runway) | without | **0/1 pass** · 79/81 frames under · worst 0.05 · median 0.11 | 0.00 median · 0.00 worst · 0/41 frames over 0.1 | PASS | 1 | 60 credits |
-| island, *old pack* | LTX-Video 13B 0.9.7: depth IC-LoRA / distilled | with | **0/2 pass** · 162/162 frames under · worst 0.12 · median 0.24 | 1.00 median · 1.00 worst · 82/82 frames over 0.1 | 2 PASS | 2 | $0.289 |
-| island, *old pack* | LTX-Video 13B 0.9.7: depth IC-LoRA / distilled | without | **0/2 pass** · 162/162 frames under · worst -0.00 · median 0.07 | 1.00 median · 1.00 worst · 82/82 frames over 0.1 | 2 PASS | 2 | $0.113 |
-| island, *old pack* | Topaz Proteus x2 of the local WAN clip | with | **0/2 pass** · 61/162 frames under · worst 0.27 · median 0.32 | 0.00 median · 0.00 worst · 0/82 frames over 0.1 | 2 PASS | 2 | 2 credits |
-| island, *old pack* | Topaz Proteus x2 of the local WAN clip | without | **0/2 pass** · 61/162 frames under · worst 0.27 · median 0.32 | 0.00 median · 0.00 worst · 0/82 frames over 0.1 | 2 PASS | 2 | none sent |
-| island, *old pack* | WAN 2.2 Fun Control 14B, 4-step LoRA (local) | with | **0/2 pass** · 61/162 frames under · worst 0.27 · median 0.32 | 0.00 median · 0.00 worst · 0/82 frames over 0.1 | 2 PASS | 2 | this machine |
-| island, *old pack* | WAN 2.2 Fun Control 14B, 4-step LoRA (local) | without | **0/2 pass** · 160/162 frames under · worst 0.09 · median 0.12 | 0.00 median · 0.00 worst · 0/82 frames over 0.1 | 2 PASS | 2 | this machine |
+| island | LTX-Video 13B 0.9.7: depth IC-LoRA / distilled | with | **0/2 pass** · 162/162 frames under · worst 0.12 · median 0.21 | 1.00 median · 1.00 worst · 82/82 frames over 0.1 | 2 PASS | 2 | $0.413 |
+| island | LTX-Video 13B 0.9.7: depth IC-LoRA / distilled | without | **0/2 pass** · 162/162 frames under · worst -0.00 · median 0.07 | 1.00 median · 1.00 worst · 82/82 frames over 0.1 | 2 PASS | 2 | $0.107 |
+| island | Topaz Proteus x2 of the local WAN clip | with | **0/2 pass** · 67/162 frames under · worst 0.23 · median 0.33 | 1.00 median · 1.00 worst · 82/82 frames over 0.1 | 2 PASS | 2 | 2 credits |
+| island | Topaz Proteus x2 of the local WAN clip | without | **0/2 pass** · 68/162 frames under · worst 0.23 · median 0.33 | 1.00 median · 1.00 worst · 82/82 frames over 0.1 | 2 PASS | 2 | none sent |
+| island | WAN 2.2 Fun Control 14B, 4-step LoRA (local) | with | **0/2 pass** · 66/162 frames under · worst 0.24 · median 0.33 | 1.00 median · 1.00 worst · 82/82 frames over 0.1 | 2 PASS | 2 | this machine |
+| island | WAN 2.2 Fun Control 14B, 4-step LoRA (local) | without | **0/2 pass** · 157/162 frames under · worst 0.02 · median 0.05 | 1.00 median · 1.00 worst · 82/82 frames over 0.1 | 2 PASS | 2 | this machine |
 <!-- /bench-table -->
+
+**The island rows, run again from a fresh pack.** Six of the seven island records were run again from the pack the `control`
+command writes now, the island under its sky; Runway's pair was not (why, and the commands, are below the sheets), and its two rows
+keep the *old pack* mark. Against the old pack's readings, in brackets:
+- WAN 2.2 Fun Control 14B: with control 66 of 162 frames under their bar, median 0.33 (61, 0.32); without it 157 of 162, median
+  0.05 (160, 0.12). The side without control reads lower than before: from the new first frame it hardly moves off the ridge.
+- LTX-Video 13B: with control median 0.21 (0.24), without it 0.07 (0.07); all 162 frames under their bar on both sides, as before.
+  Its side without control is made from the text alone, so the same seeds drew the same clips and read the same as before.
+- Topaz x2: 67 frames under with the upscale and 68 without it, median 0.33 on both (61 and 61, 0.32).
+- On all three, every island frame is still under 0.65 on both sides, and no run passed the gate. Every side now reads the sky lit
+  (1.00), because the pack's own sky is lit: on the island the sky diagnostic says nothing about the model.
 
 **"Frames under their bar" is not the gate's 0.65.** The table's code (`shapeCell` in `src/bench.ts`) counts each record's
 `failedFramesRelative`: frame k is held to min(0.65, own_k − 0.10), own_k being the pack's own render's reading of that frame
@@ -42,10 +53,10 @@ frames. Read against 0.65 on every frame, the same records (`gates.shape.failedF
 | city | Seedance 2.5 Flash (Runway) | 63/81 | 80/81 |
 | city | LTX-Video 13B | 162/162 | 162/162 |
 | city | Topaz x2 of the local clip | 91/162 | 99/162 |
-| island, *old pack* | WAN 2.2 Fun Control 14B (local) | 162/162 | 162/162 |
+| island | WAN 2.2 Fun Control 14B (local) | 162/162 | 162/162 |
 | island, *old pack* | Aleph 2.0 / Gen-4.5 (Runway) | 81/81 | 81/81 |
-| island, *old pack* | LTX-Video 13B | 162/162 | 162/162 |
-| island, *old pack* | Topaz x2 of the local clip | 162/162 | 162/162 |
+| island | LTX-Video 13B | 162/162 | 162/162 |
+| island | Topaz x2 of the local clip | 162/162 | 162/162 |
 
 No run of the bench has every frame over either bar. **The 30 runs are not 30 generations.** Eight of them are the Topaz rows:
 four are x2 upscales of the local model's with-control clips (sent to Topaz), and the four "without" sides are those same local
@@ -64,8 +75,8 @@ Both sides are read by the gates every pass here uses:
   The cell gives the runs that passed of N, the frames under their bar of all frames, the worst frame and the median of the runs'
   medians;
 - the sky diagnostic: the share of the pixels the pack calls sky that the clip lights up. It judges nothing, and it reads the model's
-  invention only where the pack's own sky is dark, as the city's is: the island's flight has a sky of its own since, so both of its
-  sides will read it lit when the island is run again;
+  invention only where the pack's own sky is dark, as the city's is: the island's flight has a sky of its own, so both sides of
+  every island record run from the fresh pack read it lit;
 - the flicker gate.
 
 `sheet.jpg` beside each record shows five moments of the clip (start, quarter, middle, three quarters, end) in three columns: the
@@ -107,33 +118,33 @@ gate.
   own bar of 81, with control against without; seed 1, then seed 2):
   - city: 29 against 80, then 31 against 80; median 0.63 against 0.05, then 0.62 against 0.05. Under 0.65: 46 against 81, then
     52 against 81;
-  - island: 36 against 80, then 25 against 80; median 0.31 against 0.12, then 0.33 against 0.11. Under 0.65: 81 against 81 on
+  - island: 38 against 79, then 28 against 78; median 0.33 against 0.05, then 0.34 against 0.05. Under 0.65: 81 against 81 on
     both seeds.
 
-  Without control the model flies its own way from the first frame. With it, the city clip failed the flicker gate on seed 1 and
-  passed it on seed 2.
+  Without control the model flies its own way from the first frame; on the island it hardly leaves the ridge. With it, the city
+  clip failed the flicker gate on seed 1 and passed it on seed 2.
 - **LTX-Video 13B (Replicate).** The depth IC-LoRA raised the median on both seeds: on the city from 0.05 to 0.21, then from 0.08 to
-  0.17; on the island from 0.08 to 0.20, then from 0.05 to 0.29. Every frame stayed under its bar on both sides, and the city with
+  0.17; on the island from 0.08 to 0.18, then from 0.05 to 0.25. Every frame stayed under its bar on both sides, and the city with
   control failed the flicker gate on both seeds. On the city it holds the layout through the first half and ends as one large sphere.
 - **Aleph 2.0 / Gen-4.5 (Runway).** The two scenes went opposite ways:
   - **City:** Aleph kept the pack's layout frame for frame and painted an aurora into the empty sky: 43 of 81 frames under their
     own bar (62 under 0.65), median 0.57. Gen-4.5 from the first frame read 81 under, median 0.07.
-  - **Island:** Aleph did not edit the input. It drew the prompt's island from scratch, a pull-back over a sea that the pack does not
-    have: 81 under, median 0.08. The prompt describes a shot, and Aleph followed it over the video.
+  - **Island (the old pack, not run again):** Aleph did not edit the input. It drew the prompt's island from scratch, a pull-back
+    over a sea that the pack does not have: 81 under, median 0.08. The prompt describes a shot, and Aleph followed it over the video.
 
   Aleph answered the 81 frames it was sent at 16 fps with 81 frames labelled 24 fps, frame k being frame k of the input. Read by time,
   the first reading ran out at frame 54 and gave 66 under, median 0.05. The record is the same task read again frame for frame
   (`--set task=`), with no new generation.
 - **Seedance 2.5 Flash (Runway), city.** With control: 47 under their own bar (63 under 0.65), median 0.55, flicker FAIL. Without: 80 under, median 0.06. The edit
   came back 4.7 s long, so its last 6 frames are held, and it lights the sky (0.93).
-- **Topaz.** The upscale kept the geometry it was given. Frames under, before and after: 29 and 29 on the city, 36 and 36 on the
-  island (seed 1); 31 and 29 on the city, 25 and 25 on the island (seed 2). The medians moved by 0.02 at most. It neither repairs the
-  frames that failed nor breaks new ones.
+- **Topaz.** The upscale kept the geometry it was given. Frames under, before and after: 29 and 29 on the city, 39 and 39 on the
+  island (seed 1); 31 and 29 on the city, 29 and 28 on the island (seed 2). The medians moved by 0.02 at most. It neither repairs the
+  frames that failed nor breaks new ones, beyond a frame or two either way.
 
 **So did control help?** On the shape reading, yes:
 - for every model on the city, on every seed it was run with;
 - for the local model and LTX-Video on the island, on both seeds;
-- not for Aleph 2.0 on the island, which did not follow its input.
+- not for Aleph 2.0 on the island (the old pack), which did not follow its input.
 
 On the gate, no: nothing passed. One or two runs per seed and model are not a measure of a model.
 
@@ -166,8 +177,9 @@ TOPAZ_API_KEY=...       pnpm bench -- --pack <an 832x480 pack> --adapter topaz -
 Each record keeps its prompt (`prompt`). `--arm with|without` runs one side and keeps the other from the record already there.
 `--set models=seedance` asks Runway for the Seedance pair.
 
-What was spent: on Replicate $0.97 for eight sides, $0.47 on seed 1 and $0.50 on seed 2 (by each prediction's `predict_time`); on
-Runway 631 credits; on Topaz 4 credits. Each record's `cost` gives its own.
+What was spent the first time: on Replicate $0.97 for eight sides, $0.47 on seed 1 and $0.50 on seed 2 (by each prediction's
+`predict_time`); on Runway 631 credits; on Topaz 4 credits. The island run again from the fresh pack: $0.52 on Replicate for its four
+sides and 2 Topaz credits. Each record's `cost` gives its own.
 
 ![Five moments of the city clip: the pack, Gen-4.5 from the first frame, Aleph 2.0 on the pack's frames](bench/city/runway-aleph-s1/sheet.jpg)
 
@@ -176,40 +188,43 @@ path), and Aleph 2.0 on the pack's frames (the same layout, restyled, with an au
 
 ![Five moments of the island clip: the pack, the local model without control, and with it](bench/island/comfy-wan-s1/sheet.jpg)
 
-The island clip, the local model. Without control (middle) it pulls back to a whole island of its own. With control (right) it
-follows the pack's camera and ridge, with the cliffs smeared into streaks.
+The island clip, the local model, from the fresh pack. Without control (middle) it hardly moves: the ridge under the sky from the
+first frame to the last, with dark specks over the snow at the end. With control (right) it follows the pack's camera and ridge,
+with the cliffs smeared into streaks.
 
-**The island's records are of a pack that no longer exists.** Every island pack under `bench/island/` was drawn when the island's
-scene stood in a dark room, so the first third of the clip carries a near-black band over the top of the frame (28 per cent of its
-first frame, gone by frame 680), and the side without control, which starts from that frame, carries it to the end. The island is
-flown under a sky since ([the island's README](../island/README.md#the-sky-the-flight-is-flown-under)); the seven island records and
-their sheets are therefore of an input the command no longer writes, and their `pack.contentHash` no longer matches a pack this
-repository can make. The table marks their rows *old pack* (`RETIRED_PACKS` in `src/bench.ts` lists the two hashes). Draw
-the pack again and run the seven pairs again, on a machine with the models, before reading the island rows of the table against
-the city's. The city's records are untouched: its flight is in space, where nothing stands behind the city but
-the scene itself, and no side carries a band.
+**The island's records: six run again, Runway's not.** The island packs were first drawn when the island's scene stood in a dark
+room, so the first third of the clip carried a near-black band over the top of the frame (28 per cent of its first frame, gone by
+frame 680), and the side without control, which starts from that frame, carried it to the end. The island is flown under a sky since
+([the island's README](../island/README.md#the-sky-the-flight-is-flown-under)). Both packs were drawn again with the commands below,
+and the local model's, LTX-Video's and Topaz's pairs (six records, both seeds) were run again from them, with each record's own
+prompt, seed and label. Runway's pair was not: before sending, the adapter priced it at 168 credits for Aleph 2.0 and 60 for
+Gen-4.5, 228 in all (the first run was billed 200), more than this run's budget had left. Its record is still of the old pack: the
+table marks its two rows *old pack*, and `RETIRED_PACKS` in `src/bench.ts` keeps that one hash; they are not to be read against
+the others until the pair is run again. The city's records are untouched: its flight is in space, where nothing stands behind the
+city but the scene itself, and no side carries a band.
 
 ```bash
-# the two island packs the seven records read (no key, no model, a few seconds each)
-pnpm --filter @masia-media-lab/island control -- --out /tmp/packs/island-832x480  --frames 598..718 --width 832  --height 480
-pnpm --filter @masia-media-lab/island control -- --out /tmp/packs/island-1248x704 --frames 598..718 --width 1248 --height 704
+# the two island packs the records read (no key, no model; 31 s and 59 s here): 81 of the flight's frames 598 to 718, every 1.5th
+ONLY=$(node -e "console.log(Array.from({length: 81}, (_, k) => Math.round(598 + 1.5 * k)).join(','))")
+pnpm --filter @masia-media-lab/island control -- --out /tmp/packs/island-832x480  --only $ONLY --width 832  --height 480
+pnpm --filter @masia-media-lab/island control -- --out /tmp/packs/island-1248x704 --only $ONLY --width 1248 --height 704
 
-# then the seven pairs, each with its record's own prompt (`prompt` in its bench.json) as "<the record's prompt>"
-pnpm bench -- --pack /tmp/packs/island-832x480 --adapter comfy-wan --scene island --out /tmp/bench/island/comfy-wan   --record bench/island/comfy-wan-s1 --seed 1 --prompt "<the record's prompt>" --set model=14b --set lightning=true --set free=false
-pnpm bench -- --pack /tmp/packs/island-832x480 --adapter comfy-wan --scene island --out /tmp/bench/island/comfy-wan   --record bench/island/comfy-wan-s2 --seed 2 --prompt "<the record's prompt>" --set model=14b --set lightning=true --set free=false
-REPLICATE_API_TOKEN=... pnpm bench -- --pack /tmp/packs/island-1248x704 --adapter replicate --scene island --out /tmp/bench/island/replicate   --record bench/island/replicate-s1 --seed 1 --prompt "<the record's prompt>" --set maxCost=0.5 --timeout-min 15
-REPLICATE_API_TOKEN=... pnpm bench -- --pack /tmp/packs/island-1248x704 --adapter replicate --scene island --out /tmp/bench/island/replicate   --record bench/island/replicate-s2 --seed 2 --prompt "<the record's prompt>" --set maxCost=0.5 --timeout-min 15
-RUNWAY_API_KEY=... pnpm bench -- --pack /tmp/packs/island-832x480 --adapter runway --scene island --out /tmp/bench/island/runway   --record bench/island/runway-aleph-s1 --seed 1 --prompt "<the record's prompt>" --set maxCost=170
-TOPAZ_API_KEY=... pnpm bench -- --pack /tmp/packs/island-832x480 --adapter topaz --scene island --out /tmp/bench/island/topaz   --record bench/island/topaz-s1 --seed 1 --prompt "<the record's prompt>" --set source=/tmp/bench/island/comfy-wan/with/output.mp4 --set maxCost=3
-TOPAZ_API_KEY=... pnpm bench -- --pack /tmp/packs/island-832x480 --adapter topaz --scene island --out /tmp/bench/island/topaz   --record bench/island/topaz-s2 --seed 2 --prompt "<the record's prompt>" --set source=<the seed-2 local with-control output.mp4> --set maxCost=3
+# then the seven pairs, each with its record's own prompt and label (`prompt` and `label` in its bench.json)
+pnpm bench -- --pack /tmp/packs/island-832x480 --adapter comfy-wan --scene island --out /tmp/bench/island/comfy-wan-s1 --record bench/island/comfy-wan-s1 --seed 1 --prompt "<the record's prompt>" --label "<the record's label>" --set model=14b --set lightning=true --set free=false
+pnpm bench -- --pack /tmp/packs/island-832x480 --adapter comfy-wan --scene island --out /tmp/bench/island/comfy-wan-s2 --record bench/island/comfy-wan-s2 --seed 2 --prompt "<the record's prompt>" --label "<the record's label>" --set model=14b --set lightning=true --set free=false
+REPLICATE_API_TOKEN=... pnpm bench -- --pack /tmp/packs/island-1248x704 --adapter replicate --scene island --out /tmp/bench/island/replicate-s1 --record bench/island/replicate-s1 --seed 1 --prompt "<the record's prompt>" --label "<the record's label>" --set maxCost=0.5 --timeout-min 15
+REPLICATE_API_TOKEN=... pnpm bench -- --pack /tmp/packs/island-1248x704 --adapter replicate --scene island --out /tmp/bench/island/replicate-s2 --record bench/island/replicate-s2 --seed 2 --prompt "<the record's prompt>" --label "<the record's label>" --set maxCost=0.5 --timeout-min 15
+TOPAZ_API_KEY=... pnpm bench -- --pack /tmp/packs/island-832x480 --adapter topaz --scene island --out /tmp/bench/island/topaz-s1 --record bench/island/topaz-s1 --seed 1 --prompt "<the record's prompt>" --label "<the record's label>" --set source=/tmp/bench/island/comfy-wan-s1/with/output.mp4 --set maxCost=3
+TOPAZ_API_KEY=... pnpm bench -- --pack /tmp/packs/island-832x480 --adapter topaz --scene island --out /tmp/bench/island/topaz-s2 --record bench/island/topaz-s2 --seed 2 --prompt "<the record's prompt>" --label "<the record's label>" --set source=/tmp/bench/island/comfy-wan-s2/with/output.mp4 --set maxCost=3
+RUNWAY_API_KEY=... pnpm bench -- --pack /tmp/packs/island-832x480 --adapter runway --scene island --out /tmp/bench/island/runway-s1 --record bench/island/runway-aleph-s1 --seed 1 --prompt "<the record's prompt>" --label "<the record's label>" --set maxCost=170
 
-pnpm bench -- table --dir bench    # and the table in this file again from the records
+pnpm bench -- table --dir bench --write README.md    # and the table in this file again from the records
 ```
 
 Topaz reads the local model's own clip, so its two records can only be made after the two `comfy-wan` runs of the same seed; the
-record's `sides.with.what` names the file each one read. What the island cost when it was first run, from the records' own `cost`:
-Replicate $0.402 for its four sides, Runway 200 credits, Topaz 2 credits; the local model and the upscaler's "without" side sent
-nothing.
+record's `sides.with.what` names the file each one read. What the island cost when it was first run: Replicate $0.402 for its four
+sides, Runway 200 credits, Topaz 2 credits. Run again, from the records' own `cost`: Replicate $0.521 for its four sides, Topaz 2
+credits, Runway nothing. The local model and the upscaler's "without" side sent nothing.
 
 ## Steering a clip step by step
 

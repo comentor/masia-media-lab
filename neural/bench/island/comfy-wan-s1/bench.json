@@ -11,7 +11,7 @@
   "prompt": "A slow cinematic aerial flight pulling back from a mountain ridge to reveal a whole green island with snowy peaks and steep coastal cliffs, alone in a calm deep blue sea. Painterly gouache illustration, soft light, green and white and deep blue, calm and clear.",
   "pack": {
     "engine": "island-control-pack",
-    "contentHash": "d498f7e758969ba1f451c72ac4738864dc0db2de81c4dda51ee1ed16e2447f1c",
+    "contentHash": "825037508ac1a6ae27ae9b7cbe41b02f09dae90a2034cd03d5b0cc0cebaeb1dc",
     "frames": 81,
     "width": 832,
     "height": 480
@@ -28,29 +28,29 @@
           "bar": 0.65,
           "ownMargin": 0.1,
           "failedFrames": 81,
-          "failedFramesRelative": 36,
-          "worstCorrelation": 0.2719,
-          "worstFrame": 660,
-          "medianCorrelation": 0.3063,
+          "failedFramesRelative": 38,
+          "worstCorrelation": 0.2365,
+          "worstFrame": 661,
+          "medianCorrelation": 0.3256,
           "reads": "depth+masks"
         },
         "sky": {
           "framesRead": 41,
-          "medianShare": 0,
-          "worstShare": 0,
+          "medianShare": 1,
+          "worstShare": 1,
           "worstFrame": 598,
-          "framesOver": 0
+          "framesOver": 41
         },
         "flicker": {
           "status": "PASS",
           "windows": 4,
           "flickeringWindows": 0,
-          "strongestLevels": 0.178,
+          "strongestLevels": 0.153,
           "pops": 0
         }
       },
       "cost": null,
-      "wallTimeS": 333.3,
+      "wallTimeS": 334.9,
       "notes": [
         "control from the pack's depth; reference: its first frame"
       ]
@@ -66,34 +66,34 @@
           "bar": 0.65,
           "ownMargin": 0.1,
           "failedFrames": 81,
-          "failedFramesRelative": 80,
-          "worstCorrelation": 0.0905,
-          "worstFrame": 700,
-          "medianCorrelation": 0.1207,
+          "failedFramesRelative": 79,
+          "worstCorrelation": 0.0249,
+          "worstFrame": 660,
+          "medianCorrelation": 0.0467,
           "reads": "depth+masks"
         },
         "sky": {
           "framesRead": 41,
-          "medianShare": 0,
-          "worstShare": 0,
+          "medianShare": 1,
+          "worstShare": 1,
           "worstFrame": 598,
-          "framesOver": 0
+          "framesOver": 41
         },
         "flicker": {
           "status": "PASS",
           "windows": 4,
           "flickeringWindows": 0,
-          "strongestLevels": 0,
+          "strongestLevels": 0.039,
           "pops": 0
         }
       },
       "cost": null,
-      "wallTimeS": 466.3,
+      "wallTimeS": 261.6,
       "notes": [
         "no control video; reference: the pack's first frame"
       ]
     }
   },
-  "ranAt": "2026-12-14T00:53:57.718Z",
+  "ranAt": "2026-12-14T12:03:07.108Z",
   "sheet": "sheet.jpg"
 }

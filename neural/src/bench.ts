@@ -334,9 +334,10 @@ export function priceCell(sides: readonly BenchSide[], where: BenchRecord['where
  * itself, since the new records carry the new hash.
  */
 export const RETIRED_PACKS: ReadonlySet<string> = new Set([
-  // the island's 832x480 and 1248x704 packs, drawn while its scene stood in a dark room, before it was flown under a sky
+  // the island's 832x480 pack drawn while its scene stood in a dark room, before it was flown under a sky; of the records, only
+  // Runway's pair (bench/island/runway-aleph-s1) still reads it. The others were run again from a fresh pack, and so was the
+  // 1248x704 pack's (968ed6e3...), which no record reads any more.
   'd498f7e758969ba1f451c72ac4738864dc0db2de81c4dda51ee1ed16e2447f1c',
-  '968ed6e369cc4e8b42bd6eec34ba9323ca4641bac26e4f2e57712bf09147f787',
 ]);
 
 export const TABLE_START = '<!-- bench-table -->';
