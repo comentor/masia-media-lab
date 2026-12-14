@@ -28,7 +28,7 @@ A film as one JSON document, validated by zod, plus the pure functions that edit
 painted canvas with its camera as keys, the pictures and clips over it, by their public URLs); its transitions, music bed and three
 effects; no pixels; and the voice of the film's narrator as published: one take a scene in English and Ukrainian, in German for 3 of the 12 scenes (s02, s10,
 s11). The text is English and Ukrainian for all 81 sentences and German for the 22 sentences of those three scenes.
-`pnpm test` runs 225 tests offline, including a split at every sentence boundary of both examples (all results validate and keep
+`pnpm test` runs 255 tests offline, including a split at every sentence boundary of both examples (all results validate and keep
 the runtime to the millisecond).
 
 Why data: a player, an exporter and an editor all read the same file, so they cannot disagree about what second 93.2 shows.
@@ -137,6 +137,16 @@ The contract is additive from the first push: new ops, new optional fields, new 
   in a language (the picked one, else the last) plays it there, and none of its sentences' takes in that language; those stay in the spec, and removing the
   scene take (`voiceTakeRemove` without a sentence) brings them back. A split cuts a scene take at its mark of the chosen sentence; renumbering rewrites the
   marks. An artifact may name its waveform peaks (`peaks`: an `mml-peaks/1` JSON, see [`sound/`](../sound/README.md)) for an editor to draw.
+- **Camera paths.** `src/flight-keys.ts` is a camera path of the 3D engines (`island`, `city`) as data, in two forms with their zod
+  schemas: frames (`FlightFramesSchema`: `{ version: 1, scene, fps, frames: [{ t, eye, look, fovDeg }] }`, one camera a frame, what a
+  recorder writes) and keys (`FlightKeysSchema`: `{ version: 1, scene, interpolation: 'hermite', keys: [{ at, eye, look, fovDeg?, ease? }] }`,
+  what a person or a tool edits; times must rise). Metres, y up. `flightSampler` gives the camera at any second (cubic Hermite through
+  every key, still at both ends), `sampleFlightKeys` the frames, and `simplifyFlight` the fewest keys whose curve keeps every frame within
+  `FLIGHT_TOLERANCE`: 1% of the frame's eye-to-aim distance for the eye (at least 5 cm), 0.5 degrees of aim and 0.25 degrees of lens. In a
+  film the keys are a `data` artifact of the scene whose `src` is the JSON itself (`flightKeysDataUrl`), named by the engine layer's
+  `path` param; an empty `path` leaves the engine on its own flight, as before. `src/fly.ts` is the hand-flown side, with no DOM in it: `FlyRig`
+  (W A S D, E and Q, Shift, a drag to turn), `FlightRecorder` (what the page drew, on a 30 fps grid, then `simplifyFlight`) and
+  `saveFlightToScene` (the preview and apply of `studio_flight_keys_set` that a viewer's "Save to scene" posts).
 - **Paths.** `src` is resolved relative to the spec file. `lore-12.json` points at `../../examples/lore-film/media/scene-NN.jpg`, which is `<repo>/examples/lore-film/media/`
   from `spec/examples/`.
 - **Flight paths.** A flight path (`flightPathSchema`, `src/flight-path.ts`) is one camera apart from a film, frame by frame:
@@ -171,6 +181,8 @@ input (the tests run them on deep-frozen films), and returns the same object wit
 | `sfxAdd` `sfxSet` `sfxRemove` `layerAudioSet` | the effects of a scene; the gain or mute of a video layer's sound |
 | `audioRead` (read) | `audioTimeline` with the state of every sentence (ok, missing, stale, too-long) and of every scene take |
 | `cityFlightSet` (new here, not ported) | the flight of a `city` layer: seed, where in the flight it starts (`fromS`), its length and its four timings; a thin face on `layerSet`, refuses `NOT_CITY` for any other layer |
+| `flightPathSet` (new here) | the camera path of an `island` or `city` layer: flight keys (`flight-keys.ts`) kept as the scene's `data` artifact `path-<layer>` (the JSON in its `src`) and named by the layer's `path` param; `keys: null` clears the param and drops the artifact when nothing else names it; refuses `NOT_FLIGHT` for any other layer. Whether the eye clears the ground is the engine's to judge, before the call |
+| `sceneRenderAdd` (new here) | a render of a stretch of one scene: a video artifact and a NEW parked video layer over the same stretch, in one draft version; nothing the scene plays changes |
 
 `OPS` is the same list as data (name, kind, summary, zod args); `runOp(spec, name, args, opts)` runs one by name and `opJsonSchema(name)` gives its JSON Schema for tool calling.
 
