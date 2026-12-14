@@ -4,7 +4,8 @@
  * per track) the preview plays through. The monitor is how the page listens, kept in the browser: it never changes the film, and
  * the export mixes the film as the spec says.
  */
-import { AUDIO_TRACKS, gainAt, type AudioClip, type AudioTimeline, type AudioTrackKind, type ClipMark, type GainPoint } from '@masia-media-lab/spec';
+import { AUDIO_TRACKS, gainAt, type AudioClip, type AudioTimeline, type AudioTrackKind, type ClipMark, type GainPoint, type Scene } from '@masia-media-lab/spec';
+import { langName } from './model';
 
 export interface TrackMonitor {
   /** Added to every clip of the track, dB. The browser plays no louder than the file, so above 0 it only lifts a clip mixed lower. */
@@ -17,13 +18,36 @@ export type Monitor = Record<AudioTrackKind, TrackMonitor>;
 export const MONITOR_KEY = 'mml-editor-monitor';
 export const MONITOR_DB = { min: -60, max: 6 } as const;
 
-/** The lanes' names, and what fills an empty one (the tool a model or the page calls). */
+/** The lanes' names, what an empty one says, and the tool that fills it (a model's or the page's; shown only as a hint). */
 export const TRACK_LANES: Record<AudioTrackKind, { label: string; title: string; empty: string; tool: string }> = {
-  voice: { label: 'Voice', title: 'Voice takes', empty: 'No take', tool: 'studio_voice_take_add' },
-  sfx: { label: 'SFX', title: 'Sound effects', empty: 'No effects', tool: 'studio_sfx_add' },
-  footage: { label: 'Footage', title: 'Footage sound: the sound of the video layers', empty: 'No video layer', tool: 'studio_layer_add' },
-  bed: { label: 'Bed', title: 'The music bed under the whole film, ducked under the voice', empty: 'No bed', tool: 'studio_bed_set' },
+  voice: { label: 'Voice', title: 'Voice takes', empty: 'No voice take in this scene yet — ask for one in the prompt', tool: 'studio_voice_take_add' },
+  sfx: { label: 'SFX', title: 'Sound effects', empty: 'No effects yet — add one from the prompt', tool: 'studio_sfx_add' },
+  footage: { label: 'Footage', title: 'Footage sound: the sound of the video layers', empty: 'No video layer in this scene — its sound would play here', tool: 'studio_layer_add' },
+  bed: { label: 'Bed', title: 'The music bed under the whole film, ducked under the voice', empty: 'No music bed yet — set one from the prompt', tool: 'studio_bed_set' },
 };
+
+/** The languages a scene has a voice take in, its own or its sentences', sorted. */
+export function sceneTakeLangs(scene: Scene): string[] {
+  const langs = new Set<string>();
+  for (const [lang, v] of Object.entries(scene.voice ?? {})) if (v.takes.length > 0) langs.add(lang);
+  for (const s of scene.sentences) for (const [lang, v] of Object.entries(s.voice ?? {})) if (v.takes.length > 0) langs.add(lang);
+  return [...langs].sort();
+}
+
+const listed = (names: string[]): string => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+
+/**
+ * What an empty lane says, in words, and the tool that fills it as a hint. A voice lane in a language the scene has no take in
+ * says so, and names the languages that are voiced: the lane stays, empty, rather than looking like a scene without a voice.
+ */
+export function emptyLane(kind: AudioTrackKind, lang: string, takeLangs: string[]): { text: string; hint: string } {
+  const lane = TRACK_LANES[kind];
+  const hint = `Filled by the ${lane.tool} tool`;
+  if (kind === 'voice' && takeLangs.length > 0 && !takeLangs.includes(lang)) {
+    return { text: `No ${langName(lang)} take in this scene — only ${listed(takeLangs.map(langName))} ${takeLangs.length > 1 ? 'are' : 'is'} voiced`, hint };
+  }
+  return { text: lane.empty, hint };
+}
 
 export function monitorDefault(): Monitor {
   return { voice: { db: 0, mute: false, solo: false }, sfx: { db: 0, mute: false, solo: false }, footage: { db: 0, mute: false, solo: false }, bed: { db: 0, mute: false, solo: false } };

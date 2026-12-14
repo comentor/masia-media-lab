@@ -974,7 +974,7 @@ function NarrationTab({ spec, scene, lang, log, pick, onTool }: { spec: FilmSpec
             <div className="takes" aria-label={`Takes of ${s.id}`}>
               <div className="takes-h">
                 <b>Line takes</b>
-                <span className="meta">{lineTakes.length === 0 ? 'none yet · studio_voice_take_add' : `${lineTakes.length}`}</span>
+                <span className="meta" title={lineTakes.length === 0 ? 'Filled by the studio_voice_take_add tool' : undefined}>{lineTakes.length === 0 ? 'none yet — ask for one in the prompt' : `${lineTakes.length}`}</span>
               </div>
               {langs.map((l) => {
                 const rows = lineTakes.filter((t) => t.lang === l);

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { audioTimeline, sceneSpans, type FilmSpec } from '@masia-media-lab/spec';
 import lore12 from '@masia-media-lab/spec/examples/lore-12.json';
-import { audible, clipLabel, envelopeIn, laneClips, monitorDefault, monitorTimeline, parseMonitor, sentenceAt, setTrack, waveColumns } from '../app/sound-lanes';
+import { AUDIO_TRACKS } from '@masia-media-lab/spec';
+import { audible, clipLabel, emptyLane, envelopeIn, laneClips, monitorDefault, monitorTimeline, parseMonitor, sceneTakeLangs, sentenceAt, setTrack, waveColumns } from '../app/sound-lanes';
 
 const lore = (): FilmSpec => structuredClone(lore12) as FilmSpec;
 
@@ -85,5 +86,32 @@ describe('a scene\'s sound lanes', () => {
     // past the end of the file: silence
     expect(waveColumns(peaks, 2000, 2200, 2)).toEqual([[0, 0], [0, 0]]);
     expect(waveColumns(peaks, 0, 0, 4)).toEqual([]);
+  });
+});
+
+describe('what an empty lane says', () => {
+  it('says it in words, the tool that fills it only as a hint', () => {
+    for (const kind of AUDIO_TRACKS) {
+      const e = emptyLane(kind, 'en', []);
+      expect(e.text, kind).not.toMatch(/studio_|_/);
+      expect(e.text, kind).toMatch(/^No /);
+      expect(e.hint, kind).toMatch(/studio_[a-z_]+/);
+    }
+    expect(emptyLane('sfx', 'en', []).text).toMatch(/add one from the prompt/);
+    expect(emptyLane('bed', 'en', []).text).toMatch(/set one from the prompt/);
+  });
+
+  it('names the language a scene has no take in, and the ones it has', () => {
+    const scene = lore().scenes.find((s) => s.id === 's04')!;
+    expect(sceneTakeLangs(scene)).toEqual(['en', 'uk']);
+    // German is picked: the voice lane stays, and says there is no German take, not just "No take"
+    const tl = audioTimeline(lore(), 'de');
+    const span = sceneSpans(lore()).find((s) => s.sceneId === 's04')!;
+    expect(laneClips(tl.tracks.find((t) => t.kind === 'voice')!.clips, 's04', span.startMs, scene.durMs)).toEqual([]);
+    const de = emptyLane('voice', 'de', sceneTakeLangs(scene));
+    expect(de.text).toMatch(/No German take in this scene/);
+    expect(de.text).toMatch(/English and Ukrainian/);
+    // a scene with no take at all
+    expect(emptyLane('voice', 'en', []).text).toMatch(/No voice take in this scene yet/);
   });
 });
