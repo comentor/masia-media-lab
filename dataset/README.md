@@ -10,6 +10,12 @@ That command wrote [`sample/`](sample/): four clips of a moving camera, two thro
 the [island](../island/README.md). Every frame comes with its depth in metres, its normals, an object mask and its camera, all
 drawn from the same geometry in the same instant. The sheet above is the middle frame of each clip, side by side.
 
+The island clips in `sample/`, and the island half of the sheet, were drawn before the island's flight got its sky
+([the island's README](../island/README.md#the-sky-the-flight-is-flown-under)), so their frames still have the dark ground over
+the horizon. The command above draws them again — it needs a Chromium and nothing else, no model and no key — and it rewrites the
+city's clips with them, so run it on the machine that made the sample: a different Chromium answers with different bytes for the
+same scene (measured here: every clip's frames differ byte for byte, with the city's picture unchanged to the eye).
+
 **What it is not:** photographs, or anything close to them. These are two stylised procedural worlds, the scene stands still
 while only the camera moves, and there are no people, weather, noise or lens effects.
 
