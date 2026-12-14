@@ -226,7 +226,7 @@ export async function generate(o: GenOptions): Promise<GenResult> {
         const { line, timing } = await writeClip(r, o, world, index, root);
         lines.push(line);
         timings.push(timing);
-        log(`${line.clip}  world seed ${String(line.worldSeed).padStart(6)}  ${line.shot.padEnd(5)} ${line.subject.padEnd(20)}  ${(line.bytes / 1024).toFixed(0).padStart(6)} KB  plan ${timing.planS.toFixed(2)} s  render ${timing.renderS.toFixed(2)} s`);
+        log(`${line.clip}  world seed ${String(line.worldSeed).padStart(6)}  ${line.shot.padEnd(5)} ${line.subject.padEnd(20)}  ${(line.bytes / 1024).toFixed(0).padStart(6)} KiB  plan ${timing.planS.toFixed(2)} s  render ${timing.renderS.toFixed(2)} s`);
       }
     }
     const manifestSha256 = writeIndex(root, lines, `Chromium ${r.version}`);
@@ -278,7 +278,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const plan = res.timings.reduce((n, t) => n + t.planS, 0);
     const render = res.timings.reduce((n, t) => n + t.renderS, 0);
     const bytes = res.lines.reduce((n, l) => n + l.bytes, 0);
-    console.log(`${clips} clips, ${(bytes / 1048576).toFixed(2)} MB, manifest sha256 ${res.manifestSha256}`);
+    console.log(`${clips} clips, ${(bytes / 1048576).toFixed(2)} MiB, manifest sha256 ${res.manifestSha256}`);
     console.log(`per clip: plan ${(plan / clips).toFixed(2)} s, render ${(render / clips).toFixed(2)} s; wall ${((performance.now() - started) / 1000).toFixed(1)} s (${res.browser}${o.gpu ? ', GPU' : ', software GL'})`);
   }).catch((e: unknown) => {
     console.error(e instanceof Error ? e.message : e);

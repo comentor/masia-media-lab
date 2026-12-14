@@ -206,8 +206,8 @@ describe('inspector helpers', () => {
   it('resolves media, sizes and the value a param field shows', () => {
     expect(mediaUrl('media/a b.webp')).toBe('/media/media/a%20b.webp');
     expect(mediaUrl('https://example.org/x.jpg')).toBe('https://example.org/x.jpg');
-    expect(bytesText(48_000)).toBe('47 KB');
-    expect(bytesText(3 * 1024 * 1024)).toBe('3.0 MB');
+    expect(bytesText(48_000)).toBe('47 KiB');
+    expect(bytesText(3 * 1024 * 1024)).toBe('3.0 MiB');
     expect(isPictureSrc({ kind: 'texture', src: 'sea.webp' })).toBe(true);
     expect(isPictureSrc({ kind: 'model', src: 'globe.glb' })).toBe(false);
     expect(paramValueOf(undefined, { default: 4 })).toBe(4);

@@ -90,7 +90,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     frame: opt('frame') === undefined ? undefined : Number(opt('frame')),
     clips: opt('clips')?.split(','),
     maxKb: opt('max-kb') === undefined ? undefined : Number(opt('max-kb')),
-  }).then((r) => console.log(`${out}: ${(r.bytes / 1024).toFixed(0)} KB, JPEG quality ${r.quality}`)).catch((e: unknown) => {
+  }).then((r) => console.log(`${out}: ${(r.bytes / 1024).toFixed(0)} KiB, JPEG quality ${r.quality}`)).catch((e: unknown) => {
     console.error(e instanceof Error ? e.message : e);
     process.exit(1);
   });

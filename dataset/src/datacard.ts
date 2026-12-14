@@ -15,7 +15,7 @@ interface CardMeta {
   readonly motion: string;
 }
 
-const mb = (bytes: number): string => `${(bytes / 1048576).toFixed(2)} MB`;
+const mib = (bytes: number): string => `${(bytes / 1048576).toFixed(2)} MiB`;
 
 /** The generator command that makes this folder again. */
 export function commandOf(lines: readonly ManifestLine[], gpu: boolean): string {
@@ -42,7 +42,7 @@ export function renderDataCard(root: string, lines: readonly ManifestLine[], run
   p(
     '# Data card: paired control frames',
     '',
-    `Format \`${FORMAT}\` version ${FORMAT_VERSION}. ${lines.length} clips, ${frames} frames, ${first.width}x${first.height} at ${FPS} fps, ${mb(total)}.`,
+    `Format \`${FORMAT}\` version ${FORMAT_VERSION}. ${lines.length} clips, ${frames} frames, ${first.width}x${first.height} at ${FPS} fps, ${mib(total)}.`,
     `Manifest sha256 \`${run.manifestSha256}\`.`,
     '',
     '## What it is',

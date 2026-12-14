@@ -116,7 +116,7 @@ function stills() {
       ff(['-ss', String(s.t), '-i', cut, '-frames:v', '1', '-vf', 'scale=1280:-2:flags=lanczos', '-q:v', String(q), '-map_metadata', '-1', '-fflags', '+bitexact', file], `still ${s.scene}`);
       if (statSync(file).size <= 150 * 1024) break;
     }
-    console.log(`${file}: ${(statSync(file).size / 1024).toFixed(0)} KB at t=${s.t}s`);
+    console.log(`${file}: ${(statSync(file).size / 1024).toFixed(0)} KiB at t=${s.t}s`);
   }
 }
 

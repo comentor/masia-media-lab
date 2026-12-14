@@ -145,7 +145,7 @@ async function main(argv: string[]): Promise<number> {
       channel: values.channel,
       masia: values['no-masia'] ? false : undefined,
     });
-    console.log(r.out + ': ' + r.width + 'x' + r.height + ' PNG, frame at ' + r.tMs + ' ms, ' + Math.round(r.bytes / 1024) + ' KB');
+    console.log(r.out + ': ' + r.width + 'x' + r.height + ' PNG, frame at ' + r.tMs + ' ms, ' + Math.round(r.bytes / 1024) + ' KiB');
     return 0;
   }
 

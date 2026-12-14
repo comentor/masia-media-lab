@@ -1,6 +1,6 @@
 /**
- * Turn the recorder's frames and timeline into docs/demo.mp4 (H.264, no audio, faststart, at most 10 MB) and
- * docs/demo.webp (a silent loop of about 10 seconds, at most 4 MB).
+ * Turn the recorder's frames and timeline into docs/demo.mp4 (H.264, no audio, faststart, at most 10 MiB) and
+ * docs/demo.webp (a silent loop of about 10 seconds, at most 4 MiB).
  *
  *   node node_modules/tsx/dist/cli.mjs scripts/encode-demo.ts
  *
@@ -92,10 +92,10 @@ async function main(): Promise<void> {
   for (const crf of [21, 23, 25, 27, 29]) {
     await ffmpeg(['-f', 'concat', '-safe', '0', '-i', list, '-i', badge, '-filter_complex', graph, '-an', '-c:v', 'libx264', '-preset', 'slow', '-crf', String(crf), '-profile:v', 'high', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-movflags', '+faststart', mp4]);
     size = (await stat(mp4)).size;
-    console.log(`demo.mp4 at crf ${crf}: ${(size / 1024 / 1024).toFixed(2)} MB`);
+    console.log(`demo.mp4 at crf ${crf}: ${(size / 1024 / 1024).toFixed(2)} MiB`);
     if (size <= MP4_LIMIT * 0.95) break;
   }
-  if (size > MP4_LIMIT) throw new Error('demo.mp4 is over 10 MB even at the lowest quality tried.');
+  if (size > MP4_LIMIT) throw new Error('demo.mp4 is over 10 MiB even at the lowest quality tried.');
 
   // the loop: the ten seconds that show the most change, starting a second before a tool call lands (an applied edit counts double)
   const entries = marks.filter((m) => m.kind === 'entry').map((m) => ({ t: videoTimeOf(pieces, m.t), weight: m.tool?.includes('renumber') || m.tool?.includes('split') || m.tool?.includes('order') || m.tool?.includes('scene_set') ? 2 : 1 }));
@@ -109,13 +109,13 @@ async function main(): Promise<void> {
     // -q:v, not -quality: ffmpeg's libwebp ignores the latter when it is passed to the animated encoder
     await ffmpeg(['-ss', loopFrom.toFixed(3), '-t', String(LOOP_SECONDS), '-i', mp4, '-an', '-vf', `fps=${rate},scale=${width}:-1:flags=lanczos`, '-c:v', 'libwebp_anim', '-q:v', String(quality), '-compression_level', '6', '-loop', '0', webp]);
     const bytes = (await stat(webp)).size;
-    console.log(`demo.webp ${width}px q${quality} ${rate} fps: ${(bytes / 1024 / 1024).toFixed(2)} MB`);
+    console.log(`demo.webp ${width}px q${quality} ${rate} fps: ${(bytes / 1024 / 1024).toFixed(2)} MiB`);
     if (bytes <= WEBP_LIMIT * 0.95) {
       ok = true;
       break;
     }
   }
-  if (!ok) throw new Error('demo.webp is over 4 MB even at the lowest quality tried.');
+  if (!ok) throw new Error('demo.webp is over 4 MiB even at the lowest quality tried.');
 
   const probe = await run('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name,width,height,r_frame_rate:format=duration,size', '-of', 'default=nw=1', mp4]);
   console.log(probe.stdout.trim());

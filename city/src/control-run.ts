@@ -266,7 +266,7 @@ export async function runPack<Info extends PackPageInfo>(spec: PackSpec<Info>): 
       if (keep.size === 0) throw new Error('--contact: none of the beat frames are in the rendered range');
       const jpeg = await contactSheet(page, keep, width, height);
       writeFileSync(resolve(process.cwd(), contactFile), jpeg);
-      console.log(`contact sheet ${contactFile}  ${(jpeg.length / 1024).toFixed(0)} KB`);
+      console.log(`contact sheet ${contactFile}  ${(jpeg.length / 1024).toFixed(0)} KiB`);
     }
   } finally {
     await browser.close();

@@ -134,7 +134,7 @@ describe('artifact tools', () => {
     const read = await b.call('studio_artifacts_get', { scene: 's04' });
     expect(read).toMatchObject({ success: true, scene: 's04', artifacts: [{ id: 'texture1', usedBy: [] }] });
     expect(Object.keys(read['engines'] as object).sort()).toEqual(['gosper', 'gradient', 'starfield', 'traffic']);
-    expect(read['message']).toContain('texture1 (texture 47 KB, unused)');
+    expect(read['message']).toContain('texture1 (texture 47 KiB, unused)');
     const det = await applied('studio_artifact_detach', { scene: 's04', artifact: 'texture1' });
     expect(det).toMatchObject({ success: true });
     expect('artifacts' in (await b.spec()).scenes[3]!).toBe(false);

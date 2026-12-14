@@ -59,6 +59,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const files = buildSite(out);
   const width = Math.max(...files.map((f) => f.path.length));
   console.log(`\nsite: ${relative(process.cwd(), out) || '.'}`);
-  for (const f of files) console.log(`  ${f.path.padEnd(width)}  ${(f.bytes / 1024).toFixed(1).padStart(7)} KB`);
-  console.log(`  ${files.length} files, ${(files.reduce((s, f) => s + f.bytes, 0) / 1024).toFixed(1)} KB`);
+  for (const f of files) console.log(`  ${f.path.padEnd(width)}  ${(f.bytes / 1024).toFixed(1).padStart(7)} KiB`);
+  console.log(`  ${files.length} files, ${(files.reduce((s, f) => s + f.bytes, 0) / 1024).toFixed(1)} KiB`);
 }

@@ -12,7 +12,7 @@ const sceneArg = z.string().describe('Scene id');
 const applyArg = z.boolean().optional().describe('Write the change. Without it the call is a preview');
 const planHashArg = z.string().optional().describe('The planHash the preview returned; needed with apply: true');
 
-const kb = (bytes: number | undefined): string => (bytes === undefined ? '' : bytes >= 1 << 20 ? ` ${(bytes / (1 << 20)).toFixed(1)} MB` : ` ${Math.round(bytes / 1024)} KB`);
+const kb = (bytes: number | undefined): string => (bytes === undefined ? '' : bytes >= 1 << 20 ? ` ${(bytes / (1 << 20)).toFixed(1)} MiB` : ` ${Math.round(bytes / 1024)} KiB`);
 
 export const studioArtifactsGet = defineTool({
   name: 'studio_artifacts_get',

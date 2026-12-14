@@ -57,7 +57,7 @@ try {
     if (errors.length > 0) throw new Error(`${shot.path}: ${errors.join('; ')}`);
     if (jpg.length > MAX_BYTES) throw new Error(`${shot.name} is ${jpg.length} bytes, over ${MAX_BYTES}`);
     writeFileSync(join(media, shot.name), jpg);
-    console.log(`${relative(process.cwd(), join(media, shot.name))}: ${VIEWPORT.width}x${VIEWPORT.height}, ${(jpg.length / 1024).toFixed(1)} KB`);
+    console.log(`${relative(process.cwd(), join(media, shot.name))}: ${VIEWPORT.width}x${VIEWPORT.height}, ${(jpg.length / 1024).toFixed(1)} KiB`);
   }
 } finally {
   await browser.close();
