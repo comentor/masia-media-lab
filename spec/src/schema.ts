@@ -191,6 +191,10 @@ export const SkyNumbersSchema = z.object({ framesRead: count, medianShare: share
 /** The flicker gate over the frames' mean luma: windows read, windows with a tone, one-frame pops. */
 export const FlickerNumbersSchema = z.object({ status: z.enum(['PASS', 'FAIL', 'SKIP']), windows: count, flickeringWindows: count, strongestLevels: z.number().min(0), pops: count });
 
+/** What steered a run, by name; `none` is a run with no control, made as the other half of a pair to compare. Others may be named. */
+export const NEURAL_CONTROLS = ['depth', 'edges', 'masks', 'none'] as const;
+export const NeuralControlSchema = z.union([z.enum(NEURAL_CONTROLS), z.string().min(1)]);
+
 export const NeuralRunSchema = z.object({
   id,
   /** The model the adapter ran. */
@@ -198,8 +202,19 @@ export const NeuralRunSchema = z.object({
   seed: count,
   /** The output video: path relative to the film file, or a URL. */
   video: z.string().min(1),
+  /** What steered the model (`NEURAL_CONTROLS`, or another name); left out: not said. */
+  control: NeuralControlSchema.optional(),
   /** What the checks read on the output. */
   gates: z.object({ shape: ShapeNumbersSchema, sky: SkyNumbersSchema.optional(), flicker: FlickerNumbersSchema.optional() }),
+});
+
+/**
+ * Which scene the control pack was rendered from: a hash of the params it was drawn with, and the film's draft version then. When the
+ * scene's params hash to something else now, the pack (and every run made from it) is out of date.
+ */
+export const PackRenderedSchema = z.object({
+  paramsHash: z.string().min(1),
+  draftVersion: count.optional(),
 });
 
 /**
@@ -211,6 +226,8 @@ export const NeuralPassSchema = z.object({
   adapter: z.string().min(1),
   /** Id of the scene artifact the runs were made from. */
   controlPack: id,
+  /** What the control pack was rendered from; left out: not said. */
+  packRendered: PackRenderedSchema.optional(),
   runs: z.array(NeuralRunSchema),
   pick: id.optional(),
 });
@@ -274,7 +291,9 @@ export type Artifact = z.infer<typeof ArtifactSchema>;
 export type ShapeNumbers = z.infer<typeof ShapeNumbersSchema>;
 export type SkyNumbers = z.infer<typeof SkyNumbersSchema>;
 export type FlickerNumbers = z.infer<typeof FlickerNumbersSchema>;
+export type NeuralControl = z.infer<typeof NeuralControlSchema>;
 export type NeuralRun = z.infer<typeof NeuralRunSchema>;
+export type PackRendered = z.infer<typeof PackRenderedSchema>;
 export type NeuralPass = z.infer<typeof NeuralPassSchema>;
 export type Scene = z.infer<typeof SceneSchema>;
 export type Bed = z.infer<typeof BedSchema>;

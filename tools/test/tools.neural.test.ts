@@ -171,4 +171,24 @@ describe('studio_neural_get', () => {
     expect(await call('studio_neural_get', { scene: 's02' })).toMatchObject({ success: true, scenes: [{ id: 's02', artifacts: [], neural: [] }] });
     expect(await call('studio_neural_get', { scene: 'zz' })).toMatchObject({ success: false, code: 'SCENE_UNKNOWN' });
   });
+
+  it('gives back what steered each run and which params the pack was rendered from, as they were written', async () => {
+    const packRendered = { paramsHash: 'f00d'.repeat(4), draftVersion: 0 };
+    expect(await write('studio_neural_attach', { scene: 's01', pass: 'p1', adapter: 'fake', controlPack: PACK, packRendered })).toMatchObject({ success: true });
+    const edges = run('edges', 0, { control: 'edges' });
+    const bare = run('bare', 0, { control: 'none' });
+    expect(await write('studio_neural_run_add', { scene: 's01', pass: 'p1', run: edges })).toMatchObject({ success: true });
+    const added = await write('studio_neural_run_add', { scene: 's01', pass: 'p1', run: bare });
+    expect(added.message).toMatch(/control none/);
+    expect(await write('studio_neural_run_add', { scene: 's01', pass: 'p1', run: run('plain') })).toMatchObject({ success: true });
+    const pass = { id: 'p1', adapter: 'fake', controlPack: 'city-pack', packRendered, runs: [edges, bare, run('plain')] };
+    expect((await scene('s01'))['neural']).toEqual([pass]);
+    expect((await call('studio_neural_get', { scene: 's01' }))['scenes']).toEqual([{ id: 's01', artifacts: [PACK], neural: [pass] }]);
+    expect('control' in (pass.runs[2] as object)).toBe(false);
+    // Empty is refused; a pass without packRendered stays without it.
+    expect(await call('studio_neural_run_add', { scene: 's01', pass: 'p1', run: run('blank', 0, { control: '' }) })).toMatchObject({ success: false });
+    expect(await call('studio_neural_attach', { scene: 's01', pass: 'p2', adapter: 'fake', controlPack: 'city-pack', packRendered: { paramsHash: '' } })).toMatchObject({ success: false });
+    await write('studio_neural_attach', { scene: 's01', pass: 'p2', adapter: 'fake', controlPack: 'city-pack' });
+    expect(((await scene('s01'))['neural'] as NeuralPass[])[1]).toEqual({ id: 'p2', adapter: 'fake', controlPack: 'city-pack', runs: [] });
+  });
 });

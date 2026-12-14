@@ -263,6 +263,14 @@ describe('the record of a neural:run', () => {
       },
     });
     expect(runProblems(r)).toEqual([]);
+    expect(runProblems({ ...r, control: 'none' })).toEqual([]);
+    expect(runProblems({ ...r, control: '' })).toEqual(['run run-17: control names what steered the run (depth, edges, masks, none or another name)']);
+    const scene: SceneWithNeural = { id: 's01', artifacts: [{ id: 'pack', kind: 'data', title: 'Pack', src: 'packs/p' }], neural: [{ id: 'p1', adapter: 'fake', controlPack: 'pack', packRendered: { paramsHash: 'abc', draftVersion: 4 }, runs: [{ ...r, control: 'depth' }] }] };
+    expect(neuralProblems(scene)).toEqual([]);
+    expect(neuralProblems({ ...scene, neural: [{ ...scene.neural![0]!, packRendered: { paramsHash: '', draftVersion: 1.5 } }] })).toEqual([
+      'scene s01, pass p1: packRendered has no paramsHash',
+      'scene s01, pass p1: packRendered.draftVersion is a count',
+    ]);
   });
 });
 

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
-  FilmSpecSchema, artifactAttach, artifactDetach, artifactParam, artifactsRead, cameraKeysSet, engineParams, engineParamsJsonSchema, engineParamsSet,
+  FilmSpecSchema, NEURAL_CONTROLS, NeuralPassSchema, NeuralRunSchema, artifactAttach, artifactDetach, artifactParam, artifactsRead, cameraKeysSet, engineParams, engineParamsJsonSchema, engineParamsSet,
   engineParamsSource, hasErrors, layerAdd, planSceneSplit, registerEngineParams, resolveEngineParams, sceneSplit, sentenceSet, validate,
   type Artifact, type FilmSpec, type NeuralPass,
 } from '../src/index.ts';
@@ -179,6 +179,24 @@ describe('neural passes', () => {
     expect(kinds(film)).toEqual(expect.arrayContaining(['neural-control-pack-unknown', 'neural-pick-unknown']));
     const twice = edit(lore(), (d) => { d.scenes[0]!.artifacts = [PACK]; d.scenes[0]!.neural = [pass(), pass()]; });
     expect(kinds(twice)).toContain('duplicate-id');
+  });
+
+  it('keep what steered a run and which params the pack was rendered from, through a parse and back, and refuse them empty', () => {
+    const r1 = pass().runs[0]!;
+    const told = pass({ packRendered: { paramsHash: 'p'.repeat(16), draftVersion: 3 }, runs: [{ ...r1, control: 'edges' }, { ...r1, id: 'r2', control: 'none' }, { ...r1, id: 'r3', control: 'normals' }] });
+    const film = edit(lore(), (d) => { d.scenes[0]!.artifacts = [PACK]; d.scenes[0]!.neural = [told]; });
+    const back = FilmSpecSchema.parse(JSON.parse(JSON.stringify(film)));
+    expect(back).toEqual(film);
+    expect(back.scenes[0]!.neural![0]!.packRendered).toEqual({ paramsHash: 'p'.repeat(16), draftVersion: 3 });
+    expect(back.scenes[0]!.neural![0]!.runs.map((r) => r.control)).toEqual(['edges', 'none', 'normals']);
+    expect(hasErrors(validate(film))).toBe(false);
+    expect(NEURAL_CONTROLS).toEqual(['depth', 'edges', 'masks', 'none']);
+    // Both are optional: a pass and a run that say neither stay as they were.
+    expect(NeuralPassSchema.parse(pass())).toEqual(pass());
+    expect(NeuralRunSchema.safeParse({ ...r1, control: '' }).success).toBe(false);
+    expect(NeuralPassSchema.safeParse(pass({ packRendered: { paramsHash: '' } })).success).toBe(false);
+    expect(NeuralPassSchema.safeParse(pass({ packRendered: { paramsHash: 'h', draftVersion: -1 } })).success).toBe(false);
+    expect(NeuralPassSchema.safeParse(pass({ packRendered: { paramsHash: 'h' } })).success).toBe(true);
   });
 
   it('name a run whose shape numbers disagree with its status', () => {

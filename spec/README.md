@@ -77,8 +77,11 @@ node spec/scripts/build-lore-12.mjs      # regenerate the 12-scene structure
 - **Artifacts.** `Scene.artifacts` lists the files a scene is made of: `{ id, kind, title, src, sha256?, bytes?, note? }`, kind one of `model`, `texture`, `sprite-pack`,
   `image`, `video`, `audio`, `data`, `engine`. A layer uses one by naming its id in a param (`params.model = "globe"`). `validate` names a duplicate artifact id, an
   artifact param that names no artifact of the scene, and one that names the wrong kind.
-- **Neural passes.** `Scene.neural` records a video model run over a scene: `{ id, adapter, controlPack, runs: [{ id, model, seed, video, gates: { shape, sky?, flicker? } }], pick? }`,
-  each gate reading `{ pass, score?, note? }`. `controlPack` is an artifact id and `pick` a run id; `validate` names either when it points nowhere.
+- **Neural passes.** `Scene.neural` records a video model run over a scene: `{ id, adapter, controlPack, packRendered?, runs: [{ id, model, seed, video, control?, gates: { shape, sky?, flicker? } }], pick? }`,
+  each gate holding the numbers the checks read. `controlPack` is an artifact id and `pick` a run id; `validate` names either when it points nowhere. `control` says
+  what steered a run (`depth`, `edges`, `masks`, or `none` for the run made without control as the other half of a pair to compare; another name is allowed).
+  `packRendered: { paramsHash, draftVersion? }` says which params of the scene the control pack was rendered from: when they hash to something else now, the
+  pack and its runs are out of date. Both are optional.
 - **Paths.** `src` is resolved relative to the spec file. `lore-12.json` points at `../../examples/lore-film/media/scene-NN.jpg`, which is `<repo>/examples/lore-film/media/`
   from `spec/examples/`.
 - **Unknown keys** are dropped on read, so a newer writer does not break an older reader. `validate` returns named problems (30 kinds, error or warning) instead of one schema error.

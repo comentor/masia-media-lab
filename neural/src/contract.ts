@@ -6,9 +6,10 @@
  * them from one place. The checks below are the scene-level sentences the pass command prints; how a run's numbers must agree is the
  * spec's one rule (`neuralRunProblems`), which `validate` applies to a whole film.
  */
-import { ArtifactKindSchema, neuralRunProblems, type Artifact, type ArtifactKind, type FlickerNumbers, type NeuralPass, type NeuralRun, type ShapeNumbers } from '@masia-media-lab/spec';
+import { ArtifactKindSchema, NEURAL_CONTROLS, neuralRunProblems, type Artifact, type ArtifactKind, type FlickerNumbers, type NeuralPass, type NeuralRun, type ShapeNumbers } from '@masia-media-lab/spec';
 
-export type { Artifact, ArtifactKind, FlickerNumbers, NeuralPass, NeuralRun, ShapeNumbers, SkyNumbers } from '@masia-media-lab/spec';
+export type { Artifact, ArtifactKind, FlickerNumbers, NeuralControl, NeuralPass, NeuralRun, PackRendered, ShapeNumbers, SkyNumbers } from '@masia-media-lab/spec';
+export { NEURAL_CONTROLS } from '@masia-media-lab/spec';
 
 export const ARTIFACT_KINDS = ArtifactKindSchema.options;
 export const isArtifactKind = (v: unknown): v is ArtifactKind => typeof v === 'string' && (ARTIFACT_KINDS as readonly string[]).includes(v);
@@ -31,6 +32,7 @@ export function runProblems(run: NeuralRun, where = `run ${run.id}`): string[] {
   if (typeof run.model !== 'string' || run.model === '') out.push(`${where}: no model`);
   if (!Number.isInteger(run.seed) || run.seed < 0) out.push(`${where}: the seed is a whole number, 0 or more`);
   if (typeof run.video !== 'string' || run.video === '') out.push(`${where}: no video`);
+  if (run.control !== undefined && (typeof run.control !== 'string' || run.control === '')) out.push(`${where}: control names what steered the run (${NEURAL_CONTROLS.join(', ')} or another name)`);
   const s = run.gates?.shape;
   if (!s) return [...out, `${where}: no shape reading`];
   if (s.status !== 'PASS' && s.status !== 'FAIL') out.push(`${where}: the shape status is PASS or FAIL`);
@@ -67,6 +69,11 @@ export function neuralProblems(scene: SceneWithNeural): string[] {
     if (passes.has(p.id)) out.push(`scene ${scene.id}: two passes are called "${p.id}"`);
     passes.add(p.id);
     if (!seen.has(p.controlPack)) out.push(`${where}: the control pack "${p.controlPack}" is not an artifact of the scene`);
+    const rendered = p.packRendered;
+    if (rendered !== undefined) {
+      if (typeof rendered.paramsHash !== 'string' || rendered.paramsHash === '') out.push(`${where}: packRendered has no paramsHash`);
+      if (rendered.draftVersion !== undefined && !isCount(rendered.draftVersion)) out.push(`${where}: packRendered.draftVersion is a count`);
+    }
     const runs = new Set<string>();
     for (const r of p.runs) {
       if (runs.has(r.id)) out.push(`${where}: two runs are called "${r.id}"`);

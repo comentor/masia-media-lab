@@ -50,10 +50,10 @@ The scene edits, one field or one param at a time, all preview first and write w
 `studio_frame_scene_read` hands a model the same: camera, layers, sentences, artifacts and engine schemas of one scene.
 
 `src/neural.ts` holds four tools for a scene's neural pass ([`neural/`](../neural/README.md#a-pass-over-any-engines-pack)), in `REGISTRY` and exported as `NEURAL_TOOLS`.
-- `studio_neural_attach` starts a pass on a scene over a control pack. The pack is given as the id of one of the scene's `artifacts`, or as a whole artifact, which is then added.
-- `studio_neural_run_add` adds one run's record. The record's shape status must agree with its frames under the bar.
+- `studio_neural_attach` starts a pass on a scene over a control pack. The pack is given as the id of one of the scene's `artifacts`, or as a whole artifact, which is then added. An optional `packRendered: { paramsHash, draftVersion? }` says which params of the scene the pack was rendered from, so an editor can tell when the pack is out of date.
+- `studio_neural_run_add` adds one run's record. The record's shape status must agree with its frames under the bar. An optional `control` says what steered the run: `depth`, `edges`, `masks`, `none` (the uncontrolled half of a pair to compare) or another name.
 - `studio_neural_pick` makes a run the pass's `pick` and a video layer of the scene, `neural-<pass>` over the whole scene unless told otherwise. Picking again points that layer at the new run. A run that failed the shape gate is refused unless `acceptFailed: true`.
-- `studio_neural_get` reads the passes.
+- `studio_neural_get` reads the passes, `control` and `packRendered` included.
 
 The three writes preview first and apply with the preview's `planHash`. A pass and its runs are the film schema's `Scene.neural` (`NeuralPassSchema` in the spec package); a run's record must also pass `neuralRunProblems`, the rule `validate` applies to a whole film. The neural package re-exports the same types, and `test/tools.neural.test.ts` fails to compile if they drift apart.
 

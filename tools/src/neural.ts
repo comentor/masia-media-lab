@@ -10,6 +10,7 @@ import {
   ArtifactSchema,
   NeuralPassSchema,
   NeuralRunSchema as RunRecordSchema,
+  PackRenderedSchema,
   clone,
   commit,
   layerAdd,
@@ -22,6 +23,7 @@ import {
   type NeuralPass,
   type NeuralRun,
   type OpResult,
+  type PackRendered,
   type Refusal,
   type Scene,
 } from '@masia-media-lab/spec';
@@ -62,6 +64,8 @@ export interface AttachArgs {
   pass: string;
   adapter: string;
   controlPack: string | Artifact;
+  /** Which params of the scene the pack was rendered from (`PackRenderedSchema`). */
+  packRendered?: PackRendered | undefined;
 }
 
 /** A new pass on a scene, over a control pack that is one of its artifacts (given by id, or given whole and added). */
@@ -84,7 +88,7 @@ export function neuralAttach(spec: FilmSpec, a: AttachArgs): OpResult {
     changes.push({ kind: 'scene.set', sceneId: s.id, field: 'artifacts', from: ids(scene.artifacts), to: ids(s.artifacts) });
   }
   const controlPack = typeof pack === 'string' ? pack : pack.id;
-  s.neural = [...(s.neural ?? []), { id: a.pass, adapter: a.adapter, controlPack, runs: [] }];
+  s.neural = [...(s.neural ?? []), { id: a.pass, adapter: a.adapter, controlPack, ...(a.packRendered ? { packRendered: a.packRendered } : {}), runs: [] }];
   changes.push({ kind: 'scene.set', sceneId: s.id, field: 'neural', from: ids(scene.neural), to: ids(s.neural) });
   return commit(spec, next, changes);
 }
@@ -174,24 +178,26 @@ const passesOf = (spec: FilmSpec, sceneId: string): NeuralPass[] => spec.scenes.
 export const studioNeuralAttach = defineTool({
   name: 'studio_neural_attach',
   description:
-    'Start a neural pass on a scene: its id, the adapter that runs the model (comfy-wan, fake) and the control pack it reads, as the id of one of the scene\'s artifacts or as a whole artifact (id, kind data, title, src, sha256 = the pack\'s contentHash), which is then added. Runs are added with studio_neural_run_add. Previews until you repeat it with apply: true and the preview\'s planHash.',
+    'Start a neural pass on a scene: its id, the adapter that runs the model (comfy-wan, fake) and the control pack it reads, as the id of one of the scene\'s artifacts or as a whole artifact (id, kind data, title, src, sha256 = the pack\'s contentHash), which is then added; packRendered { paramsHash, draftVersion? } says which scene params the pack was rendered from. Runs are added with studio_neural_run_add. Previews until you repeat it with apply: true and the preview\'s planHash.',
   write: true,
   schema: z.object({
     scene: z.string().describe('Scene id'),
     pass: shortId.describe('The pass\'s id, new on the scene'),
     adapter: z.string().min(1).describe('The adapter id: comfy-wan or fake'),
     controlPack: z.union([shortId, ArtifactSchema]).describe('An artifact id of the scene, or a whole artifact to add'),
+    packRendered: PackRenderedSchema.optional().describe('The hash of the scene params the pack was rendered from, and the draft version then'),
     ...previewArgs,
   }),
   run: (args, run) => {
-    const opArgs: AttachArgs = { scene: args.scene, pass: args.pass, adapter: args.adapter, controlPack: args.controlPack };
+    const opArgs: AttachArgs = { scene: args.scene, pass: args.pass, adapter: args.adapter, controlPack: args.controlPack, ...(args.packRendered ? { packRendered: args.packRendered } : {}) };
     return runPreviewed(
       run,
       'studio_neural_attach',
       args,
       opArgs,
       (spec) => neuralAttach(spec, opArgs),
-      () => `Scene ${args.scene} has the neural pass ${args.pass} (${args.adapter}) over the control pack ${typeof args.controlPack === 'string' ? args.controlPack : args.controlPack.id}, with no runs yet.`,
+      () =>
+        `Scene ${args.scene} has the neural pass ${args.pass} (${args.adapter}) over the control pack ${typeof args.controlPack === 'string' ? args.controlPack : args.controlPack.id}${args.packRendered ? ` rendered from params ${args.packRendered.paramsHash}` : ''}, with no runs yet.`,
       'Nothing to change.',
     );
   },
@@ -200,7 +206,7 @@ export const studioNeuralAttach = defineTool({
 export const studioNeuralRunAdd = defineTool({
   name: 'studio_neural_run_add',
   description:
-    'Add one run\'s record to a neural pass: id, model, seed, video (a path relative to the film file or an https URL) and the checks\' numbers (gates.shape, gates.sky, gates.flicker), as the neural pass command prints it with --json. The record is checked: its shape status must agree with the frames under their bar. Previews until you repeat it with apply: true and the preview\'s planHash.',
+    'Add one run\'s record to a neural pass: id, model, seed, video (a path relative to the film file or an https URL), control (what steered it: depth, edges, masks, none for the uncontrolled half of a pair, or another name) and the checks\' numbers (gates.shape, gates.sky, gates.flicker), as the neural pass command prints it with --json. The record is checked: its shape status must agree with the frames under their bar. Previews until you repeat it with apply: true and the preview\'s planHash.',
   write: true,
   schema: z.object({
     scene: z.string().describe('Scene id'),
@@ -217,7 +223,7 @@ export const studioNeuralRunAdd = defineTool({
       args,
       opArgs,
       (spec) => neuralRunAdd(spec, opArgs),
-      (_c, after) => `Pass ${args.pass} of scene ${args.scene} has the run ${args.run.id} (${args.run.model}, seed ${args.run.seed}, shape ${s.status}: ${s.failedFramesRelative ?? s.failedFrames} of ${s.frames} frames under their bar), ${passesOf(after, args.scene).find((p) => p.id === args.pass)?.runs.length ?? 0} runs in all.`,
+      (_c, after) => `Pass ${args.pass} of scene ${args.scene} has the run ${args.run.id} (${args.run.model}, seed ${args.run.seed}${args.run.control !== undefined ? `, control ${args.run.control}` : ''}, shape ${s.status}: ${s.failedFramesRelative ?? s.failedFrames} of ${s.frames} frames under their bar), ${passesOf(after, args.scene).find((p) => p.id === args.pass)?.runs.length ?? 0} runs in all.`,
       'Nothing to change.',
     );
   },
@@ -262,7 +268,7 @@ export const studioNeuralPick = defineTool({
 export const studioNeuralGet = defineTool({
   name: 'studio_neural_get',
   description:
-    'Read the neural passes: for each scene that has any (or the one named), its artifacts, every pass with its adapter, control pack, runs (model, seed, video, the shape, sky and flicker numbers) and pick, and the layer that shows the pick.',
+    'Read the neural passes: for each scene that has any (or the one named), its artifacts, every pass with its adapter, control pack, packRendered (the params the pack was rendered from), runs (model, seed, video, control, the shape, sky and flicker numbers) and pick, and the layer that shows the pick.',
   write: false,
   schema: z.object({ scene: z.string().optional().describe('Only this scene id') }),
   async run(args, run) {
