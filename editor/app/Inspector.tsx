@@ -23,7 +23,7 @@ import {
   type VoiceTakeMade,
 } from '@masia-media-lab/spec';
 import type { LogEntry } from '@masia-media-lab/studio-tools';
-import { renderBlenderFrame, type BlenderFrameAnswer, type EngineSchema, type Hello, type ParamSchema, type RenderProgress, type ToolAnswer, type ViewerLinks } from './api';
+import { renderBlenderFrame, type BlenderFrameAnswer, type EngineSchema, type Hello, type ParamSchema, type RenderProgress, type ToolAnswer, type ViewerLinks, type WorldExplorer } from './api';
 import { NumInput, RemoveButton, Row, Seg, SelectInput, TextInput } from './fields';
 import { Icon, kindIcon } from './icons';
 import { Menu } from './Menu';
@@ -269,7 +269,7 @@ function EngineParams({ scene, layer, engine, base, onTool, onDoc }: { scene: Sc
 }
 
 // ── the selected layer ────────────────────────────────────────────────────────────────────────────────────────────
-function LayerDetail({ spec, scene, layer, engine, base, viewers, blenderScenes, localMs, onTool, onDoc }: { spec: FilmSpec; scene: Scene; layer: Layer; engine: EngineSchema | undefined; base: BaseParams; viewers: Record<string, ViewerLinks>; blenderScenes: readonly string[]; localMs: number | null; onTool: RunTool; onDoc: (name: string | null) => void }): React.ReactElement {
+function LayerDetail({ spec, scene, layer, engine, base, viewers, blenderScenes, explorers, localMs, onTool, onDoc }: { spec: FilmSpec; scene: Scene; layer: Layer; engine: EngineSchema | undefined; base: BaseParams; viewers: Record<string, ViewerLinks>; blenderScenes: readonly string[]; explorers: Record<string, WorldExplorer>; localMs: number | null; onTool: RunTool; onDoc: (name: string | null) => void }): React.ReactElement {
   const [refused, answer] = useAnswer();
   const set = (field: string) => (v: unknown) => answer(onTool('studio_layer_set', { scene: scene.id, layer: layer.id, [field]: v }, { quiet: true }));
   const langs = [...new Set([...spec.languages, ...Object.keys(layer.text?.value ?? {})])];
@@ -299,9 +299,10 @@ function LayerDetail({ spec, scene, layer, engine, base, viewers, blenderScenes,
       {layer.generator && viewers[layer.generator] ? (
         <div className="acts viewer-row">
           <ViewerButtons generators={[layer.generator]} viewers={viewers} scene={scene} layerId={layer.id} />
+          {!layer.viewer ? <ExploreLink explorer={Object.values(explorers).find((x) => x.generators.includes(layer.generator!))} scene={scene} layer={layer} /> : null}
         </div>
       ) : null}
-      {layer.viewer ? <LayerViewerRow scene={scene} layer={layer} blenderScenes={blenderScenes} localMs={localMs} /> : null}
+      {layer.viewer ? <LayerViewerRow scene={scene} layer={layer} blenderScenes={blenderScenes} explorers={explorers} localMs={localMs} /> : null}
       <Row
         label="Time"
         control={(id) => (
@@ -462,7 +463,7 @@ function LayersTab({ spec, scene, hello, layerId, localMs, onPickLayer, onTool, 
         {layer ? (
           <>
             <div className="divider" />
-            <LayerDetail key={layer.id} spec={spec} scene={scene} layer={layer} engine={engine} base={baseParamsOf(hello, scene.id, layer.id)} viewers={hello?.viewers ?? {}} blenderScenes={hello?.blenderScenes ?? []} localMs={localMs} onTool={onTool} onDoc={setDoc} />
+            <LayerDetail key={layer.id} spec={spec} scene={scene} layer={layer} engine={engine} base={baseParamsOf(hello, scene.id, layer.id)} viewers={hello?.viewers ?? {}} blenderScenes={hello?.blenderScenes ?? []} explorers={hello?.explorers ?? {}} localMs={localMs} onTool={onTool} onDoc={setDoc} />
           </>
         ) : null}
         {scene.shelf.length > 0 ? (
@@ -570,7 +571,7 @@ function RenderScene({ scene, progress, onTool }: { scene: Scene; progress: Rend
  * folder of the film's served sandboxed under /layer-viewers/. A Blender viewer is a panel: one frame at the playhead, rendered by
  * the package that declares the scene, with the time it took, or what is missing and the command that fixes it.
  */
-function LayerViewerRow({ scene, layer, blenderScenes, localMs }: { scene: Scene; layer: Layer; blenderScenes: readonly string[]; localMs: number | null }): React.ReactElement | null {
+function LayerViewerRow({ scene, layer, blenderScenes, explorers, localMs }: { scene: Scene; layer: Layer; blenderScenes: readonly string[]; explorers: Record<string, WorldExplorer>; localMs: number | null }): React.ReactElement | null {
   const v = layer.viewer;
   if (!v) return null;
   if (v.kind === 'three') {
@@ -584,10 +585,24 @@ function LayerViewerRow({ scene, layer, blenderScenes, localMs }: { scene: Scene
       </div>
     );
   }
-  return <BlenderPanel scene={scene} layer={layer} blenderScene={v.scene} path={v.path} declared={blenderScenes.includes(v.scene)} localMs={localMs} />;
+  return <BlenderPanel scene={scene} layer={layer} blenderScene={v.scene} path={v.path} declared={blenderScenes.includes(v.scene)} explorer={explorers[v.scene]} localMs={localMs} />;
 }
 
-function BlenderPanel({ scene, layer, blenderScene, path, declared, localMs }: { scene: Scene; layer: Layer; blenderScene: string; path: string | undefined; declared: boolean; localMs: number | null }): React.ReactElement {
+/**
+ * The page that flies a Blender scene's world at full scale, opened on this layer (`?scene=<id>&layer=<id>`): its "Save to scene"
+ * gives the layer the recorded path as its Blender viewer's own (km, the film world's frame, through `studio_viewer_set`).
+ */
+function ExploreLink({ explorer, scene, layer }: { explorer: WorldExplorer | undefined; scene: Scene; layer: Layer }): React.ReactElement | null {
+  if (!explorer) return null;
+  const href = `${explorer.href}?scene=${encodeURIComponent(scene.id)}&layer=${encodeURIComponent(layer.id)}`;
+  return (
+    <a className="btn sm" href={href} target="_blank" rel="noopener noreferrer" data-testid="explore-world" title="Fly the film's world at full scale; a recorded path saved there becomes this layer's Blender viewer path (km)">
+      <Icon name="play" small /> Explore the world
+    </a>
+  );
+}
+
+function BlenderPanel({ scene, layer, blenderScene, path, declared, explorer, localMs }: { scene: Scene; layer: Layer; blenderScene: string; path: string | undefined; declared: boolean; explorer: WorldExplorer | undefined; localMs: number | null }): React.ReactElement {
   const [busy, setBusy] = useState(false);
   const [answer, setAnswer] = useState<BlenderFrameAnswer | null>(null);
   const atMs = localMs ?? layer.startMs;
@@ -607,6 +622,7 @@ function BlenderPanel({ scene, layer, blenderScene, path, declared, localMs }: {
         <span className="meta">
           {blenderScene} · {path ?? "the scene's own flight"} · at {secText(Math.max(0, atMs - layer.startMs))} s of the layer
         </span>
+        <ExploreLink explorer={explorer} scene={scene} layer={layer} />
       </div>
       {!declared ? <p className="render-said bad" role="alert">No package declares the Blender scene {blenderScene}.</p> : null}
       {answer?.ok ? (

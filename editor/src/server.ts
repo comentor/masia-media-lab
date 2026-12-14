@@ -31,7 +31,8 @@ import type { AgentClient, RunEvent } from './llm/loop';
 import { OFF_HELP } from './llm/modes';
 import { apiRunner, type PromptRunner } from './llm/runner';
 import { PANEL_FRAME, declaredBlenderRenderer, planBlenderFrame, type BlenderFrameRenderer } from './blender-frame';
-import { LAYER_VIEWERS_PATH, VIEWERS_PATH, blenderScenes, serveLayerViewer, serveViewer, viewersByGenerator } from './viewers';
+import { LAYER_VIEWERS_PATH, REPO, VIEWERS_PATH, blenderScenes, serveLayerViewer, serveViewer, viewersByGenerator, worldExplorers } from './viewers';
+import { LAB_ASSETS_PATH, labAssets } from './lab-assets';
 import { escapesOrIsPrivate, isLocalHost, isPrivatePath, pipeFile } from '@masia-media-lab/player/node';
 import { GENERATORS, engineIds, engineParamsJsonSchema, type FilmSpec, type ParamValue } from '@masia-media-lab/spec';
 import { REGISTRY, callTool, registerSceneRenderer, type FilmStore, type LogEntry, type Registry, type SceneRenderer } from '@masia-media-lab/studio-tools';
@@ -104,6 +105,10 @@ export interface EditorServerOptions {
    * layer's Blender scene (its `frame` module). null: none (the panel says so). A test hands in a fake.
    */
   blenderRenderer?: BlenderFrameRenderer | null;
+  /** The asset cache `/lab-assets/` serves from and fetches into (default: the lab's); a test points it at a folder of its own. */
+  assetsCacheDir?: string;
+  /** Who downloads an asset missing from the cache (default: fetch); a test hands in its own. */
+  assetsFetch?: typeof fetch;
 }
 
 /** The engine params of every layer that has any, per scene and layer: what the page resets a param to. */
@@ -246,6 +251,8 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
     viewers: viewersByGenerator(opts.viewersRepo),
     /** The Blender scenes a package renders (declared the same way): a layer whose viewer is one gets the Blender panel. */
     blenderScenes: Object.keys(blenderScenes(opts.viewersRepo)),
+    /** The pages that fly a Blender scene's world at full scale, by scene (a viewer's `explores`): the layer's "Explore the world". */
+    explorers: worldExplorers(opts.viewersRepo),
     /** Whether the page may offer the Keys panel (see {@link EditorServerOptions.keys}). */
     keysPanel: opts.keys !== undefined,
   });
@@ -642,6 +649,8 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
     pipeFile(file, res);
   }
 
+  const serveAsset = labAssets({ repo: opts.viewersRepo ?? REPO, log, ...(opts.assetsCacheDir ? { cacheDir: opts.assetsCacheDir } : {}), ...(opts.assetsFetch ? { fetchImpl: opts.assetsFetch } : {}) });
+
   const server = createServer((req, res) => {
     void (async () => {
       try {
@@ -659,6 +668,10 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
         }
         if (req.method === 'GET' && path.startsWith('/media/')) {
           await serveMedia(req, res, path.slice('/media/'.length));
+          return;
+        }
+        if (req.method === 'GET' && path.startsWith(LAB_ASSETS_PATH)) {
+          await serveAsset(res, path.slice(LAB_ASSETS_PATH.length));
           return;
         }
         if (req.method === 'GET' && path.startsWith(VIEWERS_PATH)) {

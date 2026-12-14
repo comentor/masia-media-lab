@@ -31,8 +31,15 @@ export interface Hello {
   viewers?: Record<string, ViewerLinks>;
   /** The Blender scenes a package renders: a layer whose viewer names one gets the Blender panel. */
   blenderScenes?: string[];
+  /** The pages that fly a Blender scene's world at full scale, by scene: `href` is served by the editor, `generators` the engines the scene stands in for. */
+  explorers?: Record<string, WorldExplorer>;
   /** Whether the server keeps provider keys: the Keys panel is offered only then. */
   keysPanel?: boolean;
+}
+
+export interface WorldExplorer {
+  href: string;
+  generators: string[];
 }
 
 export interface ViewerLinks {

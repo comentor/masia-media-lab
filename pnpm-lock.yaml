@@ -162,6 +162,9 @@ importers:
       '@anthropic-ai/sdk':
         specifier: ^1.20.0
         version: 1.20.0(zod@4.6.7)
+      '@masia-media-lab/blender':
+        specifier: workspace:*
+        version: link:../blender
       '@masia-media-lab/comic-flip':
         specifier: workspace:*
         version: link:../comic-flip

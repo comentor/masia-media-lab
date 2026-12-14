@@ -58,6 +58,8 @@ describe("a layer's own viewer in a browser", () => {
     await page.getByTestId('layer-isle').locator('button.lyr').click();
     const panel = page.getByTestId('layer-detail').getByTestId('blender-panel');
     await expect.poll(() => panel.locator('.meta').innerText(), { timeout: 15_000 }).toBe('island · view-isle · at 0 s of the layer');
+    // the island viewer explores the Blender scene island: its World page, told which layer a saved path is for
+    expect(await panel.getByTestId('explore-world').getAttribute('href')).toBe('/viewers/island/world.html?scene=s01&layer=isle');
     // the playhead three seconds into s01: two seconds into the layer, which starts at 1 s
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     for (let k = 0; k < 3; k += 1) await page.keyboard.press('Shift+ArrowRight');

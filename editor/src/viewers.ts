@@ -137,7 +137,25 @@ export function blenderScenes(repo = REPO): Record<string, BlenderSceneSource> {
   return out;
 }
 
-const REPO = resolve(PACKAGE_DIR, '..');
+/** A page that flies a Blender scene's world at full scale (a viewer's `explores`): its local address and the generators the scene stands in for. */
+export interface WorldExplorer {
+  href: string;
+  generators: string[];
+}
+
+/** The world explorers the page viewers declare, by Blender scene: a layer showing that scene (or an engine it stands in for) links there. */
+export function worldExplorers(repo = REPO): Record<string, WorldExplorer> {
+  const scenes = blenderScenes(repo);
+  const out: Record<string, WorldExplorer> = {};
+  for (const v of discoverViewers(repo).viewers) {
+    if (v.viewer.kind !== 'three' || !v.viewer.explores) continue;
+    for (const [scene, page] of Object.entries(v.viewer.explores)) out[scene] ??= { href: `${VIEWERS_PATH}${v.id}/${page}`, generators: [...(scenes[scene]?.generators ?? [])] };
+  }
+  return out;
+}
+
+/** The lab this editor is part of. */
+export const REPO = resolve(PACKAGE_DIR, '..');
 const distOf = (v: FoundViewer): string => join(v.dir, 'dist', 'viewer');
 
 const MIME: Record<string, string> = {
@@ -163,7 +181,9 @@ const builds = new Map<string, Promise<void>>();
 export function ensureViewer(id: string, repo = REPO): Promise<void> {
   const v = threeViewer(id, repo);
   if (!v) return Promise.reject(new Error(`No viewer for "${id}".`));
-  if (existsSync(join(distOf(v), 'index.html'))) return Promise.resolve();
+  // built, with every page it declares (a folder built before a page was added is built again)
+  const pages = ['index.html', ...Object.values(v.viewer.explores ?? {})];
+  if (pages.every((p) => existsSync(join(distOf(v), p)))) return Promise.resolve();
   const key = `${repo}|${id}`;
   const running = builds.get(key);
   if (running) return running;
