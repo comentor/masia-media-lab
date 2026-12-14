@@ -8,7 +8,7 @@
       "endSec": 11.22,
       "label": "0:00-0:11",
       "engine": "FilmScene v2, image veil + baked mp4 layers",
-      "harness": "apps/hub/scripts/book-flip.mjs"
+      "harness": "the book-flip script (not in this repository)"
     },
     {
       "scene": 2,
@@ -16,7 +16,7 @@
       "endSec": 28.02,
       "label": "0:11-0:28",
       "engine": "FilmScene v2, image veil + live traffic painter",
-      "harness": "apps/hub/scripts/highway-v2-scene.mjs + packages/ui/src/film-scene/traffic-painter.ts"
+      "harness": "the highway scene builder and the traffic painter (not in this repository)"
     },
     {
       "scene": 3,
@@ -24,7 +24,7 @@
       "endSec": 53.86,
       "label": "0:28-0:54",
       "engine": "FilmScene v2, six layers (code-animated galaxy video, baked 3D sphere video)",
-      "harness": "apps/hub/scripts/page2-approach.mjs + film-occluder-track.mjs"
+      "harness": "the approach script and the occluder tracker (not in this repository)"
     },
     {
       "scene": 4,
@@ -32,23 +32,23 @@
       "endSec": 73.14,
       "label": "0:54-1:13",
       "engine": "FilmScene v2, earth + capsule occluder + x10 slow-motion model video",
-      "harness": "apps/hub/scripts/page3-slowmo.mjs + lib/slowmo-clock.mjs + film-occluder-track.mjs"
+      "harness": "the slow-motion script, its clock module and the occluder tracker (not in this repository)"
     },
     {
       "scene": 5,
       "startSec": 73.14,
       "endSec": 91.3,
       "label": "1:13-1:31",
-      "engine": "Baked world C2 (440 frames) through FilmScene v2",
-      "harness": "tools/scene-bake/s56"
+      "engine": "A baked world, a still plate and the model's pixels through a matte (440 frames), through FilmScene v2",
+      "harness": "the bake of scenes 5 and 6, in Python (not in this repository)"
     },
     {
       "scene": 6,
       "startSec": 91.3,
       "endSec": 116.72,
       "label": "1:31-1:57",
-      "engine": "Baked world D3 (581 frames) + sphere, six shards, cockpit map",
-      "harness": "tools/scene-bake/s56"
+      "engine": "A baked world with a third, finer matte (581 frames) + sphere, six shards, cockpit map",
+      "harness": "the bake of scenes 5 and 6, in Python (not in this repository)"
     },
     {
       "scene": 7,
@@ -56,7 +56,7 @@
       "endSec": 148.24,
       "label": "1:57-2:28",
       "engine": "Blender island fly-over, 900 frames at 30 fps, browser-painted cracks",
-      "harness": "tools/island + apps/hub/scripts/render-flight-cracks.mjs"
+      "harness": "the island renderer and the crack render script (not in this repository)"
     },
     {
       "scene": 8,
@@ -64,7 +64,7 @@
       "endSec": 176.44,
       "label": "2:28-2:56",
       "engine": "Deterministic browser render, the car video (first part of one 47.4 s render)",
-      "harness": "apps/hub/scripts/bake/scene8/scene8-render.mjs"
+      "harness": "the scene 8 render (not in this repository)"
     },
     {
       "scene": 9,
@@ -72,7 +72,7 @@
       "endSec": 196.7,
       "label": "2:56-3:17",
       "engine": "Deterministic browser render, the car video (second part, comic strips enter)",
-      "harness": "apps/hub/scripts/bake/scene8/scene8-render.mjs --strips"
+      "harness": "the scene 8 render, its strips part (not in this repository)"
     },
     {
       "scene": 10,
@@ -80,7 +80,7 @@
       "endSec": 221.56,
       "label": "3:17-3:42",
       "engine": "Deterministic browser render, the puzzle-wave video (26.9 s render)",
-      "harness": "apps/hub/scripts/bake/scene8/scene8-render.mjs --page10"
+      "harness": "the scene 8 render, its page 10 part (not in this repository)"
     },
     {
       "scene": 11,
@@ -88,7 +88,7 @@
       "endSec": 248.62,
       "label": "3:42-4:09",
       "engine": "Deterministic browser render + WebGL, papyrus in three languages, 25 fps",
-      "harness": "apps/hub/scripts/bake/scene11/scene11-render.mjs"
+      "harness": "the scene 11 render (not in this repository)"
     },
     {
       "scene": 12,
@@ -96,7 +96,7 @@
       "endSec": 268.484,
       "label": "4:09-4:28",
       "engine": "three.js sphere-city flight, rendered frame by frame in headless Chromium",
-      "harness": "apps/hub/scripts/bake/flight-city3d.mjs"
+      "harness": "the city flight bake (not in this repository)"
     }
   ]
 }
