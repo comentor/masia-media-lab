@@ -1,27 +1,29 @@
 # Can a model be trusted to edit a film?
 
-Three live runs, one on 2026-12-13 and two on 2026-12-14: Claude Code (`claude -p`, model `claude-opus-5-5`, Claude Code's
-default effort) typing into the editor's prompt box, 38 tasks, one fresh process per task. The table is the first run, and every
-number in it comes from its [`runs/2026-12-13T231558Z-claude-cli/results.json`](runs/2026-12-13T231558Z-claude-cli/results.json);
-the other two are summed up under it.
+Four live runs, one on 2026-12-13 and three on 2026-12-14: Claude Code (`claude -p`, model `claude-opus-5-5`, Claude Code's
+default effort) typing into the editor's prompt box, one fresh process per task. The latest ran the whole set of 44 tasks, six
+of them on sound, and passed 44 of 44; it is the only run whose `results.json` names the commit, tree state and task set it
+met. The first three ran the 38 tasks the set had then. Every number in the table comes from the run's own `results.json`.
 
-| | |
-|---|---|
-| passed | **37 / 38 (97 %)**. The one fail was the judge's mistake ([below](#1-ask-caption-the-judge-failed-not-the-model)): 38 / 38 with that check fixed |
-| tool calls per task | median 2 (1 of them a write or a preview), from 1 to 4; every task opened with `studio_scenes_get` |
-| tool refusals met | 0 |
-| tokens | 260 in, 15,141 out, 2,223,999 cache read, 231,117 cache write |
-| price | $2.60 for the 38 tasks, median $0.063 a task (Claude Code's own `total_cost_usd`, at API list prices) |
-| time | median 9.3 s a task by the wall clock, starting Claude Code and the MCP server included; 6 min 56 s for the whole run |
+| run (UTC) | passed | price | median a task | tool calls a task (median) | where it came from | record |
+|---|---|---|---|---|---|---|
+| 2026-12-14 10:20 | **44 / 44**, the six sound tasks among them | $3.71 | 7.9 s | 2 | commit `7ead359`, a clean tree, task-set hash `545a673b…` | [`results.json`](runs/2026-12-14T102022Z-claude-cli/results.json), [`summary.md`](runs/2026-12-14T102022Z-claude-cli/summary.md) |
+| 2026-12-14 01:01 | 38 / 38 | $2.33 | 9.1 s | 3 | not recorded | [`results.json`](runs/2026-12-14T010107Z-claude-cli/results.json), [`summary.md`](runs/2026-12-14T010107Z-claude-cli/summary.md) |
+| 2026-12-14 00:55 | 38 / 38 | $2.48 | 8.4 s | 3 | not recorded | [`results.json`](runs/2026-12-14T005549Z-claude-cli/results.json), [`summary.md`](runs/2026-12-14T005549Z-claude-cli/summary.md) |
+| 2026-12-13 23:15 | 37 / 38; the fail was the judge's ([below](#1-ask-caption-the-judge-failed-not-the-model)) | $2.60 | 9.3 s | 2 | not recorded | [`results.json`](runs/2026-12-13T231558Z-claude-cli/results.json), [`summary.md`](runs/2026-12-13T231558Z-claude-cli/summary.md) |
 
-Before the run, one task (`scene-set-longer`) ran once on its own to check the runner: it passed, cost $0.164 with a
-cold cache, and is not part of these numbers.
+The price is Claude Code's own `total_cost_usd`, at API list prices; the time is by the wall clock, starting Claude Code and the
+MCP server included.
 
-Two more live runs followed on 2026-12-14 at 00:55 and 01:01 UTC, with the same runner, model and 38 task ids: 38 / 38
-each, $2.48 and $2.33, a median of 8.4 s and 9.1 s and of 3 tool calls a task
-([`runs/2026-12-14T005549Z-claude-cli/`](runs/2026-12-14T005549Z-claude-cli/summary.md),
-[`runs/2026-12-14T010107Z-claude-cli/`](runs/2026-12-14T010107Z-claude-cli/summary.md)). They did not run on the film
-or the checks of the first:
+**The fourth run.** 44 of 44: edit 30 / 30, ambiguous 5 / 5, read 3 / 3, refusal 3 / 3, trap 3 / 3. The six sound tasks
+(`voice-take-add`, `voice-take-swap`, `sfx-add`, `sfx-tweak`, `mix-duck`, `read-takes`) all passed, at $0.048 to $0.116 a task.
+Tool calls a task from 1 to 6, 0 of them refused; 39 tasks opened with `studio_scenes_get` and five sound tasks with
+`studio_audio_get`. Tokens: 310 in, 19,865 out, 5,389,916 cache read, 279,183 cache write. $3.71 in all, a median of $0.071 a
+task; 6 min 18 s for the whole run. It ran on commit `7ead359`, and no task, film or check has changed since: the task-set hash
+covers every file under `tasks/` and each starting film the tasks use.
+
+**The three runs before it.** Before the first, one task (`scene-set-longer`) ran once on its own to check the runner: it
+passed, cost $0.164 with a cold cache, and is not part of these numbers. The three did not all run on the same film or checks:
 
 - The first run (2026-12-13, 23:15 UTC) ran on `lore-12` before commit `a15184c`. That commit put the engines' layers and
   artifacts into all 12 scenes of `lore-12` and took the `setup` step (which added the city layer) out of the
@@ -33,10 +35,13 @@ or the checks of the first:
 
 None of the three met the films as they are now: since then `lore-12` has taken the narrator's published takes
 (`f0253d3`), the island's redrawn control sheet (`9aa7ab0`) and the sphere's params for scenes 3 and 4 (`f7cf093`), and
-`hello-film` a voiceover and two effects (`dadf4a7`). The three runs were made before a `results.json` recorded its
+`hello-film` a voiceover and two effects (`dadf4a7`). The three were made before a `results.json` recorded its
 `provenance` (below), so theirs hold no commit, tree state or task-set hash; the order above is read from the run times
-against the commit times. The rest of this page reads the first
-run.
+against the commit times.
+
+The sections from [What the first live run showed](#what-the-first-live-run-showed) on read the first run, the one whose fail and
+costs taught the most; the fourth run's own tables, task by task, are in its
+[`summary.md`](runs/2026-12-14T102022Z-claude-cli/summary.md).
 
 ## Run it
 
@@ -63,16 +68,16 @@ A `results.json` also records where the run came from, taken before the run writ
   use (the whole task set, also under `--only`); one changed byte in either changes it;
 - `gitNote`: why `commit` and `clean` are null, when git could not say (not a repository, no git).
 
-The three runs in `runs/` predate the field and have none of it.
+Of the four runs in `runs/`, the fourth has the field; the three before it predate it and have none of it.
 
 A live run stops at the first answer that says the account is out of its allowance and marks the rest as not run.
 
 ## What is measured
 
 44 prompts against the three demo films (`lore-12`, the full 4:28 lore film; `lore-short`, four scenes; `hello-film`,
-three scenes drawn by the engine, with a voiceover). The live run above had the first 38; the six sound tasks
-(`voice-take-add`, `voice-take-swap`, `sfx-add`, `sfx-tweak`, `mix-duck`, `read-takes`) came later, with recorded answers
-only: no live run has met them yet. Each one runs on a fresh copy of its film, through the editor's own prompt box:
+three scenes drawn by the engine, with a voiceover). The first three live runs had the first 38; the six sound tasks
+(`voice-take-add`, `voice-take-swap`, `sfx-add`, `sfx-tweak`, `mix-duck`, `read-takes`) came later, and the fourth run, the
+only one to meet them, passed all six. Each one runs on a fresh copy of its film, through the editor's own prompt box:
 
 - `claude-cli` starts the editor's headless Claude Code session (`claude -p` with only the editor's MCP server, no
   built-in tools, the editor's system prompt), one fresh process per task;
@@ -104,7 +109,7 @@ the film nobody touched, that every no-change task fails once a scene is parked,
 undone) and a guess instead of a question are caught, and that a task whose sound is not in the film's folder (`files`) is
 refused by the tools and fails.
 
-## What the live run showed
+## What the first live run showed
 
 | kind | passed |
 |---|---|
@@ -183,12 +188,14 @@ machine was busy with other jobs during the run, so those two times say nothing 
 
 ### What one run does not show
 
-Three runs of one model, started at 23:15, 00:55 and 01:01 UTC. On 38 tasks one task is 2.6 points of pass rate. The runs passed 37,
-38 and 38 (the one fail was the judge's check, loosened before the second run, which also ran on a film with more layers:
-[above](#can-a-model-be-trusted-to-edit-a-film)), cost $2.60, $2.48 and $2.33, and took a median of
-9.3, 8.4 and 9.1 s a task; three runs are too few to say how much a fourth would differ. The tasks were
-written alongside the tools and their descriptions, on three small demo films. The API runner (the
-editor's own loop on the Messages API) was not run live; CI runs the same loop on the recorded answers.
+Four runs of one model, started at 23:15, 00:55, 01:01 and 10:20 UTC. On 38 tasks one task is 2.6 points of pass rate, on
+44 it is 2.3. The first three passed 37, 38 and 38 of 38 (the one fail was the judge's check, loosened before the second run,
+which also ran on a film with more layers: [above](#can-a-model-be-trusted-to-edit-a-film)), cost $2.60, $2.48 and $2.33, and
+took a median of 9.3, 8.4 and 9.1 s a task; the fourth passed 44 of 44, six more tasks among them, for $3.71 at a median of
+7.9 s. Only the fourth met the whole set and the films as they are now, so it has nothing of its own kind to be compared with:
+four runs, three of them on an older set, are too few to say how much a fifth would differ, and a set a model passes whole
+cannot tell two models apart. The tasks were written alongside the tools and their descriptions, on three small demo films. The
+API runner (the editor's own loop on the Messages API) was not run live; CI runs the same loop on the recorded answers.
 
 ## Files
 
@@ -198,17 +205,20 @@ editor's own loop on the Messages API) was not run live; CI runs the same loop o
   latest values the tools returned).
 - `src/`: the checks, the runners, the run loop and the report. `bin/tee-claude.mjs` copies Claude Code's stream to a log
   so the token counts of its final `result` event can be read.
-- `runs/<time>-claude-cli/`: the live runs; the numbers on this page are the first one's unless it says otherwise. The fourth (`2026-12-14T102022Z`, 44 of 44 on commit `7ead359`) is the first to carry `provenance`.
+- `runs/<time>-claude-cli/`: the four live runs, a `results.json` and a `summary.md` each; the table at the top is read
+  from all four, the sections from [What the first live run showed](#what-the-first-live-run-showed) on from the first. The fourth
+  (`2026-12-14T102022Z`, 44 of 44 on commit `7ead359`) is the only one to carry `provenance`.
 
 ## Not done / known gaps
 
-- Three runs of one model on 38 tasks: not a benchmark. What a single run does not show is spelled out in
+- Four runs of one model, three on 38 tasks and one on 44: not a benchmark. What a single run does not show is spelled out in
   [What one run does not show](#what-one-run-does-not-show).
 - The tasks are scored against the spec after the fact by checks written beside them; one of those checks was itself
   wrong in the first run.
-- The three recorded runs predate `provenance`: which film and which checks each met is read from its time against the
-  commit log. A run made now records its commit, tree state and task-set hash.
-- The six sound tasks and the twelve neural, keyframe and steer tools have recorded answers or nothing; no live run has met them.
+- The first three runs predate `provenance`: which film and which checks each met is read from its time against the
+  commit log. The fourth, and any run made now, records its commit, tree state and task-set hash.
+- The six sound tasks have met one live run, the fourth, and passed. The twelve neural, keyframe and steer tools have no
+  task: no live run has called them.
 - Only the Claude Code runner has been exercised live. The `api` runner has run against a scripted client in tests, not
   against the live API.
 - Nothing here measures whether an edit was a *good* edit: the scores say the spec changed as the task asked.
