@@ -435,6 +435,10 @@ button.aclip:hover { box-shadow: inset 0 0 0 1px var(--st-ink-3); }
 .sec-h h3 { margin: 0; font: 600 var(--st-t-12)/1 var(--st-font); color: var(--st-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sec-h .sp { flex: 1; }
 .sec-h .meta { color: var(--st-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* the selected layer's header: its id keeps its room, the buttons wrap under it when the inspector is narrow */
+section[data-testid="layer-detail"] > .sec-h { flex-wrap: wrap; row-gap: 4px; padding-block: 4px; }
+section[data-testid="layer-detail"] > .sec-h h3 { flex-shrink: 0; max-width: 100%; }
+section[data-testid="layer-detail"] > .sec-h .meta { flex: 1 1 60px; }
 .divider { height: 1px; background: var(--st-line); margin: var(--st-8) calc(-1 * var(--st-12)); }
 
 /* field (well) */

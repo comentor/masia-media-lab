@@ -402,7 +402,8 @@ function LayersTab({ spec, scene, hello, layerId, onPickLayer, onTool, hiddenLay
   const [doc, setDoc] = useState<string | null>(null);
   const engines = hello?.engines ?? {};
   const stack = topFirst(scene.layers);
-  const layer = scene.layers.find((l) => l.id === layerId) ?? stack[0];
+  // nothing picked yet: the top layer that plays, not a parked one kept beside the film
+  const layer = scene.layers.find((l) => l.id === layerId) ?? stack.find((l) => !l.parked) ?? stack[0];
   const engine = layer?.generator ? engines[layer.generator] : undefined;
   useEffect(() => setDoc(null), [layer?.id]);
   const docSchema = doc && engine?.properties?.[doc];

@@ -23,7 +23,8 @@ export function moveId(ids: readonly string[], from: number, to: number): string
 
 /** Layers on screen at scene-local time `localMs`, bottom to top. */
 export function activeLayers(scene: Scene, localMs: number): Layer[] {
-  return scene.layers.filter((l) => localMs >= l.startMs && localMs < l.endMs);
+  // a parked layer is kept with the scene but never drawn: it is not on screen
+  return scene.layers.filter((l) => !l.parked && localMs >= l.startMs && localMs < l.endMs);
 }
 
 export function activeSentence(scene: Scene, localMs: number): Sentence | undefined {
