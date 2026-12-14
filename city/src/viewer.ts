@@ -6,7 +6,8 @@
  *   exact   frame i drawn by the bake's own `renderFrame`, on a renderer made by the bake's `frameTarget` (fixed size, pixel
  *           ratio 1), with the sha256 of the PNG; on the same GL in the same browser build it is the hash the bake writes for frame i
  *   fly     the camera flown by hand (`@masia-media-lab/spec`, fly.ts): W A S D, E up, Q down, Shift faster, a drag to turn; the
- *           pace is one nearest-surface distance a second, so the same keys cross a street or leave the planet. Record, fly,
+ *           pace is one nearest-surface distance a second, so the same keys cross a street or leave the planet; the arrows turn,
+ *           H goes back to the flight's first camera, and the line under the buttons gives the room, the speed and the heading. Record, fly,
  *           Stop: the frames become camera keys; "Save to scene" hands them to the editor's `studio_flight_keys_set` when the
  *           editor opened the page for a scene's city layer (`?scene=&layer=`), and anywhere else they are downloaded as JSON.
  * Free, flight and fly mode read the clock to move; an exact frame is a function of its index alone, as in the bake.
@@ -103,6 +104,15 @@ const fly = {
   saving: false,
   /** the eye's distance to the nearest surface, last measured */
   clearanceM: Infinity,
+  /** how fast the eye moved over the last frame, metres a second */
+  speedMps: 0,
+};
+
+const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+/** The way the rig looks, as a bearing and a compass word: 0 is -z, which the city calls north, 90 is +x. */
+const heading = (yawDeg: number): string => {
+  const b = ((Math.round(yawDeg) % 360) + 360) % 360;
+  return `heading ${b}° ${COMPASS[Math.round(b / 45) % 8]}`;
 };
 
 /** Fit the rig's pace and aim to where the eye is now. */
@@ -155,7 +165,8 @@ function showFly(): void {
   save.title = saveTo ? `Put the keys on scene ${saveTo.scene}, layer ${saveTo.layer}, through the editor` : 'The page was not opened from the editor for a scene: the keys are downloaded as a JSON file';
   save.disabled = !fly.keys || !!fly.rec || fly.saving;
   const low = fly.clearanceM < MIN_CLEARANCE_M;
-  el('fly-clock').textContent = `${fly.rec ? `recording ${fly.rec.seconds.toFixed(1)} s` : fly.keys ? `${fly.keys.keys.length} keys over ${(fly.keys.keys.at(-1)?.at ?? 0).toFixed(2)} s` : 'not recording'} · ${metres(Math.max(0, fly.clearanceM))} clear${low ? ` (a saved path keeps ${MIN_CLEARANCE_M} m)` : ''}`;
+  const motion = fly.rig ? ` · ${(fly.speedMps * 3.6).toFixed(fly.speedMps < 10 ? 1 : 0)} km/h · ${heading(fly.rig.yawDeg)}` : '';
+  el('fly-clock').textContent = `${fly.rec ? `recording ${fly.rec.seconds.toFixed(1)} s` : fly.keys ? `${fly.keys.keys.length} keys over ${(fly.keys.keys.at(-1)?.at ?? 0).toFixed(2)} s` : 'not recording'} · ${metres(Math.max(0, fly.clearanceM))} clear${low ? ` (a saved path keeps ${MIN_CLEARANCE_M} m)` : ''}${motion}`;
   const said = el('fly-said');
   said.textContent = fly.said;
   said.className = `fly-said${fly.bad ? ' bad' : ''}`;
@@ -293,7 +304,9 @@ function tick(now: number): void {
   if (mode === 'fly' && fly.rig) {
     freeClock += dt;
     paceFly(fly.rig);
+    const before = fly.rig.eye;
     fly.rig.step(dt);
+    fly.speedMps = dt > 0 ? Math.hypot(fly.rig.eye[0] - before[0], fly.rig.eye[1] - before[1], fly.rig.eye[2] - before[2]) / dt : 0;
     if (fly.rec) fly.rec.add(performance.now() / 1000, fly.rig.pose());
     app.dataset.flyEye = fly.rig.eye.map((v) => v.toFixed(2)).join(',');
     if (fly.rec) app.dataset.flyRecS = fly.rec.seconds.toFixed(3);
@@ -616,6 +629,12 @@ function wire(): void {
       if (e.code === 'KeyR' && !e.repeat) {
         e.preventDefault();
         record(!fly.rec);
+        return;
+      }
+      if (e.code === 'KeyH' && !e.repeat) {
+        // back to the flight's first camera, still flying (a recording goes on: the path jumps there)
+        e.preventDefault();
+        flyFrom(stage.path.cameraAt(0));
         return;
       }
     }

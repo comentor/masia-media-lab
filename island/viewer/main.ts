@@ -4,7 +4,7 @@
  *
  * Camera: three orbit views; the Flight, a scripted route over the miniature (`../src/flight.ts`, the route the control pack
  * renders) with play, a scrubber and its six named beats; and Fly, the camera flown by hand (`@masia-media-lab/spec`, fly.ts):
- * W A S D, E up, Q down, Shift faster, a drag to turn. Record, fly, Stop: the frames become camera keys; "Save to scene" hands
+ * W A S D, E up, Q down, Shift faster, the arrows or a drag to turn. Record, fly, Stop: the frames become camera keys; "Save to scene" hands
  * them to the editor's `studio_flight_keys_set` when the editor opened the page for a scene's island layer (`?scene=&layer=`),
  * and anywhere else they are downloaded as JSON. The film island is not flown.
  *
@@ -660,7 +660,7 @@ function sync(url = true): void {
   $("#hint").textContent = flying
     ? "flight: the camera follows the route · choose another view to orbit again"
     : byHand
-      ? "fly: W A S D move · E up · Q down · Shift faster · drag to turn · R record"
+      ? "fly: W A S D move · E up · Q down · Shift faster · arrows or drag: turn · R record"
       : "drag: orbit · right-drag or two fingers: pan · wheel or pinch: zoom";
   const heat = $<HTMLInputElement>("#heat");
   heat.checked = state.heat;

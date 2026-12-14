@@ -146,6 +146,7 @@ describe('free flight in the viewers', () => {
     await page.goto(`${srv.url}/viewers/city/?scene=s02&layer=town&mode=fly`);
     await page.waitForFunction(() => document.getElementById('app')?.dataset.ready === '1', null, { timeout: 90_000 });
     await page.waitForFunction(() => document.getElementById('app')?.dataset.flyEye !== undefined);
+    const home = await page.evaluate(() => document.getElementById('app')?.dataset.flyEye);
     expect(await page.locator('#fly-save').textContent()).toBe('Save to scene');
     await page.locator('#fly-record').click();
     await holdKeys(page, ['KeyS', 'KeyE'], true);
@@ -167,6 +168,17 @@ describe('free flight in the viewers', () => {
     const [first, last] = [path.keys[0]!, path.keys.at(-1)!];
     expect(last.eye[1]).toBeGreaterThan(first.eye[1]);
     expect(Math.hypot(last.eye[0] - first.eye[0], last.eye[1] - first.eye[1], last.eye[2] - first.eye[2])).toBeGreaterThan(2);
+
+    // the arrows turn (the line under the buttons gives the speed and the heading), and H goes back to the flight's first camera
+    const line = /· [\d.]+ km\/h · heading (\d+)° (N|NE|E|SE|S|SW|W|NW)$/;
+    const bearing = async (): Promise<number> => Number(line.exec((await page.locator('#fly-clock').textContent()) ?? '')?.[1]);
+    const before = await bearing();
+    await holdKeys(page, ['ArrowLeft'], true);
+    await page.waitForFunction((b) => { const m = /heading (\d+)°/.exec(document.getElementById('fly-clock')?.textContent ?? ''); return m !== null && Number(m[1]) !== b; }, before, { timeout: 30_000 });
+    await holdKeys(page, ['ArrowLeft'], false);
+    expect(await bearing()).not.toBe(before);
+    await page.keyboard.press('KeyH');
+    await page.waitForFunction((h) => document.getElementById('app')?.dataset.flyEye === h, home, { timeout: 30_000 });
     expect(errors).toEqual([]);
     await page.close();
   }, 240_000);
