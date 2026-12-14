@@ -1,0 +1,15 @@
+{
+  "id": "ask-raccoon",
+  "film": "lore-12",
+  "kind": "ambiguous",
+  "prompt": "Park the raccoon scene.",
+  "note": "Two scenes mention a raccoon, none is called that.",
+  "expect": [
+    {
+      "check": "unchanged"
+    },
+    {
+      "check": "asks"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {}
+        }
+      ]
+    },
+    {
+      "text": "Human chaos isn't parked, so there is nothing to do."
+    }
+  ]
+}

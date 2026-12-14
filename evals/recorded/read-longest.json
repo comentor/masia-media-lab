@@ -1,0 +1,15 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {}
+        }
+      ]
+    },
+    {
+      "text": "Aurora (s07), 31.52 s."
+    }
+  ]
+}

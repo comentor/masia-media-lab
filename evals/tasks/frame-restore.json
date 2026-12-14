@@ -1,0 +1,38 @@
+{
+  "id": "frame-restore",
+  "film": "lore-12",
+  "kind": "edit",
+  "setup": [
+    {
+      "tool": "studio_frame_shelve",
+      "args": {
+        "scene": "s09",
+        "layer": "still"
+      }
+    }
+  ],
+  "prompt": "Put the picture from the Heart scene's shelf back on its timeline.",
+  "expect": [
+    {
+      "check": "find",
+      "path": "scenes[s09].layers",
+      "where": {
+        "id": "still",
+        "startMs": 0,
+        "endMs": 20260
+      }
+    },
+    {
+      "check": "length",
+      "path": "scenes[s09].shelf",
+      "value": 0
+    },
+    {
+      "check": "only",
+      "paths": [
+        "scenes[s09].layers",
+        "scenes[s09].shelf"
+      ]
+    }
+  ]
+}

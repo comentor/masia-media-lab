@@ -1,0 +1,23 @@
+{
+  "id": "scene-park-length",
+  "film": "lore-12",
+  "kind": "edit",
+  "prompt": "Park the Human chaos scene and tell me how long the film is now.",
+  "expect": [
+    {
+      "check": "equals",
+      "path": "scenes[s08].parked",
+      "value": true
+    },
+    {
+      "check": "only",
+      "paths": [
+        "scenes[s08].parked"
+      ]
+    },
+    {
+      "check": "answer",
+      "regex": "4:00|240[.,]?\\d*\\s*(s|sec)|4 min|four min"
+    }
+  ]
+}

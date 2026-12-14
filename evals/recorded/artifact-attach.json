@@ -1,0 +1,45 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {}
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_artifact_attach",
+          "input": {
+            "scene": "s12",
+            "kind": "model",
+            "title": "City model",
+            "src": "media/city.glb",
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_artifact_attach",
+          "input": {
+            "scene": "s12",
+            "kind": "model",
+            "title": "City model",
+            "src": "media/city.glb",
+            "apply": true,
+            "planHash": "$planHash",
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Attached media/city.glb to Masia City as \"City model\"."
+    }
+  ]
+}

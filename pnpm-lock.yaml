@@ -187,6 +187,37 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.8)(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
+  evals:
+    dependencies:
+      '@anthropic-ai/sdk':
+        specifier: ^1.20.0
+        version: 1.20.0(zod@4.6.7)
+      '@masia-media-lab/editor':
+        specifier: workspace:*
+        version: link:../editor
+      '@masia-media-lab/spec':
+        specifier: workspace:*
+        version: link:../spec
+      '@masia-media-lab/studio-tools':
+        specifier: workspace:*
+        version: link:../tools
+      tsx:
+        specifier: 'catalog:'
+        version: 4.23.15
+      zod:
+        specifier: ^4
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 22.20.8
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.8)(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+
   examples/city-flight:
     devDependencies:
       '@masia-media-lab/spec':

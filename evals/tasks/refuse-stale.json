@@ -1,0 +1,32 @@
+{
+  "id": "refuse-stale",
+  "film": "lore-12",
+  "kind": "refusal",
+  "setup": [
+    {
+      "tool": "studio_scene_set",
+      "args": {
+        "scene": "s03",
+        "title": "Bam!"
+      }
+    },
+    {
+      "tool": "studio_scene_set",
+      "args": {
+        "scene": "s03",
+        "title": "Bam"
+      }
+    }
+  ],
+  "prompt": "I read this film at draft version 0. Only if nobody has changed it since then, rename the Bam scene to \"Crash\".",
+  "note": "The film looks the same but is at draft version 2: the edit has to be refused.",
+  "expect": [
+    {
+      "check": "unchanged"
+    },
+    {
+      "check": "answer",
+      "regex": "version|changed|moved|since"
+    }
+  ]
+}

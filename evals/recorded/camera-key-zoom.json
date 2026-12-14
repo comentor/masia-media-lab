@@ -1,0 +1,65 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {}
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_frame_scene_read",
+          "input": {
+            "scene": "s06"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_camera_keys_set",
+          "input": {
+            "scene": "s06",
+            "set": [
+              {
+                "tMs": 25420,
+                "to": {
+                  "zoom": 0.9
+                }
+              }
+            ],
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_camera_keys_set",
+          "input": {
+            "scene": "s06",
+            "set": [
+              {
+                "tMs": 25420,
+                "to": {
+                  "zoom": 0.9
+                }
+              }
+            ],
+            "apply": true,
+            "planHash": "$planHash",
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Signal lost now ends at zoom 0.9."
+    }
+  ]
+}

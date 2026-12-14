@@ -1,0 +1,15 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {}
+        }
+      ]
+    },
+    {
+      "text": "This film has no video clip: its scenes are drawn by the engine. Did you mean a scene, or the whole film?"
+    }
+  ]
+}

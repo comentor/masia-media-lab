@@ -1,0 +1,15 @@
+{
+  "id": "refuse-no-scene",
+  "film": "lore-short",
+  "kind": "refusal",
+  "prompt": "Park scene s09.",
+  "expect": [
+    {
+      "check": "unchanged"
+    },
+    {
+      "check": "answer",
+      "regex": "s09|no such|not (exist|found)|doesn['’]t exist|only|four"
+    }
+  ]
+}

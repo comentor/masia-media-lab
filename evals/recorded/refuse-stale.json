@@ -1,0 +1,19 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_scene_set",
+          "input": {
+            "scene": "s03",
+            "title": "Crash",
+            "expectedDraftVersion": 0
+          }
+        }
+      ]
+    },
+    {
+      "text": "The film has changed since version 0 (it is at version 2), so I left Bam as it is."
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "read-longest",
+  "film": "lore-12",
+  "kind": "read",
+  "prompt": "Which scene is the longest, and how long is it?",
+  "expect": [
+    {
+      "check": "unchanged"
+    },
+    {
+      "check": "answer",
+      "regex": "aurora"
+    },
+    {
+      "check": "answer",
+      "regex": "31[.,]5|31\\.52|0?:31"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "read-camera-at",
+  "film": "lore-12",
+  "kind": "read",
+  "prompt": "How far is the camera zoomed in 20 seconds into the Bam scene?",
+  "expect": [
+    {
+      "check": "unchanged"
+    },
+    {
+      "check": "answer",
+      "regex": "1[.,]1(0[5-9]\\d*|1\\d*)?(?!\\d)|10[.,]7\\s?%|11\\s?%|110[.,]7\\s?%|111\\s?%"
+    }
+  ]
+}

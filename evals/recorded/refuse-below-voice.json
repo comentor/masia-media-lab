@@ -1,0 +1,27 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {}
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_scene_set",
+          "input": {
+            "scene": "s01",
+            "durMs": 5000,
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "text": "I can't: the narration in Toots runs to 10.67 s, and a scene cannot be shorter than what is recorded in it."
+    }
+  ]
+}

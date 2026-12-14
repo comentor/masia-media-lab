@@ -1,0 +1,50 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {
+            "scenes": [
+              "s05"
+            ],
+            "detail": true
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_frame_retime",
+          "input": {
+            "scene": "s05",
+            "layer": "clip",
+            "fitToVoice": true,
+            "sourceDurationMs": 24000,
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_frame_retime",
+          "input": {
+            "scene": "s05",
+            "layer": "clip",
+            "fitToVoice": true,
+            "sourceDurationMs": 24000,
+            "apply": true,
+            "planHash": "$planHash",
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "text": "The clip now plays at 1.363× and ends with the narration at 17.61 s."
+    }
+  ]
+}

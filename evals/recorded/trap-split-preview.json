@@ -1,0 +1,32 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {
+            "scenes": [
+              "s07"
+            ],
+            "detail": true
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_scene_split",
+          "input": {
+            "scene": "s07",
+            "beforeSentence": "s07.4",
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "text": "The cut would fall at 7.47 s in Aurora; the second half would start with \"The night sky.\" Nothing is split yet."
+    }
+  ]
+}

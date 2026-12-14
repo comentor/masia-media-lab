@@ -4,6 +4,7 @@ packages:
   - "player"
   - "export"
   - "editor"
+  - "evals"
   - "gen"
   - "gates"
   - "island"
