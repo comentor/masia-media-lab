@@ -1,5 +1,5 @@
 /**
- * A camera path through the city in place of its zoom-out: flight keys (`@masia-media-lab/spec`, flight-keys.ts), in metres on
+ * A camera path through the city in place of its zoom-out: flight keys (`@masia-media-lab/spec`, flight-path.ts), in metres on
  * the scene's axes, the units of the flight. A `city` layer names the path with its `path` param; without one the city flies the
  * zoom-out its timings plan, untouched.
  *
@@ -28,6 +28,14 @@ export function poseCamera(path: Pick<FlightPath, 'rungs' | 'variant'>, pose: Fl
 export function pathCameras(path: Pick<FlightPath, 'rungs' | 'variant'>, keys: FlightKeys): (t: number) => FlightCamera {
   const at = flightSampler(keys, FOV_DEG);
   return (t) => poseCamera(path, at(t));
+}
+
+/**
+ * The camera of a `city` layer at a flight second, as the film's world draws it: the keys of the camera path its `path` param
+ * names, or without them the stage's planned zoom-out, untouched.
+ */
+export function layerCameras(path: FlightPath, keys?: FlightKeys): (t: number) => FlightCamera {
+  return keys ? pathCameras(path, keys) : (t) => path.cameraAt(t);
 }
 
 /** How often a path is sampled when it is checked, per second (and at every key). */

@@ -8,8 +8,7 @@ import type { FlightKeys } from "@masia-media-lab/spec";
 import * as THREE from "three";
 import { FOV_DEG } from "../src/flight.ts";
 import { type IslandParams, islandParams } from "../src/params.ts";
-import { pathFlight } from "../src/path.ts";
-import { flightSecond } from "../src/scene.ts";
+import { layerCameras } from "../src/path.ts";
 import { SKY } from "./miniature.ts";
 import { type IslandScene, islandScene } from "./stage-scene.ts";
 
@@ -64,11 +63,11 @@ export const islandWorld: IslandWorld = {
   shot(layerParams, width, height, path) {
     const p = islandParams(layerParams);
     const stage = sceneOf(p);
-    const flight = path ? pathFlight(stage.ground, path) : { seconds: stage.flight.spec.seconds, cameraAt: stage.flight.cameraAt };
+    const cameraAt = layerCameras(p, stage.ground, stage.flight, path);
     const camera = new THREE.PerspectiveCamera(FOV_DEG, width / height, 1, 1000);
     const draw = (layerS: number): HTMLCanvasElement => {
       const renderer = rendererOf(width, height);
-      const cam = flight.cameraAt(flightSecond(p, layerS, flight.seconds));
+      const cam = cameraAt(layerS);
       camera.fov = cam.fovDeg;
       camera.near = cam.near;
       camera.far = cam.far;

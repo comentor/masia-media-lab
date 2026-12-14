@@ -1,5 +1,5 @@
 /**
- * A camera path over the island in place of its own flight: flight keys (`@masia-media-lab/spec`, flight-keys.ts), in metres on
+ * A camera path over the island in place of its own flight: flight keys (`@masia-media-lab/spec`, flight-path.ts), in metres on
  * the scene's axes, the units of the flight and the control pack. A layer names the path with its `path` param; without one the
  * island flies `islandFlight`, untouched.
  *
@@ -9,6 +9,8 @@
  */
 import { type FlightFrames, type FlightKeys, type FlightPose, flightSampler, flightSeconds, simplifyFlight } from "@masia-media-lab/spec";
 import { FAR_M, FOV_DEG, type FlightCamera, type FlightGround, type IslandFlight, MIN_CLEARANCE_M, RING_M, highestNear, landmarks, metresOf, surfaceAt } from "./flight.ts";
+import type { IslandParams } from "./params.ts";
+import { flightSecond } from "./scene.ts";
 import { DEFAULT_WORLD, type VariantName, WATER_M, buildWorld } from "./world.ts";
 
 /** A path flown over a ground: its length, and the camera at a flight second, as `IslandFlight.cameraAt` gives it. */
@@ -36,6 +38,15 @@ export function poseCamera(g: FlightGround, pose: FlightPose): FlightCamera {
 export function pathFlight(g: FlightGround, keys: FlightKeys): PathFlight {
   const at = flightSampler(keys, FOV_DEG);
   return { seconds: flightSeconds(keys), cameraAt: (t) => poseCamera(g, at(t)) };
+}
+
+/**
+ * The camera of an island layer at a layer second, as `viewer/film.ts` draws it: the keys of the camera path its `path` param
+ * names, or without them the island's own flight, untouched; `startS` and `speed` map the layer second onto either.
+ */
+export function layerCameras(p: Pick<IslandParams, "startS" | "speed">, g: FlightGround, own: IslandFlight, keys?: FlightKeys): (layerS: number) => FlightCamera {
+  const flight: PathFlight = keys ? pathFlight(g, keys) : { seconds: own.spec.seconds, cameraAt: own.cameraAt };
+  return (layerS) => flight.cameraAt(flightSecond(p, layerS, flight.seconds));
 }
 
 /** How often a path is sampled when it is checked, per second (and at every key). */

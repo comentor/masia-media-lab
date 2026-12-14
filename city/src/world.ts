@@ -10,7 +10,7 @@ import type { FlightKeys } from '@masia-media-lab/spec';
 import type { BufferGeometry, InstancedMesh, Material, Object3D } from 'three';
 import { MINI_FLIGHT, type FlightVariant } from './flight';
 import { buildStage, drawAt, drawCamera, frameTarget, type FrameTarget, type Stage } from './frame';
-import { pathCameras } from './path';
+import { layerCameras } from './path';
 
 /**
  * The miniature's flight, which a bare film layer reproduces: the table of the film spec's `city` generator has the same defaults.
@@ -121,12 +121,11 @@ export const cityWorld: CityWorld = {
     // the film export's tripwire counted 8 reads on a first frame and refused it. A UUID reaches no pixel, but a frame must read no
     // unseeded randomness, and the frame that does it once is the first one. (Any second would do: every draw repaints everything.)
     drawAt(targetOf(width, height), stage, 0);
-    const camAt = flight.path ? pathCameras(stage.path, flight.path) : null;
+    const cameraAt = layerCameras(stage.path, flight.path);
     return {
       frame(flightS) {
         const target = targetOf(width, height);
-        if (camAt) drawCamera(target, stage, camAt(flightS), flightS);
-        else drawAt(target, stage, flightS);
+        drawCamera(target, stage, cameraAt(flightS), flightS);
         return target.renderer.domElement as HTMLCanvasElement;
       },
     };

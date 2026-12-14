@@ -14,7 +14,7 @@ Rendered by `pnpm --filter @masia-media-lab/export film still spec/examples/lore
 ```
 pnpm install
 pnpm --filter @masia-media-lab/player dev        # dev page with a scrubber: plays spec/examples/lore-short.json
-pnpm --filter @masia-media-lab/player test       # 165 tests (one runs on Windows only and skips elsewhere), no network
+pnpm --filter @masia-media-lab/player test       # 167 tests (one runs on Windows only and skips elsewhere), no network
 pnpm --filter @masia-media-lab/player typecheck
 ```
 
@@ -113,6 +113,9 @@ a fake world (they do: `test/city.test.ts`). With the port, a host that has no c
 - Two renders of one instant make identical canvas call sequences (a recording context, in Node, no browser).
 - In a real browser (`pnpm --filter @masia-media-lab/export test`): the same instant gives the same SHA-256 across fresh browsers,
   and a 2 s excerpt of lore-short rendered twice (60 frames, 221,184,000 bytes of RGBA) is identical byte for byte.
+- An `island` or `city` layer whose `path` param is empty flies what it flew before that param existed: `test/own-flight.test.ts`
+  compares every quarter second of the lore film's island (s07) and city (s12) layers with cameras recorded from the code before it
+  (`test/fixtures/own-flight-*.json`), equal to the last bit.
 - A city layer in a real browser (`export/test/city-layer.test.ts`, software GL): the same instants give the same hashes in one
   browser asked in reverse and in a fresh one, a flight cut across two scenes shows the same frames as the flight in one scene,
   and a frame is the city's own bake frame byte for byte. The export refuses a frame that reads a clock or `Math.random`, so every frame the test draws (t = 0, 2500, 4900, 5100, 8000 and 11,900 ms, in both orders) counted 0 reads; a scratch
