@@ -10,6 +10,9 @@ export * from './gosper.ts';
 export * from './engines.ts';
 export * from './sound.ts';
 export * from './flight-path.ts';
+export * from './flight-keys.ts';
+// both modules name a frame type; the path file's is the one the package exports
+export type { FlightFrame } from './flight-path.ts';
 export { stableJson, sha256Hex } from './hash.ts';
 export * from './params-hash.ts';
 export * from './parse.ts';
