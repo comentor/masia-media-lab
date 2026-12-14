@@ -8,6 +8,7 @@ import { openingFrame, transitionFrame, type TransitionFrame } from '../time/tra
 import type { FilmSpec, Lang, Layer, Scene } from '../types.ts';
 import type { AssetView } from './assets.ts';
 import { activeSentence, sentenceText, wordTimings } from './captions.ts';
+import { CutOuts } from './cutout.ts';
 import { fitRect } from './fit.ts';
 import { drawMasia } from './masia.ts';
 import type { Surface, SurfaceFactory } from './surface.ts';
@@ -66,11 +67,13 @@ export class FilmRenderer {
   readonly #sceneById = new Map<string, Scene>();
   readonly #env: GenEnv;
   #bufferCur: Surface | null = null;
+  readonly #cutOuts: CutOuts;
 
   constructor(
     readonly spec: FilmSpec,
     readonly opts: RendererOptions,
   ) {
+    this.#cutOuts = new CutOuts(opts.makeSurface);
     this.totalMs = totalDurationMs(spec);
     this.lang = playingLang(spec, opts.lang);
     this.#frame = { w: spec.size.w, h: spec.size.h };
@@ -254,18 +257,16 @@ export class FilmRenderer {
         }
         return true;
       }
-      case 'image': {
-        const img = layer.src ? this.opts.assets.image(layer.src) : null;
-        if (!img) return this.#placeholder(ctx, layer, layer.src ?? 'image: no src');
-        this.#drawPicture(ctx, img.source, img.width, img.height, layer, layerMs);
-        return true;
-      }
+      case 'image':
       case 'video': {
-        const clipS = clipTimeMs(layer.video, layerMs) / 1000;
-        const img = layer.src ? this.opts.assets.videoFrame(layer.src, clipS) : null;
-        if (!img) return this.#placeholder(ctx, layer, layer.src ?? 'video: no src');
-        this.#drawPicture(ctx, img.source, img.width, img.height, layer, layerMs);
-        return true;
+        const img = !layer.src
+          ? null
+          : layer.kind === 'image'
+            ? this.opts.assets.image(layer.src)
+            : this.opts.assets.videoFrame(layer.src, clipTimeMs(layer.video, layerMs) / 1000);
+        // a masked layer is a window onto part of its picture: without the picture it shows nothing, not a card over the frame
+        if (!img) return layer.mask ? false : this.#placeholder(ctx, layer, layer.src ?? `${layer.kind}: no src`);
+        return this.#drawPicture(ctx, img.source, img.width, img.height, layer, layerMs);
       }
       case 'text':
         drawTextLayer(ctx, layer, this.lang, this.#frame);
@@ -275,25 +276,35 @@ export class FilmRenderer {
 
   /**
    * A picture or clip frame: placed (its centre and height in frame fractions, its width from its own aspect, turned about its centre)
-   * when the layer has a place, else fitted to the frame by `fit`.
+   * when the layer has a place, else fitted to the frame by `fit`. A layer with a key or a mask draws its cut-out (`cutout.ts`) over
+   * the part of that rectangle it covers. False when the cut-out has no mask picture to cut with.
    */
-  #drawPicture(ctx: CanvasRenderingContext2D, source: CanvasImageSource, mw: number, mh: number, layer: Layer, layerMs: number): void {
+  #drawPicture(ctx: CanvasRenderingContext2D, source: CanvasImageSource, mw: number, mh: number, layer: Layer, layerMs: number): boolean {
     const { w, h } = this.#frame;
+    let pic: CanvasImageSource = source;
+    let part = { x: 0, y: 0, w: 1, h: 1 };
+    if (layer.key || layer.mask) {
+      const cut = this.#cutOuts.cut(source, mw, mh, layer, (src) => this.opts.assets.image(src));
+      if (!cut) return false;
+      pic = cut.source;
+      part = cut.region;
+    }
     const p: PlaceState | null = layerPlaceAt(layer, layerMs);
     if (!p) {
       const r = fitRect(mw, mh, w, h, layer.fit ?? 'cover');
-      ctx.drawImage(source, r.x, r.y, r.w, r.h);
-      return;
+      ctx.drawImage(pic, r.x + part.x * r.w, r.y + part.y * r.h, part.w * r.w, part.h * r.h);
+      return true;
     }
     const ph = p.h * h;
     const pw = mh > 0 ? (ph * mw) / mh : ph;
-    if (p.rotDeg === 0) {
-      ctx.drawImage(source, p.cx * w - pw / 2, p.cy * h - ph / 2, pw, ph);
-      return;
+    if (p.rotDeg !== 0) {
+      ctx.translate(p.cx * w, p.cy * h);
+      ctx.rotate((p.rotDeg * Math.PI) / 180);
+      ctx.drawImage(pic, -pw / 2 + part.x * pw, -ph / 2 + part.y * ph, part.w * pw, part.h * ph);
+      return true;
     }
-    ctx.translate(p.cx * w, p.cy * h);
-    ctx.rotate((p.rotDeg * Math.PI) / 180);
-    ctx.drawImage(source, -pw / 2, -ph / 2, pw, ph);
+    ctx.drawImage(pic, p.cx * w - pw / 2 + part.x * pw, p.cy * h - ph / 2 + part.y * ph, part.w * pw, part.h * ph);
+    return true;
   }
 
   /** A hatched card naming what is missing: a spec with absent media still renders, and says so on screen. */

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { areaOf } from '../src/gen/index.ts';
-import { GENERATORS, resolveGeneratorParams } from '@masia-media-lab/spec';
+import { GENERATORS, highwayBoltAt, highwayMarks, resolveGeneratorParams } from '@masia-media-lab/spec';
 import * as spec from '@masia-media-lab/spec';
 import { DRAWERS, ENGINE_IDS, GENERATOR_IDS, dotX, drawGenerator, gosperBoundary, gosperCells, gosperOutline, hash2, hashSeed, makeStars, makeTraffic, mulberry32, starAt } from '../src/engine.ts';
 import { recordingSurface } from './helpers/recording.ts';
+import { markingsOf } from '../src/gen/highway.ts';
 
 describe('seeded randomness', () => {
   it('mulberry32 is a pure function of its seed', () => {
@@ -253,5 +254,61 @@ describe('gradient', () => {
     const [, by0, , by1] = line(0);
     expect(by0).toBeCloseTo(720, 9);
     expect(by1).toBeCloseTo(0, 9);
+  });
+});
+
+describe('highway', () => {
+  const area = areaOf(1920, 1080);
+  const draw = (params: Record<string, number | string>, tMs: number) => {
+    const s = recordingSurface(1920, 1080);
+    expect(drawGenerator('highway', s.ctx, area, params, tMs)).toBe(true);
+    return s.log;
+  };
+  /** The points of the paths a log draws, in frame px. */
+  const points = (log: string[]) =>
+    log.filter((l) => l.startsWith('moveTo(') || l.startsWith('lineTo(')).map((l) => l.slice(l.indexOf('(') + 1, -1).split(',').map(Number) as [number, number]);
+
+  it('paints the marks as one path filled once, in the matte paint, where the road picture lies', () => {
+    const log = draw({ part: 'marks' }, 0);
+    expect(log.filter((l) => l.startsWith('fill('))).toHaveLength(1);
+    expect(log.filter((l) => l.startsWith('closePath('))).toHaveLength(7);
+    expect(log).toContain('fillStyle=rgba(222,220,236,0.6)');
+    const m = markingsOf(resolveGeneratorParams('highway', {}));
+    const want = highwayMarks(m).flatMap((s) => s.points);
+    const got = points(log);
+    expect(got).toHaveLength(want.length);
+    // the road's px are k frame heights each, from the road's left and top edges
+    const k = 0.0010787 * 1080;
+    const [x, y] = want[0]!;
+    expect(got.some(([gx, gy]) => Math.abs(gx - x * k) < 1e-6 && Math.abs(gy - (-0.00108 * 1080 + y * k)) < 1e-6)).toBe(true);
+    // the road drifts left over the span: the same mark is further left at the end
+    const end = points(draw({ part: 'marks' }, 16800));
+    expect(end[0]![0]).toBeCloseTo(got[0]![0] - 0.05876 * 1080, 6);
+    expect(end[0]![1]).toBeCloseTo(got[0]![1], 9);
+  });
+
+  it('draws no bolt before take-off, its trail and flash as it leaves, the twinkle where it vanishes, nothing once it is over', () => {
+    const quiet = draw({ part: 'bolt' }, 11000);
+    expect(quiet.filter((l) => l.startsWith('stroke(') || l.startsWith('fillRect('))).toEqual([]);
+    const leaving = draw({ part: 'bolt' }, 11428 + 150);
+    expect(leaving.filter((l) => l.startsWith('stroke(')).length).toBeGreaterThan(2);
+    expect(leaving).toContain('globalCompositeOperation=lighter');
+    expect(leaving.some((l) => l.startsWith('createRadialGradient('))).toBe(true);
+    const vanishing = draw({ part: 'bolt' }, 13450);
+    expect(vanishing.filter((l) => l.startsWith('stroke(')).length).toBeGreaterThan(0);
+    expect(draw({ part: 'bolt' }, 16000).filter((l) => l.startsWith('stroke(') || l.startsWith('fillRect('))).toEqual([]);
+    // it starts at the take-off point (road px to frame px), and its clock is the layer's plus timeOffsetMs
+    const k = 0.0010787 * 1080;
+    const left = (t: number) => -0.05876 * 1080 * (t / 16800);
+    const head = points(draw({ part: 'bolt' }, 11428 + 34))[0]!;
+    const from = highwayBoltAt({ x: 1114.09, y: 506.64 }, { boltMs: 11428, boltEndMs: 13450.4 }, 11428 + 34);
+    expect(head[0]).toBeCloseTo(left(11428 + 34) + from.x * k, 6);
+    expect(head[1]).toBeCloseTo(-0.00108 * 1080 + from.y * k, 6);
+    expect(draw({ part: 'bolt', timeOffsetMs: 11428 }, 150)).toEqual(leaving);
+  });
+
+  it('leaves the context as it found it', () => {
+    const log = draw({ part: 'bolt' }, 11428 + 150);
+    expect(log.filter((l) => l === 'save()').length).toBe(log.filter((l) => l === 'restore()').length);
   });
 });

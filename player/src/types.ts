@@ -4,7 +4,7 @@
  */
 import type { Ease, FilmSpec, Layer, Masia, Transition } from '@masia-media-lab/spec';
 
-export type { FilmSpec, Scene, Layer, Sentence, CameraKey, Camera, Bed, GeneratorId } from '@masia-media-lab/spec';
+export type { FilmSpec, Scene, Layer, Sentence, CameraKey, Camera, Bed, GeneratorId, MaskCircle } from '@masia-media-lab/spec';
 
 export type Lang = string;
 export type EaseName = Ease;

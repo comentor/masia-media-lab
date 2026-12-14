@@ -3,6 +3,7 @@ import { drawCity } from './city.ts';
 import { drawEngine, engineParamsOf, isEngineId } from './engine.ts';
 import { drawGosper } from './gosper.ts';
 import { drawGradient, drawSolid } from './gradient.ts';
+import { drawHighway } from './highway.ts';
 import { drawStarfield } from './starfield.ts';
 import { drawTraffic } from './traffic.ts';
 import type { Ctx2D, GenArea, GenEnv, Generator } from './types.ts';
@@ -30,6 +31,7 @@ export const DRAWERS: Readonly<Record<GeneratorId, Generator>> = Object.freeze({
   pickup: drawEngine('pickup'),
   'comic-flip': drawEngine('comic-flip'),
   papyrus: drawEngine('papyrus'),
+  highway: drawHighway,
 });
 
 export const GENERATOR_IDS: readonly GeneratorId[] = GENERATORS;

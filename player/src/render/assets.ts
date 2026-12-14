@@ -89,7 +89,7 @@ export class Assets implements AssetView {
   async load(spec: Pick<FilmSpec, 'scenes'>): Promise<void> {
     const played = spec.scenes.filter((s) => !s.parked);
     const layers = played.flatMap((s) => s.layers);
-    const imgs = new Set(layers.filter((l) => l.kind === 'image' && l.src).map((l) => l.src!));
+    const imgs = new Set([...layers.filter((l) => l.kind === 'image' && l.src).map((l) => l.src!), ...layers.flatMap((l) => (l.mask?.src ? [l.mask.src] : []))]);
     const vids = new Set(layers.filter((l) => l.kind === 'video' && l.src).map((l) => l.src!));
     await Promise.all([
       ...[...imgs].map((src) => this.#loadImage(src)),
