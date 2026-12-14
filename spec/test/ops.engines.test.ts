@@ -322,6 +322,40 @@ describe('engineParamsSet', () => {
   });
 });
 
+describe('a value a param pattern refuses', () => {
+  /** An engine whose patterns carry no words of their own, as zod reports them: `Invalid string: must match pattern /…/`. */
+  const patterned = z.object({
+    bg: z.string().regex(/^(#[0-9a-fA-F]{6})?$/).default('').describe("Background colour '#rrggbb'; empty = transparent"),
+    rim: z.string().regex(/^#[0-9a-fA-F]{6}$/).default('#3b3f9a'),
+    code: z.string().regex(/^[A-Z]{3}$/).default('ABC').describe('Three capital letters'),
+    tag: z.string().regex(/^t\d+$/).default('t1'),
+    named: z.string().regex(/^n\d+$/, 'a name is n and a number').default('n1'),
+  });
+  const film = (): FilmSpec => {
+    const s = loadExample('lore-short');
+    return deepFreeze(ok(layerAdd(s, { sceneId: 's01', layer: { id: 'ball', kind: 'procedural', generator: 'sphere', params: {}, startMs: 0, endMs: 6_700 } }, V0)).spec);
+  };
+  const said = (patch: Record<string, string>): string => refused(engineParamsSet(film(), { sceneId: 's01', layerId: 'ball', patch }, V1), 'LAYER_ILLEGAL').message;
+
+  it('is told in words, never as the raw pattern', () => {
+    undo.push(registerEngineParams('sphere', patterned));
+    for (const patch of [{ bg: 'red' }, { rim: 'blue' }, { code: 'x' }, { tag: 'q' }]) {
+      const message = said(patch);
+      expect(message, JSON.stringify(patch)).not.toMatch(/must match pattern|\/\^|\$\//);
+      expect(message).toContain(Object.keys(patch)[0]!);
+    }
+    // a colour is named as one, and the empty value when the pattern takes it
+    expect(said({ bg: 'red' })).toMatch(/colour.*#rrggbb.*empty/);
+    expect(said({ rim: 'blue' })).toMatch(/colour.*#rrggbb/);
+    expect(said({ rim: 'blue' })).not.toMatch(/empty/);
+    // any other pattern: the param's own words, else a plain sentence
+    expect(said({ code: 'x' })).toContain('Three capital letters');
+    expect(said({ tag: 'q' })).toMatch(/not in the form/);
+    // words a pattern brought along are kept as they are
+    expect(said({ named: 'x' })).toContain('a name is n and a number');
+  });
+});
+
 describe('cameraKeysSet', () => {
   it('changes, adds and removes keys by their time and keeps them in order', () => {
     const s = lore();

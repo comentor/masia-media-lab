@@ -182,7 +182,25 @@ export function engineParamProblem(id: GeneratorId, name: string, value: unknown
   if (!field) return { severity: 'warning', message: `engine "${id}" has no param "${name}" (it will be ignored)` };
   const r = field.safeParse(value);
   if (r.success) return null;
-  return { severity: 'error', message: `param "${name}" of "${id}": ${r.error.issues.map((i) => i.message).join('; ')}` };
+  return { severity: 'error', message: `param "${name}" of "${id}": ${r.error.issues.map((i) => issueText(i, field, value)).join('; ')}` };
+}
+
+/** A pattern written for six hex digits after a `#` (`#[0-9a-fA-F]{6}` and its spellings): a colour. */
+const COLOUR_PATTERN = /#\[[0-9a-fA-F-]+\]\{6\}/;
+
+/**
+ * One issue of a param's schema in words a person reads. zod's own words are kept, except for a pattern that brought none: zod
+ * names it by its regex (`Invalid string: must match pattern /^(#[0-9a-fA-F]{6})?$/`), which tells a person nothing. A colour
+ * pattern is named as a colour; any other one by the param's own description, else in a plain sentence.
+ */
+function issueText(issue: z.core.$ZodIssue, field: z.ZodType, value: unknown): string {
+  if (issue.code !== 'invalid_format' || issue.format !== 'regex' || !issue.message.startsWith('Invalid string: must match pattern')) return issue.message;
+  const shown = JSON.stringify(value);
+  if (COLOUR_PATTERN.test(issue.pattern ?? '')) {
+    return `${shown} is not a colour: write it #rrggbb (six hex digits)${field.safeParse('').success ? ', or leave it empty' : ''}`;
+  }
+  const doc = field.description;
+  return doc ? `${shown} is not in the form this param takes (${doc})` : `${shown} is not in the form this param takes`;
 }
 
 /** Rules across a generator's params: the spec's own (city) and the refinements of a registered engine schema. */
