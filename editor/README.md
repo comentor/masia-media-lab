@@ -119,12 +119,12 @@ The line at the right of the prompt dock shows which of these is active.
 
 | You have | The box uses | Cost |
 |---|---|---|
-| `ANTHROPIC_API_KEY` in the environment or in `editor/.env` (git-ignored) | the Messages API with that key, model `claude-opus-5-5` (`MML_EDITOR_MODEL` changes it) | your API usage |
+| an Anthropic key: saved under ⋯ → Keys (next section), or `ANTHROPIC_API_KEY` in the environment or in `editor/.env` (git-ignored) | the Messages API with that key, model `claude-opus-5-5` (`MML_EDITOR_MODEL` changes it) | your API usage |
 | the `claude` command on PATH, signed in | Claude Code, run headless with only this editor's MCP tools allowed; no key needed | your Claude Code plan |
 | neither | the box is off and says what to run (below); everything else on the page works | none |
 
 To turn it on without a key: `npm install -g @anthropic-ai/claude-code`, run `claude` once to sign in, restart `pnpm dev`.
-A key wins when both exist; `MML_PROMPT_MODE=cli`, `api` or `off` forces one, `MML_CLAUDE_BIN=<path>` points at a `claude` that
+A key saved or deleted under ⋯ → Keys switches the box at once, without a restart. A key wins when both exist; `MML_PROMPT_MODE=cli`, `api` or `off` forces one, `MML_CLAUDE_BIN=<path>` points at a `claude` that
 is not on PATH. The Claude Code session keeps one conversation going between prompts (in the demo, "the two button scenes" refers to the
 split made one prompt earlier) and the page shows each prompt's turns and cost when it finishes. "Reset the demo film" (the ⋯ menu in the bar) starts that
 conversation over together with the film, so the model never answers from turns about a film that is gone. With a key, each
@@ -135,6 +135,34 @@ prompt starts a fresh conversation: the model reads the current film through its
 A run that stops says so where it was asked, under the prompt, with the reason and Retry; a field edit the tool refuses keeps
 the typed value, marks the field and says why under it, with Revert. The run in the frame was stopped by a stand-in for `claude`
 (`MML_CLAUDE_BIN` pointing at a script that exits with code 1), so no model was asked.
+
+## Keys
+
+⋯ → **Keys…** in the bar (or **Add a key** in the prompt dock while the box is off) lists every provider a key is asked for:
+
+| Provider | Variable | Needed by |
+|---|---|---|
+| Anthropic | `ANTHROPIC_API_KEY` | the prompt box through the API (without it, a Claude Code sign-in), the evals' `api` runner |
+| Replicate | `REPLICATE_API_TOKEN` | the neural adapter `replicate` |
+| Runway | `RUNWAY_API_KEY` | the neural adapter `runway` |
+| Topaz | `TOPAZ_API_KEY` | the neural adapter `topaz` |
+
+Each row says **from the environment**, **saved** or **not set**, with Save and Delete. A saved key is kept in
+`~/.config/masia-media-lab/keys.json` (`$XDG_CONFIG_HOME` when set; `%APPDATA%\masia-media-lab\keys.json` on Windows;
+`MML_KEYS_FILE` moves it), the folder 0700 and the file 0600, never inside the project folder: a path there is refused. A variable
+set in the environment wins over the file. The page is never sent a saved key back, only its last four characters (`••••0001`);
+the field empties on Save. The film, the tools, the MCP server, the export and the local adapters need no key.
+
+![At 1440x900, dark theme: the Keys dialog over the editor, Replicate saved with a made-up key shown as ••••0001, a too-short Runway key refused with a message that names the variable, Anthropic and Topaz not set](../docs/media/studio/1440-dark-keys.jpg)
+
+The endpoints (`GET /api/keys`, `POST /api/keys` with `{env, value}`, `POST /api/keys/delete` with `{env}`) answer only on
+127.0.0.1: a request with a foreign `Host` or `Origin`, or a browser's `Sec-Fetch-Site: cross-site`, gets 403, a body that is not
+JSON gets 415, and a change of the Anthropic key while a prompt runs gets 409. A refused value is answered and logged by its
+variable's name only; the log says `Keys: REPLICATE_API_TOKEN saved in ~/.config/masia-media-lab/keys.json.` and nothing more.
+`test/keys.test.ts` holds the server to all of this, with made-up keys, and checks that no answer, event, log line or file in the
+project holds the key; `test/keys-quality.page.test.ts` saves and deletes a key on the page in a real browser and watches the
+prompt box switch on and off; `neural/test/keys.test.ts` runs a bench with a saved key against a recorded provider and then finds
+the key nowhere in the project.
 
 ## Real footage
 
@@ -148,17 +176,34 @@ A scene with nothing of its own to draw plays the cut in the still's place. The 
 - reorder: the scene moves with its picture and voice; park: the scene is skipped; retime: the layer's rate changes;
 - a scene made shorter stops sooner; a scene made longer plays on into the footage that follows it in the cut.
 
-The page streams the 540p rung (62 MB for the whole cut; the player reads only the byte ranges the playhead needs, and the host
-answers range requests with CORS open). The footage's own sound is one track of the film's sound (next section).
+The cut is published at three rungs, one file each, with no HLS or DASH manifest and nothing above 1080p:
+
+| Rung | Picture | Whole file | Size |
+|---|---|---|---|
+| 540p | 960x540, 30 fps | 1.9 Mb/s | 62 MB |
+| 720p | 1280x720, 60 fps | 4.0 Mb/s | 133 MB |
+| 1080p | 1920x1080, 60 fps | 7.0 Mb/s | 235 MB |
+
+The film's layers name the 540p file. The page draws the rung the **Quality** setting at the right of the transport picks:
+**Auto** (the default) takes the smallest rung at least as tall as the picture on the screen in device pixels (a 1440x900 window
+gives a stage about 356 px tall: 540p at DPR 1, 720p at DPR 2), among the rungs the network carries when the browser says what it
+carries (Chromium's `navigator.connection`: the rung's bit rate plus the 540p sound under the downlink; data saving or a 3G
+network stays on 540p). Picking 1080p, 720p or 540p there holds it; the pick is the page's own (`localStorage`), never written into
+the film. The canvas is drawn as tall as the rung. A rung that cannot be opened falls back to 540p, and the stage says so; 540p
+that cannot be opened falls back to the stills. The player reads only the byte ranges the playhead needs (the host answers range
+requests with CORS open). Every rung carries the same sound, so the footage's own sound (one track of the film's sound, next
+section) always plays from the 540p file.
 
 | Setting | Effect |
 |---|---|
-| `MML_FOOTAGE_RUNG=720p` or `1080p` | a sharper rung (bigger download) |
+| Quality under the picture | the rung the preview draws: Auto, 1080p, 720p or 540p |
+| `MML_FOOTAGE_RUNG=720p` or `1080p` | the rung the film's layers name (the export and anything else reading the film file use it) |
 | `MML_FOOTAGE=off` | stills, no network |
 | offline, or the host not answering within 8 s | the page falls back to the stills and says so; there is no sound |
 
 The sidecar is cached in `editor/.work/footage/` after the first start, so later starts need no network until the video streams.
-The editor's code names the footage in one place (`cutUrl` in `src/footage.ts`); the film's layers carry the URL.
+The editor's code names the footage in one place (`cutUrl` in `src/footage.ts`, with the rungs' sizes in `RUNG_INFO`); the film's
+layers carry the URL.
 
 ## Sound in the preview
 
@@ -301,18 +346,19 @@ Claude Code's own.
 
 ## Tests
 
-`pnpm --filter @masia-media-lab/studio-tools --filter @masia-media-lab/editor test` runs 397 tests in 39 files (203 in the tools
-package, 194 in the editor) with no key, no network and no GPU: every tool (happy path, dry run
+`pnpm --filter @masia-media-lab/studio-tools --filter @masia-media-lab/editor test` runs 416 tests in 42 files (203 in the tools
+package, 213 in the editor) with no key, no network and no GPU: every tool (happy path, dry run
 then apply, stale `expectedDraftVersion`, stale `planHash`), the same tools on the 12-scene film (268.484 s), the `FilmStore`
 contract against both stores plus the file store's lock and two-writer race, the footage mapping (scene to segment, split on a
 word boundary, audio source at a time, against a synthetic sidecar and against the real one when it is cached), the audio
 follower, the sound lanes and the monitor (mute, solo, levels, what the browser kept), the prompt-box mode selection, the Claude Code runner against a fake `claude` that speaks stream-json, the MCP server over
 an in-memory transport, the model loop against a scripted client, the HTTP server (SSE, media route, loopback guard, port fallback),
-the `--demo` seeding, the retiming plan of the demo video, the engine viewers under `/viewers/` (served, redirected, refused
-outside their folder, the published link when a build fails), a snapshot of the tool list the model is given
-(`test/__snapshots__/model-tools.json`), and the page in a real browser: a layer's opacity typed on the page reaches `film.json`
-as a preview and a write, a layer is parked and turned on, and an artifact opens on a click and selects its layer (these skip
-when no Chromium or Edge starts). `scripts/smoke-page.ts` drives the built page in a real browser
+the Keys endpoints (`test/keys.test.ts`, above), the choice of the footage's rung (`test/quality.test.ts`), the `--demo` seeding,
+the retiming plan of the demo video, the engine viewers under `/viewers/` (served, redirected, refused outside their folder, the
+published link when a build fails), a snapshot of the tool list the model is given (`test/__snapshots__/model-tools.json`), and
+the page in a real browser: a layer's opacity typed on the page reaches `film.json` as a preview and a write, a layer is parked
+and turned on, an artifact opens on a click and selects its layer, the Quality setting with its fallbacks on rungs served from a
+local clip, and the Keys dialog (these skip when no Chromium or Edge starts). `scripts/smoke-page.ts` drives the built page in a real browser
 (manual check); `scripts/record-demo.ts` and `scripts/encode-demo.ts` make the video (see Demo).
 
 ## Not done / known gaps
@@ -335,6 +381,8 @@ when no Chromium or Edge starts). `scripts/smoke-page.ts` drives the built page 
 - It is one film on one machine and no accounts. Media referenced by a relative path must sit next to the film file (served
   read-only from there); `--demo lore-12` copies its stills there, and the video is an absolute URL. The server binds to 127.0.0.1 only.
 - Tool calls from the model run one at a time.
+- The Keys dialog and its file rights were checked on macOS only; on Windows the file lies in the user's profile, whose rights
+  apply. The quality switch was checked against the published rungs on macOS Chromium; the export renders the rung the film names.
 
 ## Demo
 

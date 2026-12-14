@@ -282,7 +282,7 @@ repository (its local-worker adapter has, through ComfyUI, from the neural chapt
 | Part | Where it lives | State |
 |---|---|---|
 | Masia's production tools | Masia's private repository | Made the published film: the 12 scene harnesses, the studio tools over Postgres, the Blender island pipeline and 3.3 GB of island render data. The docs describe them and cite their private paths (`apps/...`, `tools/...`); none of that code is here. |
-| The public packages | `spec`, `tools`, `player`, `export`, `gates`, `gen`, `sound`, `island`, `city`, `sphere`, `pickup`, `comic-flip`, `papyrus`, `neural`, `dataset`, `evals`, `site` | Written for this repository, except the city's camera flight (`city/src/flight.ts`), ported from the film's own flight code by the same author. It rebuilds the production ideas at a smaller scale, runs from a clone, and its tests run offline. `island` and `city` ship runnable miniatures and their 3D viewers, not the film-scale renders. |
+| The public packages | `spec`, `tools`, `player`, `export`, `gates`, `gen`, `sound`, `island`, `city`, `sphere`, `pickup`, `comic-flip`, `papyrus`, `neural`, `dataset`, `evals`, `keys`, `site` | Written for this repository, except the city's camera flight (`city/src/flight.ts`), ported from the film's own flight code by the same author. It rebuilds the production ideas at a smaller scale, runs from a clone, and its tests run offline. `island` and `city` ship runnable miniatures and their 3D viewers, not the film-scale renders. |
 | The experimental editor | [`editor/`](editor/) | A local page and an MCP server over the public packages. One film, one machine, no accounts, no undo. |
 | Masia's private studio | Masia's private repository | Still runs its earlier copy of the tools. Moving it onto this core through a `FilmStore` adapter over its Postgres tables is planned; it does not run on it today. |
 
@@ -297,7 +297,7 @@ that plan's hash. Every write checks the spec version, so a stale edit cannot ov
 through a `FilmStore` port; this repository ships a JSON-file store and an in-memory one. Most edits to the published film
 were made the same way, by Claude Code calling the production studio tools over MCP while a person watched the preview.
 
-The prompt box uses `ANTHROPIC_API_KEY` if it is set, or a signed-in `claude` CLI on `PATH`; the page header says which. Every
+The prompt box uses an Anthropic key if there is one ([Keys](#keys)), or a signed-in `claude` CLI on `PATH`; the prompt dock says which. Every
 measured run went through the CLI. One session of 3 prompts made 6 tool calls in 23.6 s and cost $0.124 (the author's run, record not kept: its screen recording
 is [`editor/docs/demo.mp4`](editor/docs/demo.mp4), and its log is not in the repository). The key path
 has been tested only against a scripted client, never against the live API. More in [`editor/README.md`](editor/README.md).
@@ -309,6 +309,24 @@ frames at 1440 and 1024 px](docs/media/studio/)).
 `spec` and `studio-tools` are built to be published to npm as `@masia-media-lab/spec` and `@masia-media-lab/studio-tools`. The
 first release waits on a one-time npm setup ([`docs/releasing.md`](docs/releasing.md)); until then, use them from a clone
 (see [`spec/`](spec/) and [`tools/`](tools/)). Pin exact versions: until 1.0 any minor release may change an op or a tool.
+
+## Keys
+
+Nothing in [Run it](#run-it) needs a key. Four providers take one:
+
+| Provider | Variable | Needed by |
+|---|---|---|
+| Anthropic | `ANTHROPIC_API_KEY` | the editor's prompt box through the API (a signed-in `claude` needs none), the evals' `api` runner |
+| Replicate | `REPLICATE_API_TOKEN` | the neural adapter `replicate`, `gen --live` |
+| Runway | `RUNWAY_API_KEY` | the neural adapter `runway` |
+| Topaz | `TOPAZ_API_KEY` | the neural adapter `topaz` |
+
+Set the variable in the shell, or save the key in the editor under ⋯ → Keys: it is kept in `~/.config/masia-media-lab/keys.json`
+(`%APPDATA%\masia-media-lab\keys.json` on Windows), readable by your user only and never inside the project; the variable wins.
+The page is only ever shown the last four characters. The process that calls the provider reads the key and sends it in the
+request's auth header; it is not written into a film, a job or run file, a bench record, a log, an error message, a URL, a command
+line or a child process's environment. Without a key, what needs one stops before sending anything and names the variable and the file. The tests check
+this with made-up keys: [`keys/README.md`](keys/README.md) lists them.
 
 ## Numbers
 
