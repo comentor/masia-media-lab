@@ -1,0 +1,143 @@
+{
+  "kind": "steer-drift",
+  "version": 1,
+  "scene": "city",
+  "mode": "picked",
+  "label": "WAN 2.2 Fun Control 14B",
+  "adapter": "comfy-wan",
+  "where": "this machine",
+  "fps": 16,
+  "stepFrames": 16,
+  "trials": 3,
+  "floor": null,
+  "pack": {
+    "engine": "city-control-pack",
+    "contentHash": "497915b0da79f74976b78a41758b24cf779e9b4b1987996ee4e2ce882161cea8",
+    "frames": 81,
+    "width": 832,
+    "height": 480
+  },
+  "steps": [
+    {
+      "id": "step-1",
+      "places": [
+        0,
+        16
+      ],
+      "shapeMedian": 0.6274,
+      "under": 5,
+      "frames": 17,
+      "seam": null,
+      "motion": 14.8774,
+      "trial": {
+        "id": "comfy-wan-s2",
+        "by": "gate",
+        "of": 3,
+        "start": "first step"
+      }
+    },
+    {
+      "id": "step-2",
+      "places": [
+        16,
+        32
+      ],
+      "shapeMedian": 0.4388,
+      "under": 16,
+      "frames": 16,
+      "seam": 27.1517,
+      "motion": 20.8814,
+      "trial": {
+        "id": "comfy-wan-s3",
+        "by": "gate",
+        "of": 3,
+        "start": "given"
+      }
+    },
+    {
+      "id": "step-3",
+      "places": [
+        32,
+        48
+      ],
+      "shapeMedian": 0.4075,
+      "under": 16,
+      "frames": 16,
+      "seam": 13.9425,
+      "motion": 19.3172,
+      "trial": {
+        "id": "comfy-wan-s3",
+        "by": "gate",
+        "of": 3,
+        "start": "given"
+      }
+    },
+    {
+      "id": "step-4",
+      "places": [
+        48,
+        64
+      ],
+      "shapeMedian": 0.3331,
+      "under": 13,
+      "frames": 16,
+      "seam": 12.9131,
+      "motion": 14.3136,
+      "trial": {
+        "id": "comfy-wan-s1",
+        "by": "gate",
+        "of": 3,
+        "start": "given"
+      }
+    },
+    {
+      "id": "step-5",
+      "places": [
+        64,
+        80
+      ],
+      "shapeMedian": 0.7098,
+      "under": 0,
+      "frames": 16,
+      "seam": 3.9219,
+      "motion": 1.2238,
+      "trial": {
+        "id": "comfy-wan-s1",
+        "by": "gate",
+        "of": 3,
+        "start": "given"
+      }
+    }
+  ],
+  "clip": {
+    "shape": {
+      "status": "FAIL",
+      "frames": 81,
+      "bar": 0.65,
+      "ownMargin": 0.1,
+      "failedFrames": 59,
+      "failedFramesRelative": 50,
+      "worstCorrelation": -0.0196,
+      "worstFrame": 119,
+      "medianCorrelation": 0.487,
+      "reads": "depth+masks"
+    },
+    "flicker": {
+      "status": "PASS",
+      "windows": 4,
+      "flickeringWindows": 0,
+      "strongestLevels": 0.828,
+      "pops": 0
+    }
+  },
+  "jobs": 15,
+  "cost": null,
+  "wallTimeS": 6555.6,
+  "source": "a steered clip: 5 steps of 16 new frames, 15 trials run",
+  "notes": [
+    "control from the pack's depth; reference: its first frame",
+    "seed 1 of this step is the no-selection clip's trial (the same inputs and seed): read from that clip, not made again",
+    "control from the pack's depth; started on the frame it was given (the reference too)"
+  ],
+  "ranAt": "2026-12-14T06:38:53.021Z"
+}
