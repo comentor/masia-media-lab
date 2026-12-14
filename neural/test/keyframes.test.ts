@@ -341,7 +341,7 @@ describe('the keyframes command', () => {
     expect(lines[0]).toBe('stitched 17 frames from kf-0_kf-500/fake-ends-s1 (9) + kf-500_kf-1000/fake-ends-s5 (9): 18 less 1 seam frame');
     lines.length = 0;
     expect(await run('adapters')).toBe(0);
-    expect(lines).toEqual(['image: example-image, fake', 'video: comfy-wan, fake, fake-ends']);
+    expect(lines).toEqual(['image: example-image, fake', 'video: comfy-wan, fake, fake-ends, replicate, runway, topaz']);
     errs.length = 0;
     expect(await run('approve', 'kf-0')).toBe(2);
     expect(errs.join('\n')).toMatch(/approve needs a candidate id/);

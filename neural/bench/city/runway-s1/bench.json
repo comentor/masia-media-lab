@@ -1,0 +1,110 @@
+{
+  "kind": "control-bench",
+  "version": 1,
+  "scene": "city",
+  "clip": "city-s1",
+  "label": "Seedance 2.5 Flash (Runway): v2v edit / i2v",
+  "adapter": "runway",
+  "where": "provider",
+  "seed": 1,
+  "fps": 16,
+  "prompt": "A slow cinematic flight through a vast cluster of glowing spheres hanging in deep space: luminous glass spheres of every size, thin straight struts and wide flat discs between them, a huge pale sphere close by and the whole spherical cluster far away under a green aurora. Painterly gouache illustration, soft light, deep blue and mint, warm amber glow, calm and clear.",
+  "pack": {
+    "engine": "city-control-pack",
+    "contentHash": "497915b0da79f74976b78a41758b24cf779e9b4b1987996ee4e2ce882161cea8",
+    "frames": 81,
+    "width": 832,
+    "height": 480
+  },
+  "sides": {
+    "with": {
+      "model": "seedance2_5_flash+edit",
+      "what": "Seedance 2.5 Flash through Runway, video-to-video in edit mode on the pack's beauty frames, 720p",
+      "pass": false,
+      "gates": {
+        "shape": {
+          "status": "FAIL",
+          "frames": 81,
+          "bar": 0.65,
+          "ownMargin": 0.1,
+          "failedFrames": 63,
+          "failedFramesRelative": 47,
+          "worstCorrelation": 0.0104,
+          "worstFrame": 98,
+          "medianCorrelation": 0.5467,
+          "reads": "depth+masks"
+        },
+        "sky": {
+          "framesRead": 81,
+          "medianShare": 0.9288,
+          "worstShare": 0.9978,
+          "worstFrame": 36,
+          "framesOver": 81
+        },
+        "flicker": {
+          "status": "FAIL",
+          "windows": 4,
+          "flickeringWindows": 0,
+          "strongestLevels": 0,
+          "pops": 2
+        }
+      },
+      "cost": {
+        "amount": 131,
+        "unit": "credits",
+        "basis": "the task's cost.credits"
+      },
+      "wallTimeS": 168.2,
+      "notes": [
+        "runway task be1aa421-4423-4bbd-a25e-dda00e67b426 (seedance2_5_flash, video_to_video edit), priced at 152 credits before it was sent",
+        "the input video was scaled up to 854x494 (Runway's smallest)",
+        "the clip came back 1262x730 at 24 fps; scaled to cover and cut from the middle to 832x480 and sampled at 16 fps; it was 6 frames short, its last frame held"
+      ]
+    },
+    "without": {
+      "model": "seedance2_5_flash+first-frame",
+      "what": "Seedance 2.5 Flash through Runway, image-to-video from the pack's first frame, 5 s at 1280:720",
+      "pass": false,
+      "gates": {
+        "shape": {
+          "status": "FAIL",
+          "frames": 81,
+          "bar": 0.65,
+          "ownMargin": 0.1,
+          "failedFrames": 80,
+          "failedFramesRelative": 80,
+          "worstCorrelation": -0.1016,
+          "worstFrame": 65,
+          "medianCorrelation": 0.06,
+          "reads": "depth+masks"
+        },
+        "sky": {
+          "framesRead": 81,
+          "medianShare": 0.4391,
+          "worstShare": 0.6677,
+          "worstFrame": 65,
+          "framesOver": 78
+        },
+        "flicker": {
+          "status": "PASS",
+          "windows": 4,
+          "flickeringWindows": 0,
+          "strongestLevels": 0.254,
+          "pops": 0
+        }
+      },
+      "cost": {
+        "amount": 100,
+        "unit": "credits",
+        "basis": "the task's cost.credits"
+      },
+      "wallTimeS": 194.5,
+      "notes": [
+        "runway task 1be092c4-e220-4285-9687-24ca704306de (seedance2_5_flash, image_to_video), priced at 100 credits before it was sent",
+        "the clip came back 1264x728 at 24 fps; scaled to cover and cut from the middle to 832x480 and sampled at 16 fps"
+      ]
+    }
+  },
+  "ranAt": "2026-12-14T00:35:27.710Z",
+  "sheet": "sheet.jpg"
+}

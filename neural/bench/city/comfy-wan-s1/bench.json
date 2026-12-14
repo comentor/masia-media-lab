@@ -1,0 +1,99 @@
+{
+  "kind": "control-bench",
+  "version": 1,
+  "scene": "city",
+  "clip": "city-s1",
+  "label": "WAN 2.2 Fun Control 14B, 4-step LoRA (local)",
+  "adapter": "comfy-wan",
+  "where": "this machine",
+  "seed": 1,
+  "fps": 16,
+  "prompt": "A slow cinematic flight through a vast cluster of glowing spheres hanging in deep space: luminous glass spheres of every size, thin straight struts and wide flat discs between them, a huge pale sphere close by and the whole spherical cluster far away under a green aurora. Painterly gouache illustration, soft light, deep blue and mint, warm amber glow, calm and clear.",
+  "pack": {
+    "engine": "city-control-pack",
+    "contentHash": "497915b0da79f74976b78a41758b24cf779e9b4b1987996ee4e2ce882161cea8",
+    "frames": 81,
+    "width": 832,
+    "height": 480
+  },
+  "sides": {
+    "with": {
+      "model": "wan2.2-fun-control-14b+lightx2v-4steps",
+      "what": "WAN 2.2 Fun Control 14B through the ComfyUI at http://127.0.0.1:8188, 4 steps with the 4-step LoRAs; the control video from the pack's depth, or from its masks' outlines; leaves the models loaded",
+      "pass": false,
+      "gates": {
+        "shape": {
+          "status": "FAIL",
+          "frames": 81,
+          "bar": 0.65,
+          "ownMargin": 0.1,
+          "failedFrames": 46,
+          "failedFramesRelative": 29,
+          "worstCorrelation": 0.3649,
+          "worstFrame": 119,
+          "medianCorrelation": 0.6318,
+          "reads": "depth+masks"
+        },
+        "sky": {
+          "framesRead": 81,
+          "medianShare": 0.0047,
+          "worstShare": 0.9626,
+          "worstFrame": 130,
+          "framesOver": 25
+        },
+        "flicker": {
+          "status": "FAIL",
+          "windows": 4,
+          "flickeringWindows": 0,
+          "strongestLevels": 0,
+          "pops": 1
+        }
+      },
+      "cost": null,
+      "wallTimeS": 630.9,
+      "notes": [
+        "control from the pack's depth; reference: its first frame"
+      ]
+    },
+    "without": {
+      "model": "wan2.2-fun-control-14b+lightx2v-4steps+no-control",
+      "what": "WAN 2.2 Fun Control 14B through the ComfyUI at http://127.0.0.1:8188, 4 steps with the 4-step LoRAs; no control video (the reference frame and the prompt only); leaves the models loaded",
+      "pass": false,
+      "gates": {
+        "shape": {
+          "status": "FAIL",
+          "frames": 81,
+          "bar": 0.65,
+          "ownMargin": 0.1,
+          "failedFrames": 81,
+          "failedFramesRelative": 80,
+          "worstCorrelation": -0.1911,
+          "worstFrame": 148,
+          "medianCorrelation": 0.0505,
+          "reads": "depth+masks"
+        },
+        "sky": {
+          "framesRead": 81,
+          "medianShare": 0.7153,
+          "worstShare": 0.7626,
+          "worstFrame": 114,
+          "framesOver": 79
+        },
+        "flicker": {
+          "status": "PASS",
+          "windows": 4,
+          "flickeringWindows": 0,
+          "strongestLevels": 0,
+          "pops": 0
+        }
+      },
+      "cost": null,
+      "wallTimeS": 560.4,
+      "notes": [
+        "no control video; reference: the pack's first frame"
+      ]
+    }
+  },
+  "ranAt": "2026-12-14T00:39:22.638Z",
+  "sheet": "sheet.jpg"
+}

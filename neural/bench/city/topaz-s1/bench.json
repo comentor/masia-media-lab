@@ -1,0 +1,105 @@
+{
+  "kind": "control-bench",
+  "version": 1,
+  "scene": "city",
+  "clip": "city-s1",
+  "label": "Topaz Proteus x2 of the local WAN clip",
+  "adapter": "topaz",
+  "where": "provider",
+  "seed": 1,
+  "fps": 16,
+  "prompt": "A slow cinematic flight through a vast cluster of glowing spheres hanging in deep space: luminous glass spheres of every size, thin straight struts and wide flat discs between them, a huge pale sphere close by and the whole spherical cluster far away under a green aurora. Painterly gouache illustration, soft light, deep blue and mint, warm amber glow, calm and clear.",
+  "pack": {
+    "engine": "city-control-pack",
+    "contentHash": "497915b0da79f74976b78a41758b24cf779e9b4b1987996ee4e2ce882161cea8",
+    "frames": 81,
+    "width": 832,
+    "height": 480
+  },
+  "sides": {
+    "with": {
+      "model": "topaz-prob-4-x2",
+      "what": "Topaz Proteus (prob-4) x2 upscale of …/with/output.mp4, brought back to the pack's size",
+      "pass": false,
+      "gates": {
+        "shape": {
+          "status": "FAIL",
+          "frames": 81,
+          "bar": 0.65,
+          "ownMargin": 0.1,
+          "failedFrames": 43,
+          "failedFramesRelative": 29,
+          "worstCorrelation": 0.3581,
+          "worstFrame": 119,
+          "medianCorrelation": 0.6485,
+          "reads": "depth+masks"
+        },
+        "sky": {
+          "framesRead": 81,
+          "medianShare": 0.0043,
+          "worstShare": 0.9554,
+          "worstFrame": 130,
+          "framesOver": 24
+        },
+        "flicker": {
+          "status": "FAIL",
+          "windows": 4,
+          "flickeringWindows": 0,
+          "strongestLevels": 0,
+          "pops": 1
+        }
+      },
+      "cost": {
+        "amount": 1,
+        "unit": "credits",
+        "basis": "the estimate's lower bound (1..2), which the API reference says is billed"
+      },
+      "wallTimeS": 66.7,
+      "notes": [
+        "topaz request 01a27207-5df0-75eb-bc8a-4aba5229eca7 (prob-4 x2)",
+        "the clip came back 1664x960 at 16 fps; scaled to 832x480 and sampled at 16 fps"
+      ]
+    },
+    "without": {
+      "model": "topaz-source-as-is",
+      "what": "the source clip as it is, before any upscale (…/with/output.mp4): nothing is sent",
+      "pass": false,
+      "gates": {
+        "shape": {
+          "status": "FAIL",
+          "frames": 81,
+          "bar": 0.65,
+          "ownMargin": 0.1,
+          "failedFrames": 47,
+          "failedFramesRelative": 29,
+          "worstCorrelation": 0.365,
+          "worstFrame": 119,
+          "medianCorrelation": 0.6316,
+          "reads": "depth+masks"
+        },
+        "sky": {
+          "framesRead": 81,
+          "medianShare": 0.0045,
+          "worstShare": 0.9599,
+          "worstFrame": 130,
+          "framesOver": 24
+        },
+        "flicker": {
+          "status": "FAIL",
+          "windows": 4,
+          "flickeringWindows": 0,
+          "strongestLevels": 0,
+          "pops": 1
+        }
+      },
+      "cost": null,
+      "wallTimeS": 36.5,
+      "notes": [
+        "the source as it is: no request was sent",
+        "the clip came back 832x480 at 16 fps; scaled to 832x480 and sampled at 16 fps"
+      ]
+    }
+  },
+  "ranAt": "2026-12-14T00:51:46.984Z",
+  "sheet": "sheet.jpg"
+}

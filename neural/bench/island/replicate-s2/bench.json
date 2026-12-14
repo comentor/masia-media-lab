@@ -1,0 +1,109 @@
+{
+  "kind": "control-bench",
+  "version": 1,
+  "scene": "island",
+  "clip": "island-s2",
+  "label": "LTX-Video 13B 0.9.7: depth IC-LoRA / distilled",
+  "adapter": "replicate",
+  "where": "provider",
+  "seed": 2,
+  "fps": 16,
+  "prompt": "A slow cinematic aerial flight pulling back from a mountain ridge to reveal a whole green island with snowy peaks and steep coastal cliffs, alone in a calm deep blue sea. Painterly gouache illustration, soft light, green and white and deep blue, calm and clear.",
+  "pack": {
+    "engine": "island-control-pack",
+    "contentHash": "968ed6e369cc4e8b42bd6eec34ba9323ca4641bac26e4f2e57712bf09147f787",
+    "frames": 81,
+    "width": 1248,
+    "height": 704
+  },
+  "sides": {
+    "with": {
+      "model": "ltx-video-13b-0.9.7+iclora-depth",
+      "what": "lucataco/ltx-video-iclora on Replicate: the pack's beauty frames as the reference video, depth control made from them by the model, no first frame",
+      "pass": false,
+      "gates": {
+        "shape": {
+          "status": "FAIL",
+          "frames": 81,
+          "bar": 0.65,
+          "ownMargin": 0.1,
+          "failedFrames": 81,
+          "failedFramesRelative": 81,
+          "worstCorrelation": 0.1947,
+          "worstFrame": 661,
+          "medianCorrelation": 0.2886,
+          "reads": "depth+masks"
+        },
+        "sky": {
+          "framesRead": 41,
+          "medianShare": 1,
+          "worstShare": 1,
+          "worstFrame": 598,
+          "framesOver": 41
+        },
+        "flicker": {
+          "status": "PASS",
+          "windows": 4,
+          "flickeringWindows": 0,
+          "strongestLevels": 0,
+          "pops": 0
+        }
+      },
+      "cost": {
+        "amount": 0.1483,
+        "unit": "usd",
+        "basis": "predict_time 97.2 s x the H100 price, $0.001525/s"
+      },
+      "wallTimeS": 326.5,
+      "notes": [
+        "replicate prediction g24erw8sbdrp00d2e8j8kzrvs0 (lucataco/ltx-video-iclora, version 4cb7ff7f0a3c)",
+        "the clip came back 1664x896 at 24 fps; scaled to cover and cut from the middle to 1248x704 and sampled at 16 fps"
+      ]
+    },
+    "without": {
+      "model": "ltx-video-13b-0.9.7-distilled",
+      "what": "lightricks/ltx-video-0.9.7-distilled on Replicate: text only, no control and no first frame",
+      "pass": false,
+      "gates": {
+        "shape": {
+          "status": "FAIL",
+          "frames": 81,
+          "bar": 0.65,
+          "ownMargin": 0.1,
+          "failedFrames": 81,
+          "failedFramesRelative": 81,
+          "worstCorrelation": -0.0018,
+          "worstFrame": 598,
+          "medianCorrelation": 0.0531,
+          "reads": "depth+masks"
+        },
+        "sky": {
+          "framesRead": 41,
+          "medianShare": 1,
+          "worstShare": 1,
+          "worstFrame": 598,
+          "framesOver": 41
+        },
+        "flicker": {
+          "status": "PASS",
+          "windows": 4,
+          "flickeringWindows": 0,
+          "strongestLevels": 0,
+          "pops": 0
+        }
+      },
+      "cost": {
+        "amount": 0.0597,
+        "unit": "usd",
+        "basis": "predict_time 39.2 s x the H100 price, $0.001525/s"
+      },
+      "wallTimeS": 192.9,
+      "notes": [
+        "replicate prediction dpwm5pz0vxrp20d2e8m9snqskc (lightricks/ltx-video-0.9.7-distilled, version e7f2778ec419)",
+        "the clip came back 1280x720 at 24 fps; scaled to cover and cut from the middle to 1248x704 and sampled at 16 fps"
+      ]
+    }
+  },
+  "ranAt": "2026-12-14T01:30:10.265Z",
+  "sheet": "sheet.jpg"
+}

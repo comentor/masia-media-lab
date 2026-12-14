@@ -5,6 +5,10 @@
  * the depth (`controlFrame`, the default control of the chapter) or, for a pack without depth, from the outlines of its masks drawn white
  * on black; the reference image is the pack's first frame. After the job, done or failed (`release`), it asks the worker to free the card
  * (`POST /free`, unload the models and free the memory), so a run leaves the GPU as it found it.
+ *
+ * `control: off` is the other side of a control bench (`bench.ts`): the same graph and request with the control video left out
+ * (`withoutControl`), so the model has the reference frame and the prompt only. `lightning: true` (14B only) is the 4-step LoRAs of
+ * `neural:run --lightning`, at their 4 steps and cfg 1 unless `steps` says otherwise.
  */
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -13,7 +17,8 @@ import { createLocalGpuProvider, sha256, type JobHandle, type Provider, type Pro
 import type { AdapterConfig, ModelAdapter } from '../adapter.ts';
 import { controlFrame, edgeFrame, encodeControlVideo } from '../control.ts';
 import { framePath, maskIds, PackError, type ControlPack } from '../pack.ts';
-import { isModel, loadWorkflow, NEGATIVE_PROMPT, PROFILES, PROMPT, restyleRequest, type ModelName, type RestyleSpec } from '../workflow.ts';
+import { controlOf, type ControlSwitch } from '../hosted.ts';
+import { isModel, LIGHTNING_FILES, LIGHTNING_SAMPLING, loadWorkflow, NEGATIVE_PROMPT, PROFILES, PROMPT, restyleRequest, type ModelName, type RestyleSpec } from '../workflow.ts';
 
 export const COMFY_URL = 'http://127.0.0.1:8188';
 
@@ -75,12 +80,18 @@ export interface ComfyWanConfig {
   readonly steps: number;
   /** Ask the worker to free the card after the run (default yes). */
   readonly free: boolean;
+  /** The control video given (on, the default) or left out (off). */
+  readonly control: ControlSwitch;
+  /** 14B only: the 4-step lightx2v LoRAs on both models. */
+  readonly lightning: boolean;
 }
 
 export function comfyWanConfigOf(config: AdapterConfig): ComfyWanConfig {
   const model = String(config['model'] ?? '5b');
   if (!isModel(model)) throw new Error(`comfy-wan: the model is 5b or 14b, got "${model}"`);
-  const steps = Number(config['steps'] ?? PROFILES[model].sampling.steps);
+  const lightning = config['lightning'] === true || config['lightning'] === 'true';
+  if (lightning && model !== '14b') throw new Error('comfy-wan: lightning is the 4-step LoRAs of the 14B pair: it goes with model 14b');
+  const steps = Number(config['steps'] ?? (lightning ? LIGHTNING_SAMPLING.steps : PROFILES[model].sampling.steps));
   if (!Number.isInteger(steps) || steps < 1 || steps > 100) throw new Error(`comfy-wan: steps is a whole number, 1 to 100, got ${String(config['steps'])}`);
   const url = String(config['url'] ?? COMFY_URL);
   try {
@@ -88,7 +99,7 @@ export function comfyWanConfigOf(config: AdapterConfig): ComfyWanConfig {
   } catch {
     throw new Error(`comfy-wan: "${url}" is not an address`);
   }
-  return { url, model, steps, free: config['free'] !== false && config['free'] !== 'false' };
+  return { url, model, steps, free: config['free'] !== false && config['free'] !== 'false', control: controlOf('comfy-wan', config), lightning };
 }
 
 /** What the pass keeps of a job on the worker (job.json): enough to ask about it again. */
@@ -98,7 +109,7 @@ export interface ComfyWanJob {
   readonly model: string;
   readonly steps: number;
   readonly frames: number;
-  readonly control: 'depth' | 'mask outlines';
+  readonly control: 'depth' | 'mask outlines' | 'none';
 }
 
 const workerAt = (url: string): Provider => createLocalGpuProvider({ live: true, dialect: 'comfy', url });
@@ -109,10 +120,10 @@ const comfyWan: ModelAdapter<ComfyWanJob> = {
   describe(config) {
     const c = comfyWanConfigOf(config);
     return {
-      model: PROFILES[c.model].id,
+      model: PROFILES[c.model].id + (c.lightning ? '+lightx2v-4steps' : '') + (c.control === 'off' ? '+no-control' : ''),
       needs: 'gpu-worker',
       deterministic: false,
-      what: `WAN 2.2 Fun Control ${c.model.toUpperCase()} through the ComfyUI at ${c.url}, ${c.steps} steps; the control video from the pack's depth, or from its masks' outlines; ${c.free ? 'frees the card after the run' : 'leaves the models loaded'}`,
+      what: `WAN 2.2 Fun Control ${c.model.toUpperCase()} through the ComfyUI at ${c.url}, ${c.steps} steps${c.lightning ? ' with the 4-step LoRAs' : ''}; ${c.control === 'off' ? 'no control video (the reference frame and the prompt only)' : "the control video from the pack's depth, or from its masks' outlines"}; ${c.free ? 'frees the card after the run' : 'leaves the models loaded'}`,
     };
   },
   async submit(pack, opts) {
@@ -120,25 +131,32 @@ const comfyWan: ModelAdapter<ComfyWanJob> = {
     const profile = PROFILES[c.model];
     const n = pack.written.length;
     if ((n - 1) % 4 !== 0) throw new Error(`comfy-wan: the graph takes 4k + 1 frames (1, 5, 9, ... 81), the pack has ${n}`);
-    const controlFile = join(opts.out, 'control.mp4');
-    await encodeControlVideo(await controlFramesOfPack(pack), pack.width, pack.height, opts.fps, controlFile);
-    const control = new Uint8Array(await readFile(controlFile));
+    let control: Uint8Array | null = null;
+    if (c.control === 'on') {
+      const controlFile = join(opts.out, 'control.mp4');
+      await encodeControlVideo(await controlFramesOfPack(pack), pack.width, pack.height, opts.fps, controlFile);
+      control = new Uint8Array(await readFile(controlFile));
+    }
     const ref = new Uint8Array(await readFile(framePath(pack, 'frames', pack.written[0]!)));
     const spec: RestyleSpec = {
       seed: opts.seed, width: pack.width, height: pack.height, frames: n, fps: opts.fps,
-      steps: c.steps, cfg: profile.sampling.cfg, shift: profile.sampling.shift, sampler: profile.sampling.sampler, scheduler: profile.sampling.scheduler,
-      prompt: opts.prompt ?? PROMPT, negative: NEGATIVE_PROMPT, models: profile.files, model: c.model,
+      steps: c.steps, cfg: c.lightning ? LIGHTNING_SAMPLING.cfg : profile.sampling.cfg, shift: profile.sampling.shift, sampler: profile.sampling.sampler, scheduler: profile.sampling.scheduler,
+      prompt: opts.prompt ?? PROMPT, negative: NEGATIVE_PROMPT, model: c.model,
+      models: c.lightning ? { ...profile.files, loraHigh: LIGHTNING_FILES.high, loraLow: LIGHTNING_FILES.low } : profile.files,
+      ...(c.lightning ? { lightning: true } : {}),
+      ...(control === null ? { noControl: true } : {}),
     };
-    const bytes = new Map([[sha256(ref), ref], [sha256(control), control]]);
-    const req = restyleRequest(spec, await loadWorkflow(c.model), { name: 'ref.png', sha256: sha256(ref), bytes: ref.length }, { name: 'control.mp4', sha256: sha256(control), bytes: control.length });
+    const bytes = new Map<string, Uint8Array>([[sha256(ref), ref]]);
+    if (control) bytes.set(sha256(control), control);
+    const req = restyleRequest(spec, await loadWorkflow(c.model), { name: 'ref.png', sha256: sha256(ref), bytes: ref.length }, control ? { name: 'control.mp4', sha256: sha256(control), bytes: control.length } : null);
     const job: ProviderJob = {
       id: req.id, kind: req.kind, model: req.model, params: req.params ?? {}, seed: req.seed ?? null,
       files: Object.fromEntries(Object.entries(req.inputs ?? {}).map(([k, a]) => [k, { sha256: a.sha256, data: bytes.get(a.sha256)!, name: a.name }])),
       ...(req.prompt !== undefined ? { prompt: req.prompt } : {}),
     };
-    opts.progress(`submitting ${n} frames to ${c.url}, ${c.steps} steps, seed ${opts.seed}`);
+    opts.progress(`submitting ${n} frames to ${c.url}, ${c.steps} steps, seed ${opts.seed}${control ? '' : ', no control video'}`);
     const handle = await workerAt(c.url).submit(job, { signal: opts.signal });
-    return { handle, url: c.url, model: profile.id, steps: c.steps, frames: n, control: pack.layers.depth !== null ? 'depth' : 'mask outlines' };
+    return { handle, url: c.url, model: profile.id, steps: c.steps, frames: n, control: control === null ? 'none' : pack.layers.depth !== null ? 'depth' : 'mask outlines' };
   },
   async poll(job, opts) {
     const worker = workerAt(job.url);
@@ -148,7 +166,7 @@ const comfyWan: ModelAdapter<ComfyWanJob> = {
     const got = await worker.fetch(job.handle, s, { signal: opts.signal });
     if (got.length !== job.frames) return { state: 'failed', error: `the worker gave back ${got.length} frames, ${job.frames} were asked for` };
     await writeFile(join(opts.out, 'adapter.json'), `${JSON.stringify({ adapter: 'comfy-wan', url: job.url, model: job.model, steps: job.steps, frames: job.frames }, null, 2)}\n`);
-    return { state: 'done', frames: got.map((o) => o.data), notes: [`control from the pack's ${job.control}; reference: its first frame`] };
+    return { state: 'done', frames: got.map((o) => o.data), notes: [job.control === 'none' ? 'no control video; reference: the pack\'s first frame' : `control from the pack's ${job.control}; reference: its first frame`] };
   },
   /** Leaving the wait does not stop the worker: interrupt what runs and clear what waits. */
   cancel: (job, opts) => workerAt(job.url).cancel!(job.handle, { signal: opts.signal }),

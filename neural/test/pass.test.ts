@@ -166,8 +166,8 @@ describe('the control pack', () => {
 
 describe('the adapters', () => {
   it('are a file each, picked by id, and an id is registered once', async () => {
-    expect(await adapterIds()).toEqual(['comfy-wan', 'fake', 'fake-ends']);
-    await expect(adapterOf('nope')).rejects.toThrow(/no adapter "nope": the adapters are comfy-wan, fake/);
+    expect(await adapterIds()).toEqual(['comfy-wan', 'fake', 'fake-ends', 'replicate', 'runway', 'topaz']);
+    await expect(adapterOf('nope')).rejects.toThrow(/no adapter "nope": the adapters are comfy-wan, fake, fake-ends, replicate, runway, topaz/);
     expect(() => registerAdapter(fakeModel)).toThrow(/the adapter "fake" is registered already/);
     expect(() => registerAdapter({ ...fakeModel, id: 'Fake' })).toThrow(/short and lower-case/);
     expect(() => registerAdapter({ ...fakeModel, id: 'fake-2', needsEnv: ['a key'] })).toThrow(/needsEnv/);
@@ -280,7 +280,7 @@ describe('the pass command', () => {
     const say = (l: string): void => void lines.push(l);
     const err = (l: string): void => void errs.push(l);
     expect(await passMain(['--list-adapters'], say, err)).toBe(0);
-    expect(lines.map((l) => l.split(':')[0])).toEqual(['comfy-wan', 'fake', 'fake-ends']);
+    expect(lines.map((l) => l.split(':')[0])).toEqual(['comfy-wan', 'fake', 'fake-ends', 'replicate', 'runway', 'topaz']);
     lines.length = 0;
     expect(await passMain(['--', '--pack', flat, '--adapter', 'fake', '--out', join(root, 'cli-run'), '--seed', '4', '--no-video', '--json'], say, err)).toBe(0);
     expect(JSON.parse(lines.join('\n'))).toMatchObject({ id: 'fake-s4', seed: 4, gates: { shape: { status: 'PASS' } } });

@@ -13,6 +13,13 @@
  *
  *   comfy-wan   WAN 2.2 Fun Control through a ComfyUI on this machine (adapters/comfy-wan.ts); asks it to free the card after the job
  *   fake        no model and no GPU: the pack's own frames, re-graded with a seeded grain (adapters/fake.ts), for tests and CI
+ *   replicate   a hosted LTX-Video: with control, the IC-LoRA that follows a depth (or edge) video; without, the distilled text-to-video
+ *   runway      Runway's API: with control, video-to-video of the pack's frames (Aleph 2.0, or Seedance 2.5 Flash in edit mode);
+ *               without, image-to-video from frame 0 (Gen-4.5, or Seedance 2.5 Flash)
+ *   topaz       a hosted video upscale of a clip already made (not a generator): on, the clip upscaled and set back to the pack's size;
+ *               off, the clip as it is. Answers "does post-processing keep the geometry"
+ *
+ * Every model may be asked for `control: 'off'` (hosted.ts): the same job without the pack's control layers, for the bench (bench.ts).
  */
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -49,7 +56,17 @@ export interface JobOptions {
 export type JobAnswer =
   | { readonly state: 'running'; readonly progress?: number }
   | { readonly state: 'failed'; readonly error: string }
-  | { readonly state: 'done'; readonly video?: Uint8Array; readonly frames?: readonly Uint8Array[]; readonly notes?: readonly string[] };
+  | { readonly state: 'done'; readonly video?: Uint8Array; readonly frames?: readonly Uint8Array[]; readonly notes?: readonly string[]; readonly cost?: Cost };
+
+/**
+ * What a job cost, as the provider bills it: dollars or the provider's credits, and how the number was come to (the provider's own figure,
+ * or its price list times what it measured). A model that runs on this machine bills nothing and leaves it out.
+ */
+export interface Cost {
+  readonly amount: number;
+  readonly unit: 'usd' | 'credits';
+  readonly basis: string;
+}
 
 /** What a model says of itself, for the record and `--list-adapters`. */
 export interface ModelInfo {
@@ -101,6 +118,8 @@ export interface RunResult {
   readonly wallTimeS: number;
   /** What goes on the record about the run (the job, whether the card was freed). */
   readonly notes: readonly string[];
+  /** What the job cost, when the model bills (`Cost`); null for one that runs here. */
+  readonly cost: Cost | null;
 }
 
 /** A model made with its settings: what the pass runs. */
@@ -232,7 +251,7 @@ export function runnerOf(model: ModelAdapter, config: AdapterConfig): NeuralAdap
             if ((answer.video === undefined) === (answer.frames === undefined)) throw new Error(`${model.id}: a done job gives a video or its frames, one of the two`);
             const frames = answer.frames ?? (await framesOfVideo(model.id, answer.video!, pack));
             notes.push(...(answer.notes ?? []));
-            return { model: about.model, frames, wallTimeS: Math.round((Date.now() - t) / 100) / 10, notes };
+            return { model: about.model, frames, wallTimeS: Math.round((Date.now() - t) / 100) / 10, notes, cost: answer.cost ?? null };
           }
           if (signal.aborted) throw new Error(`${model.id}: no answer after ${timeoutMin} min; the job is in ${join(opts.out, 'job.json')}`);
           await pause(pollMs, signal);

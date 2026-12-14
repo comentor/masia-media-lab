@@ -22,12 +22,12 @@ only: without it the run is refused before anything is sent.
 
   --pack <dir>             the control pack (required)
   --adapter <id>           a model: a file in src/adapters/ (comfy-wan: WAN 2.2 Fun Control through a ComfyUI; fake: no model, the
-                           pack's frames, re-graded)
+                           pack's frames, re-graded; replicate, runway, topaz: hosted, each with its key in the environment)
   --out <dir>              the run's folder (required)
   --seed <n>               the sampler's seed (default 1)
   --run-id <id>            the run's id in the record (default <adapter>-s<seed>)
   --fps <n>                the rate the clip plays at (default ${PASS_FPS})
-  --prompt <text>          the model's prompt (comfy-wan; default the chapter's)
+  --prompt <text>          the model's prompt (default the chapter's)
   --min-correlation <x>    the shape gate's bar (default ${DEFAULTS.shapeCorrMin})
   --own-margin <x|none>    each frame is judged at the lower of the bar and the pack's own reading of it less this (default ${DEFAULTS.shapeOwnMargin}); none: the bar alone
   --no-video               do not encode output.mp4 (no ffmpeg needed); the record's video is then frames/
@@ -39,8 +39,16 @@ only: without it the run is refused before anything is sent.
   --poll-ms <n>            how often the job is asked about (default 3000)
 
 any:        --timeout-min <n> (default 45): the job is cancelled when it has not answered by then
+any:        --set control=off: the same job without the pack's control layers (what the bench compares against)
 comfy-wan:  --url <address> (default http://127.0.0.1:8188), --model 5b|14b, --steps <n>, --no-free (leave the models
-            loaded; by default the worker is asked to free the card after the run). The pack has 4k + 1 frames.
+            loaded; by default the worker is asked to free the card after the run), --set lightning=true (14b: the 4-step LoRA).
+            The pack has 4k + 1 frames.
+replicate:  REPLICATE_API_TOKEN; --set controlType=depth|canny|pose (default depth), --set maxCost=<usd>, --set inlineMax=<bytes>
+runway:     RUNWAY_API_KEY; --set maxCost=<credits>; --set models=aleph (Aleph 2.0 with control, Gen-4.5 without; the default)
+            or models=seedance (Seedance 2.5 Flash on both sides); --set task=<id> reads a task sent before again, sending nothing.
+            Runway takes a video at least 480 high.
+topaz:      TOPAZ_API_KEY; --set source=<mp4> (the clip to upscale; default the pack's frames), --set scale=<x> (default 2),
+            --set maxCost=<credits>
 fake:       --shift-px <n> moves the picture sideways, on every frame or on the clip places --shift-frames <i,j,...> lists; --grain <levels>.`;
 
 class UsageError extends Error {}

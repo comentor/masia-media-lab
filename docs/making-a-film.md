@@ -385,7 +385,7 @@ Scene s03 shows the run fake-s1 of pass p1: layer neural-p1 plays neural/p1-r1/o
 Keyframes come first, video between them second: a picture is proposed for each keyframe on its pack frame and approved
 (locked by its SHA-256), then a model that takes a first and a last frame fills each segment, and the segments are stitched
 ([`neural/KEYFRAMES.md`](../neural/KEYFRAMES.md)). The board is a folder. This build has one image model, `fake`, and the video
-models `comfy-wan`, `fake` and `fake-ends`. Every step below uses the fakes.
+models `comfy-wan`, `fake`, `fake-ends`, `replicate`, `runway` and `topaz`. Every step below uses the fakes.
 
 ```bash
 K() { pnpm --silent --filter @masia-media-lab/neural keyframes -- "$@"; }

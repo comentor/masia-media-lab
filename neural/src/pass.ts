@@ -13,7 +13,7 @@
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { checkShape, decodePng, DEFAULTS, gateFlicker, lumaOf, pngFilesOf, type GateResult } from '@masia-media-lab/gates';
-import { adapterOf, type AdapterConfig, type AdapterInfo } from './adapter.ts';
+import { adapterOf, type AdapterConfig, type AdapterInfo, type Cost } from './adapter.ts';
 import type { FlickerNumbers, NeuralRun, ShapeNumbers, SkyNumbers } from './contract.ts';
 import { encodeFramesToMp4 } from './control.ts';
 import { frameName, gateView, readControlPack } from './pack.ts';
@@ -55,6 +55,8 @@ export interface PassJournal {
   readonly fps: number;
   readonly model: string;
   readonly notes: readonly string[];
+  /** What the job cost, as the model reported it (`Cost`); null for a model that runs on this machine. */
+  readonly cost: Cost | null;
   readonly wallTimeS: { readonly run: number; readonly gates: number; readonly total: number };
   readonly files: { readonly frames: string; readonly video: string | null; readonly gateView: string };
   /** The two gates as they answered (the shape gate with every frame's reading). */
@@ -192,6 +194,7 @@ export async function runPass(opts: PassOptions): Promise<PassJournal> {
     fps,
     model: result.model,
     notes: result.notes,
+    cost: result.cost,
     wallTimeS: { run: seconds(tRun - t0), gates: seconds(tGates - tRun), total: seconds(Date.now() - t0) },
     files: { frames: 'frames/', video, gateView: view === pack.dir ? pack.dir : 'gate-pack/' },
     gates: { shape, flicker },
