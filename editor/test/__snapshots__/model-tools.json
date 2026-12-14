@@ -3104,5 +3104,492 @@
       "additionalProperties": false
     },
     "eager_input_streaming": true
+  },
+  {
+    "name": "studio_steer_step",
+    "description": "Add the trials of one step of a scene's steered clip (as `steer step --json` prints them): each a few frames from the locked frame of the step before, with the shape gate, the seam to that frame and the flicker gate. Trials made on another start frame or stretch are refused as stale; another model or prompt becomes the step's and every later step's. The gates then lock the best trial that clears the track's floor, or the step stays open with why. The first call starts the clip: give start. Previews until you repeat it with apply: true and the preview's planHash.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "step": {
+          "type": "string",
+          "description": "The step's id, step-<n>"
+        },
+        "trials": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+              },
+              "seed": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "model": {
+                "type": "string",
+                "minLength": 1
+              },
+              "run": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Its frames' folder, relative to the steered clip's folder"
+              },
+              "frames": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 9007199254740991
+              },
+              "lastSha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "inputs": {
+                "type": "object",
+                "properties": {
+                  "start": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The sha256 of the frame the step starts on: the locked last frame of the step before; null for the first step"
+                  },
+                  "pack": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "description": "The hash of the pack's stretch under the step"
+                  },
+                  "places": {
+                    "type": "array",
+                    "items": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    ],
+                    "additionalItems": false,
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "description": "The clip places it spans, both ends included"
+                  },
+                  "model": {
+                    "type": "string"
+                  },
+                  "prompt": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "start",
+                  "pack",
+                  "places",
+                  "model",
+                  "prompt"
+                ],
+                "additionalProperties": false
+              },
+              "inputsHash": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "gates": {
+                "type": "object",
+                "properties": {
+                  "shape": {
+                    "type": "object",
+                    "properties": {
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "PASS",
+                          "FAIL"
+                        ]
+                      },
+                      "frames": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "bar": {
+                        "type": "number",
+                        "minimum": -1,
+                        "maximum": 1
+                      },
+                      "ownMargin": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "failedFrames": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "failedFramesRelative": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "worstCorrelation": {
+                        "type": "number",
+                        "minimum": -1,
+                        "maximum": 1
+                      },
+                      "worstFrame": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "medianCorrelation": {
+                        "type": "number",
+                        "minimum": -1,
+                        "maximum": 1
+                      },
+                      "reads": {
+                        "type": "string",
+                        "enum": [
+                          "depth+masks",
+                          "masks"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "status",
+                      "frames",
+                      "bar",
+                      "ownMargin",
+                      "failedFrames",
+                      "failedFramesRelative",
+                      "worstCorrelation",
+                      "worstFrame",
+                      "medianCorrelation",
+                      "reads"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "seam": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "PASS",
+                              "FAIL"
+                            ]
+                          },
+                          "meanAbs": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 255
+                          },
+                          "bigShare": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "maxAbs": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 255
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "meanAbs",
+                          "bigShare",
+                          "maxAbs"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "flicker": {
+                    "type": "object",
+                    "properties": {
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "PASS",
+                          "FAIL",
+                          "SKIP"
+                        ]
+                      },
+                      "windows": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "flickeringWindows": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "strongestLevels": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "pops": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "status",
+                      "windows",
+                      "flickeringWindows",
+                      "strongestLevels",
+                      "pops"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "shape",
+                  "seam",
+                  "flicker"
+                ],
+                "additionalProperties": false
+              },
+              "score": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "id",
+              "seed",
+              "model",
+              "run",
+              "frames",
+              "lastSha256",
+              "inputs",
+              "inputsHash",
+              "gates",
+              "score"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "start": {
+          "description": "Only on the first call of a scene: what the steered clip is made on",
+          "type": "object",
+          "properties": {
+            "controlPack": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+              "description": "The id of the scene's artifact that is the control pack"
+            },
+            "pack": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "description": "The control pack's contentHash"
+            },
+            "stepFrames": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "trials": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 16
+            },
+            "floor": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "minShape": {
+                      "type": "number",
+                      "minimum": -1,
+                      "maximum": 1
+                    },
+                    "maxSeam": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 255
+                    }
+                  },
+                  "required": [
+                    "minShape",
+                    "maxSeam"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "What a trial must reach for the gates to lock it; null: the best trial whatever it reached"
+            },
+            "model": {
+              "type": "string"
+            },
+            "prompt": {
+              "type": "string"
+            },
+            "stretches": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "places": {
+                    "type": "array",
+                    "items": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    ],
+                    "additionalItems": false,
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "pack": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                },
+                "required": [
+                  "places",
+                  "pack"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "controlPack",
+            "pack",
+            "stepFrames",
+            "trials",
+            "floor",
+            "model",
+            "prompt",
+            "stretches"
+          ],
+          "additionalProperties": false
+        },
+        "apply": {
+          "description": "Write the change. Without it the call is a preview",
+          "type": "boolean"
+        },
+        "planHash": {
+          "description": "The planHash the preview returned; needed with apply: true",
+          "type": "string"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "step",
+        "trials"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_steer_pick",
+    "description": "Pick a trial of a step by hand, over the gates: the step is locked on it (by: human), and every step after it starts on another frame now, so it loses its lock. A trial made on other inputs than the step has now is refused. Previews until you repeat it with apply: true and the preview's planHash; the preview lists what would go stale.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "step": {
+          "type": "string",
+          "description": "The step's id, step-<n>"
+        },
+        "trial": {
+          "type": "string",
+          "description": "The trial's id"
+        },
+        "apply": {
+          "description": "Write the change. Without it the call is a preview",
+          "type": "boolean"
+        },
+        "planHash": {
+          "description": "The planHash the preview returned; needed with apply: true",
+          "type": "string"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "step",
+        "trial"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_steer_get",
+    "description": "Read the steered clips: for each scene that has one (or the one named), the control pack, the settings, the floor, and every step with its places, inputs hash, trials (with their gates and score), pick (by gate or by hand) and state (waiting, ready, open, locked, stale) with why.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "description": "Only this scene id",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
   }
 ]

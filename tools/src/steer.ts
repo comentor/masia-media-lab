@@ -10,7 +10,7 @@
  *
  * The gates' numbers a trial carries are the film schema's (`@masia-media-lab/spec`), as a keyframe segment's run carries them.
  *
- * Not in the registry yet: `STEER_TOOLS` is the list to add to it.
+ * `STEER_TOOLS` is in the studio `REGISTRY` (registry.ts), after the keyframe tools.
  */
 import { z } from 'zod';
 import {
@@ -445,5 +445,5 @@ export const studioSteerGet = defineTool({
   },
 });
 
-/** The three tools, for the registry (зводить лід). */
+/** The three tools, in the studio `REGISTRY`. */
 export const STEER_TOOLS = [studioSteerStep, studioSteerPick, studioSteerGet] as const;

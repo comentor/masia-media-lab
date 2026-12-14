@@ -6,7 +6,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { KEYFRAME_TOOLS, NEURAL_TOOLS, REGISTRY } from '@masia-media-lab/studio-tools';
+import { KEYFRAME_TOOLS, NEURAL_TOOLS, REGISTRY, STEER_TOOLS } from '@masia-media-lab/studio-tools';
 import { JsonFileStore } from '@masia-media-lab/studio-tools/json-file-store';
 import { seedDemo } from '@masia-media-lab/editor/src/config.ts';
 import { runChecks } from '../src/expect.ts';
@@ -35,17 +35,17 @@ describe('the task set', () => {
     expect(tasks.filter((t) => t.kind === 'read').length).toBeGreaterThanOrEqual(1);
   });
 
-  // The four neural tools and the five keyframe tools joined the registry after the answers were recorded: no task asks for them
-  // yet, and they are named here as not covered. A tool leaves this list in the change that records a task using it.
-  const UNCOVERED = [...NEURAL_TOOLS, ...KEYFRAME_TOOLS].map((t) => t.name);
+  // The four neural tools, the five keyframe tools and the three steer tools joined the registry after the answers were recorded: no
+  // task asks for them yet, and they are named here as not covered. A tool leaves this list in the change that records a task using it.
+  const UNCOVERED = [...NEURAL_TOOLS, ...KEYFRAME_TOOLS, ...STEER_TOOLS].map((t) => t.name);
 
-  it('uses every one of the 36 editing tools in its recorded answers, and names the 9 it does not cover', async () => {
+  it('uses every one of the 36 editing tools in its recorded answers, and names the 12 it does not cover', async () => {
     const used = new Set<string>();
     for (const t of tasks) for (const name of recordedTools(await loadRecording(t.id))) used.add(name);
     const covered = REGISTRY.tools.map((t) => t.name).filter((name) => !UNCOVERED.includes(name));
     expect(covered).toHaveLength(36);
     expect(covered.filter((name) => !used.has(name))).toEqual([]);
-    expect(UNCOVERED).toHaveLength(9);
+    expect(UNCOVERED).toHaveLength(12);
     expect(UNCOVERED.filter((name) => used.has(name)), 'covered now: take it off the list').toEqual([]);
     expect(UNCOVERED.filter((name) => !REGISTRY.get(name)), 'not in the registry').toEqual([]);
   });

@@ -11,6 +11,7 @@ import { NEURAL_TOOLS } from './neural.ts';
 import { studioSceneSplit, studioScenesRelay, studioScenesRenumber } from './plans.ts';
 import { studioSceneAdd, studioScenePark, studioSceneSet, studioScenesGet, studioScenesOrder } from './scenes.ts';
 import { SOUND_TOOLS } from './sound.ts';
+import { STEER_TOOLS } from './steer.ts';
 
 export const REGISTRY = makeRegistry([
   studioScenesGet,
@@ -44,4 +45,5 @@ export const REGISTRY = makeRegistry([
   ...SOUND_TOOLS,
   ...NEURAL_TOOLS,
   ...KEYFRAME_TOOLS,
+  ...STEER_TOOLS,
 ]);

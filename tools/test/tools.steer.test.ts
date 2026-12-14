@@ -8,8 +8,8 @@ import * as contract from '../../neural/src/steer.ts';
 import type { Step, StepCandidate, StepInputs, SteerTrack } from '../../neural/src/steer.ts';
 import { JsonFileStore } from '../src/json-file-store.ts';
 import * as copy from '../src/steer.ts';
-import { STEER_TOOLS, type StepCandidateSchema, type StepInputsSchema, type StepSchema, type SteerTrackSchema } from '../src/steer.ts';
-import { REGISTRY, callTool, makeRegistry, type ToolResult } from '../src/index.ts';
+import type { StepCandidateSchema, StepInputsSchema, StepSchema, SteerTrackSchema } from '../src/steer.ts';
+import { REGISTRY, STEER_TOOLS, callTool, type ToolResult } from '../src/index.ts';
 import { film } from './helpers';
 
 // The tools' schemas are the argument-side copy of the steer contract: the two must say the same, or this file does not compile.
@@ -74,8 +74,8 @@ describe('the schemas and the contract', () => {
 
 // -- the tools ----------------------------------------------------------------------------------------------------------------------
 
-// the registry has the neural tools (the control pack is attached with them); the steer tools are not in it yet
-const registry = makeRegistry([...REGISTRY.tools, ...STEER_TOOLS]);
+// the registry has the neural tools (the control pack is attached with them) and the steer tools
+const registry = REGISTRY;
 
 let dir: string;
 let store: JsonFileStore;
@@ -181,5 +181,14 @@ describe('studio_steer_get', () => {
     expect(s.steps.map((x) => x.state)).toEqual(['locked', 'stale', 'waiting', 'waiting', 'waiting']);
     expect(await call('studio_steer_get', { scene: 'zz' })).toMatchObject({ success: false, code: 'SCENE_UNKNOWN' });
     expect((await call('studio_steer_get', { scene: 's02' })).message).toMatch(/^0 steps/);
+  });
+});
+
+describe('the steer tools in the catalogue', () => {
+  it('are in the registry, once each, and the package exports them', () => {
+    const names = REGISTRY.tools.map((t) => t.name);
+    expect(STEER_TOOLS.map((t) => t.name)).toEqual(['studio_steer_step', 'studio_steer_pick', 'studio_steer_get']);
+    for (const t of STEER_TOOLS) expect(names.filter((n) => n === t.name), t.name).toHaveLength(1);
+    expect(REGISTRY.get('studio_steer_get')!.write).toBe(false);
   });
 });
