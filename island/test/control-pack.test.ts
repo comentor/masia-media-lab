@@ -13,6 +13,8 @@ import { ID, ID_LEGEND, ID_OF_OBJECT, LAND_IDS, cellIds, triangleId } from "../s
 import { FOV_DEG, islandFlight } from "../src/flight.ts";
 import { hashGridBytes } from "../src/grid.ts";
 import { writeHeights } from "../viewer/mesh.ts";
+import { SKY } from "../viewer/miniature.ts";
+import { islandScene } from "../viewer/stage-scene.ts";
 import { WATER_M } from "../src/world.ts";
 import { controlReady, whyNoControl } from "../../city/test/control-env.ts";
 import { demoWorld, groundOf } from "./fixture.ts";
@@ -51,6 +53,16 @@ const SEA_BEAT = 18;
 const MIN_SEA_PIXELS = 200;
 /** land pixels whose id differs from the triangle under them; measured at most 0.0001 */
 const MAX_WRONG_ID_FRACTION = 0.001;
+
+/**
+ * The sky: a pixel the ids call sky is at least this bright in the beauty frame. Measured: 177 under `SKY`, against 17 when the
+ * flight was drawn on the viewer's dark ground, and the shape gate's own sky diagnostic calls a pixel lit above 30. The first
+ * half of the film's pull-back (frames 598..718) looks above the horizon, so a dark ground there is a black band over a quarter
+ * of every pack frame, and a model handed the first frame drags it through the whole clip.
+ */
+const MIN_SKY_LUMA = 96;
+/** A frame with less sky than this is not evidence either way; at least one of the beats must have more. */
+const MIN_SKY_SHARE = 0.05;
 
 /** One run of the command, browser and all, takes seconds; a run stuck for longer than this is a failure, not a wait. */
 const RUN_TIMEOUT_MS = 180_000;
@@ -205,6 +217,20 @@ function signals(pack: Pack, i: number) {
       return toWorld(cam.worldToCamera, unproject(intr, x, y, decodeDepth(depth.samples[p] as number, cam.near, cam.far)));
     },
   };
+}
+
+/** The beauty frame's pixels, as luma per pixel, in the same order as the ids. */
+function beautyLuma(pack: Pack, i: number): Float64Array {
+  const img = decodePng(frameFile(pack.dir, "beauty", i));
+  const out = new Float64Array(img.width * img.height);
+  const c = img.channels;
+  for (let p = 0; p < out.length; p += 1) {
+    const r = img.samples[p * c] as number;
+    const g = c >= 3 ? (img.samples[p * c + 1] as number) : r;
+    const b = c >= 3 ? (img.samples[p * c + 2] as number) : r;
+    out[p] = 0.299 * r + 0.587 * g + 0.114 * b;
+  }
+  return out;
 }
 
 let packA: Pack;
@@ -453,5 +479,46 @@ describe.skipIf(!ready)("ids", () => {
     expect(n).toBeGreaterThan(1000);
     // Not zero: a pixel on the very edge of a triangle can be unprojected across it by the depth's own step.
     expect(wrong / n).toBeLessThan(MAX_WRONG_ID_FRACTION);
+  });
+});
+
+describe("the sky the flight is flown under", () => {
+  it("the scene the pack and the film layer are drawn from paints its background and its fog with SKY", () => {
+    const { scene } = islandScene(1, WELD);
+    expect(scene.background).toBeDefined();
+    expect((scene.background as { getHex(): number }).getHex()).toBe(SKY);
+    expect(scene.fog).toBeDefined();
+    expect(scene.fog!.color.getHex()).toBe(SKY);
+  });
+
+  it("SKY is a lit sky, not a dark room", () => {
+    const luma = 0.299 * ((SKY >> 16) & 0xff) + 0.587 * ((SKY >> 8) & 0xff) + 0.114 * (SKY & 0xff);
+    expect(luma).toBeGreaterThan(MIN_SKY_LUMA);
+  });
+});
+
+describe.skipIf(!ready)("beauty: nothing solid is still something", () => {
+  it.each(FRAMES)("frame %i: every pixel the ids call sky is lit, so no band of ground stands over the frame", (i) => {
+    const s = signals(packA, i);
+    const luma = beautyLuma(packA, i);
+    let sky = 0;
+    let darkest = Number.POSITIVE_INFINITY;
+    for (let p = 0; p < s.width * s.height; p += 1) {
+      if (s.idAt(p) !== ID.sky) continue;
+      sky += 1;
+      darkest = Math.min(darkest, luma[p]!);
+    }
+    if (sky === 0) return;
+    expect(darkest).toBeGreaterThanOrEqual(MIN_SKY_LUMA);
+  });
+
+  it("at least one beat is flown with a sky worth judging", () => {
+    const shares = FRAMES.map((i) => {
+      const s = signals(packA, i);
+      let sky = 0;
+      for (let p = 0; p < s.width * s.height; p += 1) if (s.idAt(p) === ID.sky) sky += 1;
+      return sky / (s.width * s.height);
+    });
+    expect(Math.max(...shares)).toBeGreaterThan(MIN_SKY_SHARE);
   });
 });

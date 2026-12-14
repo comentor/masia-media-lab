@@ -17,7 +17,7 @@ import type { VariantName } from "../src/world.ts";
 import { intrinsicsOf } from "@masia-media-lab/city/pack";
 import { classify, makePasses, type Passes } from "@masia-media-lab/city/passes";
 import { base64, quantiser, type PackFrame, type PackPageInfo } from "@masia-media-lab/city/control-quant";
-import { BG } from "./miniature.ts";
+import { SKY } from "./miniature.ts";
 import { islandScene } from "./stage-scene.ts";
 
 export interface IslandConfig {
@@ -82,7 +82,7 @@ export function islandStage(cfg: IslandConfig): IslandStage {
   renderer.setPixelRatio(1);
   renderer.setSize(cfg.width, cfg.height, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.setClearColor(BG);
+  renderer.setClearColor(SKY);
   const gl = renderer.getContext();
   const dbg = gl.getExtension("WEBGL_debug_renderer_info");
   const glName = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : "unknown";
