@@ -7,24 +7,11 @@
  * set (CI sets it), which turns a missing browser into a failure.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { chromium, type Browser } from 'playwright-core';
+import type { Browser } from 'playwright-core';
 import { createEditorServer, type EditorServer } from '../src/server';
 import { attachDevPage, lateMiddleware } from '../src/dev';
+import { REQUIRE_RENDER, launch } from './browser';
 import { bench, type Bench } from './helpers';
-
-const REQUIRE_RENDER = 'MML_REQUIRE_RENDER';
-
-async function launch(): Promise<Browser | string> {
-  const tried: string[] = [];
-  for (const channel of [undefined, 'msedge', 'chrome']) {
-    try {
-      return await chromium.launch(channel ? { channel } : {});
-    } catch (err) {
-      tried.push(`${channel ?? 'playwright chromium'}: ${(err instanceof Error ? err.message : String(err)).split('\n')[0]}`);
-    }
-  }
-  return tried.join('; ');
-}
 
 let browser: Browser | undefined;
 let why: string | null = null;
