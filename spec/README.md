@@ -28,7 +28,7 @@ A film as one JSON document, validated by zod, plus the pure functions that edit
 painted canvas with its camera as keys, the pictures and clips over it, by their public URLs); its transitions, music bed and three
 effects; no pixels; and the voice of the film's narrator as published: one take a scene in English and Ukrainian, in German for 3 of the 12 scenes (s02, s10,
 s11). The text is English and Ukrainian for all 81 sentences and German for the 22 sentences of those three scenes.
-`pnpm test` runs 260 tests offline, including a split at every sentence boundary of both examples (all results validate and keep
+`pnpm test` runs 241 tests offline, including a split at every sentence boundary of both examples (all results validate and keep
 the runtime to the millisecond).
 
 Why data: a player, an exporter and an editor all read the same file, so they cannot disagree about what second 93.2 shows.
@@ -72,10 +72,18 @@ The contract is additive from the first push: new ops, new optional fields, new 
   scene with its id, params and artifacts but is not drawn and its sound does not play: a reference, an alternative, or an experiment that
   is turned on by clearing the flag. A split carries the keys on from where the layer was at the cut and gives each fade to its own end.
   `validate` refuses a placed generator or text layer and keys out of order (`layer-place`).
-- **Procedural layers.** `starfield`, `gradient`, `gosper`, `traffic`, `solid`; `GENERATOR_DEFS` lists params, defaults and limits. A generator is a pure
+- **Cut-out pictures.** An image or a video may be cut out: `key: 'luma'` makes black see-through (each pixel as visible as its brightest
+  channel, whatever alpha the picture gave it), and `mask` shows it only where a mask is: `{ src }`, a picture whose brightness is the visibility, or `{ circle: { cx, cy, r, feather? } }`,
+  a soft disc in fractions of the picture. With both, a pixel is as visible as the larger of the two. `validate` refuses a key or a mask on
+  any other kind, and a mask with both or neither of `src` and `circle` (`layer-mask`).
+- **Procedural layers.** `starfield`, `gradient`, `gosper`, `traffic`, `solid`, `highway`; `GENERATOR_DEFS` lists params, defaults and limits. A generator is a pure
   function of (params, layer-local time, frame size). The Gosper island's geometry is here too (`gosperCells`, `gosperBoundary`,
   `gosperOutline`: integer Eisenstein arithmetic, the same outline on every machine): the player draws it and comic-flip tiles with it. The reserved param `timeOffsetMs` is added to local time: a split scene keeps traffic moving
   across the seam through it, so a player must honour it.
+- **The highway.** `src/highway.ts` is the left-turn jam of the lore film's scene 2 as plain functions of time: the road's perspective
+  (`highwayDepthAt`, `highwayGround`), the paint on it (`highwayMarks`, `highwayWithStopLine`), the traffic (`makeHighway` builds it from a seed,
+  `highwayAt` says where every ball is and how big, `highwayTimes` when Masia arrives, takes off and is gone) and her flight (`highwayBoltAt`,
+  `highwayBoltLight`). The importer samples the balls from it into placed picture layers; the `highway` generator draws the paint and the flight.
 - **The city layer.** `city` is one more generator, so it is validated, split and gated like the rest: `seed` (an integer), `flightS` (the length of the
   whole flight, 1 to 20 s: the camera path is planned when the film loads, which costs about 40 ms per second of flight, and a layer longer than its flight holds the last view)
   and four timings inside it. `holdS` is a hold on the first view (one home). `gronoS` and `nodeS` are how long the camera nearly parks at the second and

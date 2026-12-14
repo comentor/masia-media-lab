@@ -14,7 +14,7 @@ Rendered by `pnpm --filter @masia-media-lab/export film still spec/examples/lore
 ```
 pnpm install
 pnpm --filter @masia-media-lab/player dev        # dev page with a scrubber: plays spec/examples/lore-short.json
-pnpm --filter @masia-media-lab/player test       # 167 tests (one runs on Windows only and skips elsewhere), no network
+pnpm --filter @masia-media-lab/player test       # 175 tests (one runs on Windows only and skips elsewhere), no network
 pnpm --filter @masia-media-lab/player typecheck
 ```
 
@@ -63,6 +63,12 @@ A placed picture (`place`/`placeKeys`, see [`spec/`](../spec/README.md#the-model
 height times the frame, its width from the picture's or the clip frame's own aspect, turned about its centre. Its opacity is the layer's
 times its fades times its key's. A parked layer is skipped: not drawn, no clip frame asked for, not in `info.layers`.
 
+A picture with `key: 'luma'` or a `mask` is cut out first (`src/render/cutout.ts`), in an off-screen buffer at its own resolution
+(at most 1280 px on the longer side), per pixel: the luma key makes it as visible as its brightest channel, in place of its own
+alpha, and divides the colour back, so a clip made on black keeps its colours where it is lit; a mask picture makes it as visible as the mask's brightness times
+the mask's alpha, a mask disc by its soft fall-off; with both, the larger of the two wins, so the mask keeps a body solid while the
+luma carries its glow outside it. A disc without the key only needs the square around the disc, and only that part is drawn.
+
 ## Transitions
 
 A scene's `transitionIn` covers its first `ms`; the outgoing scene is drawn as its held last frame. At progress p:
@@ -76,12 +82,17 @@ Text layers fade in and out over 300 ms, except a fade-out where the layer runs 
 
 ## Generators
 
-All five are pure functions of their params and time. Randomness is a seeded mulberry32 from the layer's `seed`
-param, plus a stateless integer hash for per-star values, so draw order never matters. The five: `gradient` and
+All six are pure functions of their params and time. Randomness is a seeded mulberry32 from the layer's `seed`
+param, plus a stateless integer hash for per-star values, so draw order never matters. The six: `gradient` and
 `solid`; `starfield` (count, seed, twinkle, drift in frame widths per second); `traffic` (lanes of moving dots);
-`gosper`. Drift and speed are frame widths per second, radius a fraction of the frame height. The Gosper island is
+`gosper`; `highway` (below). Drift and speed are frame widths per second, radius a fraction of the frame height. The Gosper island is
 built exactly from Eisenstein-integer hex cells: order n has 7^n cells and 6 * 3^n boundary edges (order 4: 2,401
 cells, 486 edges), traced by `drawOnMs`. A reserved param `timeOffsetMs` shifts any generator in time.
+
+`highway` draws what a road picture laid over the frame does not have: with `part: "marks"` the paint on the road in
+perspective (the stop line, the lane arrows, the give-way triangle), with `part: "bolt"` the light of a ball flying off the
+road into the sky (its tapering trail, the take-off flash, the twinkle where it vanishes). The geometry comes from
+`@masia-media-lab/spec` (`highwayMarks`, `highwayBoltAt`), so an exporter draws the same paint and the same arc.
 
 ## The city layer
 
