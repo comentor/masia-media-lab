@@ -12,6 +12,7 @@ import { evalClient } from '../src/runners/api.ts';
 import { claudeCliRunner, statsFromLog } from '../src/runners/claude-cli.ts';
 import { latestValues } from '../src/runners/fake.ts';
 import type { Task } from '../src/tasks.ts';
+import { keysTestRoot } from '../../keys/test/where.ts';
 
 const EDITOR_DIR = dirname(createRequire(import.meta.url).resolve('@masia-media-lab/editor/package.json'));
 const dirs: string[] = [];
@@ -90,7 +91,7 @@ describe('report', () => {
 
 describe('api runner key', () => {
   it("talks on the environment's Anthropic key, else on the one saved in the editor's Keys panel", async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'mml-evals-keys-'));
+    const dir = await mkdtemp(join(keysTestRoot(), 'mml-evals-keys-'));
     dirs.push(dir);
     const file = join(dir, 'keys.json');
     // made up at each run: no call is made, the client is only built

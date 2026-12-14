@@ -4,12 +4,12 @@
  */
 import { randomInt } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveKey } from '@masia-media-lab/keys';
 import { buildProviders, replicateToken } from '../src/cli.ts';
 import type { ProviderJob } from '../src/types.ts';
+import { keysTestRoot } from '../../keys/test/where.ts';
 
 // made up at each run (the gitleaks allowlist's shape)
 const KEY = `recorded-replicate-key-${randomInt(1000, 10000)}`;
@@ -18,7 +18,7 @@ const OTHER = `recorded-replicate-key-${randomInt(1000, 10000)}`;
 let dir: string;
 let env: Record<string, string>;
 beforeEach(async () => {
-  dir = await mkdtemp(join(tmpdir(), 'mml-gen-keys-'));
+  dir = await mkdtemp(join(keysTestRoot(), 'mml-gen-keys-'));
   env = { MML_KEYS_FILE: join(dir, 'masia-media-lab', 'keys.json') };
 });
 afterEach(async () => {

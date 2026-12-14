@@ -6,20 +6,24 @@
  *   file     <config folder of the user>/masia-media-lab/keys.json: $XDG_CONFIG_HOME or ~/.config on macOS and Linux, %APPDATA% on
  *            Windows; MML_KEYS_FILE moves it (an absolute path). Never inside the project folder: such a path is refused, so a key
  *            cannot land in a package, in `.work/` or in git
- *   rights   the folder 0700 and the file 0600 on macOS and Linux, written to a temporary file and renamed, so a reader never sees half
- *            of it; a file found readable by others is set back to 0600 when it is read. On Windows the file is in the user's own
- *            profile and the profile's rights apply
+ *   rights   written to a temporary file and renamed over the old one, so a reader never sees half of it. On macOS and Linux the
+ *            folder 0700 and the file 0600, and a file found readable by others is set back to 0600 when it is read. On Windows the
+ *            file's access list is cut to the user alone (icacls: no inherited entries, one for the user's security id) before the key
+ *            is written into it, on every write; the folder keeps the rights of where it is (in %APPDATA%, the user's profile), and a
+ *            file's rights are not checked again when it is read. A drive that keeps no access lists (FAT, exFAT) is refused
  *   values   never printed: an error names the variable, not the value, and what a page is told is the last four characters
  *
  * A key reaches a provider in the request that needs it, inside the process that makes the request. Nothing here puts a key into the
  * environment, a command line, a film, a record or a log.
  */
+import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { chmod, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, posix as posixPath, relative, resolve, win32 as winPath } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 
 export interface Provider {
   /** Short and lower-case: the id the page and the docs use. */
@@ -138,10 +142,70 @@ export async function readKeys(file: string): Promise<Record<string, string>> {
   return out;
 }
 
+const run = promisify(execFile);
+/** A Windows tool by its full path, so a program of the same name in the working folder or on PATH is never the one run. */
+const system32 = (exe: string): string => winPath.join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', exe);
+/** What the Windows tools are run with: no variable of this process (a key set in the environment included), only where Windows is. */
+const toolEnv = (): Record<string, string> => ({ SystemRoot: process.env['SystemRoot'] ?? 'C:\\Windows' });
+
+let userSid: Promise<string> | undefined;
+/** The security id of the user this process runs as (`S-1-5-21-…`), asked of whoami once. */
+function currentUserSid(): Promise<string> {
+  userSid ??= run(system32('whoami.exe'), ['/user', '/fo', 'csv', '/nh'], { windowsHide: true, env: toolEnv() }).then(({ stdout }) => {
+    const sid = /"(S-1-[0-9-]+)"\s*$/m.exec(stdout)?.[1];
+    if (!sid) throw new Error('whoami named no security id');
+    return sid;
+  });
+  userSid.catch(() => (userSid = undefined));
+  return userSid;
+}
+
+/** The entries of a file's access list as icacls lists them (`NAME:(perms)`, one an entry); none on a drive that keeps no lists. */
+export async function accessEntries(file: string): Promise<string[]> {
+  const { stdout } = await run(system32('icacls.exe'), [file], { windowsHide: true, env: toolEnv() });
+  // the first line starts with the file's path; an entry is the one place a name meets `:(` (a path has `:\`, never `:(`)
+  return stdout
+    .split(/\r?\n/)
+    .map((line, i) => (i === 0 ? line.slice(file.length) : line).trim())
+    .filter((line) => line.includes(':('));
+}
+
+/**
+ * Cuts a file's access list on Windows to the user alone: the inherited entries removed (SYSTEM and the Administrators group with
+ * them), one entry with full control for the user's security id. Refused on a drive that keeps no access lists, where icacls
+ * answers as if it had worked: the list is read back.
+ */
+async function toUserAlone(file: string): Promise<void> {
+  const sid = await currentUserSid();
+  await run(system32('icacls.exe'), [file, '/inheritance:r', '/grant:r', `*${sid}:(F)`, '/q'], { windowsHide: true, env: toolEnv() });
+  const entries = await accessEntries(file);
+  if (entries.length !== 1 || !entries[0]!.endsWith(':(F)')) {
+    throw new KeyError(
+      entries.length === 0
+        ? `The keys file ${file} is on a drive that keeps no access rights (FAT or exFAT): anyone on this computer could read it, so it was not written. Leave MML_KEYS_FILE unset, or point it at a folder on an NTFS drive.`
+        : `The keys file ${file} could not be made readable by your user alone, so it was not written.`,
+    );
+  }
+}
+
+/** A rename over a file someone has open fails on Windows (a reader of the keys, a virus scanner): tried again for about three seconds. */
+async function renameOver(from: string, to: string): Promise<void> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await rename(from, to);
+      return;
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code ?? '';
+      if (posix || attempt >= 9 || !['EPERM', 'EACCES', 'EBUSY'].includes(code)) throw err;
+      await new Promise((done) => setTimeout(done, 20 * 2 ** Math.min(attempt, 5)));
+    }
+  }
+}
+
 async function writeKeys(file: string, keys: Record<string, string>): Promise<void> {
   outsideProject(file);
   if (Object.keys(keys).length === 0) {
-    await rm(file, { force: true });
+    await rm(file, { force: true, maxRetries: posix ? 0 : 5 });
     return;
   }
   const dir = dirname(file);
@@ -150,10 +214,24 @@ async function writeKeys(file: string, keys: Record<string, string>): Promise<vo
   const body = `${JSON.stringify({ about: 'Provider keys of masia-media-lab, saved from the editor\'s Keys panel. An environment variable of the same name wins over this file.', keys }, null, 2)}\n`;
   const temp = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
   try {
-    await writeFile(temp, body, { mode: 0o600, flag: 'wx' });
-    await rename(temp, file);
+    if (posix) {
+      await writeFile(temp, body, { mode: 0o600, flag: 'wx' });
+    } else {
+      // made empty, cut to the user alone, and only then given the keys: the file never holds a key others may read
+      await writeFile(temp, '', { flag: 'wx' });
+      await toUserAlone(temp);
+      const handle = await open(temp, 'r+');
+      try {
+        await handle.writeFile(body);
+      } finally {
+        await handle.close();
+      }
+    }
+    // a rename within the folder keeps the temporary file's access list
+    await renameOver(temp, file);
   } catch (err) {
     await rm(temp, { force: true });
+    if (err instanceof KeyError) throw err;
     throw new KeyError(`The keys file ${file} cannot be written (${(err as NodeJS.ErrnoException).code ?? 'error'}).`);
   }
   if (posix) await chmod(file, 0o600);

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "license": "MIT",
   "private": true,
-  "description": "The provider keys of the editor, the neural adapters, gen and the evals: which providers, where a key is read from (the environment first, then one file in the user's config folder, never the project folder), and the file's 0600 store.",
+  "description": "The provider keys of the editor, the neural adapters, gen and the evals: which providers, where a key is read from (the environment first, then one file in the user's config folder, never the project folder), and the file, kept readable by the user alone.",
   "type": "module",
   "engines": { "node": ">=22" },
   "exports": {

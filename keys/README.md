@@ -23,9 +23,18 @@ Nothing else in the repository needs a key.
    then ⋯ → Keys), which keeps it in <the file>`.
 
 The file is never inside the project folder: a path there, by `MML_KEYS_FILE` or otherwise, is refused, so a key cannot land in a
-package, in `.work/` or in git (`.gitignore` also lists `keys.json`). On macOS and Linux the folder is 0700 and the file 0600; it
-is written to a temporary file and renamed, and a file found readable by others is set back to 0600 when it is read. On Windows
-the file lies in the user's own profile and the profile's rights apply (not checked on a Windows machine).
+package, in `.work/` or in git (`.gitignore` also lists `keys.json`). It is written to a temporary file and renamed over the old
+one, so a reader never sees half of it.
+
+- macOS and Linux: the folder is 0700 and the file 0600, and a file found readable by others is set back to 0600 when it is read.
+- Windows: before a key is written into the temporary file, its access list is cut to the user alone (`icacls`: the inherited
+  entries removed, SYSTEM and Administrators with them; one entry, full control, for the user's security id), and read back. That
+  happens at every save, so a file someone opened to others is closed again at the next one, but not when it is read. The folder
+  keeps the rights of where it is: in `%APPDATA%` that is the user's profile. A drive that keeps no access rights at all (FAT,
+  exFAT: a USB stick, or a `TEMP` moved there) is refused with a message that says so, and nothing is written. A rename over a
+  file another program holds open (a virus scanner, a reader) is tried again for about three seconds.
+
+The Windows side was checked on a Windows 11 machine, the other on macOS; CI runs the tests below on Ubuntu and on Windows.
 
 ## What a key never becomes
 
@@ -43,7 +52,7 @@ tests that search for a leak draw the digits at each run, so the only copies are
 
 | Test | What it holds |
 |---|---|
-| [`test/keys.test.ts`](test/keys.test.ts) | the providers; the file's place on each platform; refused inside the project; 0600 and 0700; atomic save, delete, the file gone with its last key; refusals that never repeat the value; the environment first; the masks; the missing-key message |
+| [`test/keys.test.ts`](test/keys.test.ts) | the providers; the file's place on each platform; refused inside the project; 0600 and 0700, and on Windows an access list of the user alone, cut back at the next save after someone opened it; atomic save, also over a file another program holds open; on a Windows machine whose `TEMP` is on a drive with no access rights, the refusal there; delete, the file gone with its last key; refusals that never repeat the value; the environment first; the masks; the missing-key message |
 | [`editor/test/keys.test.ts`](../editor/test/keys.test.ts) | the endpoints: masks only, 403 for a foreign `Host` or `Origin` or a cross-site fetch, 415 for a body that is not JSON, the server on 127.0.0.1 only, the prompt box switched to a saved key and back without a restart, 409 while a prompt runs; after save and delete the key is in no answer, event, log line, film file or change log |
 | [`editor/test/keys-quality.page.test.ts`](../editor/test/keys-quality.page.test.ts) | the dialog in a real browser: save, the mask, the field emptied, the page holding no key, delete |
 | [`neural/test/keys.test.ts`](../neural/test/keys.test.ts) | every adapter's key is a provider's; the no-key message; save, a bench on `replicate` against a recorded service (every API call carries the key, the clip download does not), delete: the key is in no log line, no command line or environment of a child process, and no file of the working tree |
@@ -51,4 +60,5 @@ tests that search for a leak draw the digits at each run, so the only copies are
 | [`evals/test/runners.test.ts`](../evals/test/runners.test.ts) | the `api` runner's client gets the saved key, and the environment's when it is set |
 
 The neural, editor, gen and evals tests point `MML_KEYS_FILE` at a temporary file (their `vitest.config.ts`), so they never read
-the keys of the person running them.
+the keys of the person running them. The folder is [`test/where.ts`](test/where.ts): the temporary folder, and on Windows the
+user's own one under `%LOCALAPPDATA%`, which is on the system drive and so keeps access rights.

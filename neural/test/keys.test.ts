@@ -5,7 +5,6 @@
  */
 import { randomInt } from 'node:crypto';
 import { lstat, mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { encodePng } from '@masia-media-lab/gen';
@@ -17,6 +16,7 @@ import { grey8Png, readControlPack, writeControlPack, type PackInput } from '../
 import { runPass } from '../src/pass.ts';
 import { pipelineReady, whyNoPipeline } from './env.ts';
 import { recorded, type RecordedAnswer } from './recorded.ts';
+import { keysTestRoot } from '../../keys/test/where.ts';
 
 // every child process this file's code starts (ffmpeg, mostly): its command line and the environment it was given, if one was
 const children = vi.hoisted(() => [] as Array<{ file: string; args: string[]; env: unknown }>);
@@ -82,7 +82,7 @@ let root: string;
 let pack: string;
 let saved: Record<string, string | undefined>;
 beforeAll(async () => {
-  root = await mkdtemp(join(tmpdir(), 'mml-neural-keys-'));
+  root = await mkdtemp(join(keysTestRoot(), 'mml-neural-keys-'));
   pack = join(root, 'pack');
   await writeControlPack(pack, packInput());
   saved = { MML_KEYS_FILE: process.env['MML_KEYS_FILE'], [NAME]: process.env[NAME] };

@@ -1,18 +1,18 @@
 /**
- * The Keys panel's endpoints: a key is saved to the keys file outside the project (0600) and never comes back to a page, only its last
+ * The Keys panel's endpoints: a key is saved to the keys file outside the project (readable by the user alone) and never comes back to a page, only its last
  * four characters; the endpoints answer this machine's page only; the prompt box picks up a saved Anthropic key without a restart; and
  * after save and delete the key is in no answer, no event, no server log line, no film file and no change log.
  */
 import { randomInt } from 'node:crypto';
 import { request } from 'node:http';
 import { mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PROJECT_ROOT } from '@masia-media-lab/keys';
 import type { PromptRunner } from '../src/llm/runner';
 import { createEditorServer, type EditorServer } from '../src/server';
 import { bench, type Bench } from './helpers';
+import { keysTestRoot } from '../../keys/test/where.ts';
 
 // made up at each run (the gitleaks allowlist's shape): the only copies are the ones this test makes, or a leak
 const KEY = `recorded-anthropic-key-${randomInt(1000, 10000)}`;
@@ -26,7 +26,7 @@ let logged: string[];
 let picked: Array<string | null>;
 beforeEach(async () => {
   b = await bench();
-  dir = await mkdtemp(join(tmpdir(), 'mml-editor-keys-'));
+  dir = await mkdtemp(join(keysTestRoot(), 'mml-editor-keys-'));
   file = join(dir, 'masia-media-lab', 'keys.json');
   logged = [];
   picked = [];

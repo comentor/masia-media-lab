@@ -12,7 +12,7 @@
  *                      editor runs on its own demo film: on anyone's film file it answers 409 and touches nothing)
  *   GET  /api/keys     the Keys panel: every provider, whether its key is set (from the environment, from the keys file, or not),
  *                      the last four characters of the one in use, and where the keys file is. A key is never sent back whole
- *   POST /api/keys     save a provider's key `{ env, value }` to the keys file (outside the project, 0600; the keys package)
+ *   POST /api/keys     save a provider's key `{ env, value }` to the keys file (outside the project, readable by the user alone; the keys package)
  *   POST /api/keys/delete  delete a saved key `{ env }`; the file goes with its last key
  *
  * The file is the only state: an MCP client editing it from another process shows up on the page because this server

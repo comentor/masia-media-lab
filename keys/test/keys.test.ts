@@ -1,9 +1,12 @@
-import { mkdtemp, readFile, rm, stat, writeFile, chmod, mkdir, readdir } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { execFile } from 'node:child_process';
+import { mkdtemp, readFile, rm, stat, writeFile, chmod, mkdir, open, readdir } from 'node:fs/promises';
+import { tmpdir, userInfo } from 'node:os';
 import { join, resolve } from 'node:path';
+import { promisify } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   KeyError,
+  accessEntries,
   PROJECT_ROOT,
   PROVIDERS,
   deleteKey,
@@ -15,6 +18,7 @@ import {
   resolveKey,
   saveKey,
 } from '../src/index.ts';
+import { keysTestRoot } from './where.ts';
 
 // made-up keys of the shape .gitleaks.toml lets through: no service ever issued them
 const ANTHROPIC = 'recorded-anthropic-key-0001';
@@ -23,7 +27,7 @@ const REPLICATE = 'recorded-replicate-key-0002';
 let dir: string;
 let file: string;
 beforeEach(async () => {
-  dir = await mkdtemp(join(tmpdir(), 'mml-keys-'));
+  dir = await mkdtemp(join(keysTestRoot(), 'mml-keys-'));
   file = join(dir, 'config', 'masia-media-lab', 'keys.json');
 });
 afterEach(async () => {
@@ -31,6 +35,29 @@ afterEach(async () => {
 });
 
 const posix = process.platform !== 'win32';
+const icacls = (...args: string[]) => promisify(execFile)(join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'icacls.exe'), args, { windowsHide: true });
+
+/** Whether this Windows machine's temporary folder is on a drive that keeps no access rights (TEMP on FAT or exFAT). */
+const tempKeepsNoRights = posix
+  ? false
+  : await (async () => {
+      const probe = await mkdtemp(join(tmpdir(), 'mml-keys-probe-'));
+      try {
+        await writeFile(join(probe, 'p'), '');
+        return (await accessEntries(join(probe, 'p'))).length === 0;
+      } finally {
+        await rm(probe, { recursive: true, force: true });
+      }
+    })();
+
+/** On Windows: the file's access list is one entry, full control, for the user running the test. */
+async function toUserAloneOnWindows(path: string): Promise<void> {
+  if (posix) return;
+  const entries = await accessEntries(path);
+  expect(entries).toHaveLength(1);
+  // `MACHINE\user:(F)`, or `DOMAIN\user:(F)`
+  expect(entries[0]!.toLowerCase().endsWith(`\\${userInfo().username.toLowerCase()}:(f)`), entries[0]).toBe(true);
+}
 
 describe('the providers', () => {
   it('lists every provider once, by the environment variable its code reads', () => {
@@ -42,8 +69,8 @@ describe('the providers', () => {
 
 describe('where the file is', () => {
   it('is the config folder of the user: XDG_CONFIG_HOME, else ~/.config, on macOS and Linux', () => {
-    expect(keysFile({}, 'darwin', '/home/u')).toBe(join('/home/u', '.config', 'masia-media-lab', 'keys.json'));
-    expect(keysFile({ XDG_CONFIG_HOME: '/x/conf' }, 'linux', '/home/u')).toBe(join('/x/conf', 'masia-media-lab', 'keys.json'));
+    expect(keysFile({}, 'darwin', '/home/u')).toBe('/home/u/.config/masia-media-lab/keys.json');
+    expect(keysFile({ XDG_CONFIG_HOME: '/x/conf' }, 'linux', '/home/u')).toBe('/x/conf/masia-media-lab/keys.json');
   });
 
   it('is %APPDATA% on Windows', () => {
@@ -52,8 +79,11 @@ describe('where the file is', () => {
   });
 
   it('can be moved with MML_KEYS_FILE, to an absolute path only', () => {
-    expect(keysFile({ MML_KEYS_FILE: '/tmp/k.json' }, 'linux', '/home/u')).toBe(resolve('/tmp/k.json'));
+    expect(keysFile({ MML_KEYS_FILE: '/tmp/k.json' }, 'linux', '/home/u')).toBe('/tmp/k.json');
+    expect(keysFile({ MML_KEYS_FILE: '/tmp/../k.json' }, 'linux', '/home/u')).toBe('/k.json');
+    expect(keysFile({ MML_KEYS_FILE: 'D:\\keys\\k.json' }, 'win32', 'C:\\Users\\u')).toBe('D:\\keys\\k.json');
     expect(() => keysFile({ MML_KEYS_FILE: 'k.json' }, 'linux', '/home/u')).toThrow(/MML_KEYS_FILE is an absolute path/);
+    expect(() => keysFile({ MML_KEYS_FILE: 'keys\\k.json' }, 'win32', 'C:\\Users\\u')).toThrow(/MML_KEYS_FILE is an absolute path/);
   });
 
   it('is never inside the project folder: not the root, not a package, not .work', async () => {
@@ -67,18 +97,54 @@ describe('where the file is', () => {
 });
 
 describe('the store', () => {
-  it('saves a key, reads it back, and keeps the file and its folder to the user alone (0600, 0700)', async () => {
+  it('saves a key, reads it back, and keeps the file to the user alone (0600 in a 0700 folder; on Windows an access list of the user alone)', async () => {
     await saveKey(file, 'ANTHROPIC_API_KEY', `  ${ANTHROPIC}\n`);
     expect(await readKeys(file)).toEqual({ ANTHROPIC_API_KEY: ANTHROPIC });
     if (posix) {
       expect((await stat(file)).mode & 0o777).toBe(0o600);
       expect((await stat(join(dir, 'config', 'masia-media-lab'))).mode & 0o777).toBe(0o700);
     }
+    await toUserAloneOnWindows(file);
     // a second key and a replaced one; no temporary file is left beside it
     await saveKey(file, 'REPLICATE_API_TOKEN', REPLICATE);
     await saveKey(file, 'ANTHROPIC_API_KEY', `${ANTHROPIC}x`);
     expect(await readKeys(file)).toEqual({ ANTHROPIC_API_KEY: `${ANTHROPIC}x`, REPLICATE_API_TOKEN: REPLICATE });
     expect(await readdir(join(dir, 'config', 'masia-media-lab'))).toEqual(['keys.json']);
+    await toUserAloneOnWindows(file);
+  });
+
+  it('on Windows, cuts a file someone opened to others back to the user alone at the next save', async () => {
+    if (posix) return;
+    await saveKey(file, 'ANTHROPIC_API_KEY', ANTHROPIC);
+    // Everyone (S-1-1-0) may read it
+    await icacls(file, '/grant', '*S-1-1-0:(R)');
+    expect(await accessEntries(file)).toHaveLength(2);
+    await saveKey(file, 'REPLICATE_API_TOKEN', REPLICATE);
+    await toUserAloneOnWindows(file);
+  });
+
+  it('replaces a file another program holds open (a reader, a virus scanner) once it lets go', async () => {
+    await saveKey(file, 'ANTHROPIC_API_KEY', ANTHROPIC);
+    const held = await open(file, 'r');
+    const saving = saveKey(file, 'REPLICATE_API_TOKEN', REPLICATE);
+    await new Promise((done) => setTimeout(done, 150));
+    await held.close();
+    await saving;
+    expect(await readKeys(file)).toEqual({ ANTHROPIC_API_KEY: ANTHROPIC, REPLICATE_API_TOKEN: REPLICATE });
+    expect(await readdir(join(dir, 'config', 'masia-media-lab'))).toEqual(['keys.json']);
+  });
+
+  it.runIf(tempKeepsNoRights)('on Windows, refuses a drive that keeps no access rights (this machine\'s TEMP is on one), leaving nothing there', async () => {
+    const fat = await mkdtemp(join(tmpdir(), 'mml-keys-fat-'));
+    try {
+      const err = await saveKey(join(fat, 'keys.json'), 'ANTHROPIC_API_KEY', ANTHROPIC).then(() => null, (e: unknown) => e as Error);
+      expect(err).toBeInstanceOf(KeyError);
+      expect(err!.message).toMatch(/keeps no access rights \(FAT or exFAT\).*not written.*NTFS/);
+      expect(err!.message).not.toContain(ANTHROPIC);
+      expect(await readdir(fat)).toEqual([]);
+    } finally {
+      await rm(fat, { recursive: true, force: true });
+    }
   });
 
   it('tightens a file someone made readable to others back to 0600 when it is read', async () => {

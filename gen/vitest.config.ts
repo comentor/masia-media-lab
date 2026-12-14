@@ -1,6 +1,6 @@
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineConfig } from 'vitest/config';
+import { keysTestRoot } from '../keys/test/where.ts';
 
 export default defineConfig({
   test: {
@@ -10,6 +10,6 @@ export default defineConfig({
     // and a hook: removing a test's run directory took more than the default 10 s once, on a loaded machine with a slow temp disk
     hookTimeout: 60_000,
     // the tests never read the keys file of the person running them: a key saved there would answer a test that expects none
-    env: { MML_KEYS_FILE: join(tmpdir(), `mml-gen-test-keys-${process.pid}`, 'keys.json') },
+    env: { MML_KEYS_FILE: join(keysTestRoot(), `mml-gen-test-keys-${process.pid}`, 'keys.json') },
   },
 });
