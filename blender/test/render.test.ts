@@ -1,8 +1,11 @@
 /**
  * The container proof: Blender renders a synthetic world through the island scene script, and a marker lands on the pixel that
  * the flight-path pinhole (src/project.ts) says it should, with the lens shift; and with --pack, the control pack's depth, normals
- * and ids are those of the synthetic world, read by neural's own reader. Needs Docker with Linux containers; skipped without it.
- * With MML_REQUIRE_RENDER set and Docker there, it must run (and the first run builds the image).
+ * and ids are those of the synthetic world, read by neural's own reader.
+ *
+ * It runs when asked for (MML_BLENDER_DOCKER set: then it must run, and the first run builds the image, downloading Blender) or
+ * when the image is already built on this machine; otherwise it is skipped, and says why in its name. CI's default jobs skip it
+ * (a public CI must not hang on a ~385 MB download a host can refuse); the manual workflow "Blender render" runs it.
  */
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -12,7 +15,7 @@ import { readControlPack } from '@masia-media-lab/neural/src/pack.ts';
 import { decodeDepth, decodeNormalComponent } from '@masia-media-lab/city/pack';
 import { decodePng } from '@masia-media-lab/city/png';
 import type { FlightPath } from '@masia-media-lab/spec';
-import { dockerStatus } from '../src/docker.ts';
+import { dockerStatus, imageId, imageTag } from '../src/docker.ts';
 import { M_PER_KM } from '../src/pack.ts';
 import { checkPixelDepth, glbTriangles } from '../src/pack-check.ts';
 import { cameraBasis, projectPoint } from '../src/project.ts';
@@ -20,6 +23,12 @@ import { render } from '../src/render.ts';
 import { box, glb, pngTextKeys, readPng } from './helpers.ts';
 
 const docker = dockerStatus();
+const asked = !!process.env.MML_BLENDER_DOCKER;
+const built = docker.ok && imageId(imageTag()) !== null;
+/** Run when asked for (a missing Docker then fails the tests, with its reason) or when the image is here; else skip, saying why. */
+const skipBecause = asked || built ? null
+  : !docker.ok ? docker.reason
+  : `the image ${imageTag()} is not built here and MML_BLENDER_DOCKER is not set (building it downloads Blender, ~385 MB)`;
 const W = 320;
 const H = 180;
 const MARKER: [number, number, number] = [1.5, 1.2, -10];
@@ -81,7 +90,7 @@ function packWorld(): Buffer {
 const dirs: string[] = [];
 afterAll(() => Promise.all(dirs.map((d) => rm(d, { recursive: true, force: true }))));
 
-describe.skipIf(!docker.ok)('Blender in the container (island scene script)', () => {
+describe.skipIf(skipBecause !== null)(`Blender in the container (island scene script)${skipBecause ? `, skipped: ${skipBecause}` : ''}`, () => {
   it('puts a marker where the flight-path camera says, in both frames', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'mml-blender-'));
     dirs.push(dir);
@@ -150,12 +159,5 @@ describe.skipIf(!docker.ok)('Blender in the container (island scene script)', ()
         expect(Math.abs(decodeDepth(depth.samples[s]!, cam.near, cam.far) / M_PER_KM - at.depth) / at.depth).toBeLessThan(0.01);
       }
     }
-  });
-});
-
-describe.runIf(!docker.ok && !!process.env.MML_REQUIRE_RENDER)('without Docker', () => {
-  it('is skipped, and says why', () => {
-    console.warn(`blender: the container proof did not run: ${(docker as { reason: string }).reason}`);
-    expect(docker.ok).toBe(false);
   });
 });

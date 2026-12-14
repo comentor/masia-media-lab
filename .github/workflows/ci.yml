@@ -62,7 +62,8 @@ jobs:
         run: pnpm --filter @masia-media-lab/export exec playwright install --with-deps chromium
       # offline: no network, no API key; the one test that needs the published word-timing file skips itself.
       # MML_REQUIRE_RENDER: the render tests skip themselves on a machine without ffmpeg or Chromium; here that is an error,
-      # so a green run means the determinism claim was measured.
+      # so a green run means the determinism claim was measured. blender's two container tests are skipped here (they would
+      # download Blender, ~385 MB, on every run); the manual workflow "Blender render" (blender.yml) runs them.
       - run: pnpm -r --no-bail test
         env:
           MML_REQUIRE_RENDER: '1'

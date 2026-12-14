@@ -95,7 +95,7 @@ pnpm neural:run -- --dry --out neural/out/dry  # a city flight's depth control v
 ```
 
 CI runs the tests on Ubuntu (Node 22 and 24) and on Windows (all but the export, the gates and the browser tests of the city and island viewers, the control packs, the neural chapter and the site),
-plus a secret scan.
+plus a secret scan. The two tests that render in Blender's container run only by hand, in the workflow "Blender render" (see [`blender/`](blender/README.md#where-the-two-container-tests-run)).
 
 ## What a video model is handed
 

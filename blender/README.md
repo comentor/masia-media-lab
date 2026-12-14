@@ -10,7 +10,8 @@ engine), so it has no scene here.
 pnpm --filter @masia-media-lab/blender render -- --out out/island --only 60,165,270     # three frames, PNG
 pnpm --filter @masia-media-lab/blender render -- --out out/island.mp4 --from 0 --to 89  # three seconds, mp4
 pnpm --filter @masia-media-lab/blender render -- --out out/pack --pack --only 60,270,600 # a control pack of three frames
-pnpm --filter @masia-media-lab/blender test                                              # the tests; the render test needs Docker
+pnpm --filter @masia-media-lab/blender test                                              # the tests (the container ones: see below)
+MML_BLENDER_DOCKER=1 pnpm --filter @masia-media-lab/blender test                         # with the container ones, building the image
 ```
 
 The first run builds the image (710 MB; 3 minutes on the machine of the record below) and downloads the world model (52.8 MB, checked by its sha256); both
@@ -21,8 +22,8 @@ are kept for the next run.
 - **Docker that runs Linux containers**: Docker Desktop on Windows or macOS, Docker Engine on Linux. Without it the command stops and
   says what is missing (no `docker` on the PATH, a daemon that does not answer, or one that runs Windows containers). Nothing else is
   installed on the host: Blender, its Python and ffmpeg are in the image.
-- **The network, once**: the image pulls `ubuntu:24.04` (pinned by digest) and Blender 5.2.3 from download.blender.org, whose sha256 the
-  build checks; the world model comes from `media.masia.to` (or from a folder, below).
+- **The network, once**: the image pulls `ubuntu:24.04` (pinned by digest) and Blender 5.2.3 from download.blender.org (or, if it
+  refuses, one of two mirrors), whose sha256 the build checks; the world model comes from `media.masia.to` (or from a folder, below).
 - **Memory**: the container is held to `--cpus 6 --memory 6g` unless told otherwise; the island fits in that.
 - **A GPU is optional**: `--gpu` renders with OptiX and passes `--gpus all` to Docker, which needs an NVIDIA GPU and the NVIDIA Container
   Toolkit. It has not been run from this repository; every figure below is CPU.
@@ -157,8 +158,7 @@ stored, (n + 1) / 2, so a surface facing up is green and one facing the camera b
 - `test/render.test.ts`, the container proof: Blender renders a synthetic world (a grey ground named like the island's tiles and a green
   emissive cube) through `scene/island.py` for two frames of a flight path, one with the film's lens shift and one turned and tilted, and
   the cube's centroid lands within 1.5 px of where `src/project.ts` projects it. So the frame of the contract, the vertical field of view
-  and the sign of `shiftY` are the same in Blender as in TypeScript. It needs Docker with Linux containers and skips itself without it
-  (with `MML_REQUIRE_RENDER` set it says so); where there is one, as on the Ubuntu runners of CI, it runs, building the image first.
+  and the sign of `shiftY` are the same in Blender as in TypeScript. Where it runs is below.
 - `test/film-path.test.ts`: `island/flights/film.json` passes the schema and is the film's flight (900 frames at 30 fps, the start
   and end eyes, 90° horizontal, the shift, level), and the horizon of the first frame projects at 0.46 of the height.
 - `test/assets.test.ts`, offline: the manifest passes its schema, which ties each URL to its package and the first 12 characters of
@@ -174,7 +174,29 @@ stored, (n + 1) / 2, so a surface facing up is green and one facing the camera b
   1e-4 and id exact; a point lands where `src/project.ts` puts it through `camera.json`'s matrix and shifted principal point; the
   manifest's keys and order are the city's; a Blender camera 1 m off the path, an id where the depth says sky, two lenses in one pack
   and `--pack` with an mp4 are refused.
-- `test/cli.test.ts`: the options, their refusals and the frame selection, and the `docker run` arguments (limits, mounts, GPU).
+- `test/cli.test.ts`: the options, their refusals and the frame selection, the `docker run` arguments (limits, mounts, GPU), and a
+  failed `docker build` reported with the build's own reason (from the lines of a build that failed in CI: `curl: (22) … 403`).
+
+### Where the two container tests run
+
+They run in `test/render.test.ts` only when asked for or when the image is already built on the machine:
+
+- **Asked for**: `MML_BLENDER_DOCKER=1 pnpm --filter @masia-media-lab/blender test`. Then they must run: with no Docker, or a build of the
+  image that fails, they fail, and the error carries the reason (Docker's own words, or the lines of the build that say what went
+  wrong, such as curl's HTTP error), not just an exit code. The first run builds the image, which downloads Blender (~385 MB).
+- **The image is here**: on a machine where `masia-media-lab-blender:<version>-<hash of the Dockerfile>` exists (after a render or
+  an asked-for run), a plain `pnpm test` runs them too. A changed Dockerfile is a new tag, so they skip again until it is built.
+- **Skipped** everywhere else, listed as skipped with the reason in the test's name ("Docker is not installed …", "the image … is not
+  built here and MML_BLENDER_DOCKER is not set …"). That is CI's default jobs: the Ubuntu runners (Node 22 and 24) and Windows.
+  A public CI must not download ~385 MB of Blender on every push from a host that can refuse it (one run got HTTP 403).
+- **On a runner**: the workflow "Blender render" (`.github/workflows/blender.yml`), started by hand only (`workflow_dispatch`, never on
+  push), builds the image and runs this package's tests with `MML_BLENDER_DOCKER=1`. GitHub starts a manual workflow only once it is
+  on the default branch.
+
+Every other test of the package (the flight path's schema, the camera maths, the pack from made-up passes and its manifest, the
+arguments, the asset manifest and its hash checks) needs neither Docker nor the network and runs in every CI job.
+
+The Dockerfile tries download.blender.org and then two mirrors of it, each with retries; the sha256 is checked whichever answered.
 
 ## Files
 
