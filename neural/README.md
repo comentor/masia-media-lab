@@ -39,7 +39,9 @@ Both sides are read by the gates every pass here uses:
 - the [shape gate](#the-shape-gate): does the clip keep the pack's geometry edges? A run passes when every frame reaches its bar.
   The cell gives the runs that passed of N, the frames under their bar of all frames, the worst frame and the median of the runs'
   medians;
-- the sky diagnostic: the share of the pack's empty sky that the clip lights up. It judges nothing;
+- the sky diagnostic: the share of the pixels the pack calls sky that the clip lights up. It judges nothing, and it reads the model's
+  invention only where the pack's own sky is dark, as the city's is: the island's flight has a sky of its own since, so both of its
+  sides will read it lit when the island is run again;
 - the flicker gate.
 
 `sheet.jpg` beside each record shows five moments of the clip (start, quarter, middle, three quarters, end) in three columns: the
@@ -147,6 +149,37 @@ path), and Aleph 2.0 on the pack's frames (the same layout, restyled, with an au
 
 The island clip, the local model. Without control (middle) it pulls back to a whole island of its own. With control (right) it
 follows the pack's camera and ridge, with the cliffs smeared into streaks.
+
+**The island's records are of a pack that no longer exists.** Every island pack under `bench/island/` was drawn when the island's
+scene stood in a dark room, so the first third of the clip carries a near-black band over the top of the frame (28 per cent of its
+first frame, gone by frame 680), and the side without control, which starts from that frame, carries it to the end. The island is
+flown under a sky since ([the island's README](../island/README.md#the-sky-the-flight-is-flown-under)); the seven island records and
+their sheets are therefore of an input the command no longer writes, and their `pack.contentHash` no longer matches a pack this
+repository can make. Draw the pack again and run the seven pairs again, on a machine with the models, before reading the island rows
+of the table against the city's. The city's records are untouched: its flight is in space, where nothing stands behind the city but
+the scene itself, and no side carries a band.
+
+```bash
+# the two island packs the seven records read (no key, no model, a few seconds each)
+pnpm --filter @masia-media-lab/island control -- --out /tmp/packs/island-832x480  --frames 598..718 --width 832  --height 480
+pnpm --filter @masia-media-lab/island control -- --out /tmp/packs/island-1248x704 --frames 598..718 --width 1248 --height 704
+
+# then the seven pairs, each with its record's own prompt (`prompt` in its bench.json) as "<the record's prompt>"
+pnpm bench -- --pack /tmp/packs/island-832x480 --adapter comfy-wan --scene island --out /tmp/bench/island/comfy-wan   --record bench/island/comfy-wan-s1 --seed 1 --prompt "<the record's prompt>" --set model=14b --set lightning=true --set free=false
+pnpm bench -- --pack /tmp/packs/island-832x480 --adapter comfy-wan --scene island --out /tmp/bench/island/comfy-wan   --record bench/island/comfy-wan-s2 --seed 2 --prompt "<the record's prompt>" --set model=14b --set lightning=true --set free=false
+REPLICATE_API_TOKEN=... pnpm bench -- --pack /tmp/packs/island-1248x704 --adapter replicate --scene island --out /tmp/bench/island/replicate   --record bench/island/replicate-s1 --seed 1 --prompt "<the record's prompt>" --set maxCost=0.5 --timeout-min 15
+REPLICATE_API_TOKEN=... pnpm bench -- --pack /tmp/packs/island-1248x704 --adapter replicate --scene island --out /tmp/bench/island/replicate   --record bench/island/replicate-s2 --seed 2 --prompt "<the record's prompt>" --set maxCost=0.5 --timeout-min 15
+RUNWAY_API_KEY=... pnpm bench -- --pack /tmp/packs/island-832x480 --adapter runway --scene island --out /tmp/bench/island/runway   --record bench/island/runway-aleph-s1 --seed 1 --prompt "<the record's prompt>" --set maxCost=170
+TOPAZ_API_KEY=... pnpm bench -- --pack /tmp/packs/island-832x480 --adapter topaz --scene island --out /tmp/bench/island/topaz   --record bench/island/topaz-s1 --seed 1 --prompt "<the record's prompt>" --set source=/tmp/bench/island/comfy-wan/with/output.mp4 --set maxCost=3
+TOPAZ_API_KEY=... pnpm bench -- --pack /tmp/packs/island-832x480 --adapter topaz --scene island --out /tmp/bench/island/topaz   --record bench/island/topaz-s2 --seed 2 --prompt "<the record's prompt>" --set source=<the seed-2 local with-control output.mp4> --set maxCost=3
+
+pnpm bench -- table --dir bench    # and the table in this file again from the records
+```
+
+Topaz reads the local model's own clip, so its two records can only be made after the two `comfy-wan` runs of the same seed; the
+record's `sides.with.what` names the file each one read. What the island cost when it was first run, from the records' own `cost`:
+Replicate $0.402 for its four sides, Runway 200 credits, Topaz 2 credits; the local model and the upscaler's "without" side sent
+nothing.
 
 ## The chapter: a local model and the shape gate
 
