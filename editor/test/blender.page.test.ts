@@ -109,4 +109,20 @@ describe("a layer's own viewer in a browser", () => {
     await tab.close();
     await page.close();
   }, 120_000);
+
+  it('links an island layer with no viewer of its own to the World explorer, beside its engine viewer', async (ctx) => {
+    if (!browser) ctx.skip(why ?? 'no browser');
+    const cleared = (await (await fetch(`${srv.url}/api/tool`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'studio_viewer_clear', args: { scene: 's01', layer: 'isle' } }) })).json()) as { result: { success: boolean; message: string } };
+    expect(cleared.result.success, cleared.result.message).toBe(true);
+    const page = await browser!.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(srv.url);
+    await page.locator('#itab-layers').click({ timeout: 90_000 });
+    await page.getByTestId('layer-isle').locator('button.lyr').click();
+    const detail = page.getByTestId('layer-detail');
+    const link = detail.locator('.viewer-row').getByTestId('explore-world');
+    await expect.poll(() => link.getAttribute('href'), { timeout: 15_000 }).toBe('/viewers/island/world.html?scene=s01&layer=isle');
+    expect(await link.getAttribute('target')).toBe('_blank');
+    expect(await detail.getByTestId('blender-panel').count()).toBe(0);
+    await page.close();
+  }, 120_000);
 });
