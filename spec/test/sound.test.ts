@@ -169,6 +169,27 @@ describe('layer sound', () => {
   });
 });
 
+describe('bed file', () => {
+  it('keeps the hash and peaks of its file into the bed clip, while the bed keeps that file', () => {
+    const sha256 = 'a'.repeat(64);
+    const s0 = edit(base(), (f) => {
+      f.bed = { src: 'bed.mp3', sha256, peaks: 'media/bed.json', gainDb: -14, fadeInMs: 0, fadeOutMs: 0 };
+    });
+    expect(validate(s0).filter((p) => p.severity === 'error')).toEqual([]);
+    const tl = audioTimeline(s0, 'en');
+    expect(tl.tracks.flatMap((t) => t.clips).find((c) => c.id === 'bed')).toMatchObject({ id: 'bed', src: 'bed.mp3', sha256, peaks: 'media/bed.json' });
+    // the same file, quieter: still its peaks; the same values again: no change at all
+    const quieter = ok(bedSet(s0, { gainDb: -18 }, v(s0))).spec;
+    expect(quieter.bed).toMatchObject({ sha256, peaks: 'media/bed.json', gainDb: -18 });
+    expect(ok(bedSet(quieter, { gainDb: -18 }, v(quieter))).changes).toEqual([]);
+    // another file: those peaks were of the old one
+    const other = ok(bedSet(quieter, { src: 'other.mp3' }, v(quieter))).spec;
+    expect(other.bed).not.toHaveProperty('sha256');
+    expect(other.bed).not.toHaveProperty('peaks');
+    expect(validate(edit(s0, (f) => { f.bed!.sha256 = 'nope'; })).some((p) => p.severity === 'error')).toBe(true);
+  });
+});
+
 describe('bed duck', () => {
   it('fills a duck from the defaults, changes one number, and takes it off with null', () => {
     const a = ok(bedSet(base(), { src: 'bed.mp3', duck: {} }, V0));

@@ -56,8 +56,12 @@ export function bedSet(spec: FilmSpec, args: z.input<typeof BedSetArgs>, opts: W
     if (duck.attackMs > L.duckAttackMs.max) return refuse('BAD_ARGS', `A duck attack of ${duck.attackMs} ms is over ${L.duckAttackMs.max}.`, { attackMs: duck.attackMs });
     if (duck.releaseMs > L.duckReleaseMs.max) return refuse('BAD_ARGS', `A duck release of ${duck.releaseMs} ms is over ${L.duckReleaseMs.max}.`, { releaseMs: duck.releaseMs });
   }
+  // the hash and the peaks belong to the file: kept while the bed keeps its file, dropped with a new one
+  const same = src === spec.bed?.src;
   const bed: Bed = {
     src,
+    ...(same && spec.bed?.sha256 ? { sha256: spec.bed.sha256 } : {}),
+    ...(same && spec.bed?.peaks ? { peaks: spec.bed.peaks } : {}),
     gainDb,
     fadeInMs: v.fadeInMs ?? spec.bed?.fadeInMs ?? BED_DEFAULTS.fadeInMs,
     fadeOutMs: v.fadeOutMs ?? spec.bed?.fadeOutMs ?? BED_DEFAULTS.fadeOutMs,

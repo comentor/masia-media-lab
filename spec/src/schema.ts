@@ -506,6 +506,10 @@ export const DuckSchema = z.object({
 
 export const BedSchema = z.object({
   src: z.string().min(1),
+  /** SHA-256 of the bed's file, when known: the key its peaks are measured under. */
+  sha256: z.string().regex(/^[0-9a-f]{64}$/, 'sha256 is 64 lowercase hex digits').optional(),
+  /** Its waveform peaks (an `mml-peaks/1` JSON), relative to the film file or a URL. Only for drawing it. */
+  peaks: z.string().min(1).optional(),
   gainDb: z.number(),
   fadeInMs: ms,
   fadeOutMs: ms,
