@@ -197,7 +197,7 @@ That is me looking at stills from three previews: I did not play the videos back
 The bake runs at 30 fps and the clip baker (not in this repository) interpolates it to 60 fps with RIFE 4.25. This clip is the one that needed
 flow scale 2: it opens on a sub-pixel pull-back where scale 1 "snapped", and the 60 fps export alternated a duplicate and a
 jump for 48 to 51 frames. Scale 2 removed that (leave-one-out 35.0 to 35.4 dB; the fastest two seconds lost 0.5 dB, so the
-scale is set per clip, never globally). The slot is 19.5 s and the bake is 22.5 s: I did not trace how the clip is fitted
+scale is set per clip, never globally). The slot is 19.86 s (`durMs` of s12 in [`lore-12.json`](../spec/examples/lore-12.json)) and the bake is 22.5 s: I did not trace how the clip is fitted
 (trim or retime), so I do not claim it here.
 
 ## Determinism
@@ -375,8 +375,8 @@ fails instead of skipping when `MML_REQUIRE_RENDER` is set, which is how CI runs
 The percentages, metres and pixels quoted in the table are one run's measurements, made on the first miniature; the tests assert bounds around them (the
 depth bound comes from the facet's sagitta, the normal bound from the facet's cone), not the figures themselves. The pack of the miniature is asked for by name (`--flight mini`), so frames 9 and 48 are the frames these figures were measured on: the miniature flies the path it always did.
 
-Measured once on a 12-core laptop, software GL, 1280x720: about 0.98 s per frame, and about 2.0 MB per frame on disk (beauty 0.55 MB,
-depth 0.23 MB, normals 0.95 MB, ids 0.03 MB at frame 9).
+Measured once on a 12-core laptop, software GL, 1280x720 (one run, its record not kept): about 0.98 s per frame, and about 1.76 MB
+per frame on disk at frame 9 (beauty 0.55 MB, depth 0.23 MB, normals 0.95 MB, ids 0.03 MB).
 
 One local model has consumed this pack: [`neural/`](../neural/README.md) turns a flight's depth (or its edges) into a control video for
 Wan 2.2 Fun Control in ComfyUI (the 5B, and in later runs the 14B pair), ships the workflow and one command for the pass, and scores the model's frames against this pack with
@@ -421,5 +421,5 @@ and `frame(flightS)` calls `drawAt`, the function `drawFrame` calls too.
   geometry hash and other frame hashes than this page quotes; within one browser build they repeat.
 - As a film layer the flight is drawn at the film's aspect and was framed for landscape (the lens is fixed vertically, so a portrait frame sees a narrower slice of the same view); a portrait
   film was not tried. The planner aims at `MIN_CLEARANCE_M` = 10 m between the eye and every surface, and the spec does not promise it: the tests assert it for the three flights on seed 1 and for the zoom-out on seeds 2, 6 and 7, and only more than 5 m for the zoom-out on seed 3, where the planner's best of 25 sides is 8.3 m (the other seeds of the one run of eight reached 10.5 m or more). In the sweep that set the spec's rule (seeds 1 to 3, flights of 2 to 60 s, one run) the closest the eye came to a surface was 10.6 m on seed 1, 12.4 m on seed 2 and 6.6 m on seed 3.
-- The stills are today's engine with flora off, not cut frames; the 22.5 s to 19.5 s fit is not traced; the cut's in-between
+- The stills are today's engine with flora off, not cut frames; the 22.5 s to 19.86 s fit is not traced; the cut's in-between
   frames come from RIFE (interpolated, not rendered).
