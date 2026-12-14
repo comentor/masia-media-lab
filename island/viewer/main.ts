@@ -89,6 +89,11 @@ const state = {
 if (state.subject === "film" && flown(state.view)) state.view = "overview";
 /** Where "save to scene" goes, read off the page's own address before the page rewrites it: null for a download. */
 const saveTo = flySaveTarget(location.href);
+// the World explorer, told the same scene and layer, so its "Save to scene" goes where this page's would
+{
+  const q = new URLSearchParams([...params].filter(([k]) => k === "scene" || k === "layer"));
+  if ([...q].length) $<HTMLAnchorElement>("#world-link").search = q.toString();
+}
 
 const forestView = (): ForestView | null => (state.forest ? { coldKm: state.cold, bands: state.forest === "bands" } : null);
 

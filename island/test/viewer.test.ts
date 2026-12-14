@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
@@ -433,6 +433,14 @@ describe.skipIf(!ready)("viewer: the flight and the forest field in a browser", 
     expect(await page.locator('[data-view="flight"]').getAttribute("aria-pressed")).toBe("false");
     expect(page.url()).not.toContain("view=flight");
     expect(await page.locator("#film-error").isVisible()).toBe(true);
+  }, 300_000);
+
+  it("links the World explorer, built next to it, with the scene and the layer the editor opened it for", async () => {
+    await page.goto(`${site.url}?view=overview&scene=s01&layer=isle`);
+    await page.locator('body[data-state="ready"]').waitFor();
+    const link = page.locator("#world-link");
+    expect(await link.evaluate((a) => (a as HTMLAnchorElement).href)).toBe(`${site.url}world.html?scene=s01&layer=isle`);
+    expect(existsSync(join(work, "world.html"))).toBe(true);
   }, 300_000);
 
   it("asked for nothing outside its sub-path and raised no error", () => {
