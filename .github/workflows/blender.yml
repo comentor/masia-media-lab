@@ -1,0 +1,35 @@
+name: Blender render
+
+# By hand only (Actions, "Blender render", Run workflow), never on push: builds the Blender image of blender/ (it downloads
+# Blender, ~385 MB, from download.blender.org or a mirror of it) and runs that package's tests with the container ones on: a
+# marker lands on the pixel the flight-path camera says, and a control pack's depth, normals and ids are the synthetic world's.
+# CI's default jobs skip those two tests; this is where they run on a runner. Nothing here can publish, and nothing needs a secret.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: blender-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  render:
+    name: Blender in the container
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # MML_BLENDER_DOCKER: the container tests must run (a missing Docker or a failed image build is a failure, with its reason)
+      - run: pnpm --filter @masia-media-lab/blender test
+        env:
+          MML_BLENDER_DOCKER: '1'
