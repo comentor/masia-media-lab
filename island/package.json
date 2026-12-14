@@ -15,7 +15,10 @@
       "generators": [
         "island"
       ],
-      "pages": "island/"
+      "pages": "island/",
+      "explores": {
+        "island": "world.html"
+      }
     }
   },
   "exports": {
@@ -29,7 +32,8 @@
     "./control-page": "./viewer/control-page.ts",
     "./crypto-stub": "./viewer/node-crypto-stub.mjs",
     "./artifacts.json": "./artifacts.json",
-    "./crypto-browser": "./viewer/node-crypto-browser.mjs"
+    "./crypto-browser": "./viewer/node-crypto-browser.mjs",
+    "./explore": "./src/explore.ts"
   },
   "scripts": {
     "test": "vitest run",
@@ -48,6 +52,7 @@
     "zod": "^4.0.0"
   },
   "devDependencies": {
+    "@masia-media-lab/blender": "workspace:*",
     "@types/node": "catalog:",
     "@types/pngjs": "^6.0.5",
     "@types/three": "^0.185.0",

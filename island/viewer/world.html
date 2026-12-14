@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>island: World explorer · masia-media-lab</title>
+<meta name="description" content="The film's world model (scene 7's island, 52.8 MB) at full scale in the browser: the film's own flight, then free flight over it, with named places, a map, and a recorder whose path renders in Blender.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="world.css">
+<script defer src="world.js"></script>
+</head>
+<body data-state="loading" data-mode="film">
+<div class="app">
+  <div class="stage" id="stage">
+    <canvas id="view" tabindex="0" aria-label="3D view of the film's world. W A S D to fly, E and Q up and down, arrows or drag to turn, Shift for the afterburner, Space to brake."></canvas>
+    <div class="hud world-hud" id="hud">
+      <div class="hud-box">
+        <b id="hud-mode">the film's flight</b>
+        <span id="hud-alt"></span>
+        <span id="hud-agl"></span>
+        <span id="hud-speed"></span>
+        <span id="hud-heading"></span>
+        <span class="muted" id="hud-where"></span>
+        <span class="rec" id="hud-rec" hidden>● recording</span>
+      </div>
+      <canvas class="map" id="map" width="240" height="200" hidden aria-label="Map: north up, the film's flight in yellow, the places, the camera as an arrow"></canvas>
+    </div>
+    <p class="stage-note" id="status" role="status"></p>
+    <button type="button" class="retry" id="retry" hidden>Try again</button>
+    <div class="hud-foot"><span id="picked"></span><span class="hint">W A S D fly · E/Q up/down · arrows or drag: turn · Shift: afterburner · Space: brake · H: film start · N: next place · click: pick · Enter: fly there</span></div>
+  </div>
+
+  <aside class="panel">
+    <header class="head">
+      <h1>island <span>World explorer</span></h1>
+      <p>The film's world (scene 7) at full scale: the model Blender renders the film's island from, in the browser. <a href="index.html">The miniature</a> is the package's own terrain.</p>
+    </header>
+
+    <section class="block">
+      <h2>The film's flight</h2>
+      <div class="flight-bar">
+        <button type="button" id="film-play" disabled>Play flight</button>
+        <input type="range" id="film-scrub" min="0" max="29.967" step="0.001" value="0" aria-label="The film's flight, seconds" disabled>
+      </div>
+      <p class="flight-clock" id="film-clock" aria-live="off"></p>
+      <p class="note">The 900 frames of <code>island/flights/film.json</code> at 30 a second, with the film's lens: a vertical field of view of
+        58.7°, the picture shifted 4% of its height (the horizon sits a little high), near and far at 20 m and 700 km.</p>
+    </section>
+
+    <section class="block">
+      <h2>Places</h2>
+      <div class="seg places" id="places" role="group" aria-label="Places"></div>
+      <div class="flight-bar row">
+        <button type="button" id="home">Film start <kbd>H</kbd></button>
+      </div>
+      <p class="note">Every place comes from the data: the film's first and last frame and where its flight first crosses the coast, the
+        highest point of the near tile and of the whole model, and the middle of the model's lakes.</p>
+    </section>
+
+    <section class="block">
+      <h2>Record</h2>
+      <div class="flight-bar">
+        <button type="button" id="record" aria-pressed="false" disabled>Record</button>
+        <button type="button" id="save" disabled>Save to scene</button>
+      </div>
+      <p class="note" id="said" role="status"></p>
+      <p class="note"><kbd>R</kbd> starts and stops. Stop turns the frames into flight keys in km, the film world's frame, with the film's
+        lens. Opened from the editor for a layer, Save gives that layer its own viewer: the Blender island flying these keys. Anywhere
+        else the keys are downloaded as JSON for <code>blender render --path</code>.</p>
+    </section>
+
+    <section class="block about">
+      <h2>What this is</h2>
+      <p>The world model the film's island is rendered from in Blender: three height tiles (120 m, 320 m and 1 km between points),
+        the sea curved with the Earth, and two lakes. +X east, +Y up, −Z north, 1 unit = 1 km. <span id="model-facts"></span></p>
+      <p>The look is the Blender scene's, from the same file (<code>blender/scene/island.json</code>): <span id="look-facts"></span>
+        No shadows, no light bouncing between surfaces, no denoiser: the film's frames are Blender's.</p>
+      <p class="note">Asset: <span id="asset-facts"></span>. The editor serves it from its asset cache (<code>pnpm assets:fetch</code>);
+        anywhere else the page downloads it from media.masia.to.</p>
+      <p class="credit">Elevation: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH
+        2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the
+        Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.
+        USGS 3D Elevation Program (Yosemite): courtesy of the U.S. Geological Survey; public domain. See <a href="https://github.com/comentor/masia-media-lab/blob/main/NOTICE">NOTICE</a>.</p>
+    </section>
+
+    <footer class="block foot">
+      <p class="keys">Keys: <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> fly · <kbd>E</kbd> <kbd>Q</kbd> up, down · arrows turn ·
+        <kbd>Shift</kbd> afterburner · <kbd>Space</kbd> brake · <kbd>H</kbd> film start · <kbd>N</kbd> / <kbd>Shift</kbd>+<kbd>N</kbd> next, last place ·
+        <kbd>Enter</kbd> fly to the picked point · <kbd>P</kbd> play the film's flight · <kbd>R</kbd> record</p>
+      <p>Source: <a href="https://github.com/comentor/masia-media-lab/tree/main/island/viewer">island/viewer</a> · MIT</p>
+    </footer>
+  </aside>
+</div>
+</body>
+</html>

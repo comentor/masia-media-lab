@@ -1,0 +1,27 @@
+@import "./viewer.css";
+
+/* The World explorer: the miniature's look, with a HUD box and a map over the picture. */
+.world-hud { align-items: flex-start; }
+.hud-box { display: grid; gap: 1px; padding: 6px 9px; border-radius: 6px; background: #0b0f18c8; border: 1px solid #ffffff1c;
+  font: 12px var(--mono); font-weight: 400; color: #dfe6f5; font-variant-numeric: tabular-nums; }
+.hud-box b { font: 600 12px system-ui, -apple-system, 'Segoe UI', sans-serif; color: #fff; }
+.hud-box .rec { color: #ff8a7a; font-weight: 600; }
+.hud-box .rec[hidden] { display: none; }
+.stage canvas.map { width: 240px; height: 200px; flex: none; border-radius: 6px; border: 1px solid #ffffff2a; background: #0b0f18; }
+.places { grid-auto-flow: row; grid-template-columns: repeat(2, 1fr); gap: 4px; }
+.places button, .places button:first-child, .places button:last-child { border-radius: 6px; margin-left: 0; }
+.flight-bar.row { margin-top: 8px; }
+.stage canvas#view:focus { outline: none; }
+.stage canvas.map[hidden] { display: none; }
+.retry { position: absolute; left: 50%; top: calc(50% + 64px); transform: translateX(-50%); min-height: var(--hit); }
+.retry[hidden] { display: none; }
+
+/* hud=0: the picture alone (the HUD box, the map and the key line go); panel=0: the picture fills the window */
+body.no-hud .hud, body.no-hud .hud-foot { display: none; }
+body.no-panel .app { grid-template-columns: minmax(0, 1fr); }
+body.no-panel .panel { display: none; }
+
+@media (max-width: 760px) {
+  .stage canvas.map { width: 150px; height: 125px; }
+  .hud-box { font-size: 11px; }
+}

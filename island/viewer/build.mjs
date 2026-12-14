@@ -1,11 +1,11 @@
-// Bundles the island viewer into dist/viewer/: index.html, viewer.css, main.js and worker.js. Every reference in the page
-// is relative, so the folder works from any path it is served under (for example /masia-media-lab/island/).
+// Bundles the island viewer into dist/viewer/: index.html, viewer.css, main.js and worker.js (the miniature), and world.html,
+// world.css and world.js (the World explorer). Every reference in the pages is relative, so the folder works from any path it is served under (for example /masia-media-lab/island/).
 //
 //   node viewer/build.mjs                 static build, minified, into dist/viewer/
 //   node viewer/build.mjs --serve         rebuild on change and serve http://localhost:5180/ (--port N for another port)
 //   node viewer/build.mjs --out DIR       build into DIR instead (the browser tests build into a folder of their own)
 //
-// The film island's model is not bundled: the page downloads it from media.masia.to when asked for.
+// The film's world model is not bundled: the explorer reads it from the editor's asset cache or downloads it from media.masia.to.
 import { copyFileSync, mkdirSync, rmSync, watch } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,7 +36,7 @@ if (!Number.isInteger(port) || port < 0 || port > 65535) {
 }
 
 const options = {
-  entryPoints: [join(here, 'main.ts'), join(here, 'worker.ts'), join(here, 'viewer.css')],
+  entryPoints: [join(here, 'main.ts'), join(here, 'worker.ts'), join(here, 'viewer.css'), join(here, 'world.ts'), join(here, 'world.css')],
   outdir: out,
   entryNames: '[name]',
   bundle: true,
@@ -49,8 +49,9 @@ const options = {
   plugins: [noNodeCrypto],
 };
 
+const PAGES = ['index.html', 'world.html'];
 function copyPage() {
-  copyFileSync(join(here, 'index.html'), join(out, 'index.html'));
+  for (const page of PAGES) copyFileSync(join(here, page), join(out, page));
 }
 
 rmSync(out, { recursive: true, force: true });
@@ -60,9 +61,9 @@ copyPage();
 if (serve) {
   const ctx = await context(options);
   await ctx.watch();
-  watch(join(here, 'index.html'), () => copyPage());
+  for (const page of PAGES) watch(join(here, page), () => copyPage());
   const { port: p } = await ctx.serve({ servedir: out, port });
-  console.log(`island viewer: http://localhost:${p}/`);
+  console.log(`island viewer: http://localhost:${p}/ (the World explorer: http://localhost:${p}/world.html)`);
 } else {
   await build(options);
   console.log(`island viewer: built into ${out}`);
