@@ -3,13 +3,15 @@ import { cadenceOfRate, CADENCE_RULE, frameAtMs, totalDurationMs } from '@masia-
 import { openCapture } from './browser.ts';
 import { cutLadder } from './cut.ts';
 import { RUNGS } from './ladder.ts';
+import { renderMix } from './mix.ts';
 import { fromInvocation } from './paths.ts';
 import { loadSpecFile, renderFilm, renderStill, requireWorld } from './render.ts';
 
 const USAGE = [
   'film render <spec.json> --out <file.mp4> [--fps N] [--from S] [--to S] [--scale K] [--lang L]',
   '            [--captions off|sentence|karaoke] [--capture raw|png] [--crf N] [--no-masia] [--no-audio]',
-  '            [--channel chrome] [--root DIR]',
+  '            [--loudness LUFS] [--channel chrome] [--root DIR]',
+  'film mix <spec.json> --out <file.wav> [--lang L] [--from S] [--to S] [--loudness LUFS] [--plan]',
   'film cut <master.mp4> [--out DIR] [--rungs ' + RUNGS.map((r) => r.name).join(',') + ']',
   'film still <spec.json> --at S --out <file.png> [--scale K] [--lang L] [--captions off|sentence|karaoke]',
   'film hash <spec.json> --at S [--at S ...] [--scale K]',
@@ -53,6 +55,8 @@ async function main(argv: string[]): Promise<number> {
       'film-fps': { type: 'string' },
       rate: { type: 'string' },
       seconds: { type: 'string' },
+      loudness: { type: 'string' },
+      plan: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -80,12 +84,33 @@ async function main(argv: string[]): Promise<number> {
       root: values.root ? fromInvocation(values.root) : undefined,
       masia: values['no-masia'] ? false : undefined,
       audio: values['no-audio'] ? false : undefined,
+      loudness: num(values.loudness, 'loudness'),
       onProgress: (p) => process.stderr.write(`\r${p.done}/${p.total} frames, ${p.rate.toFixed(1)} fps, ${Math.round(p.etaS)} s left   `),
     });
     process.stderr.write('\n');
     for (const w of r.warnings) console.error('warning: ' + w);
     console.log(`${r.out}: ${r.probe.width}x${r.probe.height} ${r.probe.fps} fps, ${r.frames} frames, ${r.durationS.toFixed(2)} s, ${(r.probe.bytes / 1e6).toFixed(2)} MB, ${r.probe.kbps} kbit/s, rendered in ${r.elapsedS.toFixed(1)} s (${(r.frames / r.elapsedS).toFixed(1)} frames/s)`);
     console.log(`${r.cuesFile}: cue sidecar`);
+    return 0;
+  }
+
+  if (cmd === 'mix') {
+    if (!target || !values.out) throw new Error('film mix <spec.json> --out <file.wav>');
+    const fromS = num(values.from, 'from');
+    const toS = num(values.to, 'to');
+    const r = await renderMix({
+      specFile: fromInvocation(target),
+      out: fromInvocation(values.out),
+      ...(values.lang !== undefined ? { lang: values.lang } : {}),
+      ...(fromS !== undefined ? { fromMs: Math.round(fromS * 1000) } : {}),
+      ...(toS !== undefined ? { toMs: Math.round(toS * 1000) } : {}),
+      ...(values.loudness !== undefined ? { loudness: num(values.loudness, 'loudness')! } : {}),
+    });
+    for (const w of r.warnings) console.error('warning: ' + w);
+    if (values.plan) console.log(JSON.stringify(r.plan, null, 2));
+    const l = r.loudness;
+    const level = l ? `, ${l.before.integrated.toFixed(1)} LUFS ${l.gainDb >= 0 ? "+" : ""}${l.gainDb} dB = ${l.after.integrated.toFixed(1)} LUFS (true peak ${l.after.truePeak.toFixed(1)} dBTP)` : '';
+    console.log(`${r.out}: ${r.plan.clips.length} clip(s) in ${r.plan.lang}, ${((r.plan.toMs - r.plan.fromMs) / 1000).toFixed(3)} s${level}`);
     return 0;
   }
 

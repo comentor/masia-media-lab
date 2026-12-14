@@ -19,4 +19,6 @@ export { runShape } from './shape-cli.ts';
 export { decodePng, lumaOf } from './png.ts';
 export type { PngPixels } from './png.ts';
 export { formatTable, formatJson, summarize } from './report.ts';
+export { measureAudio } from './ffmpeg.ts';
+export type { AudioMeasure } from './ffmpeg.ts';
 export type { GateResult, Status, VideoSeries, MediaInfo, Loudness, SilenceInterval, FrameDiff } from './types.ts';
