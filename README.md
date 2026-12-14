@@ -23,8 +23,13 @@ same typed tool and the preview redraws. `pnpm i && pnpm dev` opens this page.
 | **0 of 180 frames differed across three renders** | the 6 s miniature city flight rendered three times in full on one machine (software GL, the Chromium Playwright 1.60 installs) and compared frame by frame; not checked across machines | [`city/README.md`](city/README.md#renders), [record](city/records/mini-render-3x-2026-12-14.json) |
 | **37 of 38 film-editing tasks passed, then 38 of 38 twice** | three live runs of 38 tasks on 2026-12-13 and 14: a model typing into the editor's prompt box, the film file it left scored afterwards; $2.33 to $2.60 a run, a median of 8.4 to 9.3 s a task. The first run met the film before commit `a15184c` (which put engine layers into all 12 scenes and dropped the `city-flight` task's `setup` step); its one fail was the scoring check's, and `463cc4e` loosened that `asks` check after it. The other two ran after both commits. No run has met the film as it is now, and a record names neither its commit nor a hash of the tasks | [`evals/README.md`](evals/README.md), [`evals/runs/`](evals/runs/) (one `results.json` a run) |
 
-Every number in this repository is from a run that is written down somewhere in it. Where a number is a bound a test
-asserts rather than something measured, the package README says so.
+Not every number in this repository has a record in it. These do: the control bench in [`neural/bench/`](neural/bench/), the
+three eval runs in [`evals/runs/`](evals/runs/), the live model runs 1 to 21 in [`neural/media/`](neural/media/)
+(`live-run-report.json` for run 1, `live-run-<n>-report.json` for the others, `live-runs-sky.json`, `live-runs-own-rule.json`), and the city render, the island's control pack and
+the dataset sample measured again in [`city/records/`](city/records/), [`island/records/`](island/records/) and
+[`dataset/records/`](dataset/records/). The other figures in the READMEs (timings, sizes, one-off measurements) are from the
+author's runs, whose output was not kept; many are marked so, not all. Where a number is a bound a test asserts rather than
+something measured, the package README says so.
 
 The city and the island run as 3D viewers in the browser with nothing to install:
 **[comentor.github.io/masia-media-lab](https://comentor.github.io/masia-media-lab/)**.
