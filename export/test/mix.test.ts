@@ -112,5 +112,16 @@ describe('the mix, run (needs ffmpeg)', async () => {
     expect(r.warnings[0]).toMatch(/voice:s01:s01\.1:en:t1: "vo\.wav" is not on disk/);
     expect(r.plan.clips).toEqual(['sfx:s02:fx1', 'bed']);
     expect(r.loudness!.after.integrated).toBeCloseTo(-20, 0);
+    expect(r.loudness!.limited).toBe(false);
+  });
+
+  it.skipIf(!has)('holds the peaks under the ceiling with a limiter when the gain alone would take them past it, the length kept', async () => {
+    const out = join(dir, 'limited.wav');
+    const r = await renderMix({ specFile: join(dir, 'film.json'), out, toMs: 10_000, loudness: -6 });
+    expect(r.loudness!.limited).toBe(true);
+    expect(r.loudness!.after.truePeak).toBeLessThanOrEqual(-1);
+    expect(r.loudness!.after.integrated).toBeGreaterThan(r.loudness!.before.integrated + 10);
+    const probe = await run('ffprobe', ['-v', 'error', '-show_entries', 'stream=duration_ts', '-of', 'csv=p=0', out]);
+    expect(Number(probe.stdout.trim())).toBe(480_000);
   });
 });

@@ -159,8 +159,8 @@ export interface RenderMixOptions {
   /** The WAV to write. */
   out: string;
   /**
-   * Bring the mix to this integrated loudness (LUFS) with one static gain, as far as the true-peak ceiling allows (the gates'
-   * numbers: target -14, ceiling -1 dBTP). Measured with the gates' own meter; nothing is compressed or limited.
+   * Bring the mix to this integrated loudness (LUFS), measured with the gates' own meter: one static gain, and when that gain
+   * would take the peaks past the gates' true-peak ceiling (-1 dBTP), a lookahead limiter holds them 1 dB under it.
    */
   loudness?: number;
 }
@@ -170,8 +170,8 @@ export interface RenderMixResult {
   plan: MixPlan;
   /** Clips left silent, a loudness the peaks did not allow. */
   warnings: string[];
-  /** Set when the mix was brought to a loudness: what it measured, the gain it got, what it measures now. */
-  loudness?: { before: Loudness; gainDb: number; after: Loudness; peakLimited: boolean };
+  /** Set when the mix was brought to a loudness: what it measured, the gain it got, whether a limiter held its peaks, what it measures now. */
+  loudness?: { before: Loudness; gainDb: number; limited: boolean; after: Loudness };
 }
 
 /** Resolve a clip's src next to the film file; a video's sound stream is looked up once per file. */
@@ -192,6 +192,17 @@ async function sourcesOf(spec: FilmSpec, lang: string, specFile: string): Promis
 async function hasSound(file: string): Promise<boolean> {
   const r = await run('ffprobe', ['-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=index', '-of', 'csv=p=0', file]);
   return r.code === 0 && r.stdout.trim() !== '';
+}
+
+const round2 = (v: number): number => Math.round(v * 100) / 100;
+
+/**
+ * A static gain, and (given a ceiling in dBFS) a lookahead limiter that holds the sample peaks there: 5 ms attack, 50 ms release,
+ * no auto level, its delay compensated so the sound stays on the picture's time. Deterministic, like the rest of the mix.
+ */
+async function levelTo(input: string, out: string, gainDb: number, limitDb: number | null): Promise<void> {
+  const limiter = limitDb === null ? '' : `,alimiter=limit=${num(10 ** (limitDb / 20))}:attack=5:release=50:level=0:latency=1`;
+  await runOrThrow('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', input, '-af', `aformat=sample_fmts=fltp,volume=${gainDb}dB${limiter}`, '-c:a', 'pcm_s24le', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-map_metadata', '-1', '-f', 'wav', out]);
 }
 
 /** Mix a film's sound in one language to a WAV (and, if asked, bring it to a loudness). */
@@ -217,14 +228,22 @@ export async function renderMix(opts: RenderMixOptions): Promise<RenderMixResult
       warnings.push('the mix is silent: nothing to bring to a loudness');
       return { out, plan, warnings };
     }
-    const wanted = opts.loudness - before.integrated;
-    const room = DEFAULTS.truePeakMaxDb - 0.2 - before.truePeak;
-    const gainDb = Math.round(Math.min(wanted, room) * 100) / 100;
-    await runOrThrow('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', raw, '-af', `volume=${gainDb}dB`, '-c:a', 'pcm_s24le', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-map_metadata', '-1', '-f', 'wav', out]);
-    const after = (await measureAudio(out, DEFAULTS.silenceDb, DEFAULTS.silenceMinS, null)).loudness;
-    const peakLimited = room < wanted;
-    if (peakLimited) warnings.push(`the mix reaches ${after.integrated.toFixed(1)} LUFS, not ${opts.loudness}: its peaks (${before.truePeak.toFixed(1)} dBTP before the gain) allow ${gainDb} dB, not ${wanted.toFixed(1)} dB`);
-    return { out, plan, warnings, loudness: { before, gainDb, after, peakLimited } };
+    const target = opts.loudness;
+    const ceiling = DEFAULTS.truePeakMaxDb;
+    let gainDb = round2(target - before.integrated);
+    // the gain alone, if the peaks allow it (0.2 dB kept for the meter); else the gain and a limiter 1 dB under the ceiling
+    const limited = before.truePeak + gainDb > ceiling - 0.2;
+    await levelTo(raw, out, gainDb, limited ? ceiling - 1 : null);
+    let after = (await measureAudio(out, DEFAULTS.silenceDb, DEFAULTS.silenceMinS, null)).loudness;
+    if (limited && after.integrated < target - 0.3) {
+      // the limiter took some loudness with the peaks: once more, with that much more gain
+      gainDb = round2(gainDb + target - after.integrated);
+      await levelTo(raw, out, gainDb, ceiling - 1);
+      after = (await measureAudio(out, DEFAULTS.silenceDb, DEFAULTS.silenceMinS, null)).loudness;
+    }
+    if (Math.abs(after.integrated - target) > 0.5) warnings.push(`the mix reaches ${after.integrated.toFixed(1)} LUFS, not ${target}`);
+    if (after.truePeak > ceiling) warnings.push(`the mix peaks at ${after.truePeak.toFixed(1)} dBTP, over the ${ceiling} dBTP ceiling`);
+    return { out, plan, warnings, loudness: { before, gainDb, limited, after } };
   } finally {
     rmSync(raw, { force: true });
   }

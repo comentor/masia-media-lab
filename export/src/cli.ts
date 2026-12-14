@@ -10,8 +10,8 @@ import { loadSpecFile, renderFilm, renderStill, requireWorld } from './render.ts
 const USAGE = [
   'film render <spec.json> --out <file.mp4> [--fps N] [--from S] [--to S] [--scale K] [--lang L]',
   '            [--captions off|sentence|karaoke] [--capture raw|png] [--crf N] [--no-masia] [--no-audio]',
-  '            [--loudness LUFS] [--channel chrome] [--root DIR]',
-  'film mix <spec.json> --out <file.wav> [--lang L] [--from S] [--to S] [--loudness LUFS] [--plan]',
+  '            [--loudness=LUFS] [--channel chrome] [--root DIR]',
+  'film mix <spec.json> --out <file.wav> [--lang L] [--from S] [--to S] [--loudness=LUFS] [--plan]',
   'film cut <master.mp4> [--out DIR] [--rungs ' + RUNGS.map((r) => r.name).join(',') + ']',
   'film still <spec.json> --at S --out <file.png> [--scale K] [--lang L] [--captions off|sentence|karaoke]',
   'film hash <spec.json> --at S [--at S ...] [--scale K]',
@@ -109,7 +109,7 @@ async function main(argv: string[]): Promise<number> {
     for (const w of r.warnings) console.error('warning: ' + w);
     if (values.plan) console.log(JSON.stringify(r.plan, null, 2));
     const l = r.loudness;
-    const level = l ? `, ${l.before.integrated.toFixed(1)} LUFS ${l.gainDb >= 0 ? "+" : ""}${l.gainDb} dB = ${l.after.integrated.toFixed(1)} LUFS (true peak ${l.after.truePeak.toFixed(1)} dBTP)` : '';
+    const level = l ? `, ${l.before.integrated.toFixed(1)} LUFS ${l.gainDb >= 0 ? '+' : ''}${l.gainDb} dB${l.limited ? ' (limited)' : ''} = ${l.after.integrated.toFixed(1)} LUFS (true peak ${l.after.truePeak.toFixed(1)} dBTP)` : '';
     console.log(`${r.out}: ${r.plan.clips.length} clip(s) in ${r.plan.lang}, ${((r.plan.toMs - r.plan.fromMs) / 1000).toFixed(3)} s${level}`);
     return 0;
   }

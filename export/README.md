@@ -23,7 +23,7 @@ Run from the repository root. Relative paths resolve against the directory you r
 
 ```
 pnpm --filter @masia-media-lab/export film render spec/examples/lore-short.json --out export/out/x.mp4 [--fps 30] [--from 2 --to 5]
-pnpm --filter @masia-media-lab/export film mix examples/hello-film/hello-film.json --out out/hello.wav [--lang en] [--loudness -14] [--plan]
+pnpm --filter @masia-media-lab/export film mix examples/hello-film/hello-film.json --out out/hello.wav [--lang en] [--loudness=-14] [--plan]
 pnpm --filter @masia-media-lab/export film cut export/out/x.mp4 [--out DIR] [--rungs 540p30,720p60,1080p60]
 pnpm --filter @masia-media-lab/export film still spec/examples/lore-short.json --at 26.6 --out out/frame.png
 pnpm --filter @masia-media-lab/export film hash spec/examples/lore-short.json --at 1.5 --at 1.5
@@ -33,7 +33,7 @@ pnpm --filter @masia-media-lab/export test                                  # 70
 
 `render` also takes `--scale K` (canvas size as a multiple of the spec's, so `--scale 1.5` turns 720p into 1080p),
 `--lang`, `--captions off|sentence|karaoke` (off by default), `--capture png|raw`, `--crf`, `--no-masia`, `--no-audio`,
-`--loudness LUFS` (bring the mix to a loudness, see Sound), `--channel chrome` (installed Chrome, not the bundled Chromium) and `--root DIR` (what `/repo/` serves).
+`--loudness=LUFS` (bring the mix to a loudness, see Sound), `--channel chrome` (installed Chrome, not the bundled Chromium) and `--root DIR` (what `/repo/` serves).
 
 ## Pipeline
 
@@ -76,9 +76,12 @@ The master is 48 kHz stereo, 24-bit WAV.
 
 - A clip whose file is not on disk is a warning and silence on that clip; the rest plays. A muted layer and a video
   without a sound stream are left out without a warning.
-- `--loudness LUFS` measures the mix with the gates' meter and applies one static gain towards that integrated loudness,
-  capped so the true peak stays 0.2 dB under the gates' ceiling (-1 dBTP). Nothing is compressed or limited; when
-  the peaks do not allow the whole gain, the result says so.
+- `--loudness=LUFS` (with `=`: the value starts with a dash) measures the mix with the gates' meter and applies one static
+  gain towards that integrated loudness. When the gain would take the true peak past the gates' ceiling (-1 dBTP), a
+  lookahead limiter (`alimiter`, 5 ms attack, 50 ms release, no auto level, its delay compensated) holds the sample peaks
+  1 dB under it, and the gain is corrected once for what the limiter took. `examples/hello-film` measured -22.5 LUFS mixed,
+  got +8.5 dB with the limiter, and came out at -14.1 LUFS and -1.8 dBTP; the mix of its 20.5 s took 0.93 s and gave the same
+  SHA-256 on a second run (Apple M4 Max).
 - One master per language: `--lang` picks the takes; the effects, the footage and the bed are the same in every one.
 
 ## The ladder
