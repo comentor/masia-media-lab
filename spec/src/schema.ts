@@ -10,6 +10,13 @@
  *    relative to the START OF THAT SCENE. Scenes carry no absolute start: it is derived
  *    (see timeline.ts), which is what makes reordering and relaying cheap.
  *  - `bed` is the one film-global element; it plays from film time 0.
+ *
+ * Sound (all of it optional, so a film without it reads as before)
+ *  - a sentence holds its voice takes per language (`voice`), each one an `audio` artifact of the scene, and the one it uses (`pick`);
+ *  - a scene holds its sound effects (`sfx`), each one an `audio` artifact started at a scene time or at an engine's named event;
+ *  - a video layer may say how loud its own sound is, or mute it (`audio`);
+ *  - the bed may be pulled down under the voice (`bed.duck`).
+ * Where every sound plays in film time is derived, by one function: `audioTimeline` (sound.ts).
  */
 import { z } from 'zod';
 
@@ -36,6 +43,10 @@ export const LIMITS = {
   masiaSeat: { x: [0, 1], y: [0, 1], scale: [0.05, 1], tiltDeg: [-45, 45] },
   gainDb: { min: -60, max: 12 },
   size: { min: 16, max: 8192 },
+  /** How far the bed is pulled down under the voice, dB, and how fast it goes down before a sentence and comes back after it, ms. */
+  duckDb: { min: 0, max: 40 },
+  duckAttackMs: { min: 0, max: 2_000 },
+  duckReleaseMs: { min: 0, max: 5_000 },
 } as const;
 
 /** Gap kept before a cut inside a narration pause (ms); port of the production planner's 40 ms rule. */
@@ -55,12 +66,50 @@ export const BlendSchema = z.enum(['normal', 'screen', 'multiply']);
 export const FitSchema = z.enum(['cover', 'contain']);
 export const TransitionKindSchema = z.enum(['cut', 'crossfade', 'dip']);
 
+const hex64 = z.string().regex(/^[0-9a-f]{64}$/, 'a sha256 is 64 lowercase hex digits');
+
+/**
+ * What made a voice take: the synthesis adapter (`recorded` for a person at a microphone), its model, the voice and seed, other
+ * settings, and the hash of the text it read (`sha256Hex` of the sentence's text in that language, as it was). When the sentence's
+ * text no longer hashes to `textHash`, the take is stale: it says the old words.
+ */
+export const VoiceTakeMadeSchema = z.object({
+  adapter: z.string().min(1),
+  model: z.string().min(1).optional(),
+  voice: z.string().min(1).optional(),
+  seed: z.number().int().min(0).optional(),
+  settings: z.record(z.string(), z.union([z.number(), z.string(), z.boolean()])).optional(),
+  textHash: hex64,
+});
+
+/** One recording of one sentence in one language: an `audio` artifact of the scene, and how long it plays. */
+export const VoiceTakeSchema = z.object({
+  id,
+  /** Id of the scene's `audio` artifact that holds the take. */
+  artifact: id,
+  /** Length of the take, ms: where its sound ends after the sentence starts. */
+  durMs: z.number().int().min(1),
+  /** SHA-256 of the take's file, as it was made. */
+  sha256: hex64.optional(),
+  /** Gain of the take in the mix, dB; 0 when left out. */
+  gainDb: z.number().optional(),
+  made: VoiceTakeMadeSchema,
+});
+
+/** The takes of a sentence in one language and the one the film uses; without `pick` the last take plays. */
+export const SentenceVoiceSchema = z.object({
+  takes: z.array(VoiceTakeSchema),
+  pick: id.optional(),
+});
+
 export const SentenceSchema = z.object({
   id,
   /** Narration text per language. */
   text: z.record(lang, z.string()),
   startMs: ms,
   endMs: ms,
+  /** Voice takes per language. A take starts with the sentence. */
+  voice: z.record(lang, SentenceVoiceSchema).optional(),
 });
 
 export const VideoSegmentSchema = z.object({
@@ -98,6 +147,13 @@ export const LayerSchema = z.object({
     .object({
       value: z.record(lang, z.string()),
       style: z.enum(['title', 'caption']),
+    })
+    .optional(),
+  /** A video layer's own sound: its gain in the mix, dB, or muted. Left out: it plays at 0 dB. */
+  audio: z
+    .object({
+      gainDb: z.number(),
+      muted: z.boolean().optional(),
     })
     .optional(),
 });
@@ -232,6 +288,28 @@ export const NeuralPassSchema = z.object({
   pick: id.optional(),
 });
 
+/**
+ * A sound effect of a scene: an `audio` artifact played at `startMs` (scene time). With an `anchor` it plays at a named event of an
+ * engine layer instead (plus `offsetMs`), so it stays on the event when the engine's params move it; `startMs` is where it plays when
+ * the event cannot be found.
+ */
+export const SfxSchema = z.object({
+  id,
+  /** Id of the scene's `audio` artifact. */
+  artifact: id,
+  startMs: ms,
+  gainDb: z.number(),
+  /** Length of the file, ms, when known (the timeline draws the effect that long). */
+  durMs: z.number().int().min(1).optional(),
+  anchor: z
+    .object({
+      layerId: id,
+      event: z.string().min(1),
+      offsetMs: z.number().int().optional(),
+    })
+    .optional(),
+});
+
 export const SceneSchema = z.object({
   id,
   title: z.string(),
@@ -252,6 +330,19 @@ export const SceneSchema = z.object({
   artifacts: z.array(ArtifactSchema).optional(),
   /** Neural passes laid over the scene. */
   neural: z.array(NeuralPassSchema).optional(),
+  /** Sound effects, in no particular order. */
+  sfx: z.array(SfxSchema).optional(),
+});
+
+/**
+ * The bed pulled down under the voice: by `depthDb`, starting `attackMs` before a sentence so it is down when the first word comes,
+ * back up over `releaseMs` after the sentence. The envelope is drawn from the sentence windows (audioTimeline), never from a
+ * compressor listening to the voice, so the same film ducks the same way every time.
+ */
+export const DuckSchema = z.object({
+  depthDb: z.number().min(0),
+  attackMs: ms,
+  releaseMs: ms,
 });
 
 export const BedSchema = z.object({
@@ -259,6 +350,7 @@ export const BedSchema = z.object({
   gainDb: z.number(),
   fadeInMs: ms,
   fadeOutMs: ms,
+  duck: DuckSchema.optional(),
 });
 
 export const FilmSpecSchema = z.object({
@@ -278,7 +370,12 @@ export const FilmSpecSchema = z.object({
 
 export type Ease = z.infer<typeof EaseSchema>;
 export type LayerKind = z.infer<typeof LayerKindSchema>;
+export type VoiceTakeMade = z.infer<typeof VoiceTakeMadeSchema>;
+export type VoiceTake = z.infer<typeof VoiceTakeSchema>;
+export type SentenceVoice = z.infer<typeof SentenceVoiceSchema>;
 export type Sentence = z.infer<typeof SentenceSchema>;
+export type Sfx = z.infer<typeof SfxSchema>;
+export type Duck = z.infer<typeof DuckSchema>;
 export type VideoSegment = z.infer<typeof VideoSegmentSchema>;
 export type Layer = z.infer<typeof LayerSchema>;
 export type LayerRef = z.infer<typeof LayerRefSchema>;
