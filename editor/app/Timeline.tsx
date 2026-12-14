@@ -133,142 +133,145 @@ export function Timeline({ spec, scene, tMs, selectedLayer, onSeek, onPickLayer,
 
   return (
     <div className="tl" data-testid="timeline" style={local !== null ? ({ ['--ph' as string]: String(local / dur) } as React.CSSProperties) : undefined}>
-      <div className="lh top">
-        <span className="nm">Film</span>
-        {sound && spec.languages.length > 1 ? (
-          <select className="lang-pick" aria-label="Language" title="The language the preview speaks and the timeline shows" value={lang} onChange={(e) => sound.onLang(e.target.value)}>
-            {spec.languages.map((l) => (
-              <option key={l} value={l} title={langName(l)}>
-                {l.toUpperCase()}
-              </option>
-            ))}
-          </select>
-        ) : null}
-      </div>
-      <div className="lb top">
-        <div className="film track" onPointerDown={seekFilm}>
-          {spans.map((s) => {
-            const sc = spec.scenes[s.index];
-            if (!sc) return null;
-            return (
-              <button
-                key={s.sceneId}
-                type="button"
-                tabIndex={-1}
-                className={`fs${s.sceneId === scene?.id ? ' sel' : ''}`}
-                style={{ flex: `${s.pauseEndMs - s.startMs} 1 0` }}
-                title={`${sc.id} · ${sc.title}`}
-                onClick={(e) => e.detail === 0 && onSeek(s.startMs, s.sceneId)}
-              >
-                {sc.id}
-              </button>
-            );
-          })}
-          <i className="fph" style={{ left: `${(tMs / total) * 100}%` }} />
+      {/* the rows sit in their own grid, so the playhead spans all of them however far the timeline is scrolled */}
+      <div className="tl-g">
+        <div className="lh top">
+          <span className="nm">Film</span>
+          {sound && spec.languages.length > 1 ? (
+            <select className="lang-pick" aria-label="Language" title="The language the preview speaks and the timeline shows" value={lang} onChange={(e) => sound.onLang(e.target.value)}>
+              {spec.languages.map((l) => (
+                <option key={l} value={l} title={langName(l)}>
+                  {l.toUpperCase()}
+                </option>
+              ))}
+            </select>
+          ) : null}
         </div>
-      </div>
+        <div className="lb top">
+          <div className="film track" onPointerDown={seekFilm}>
+            {spans.map((s) => {
+              const sc = spec.scenes[s.index];
+              if (!sc) return null;
+              return (
+                <button
+                  key={s.sceneId}
+                  type="button"
+                  tabIndex={-1}
+                  className={`fs${s.sceneId === scene?.id ? ' sel' : ''}`}
+                  style={{ flex: `${s.pauseEndMs - s.startMs} 1 0` }}
+                  title={`${sc.id} · ${sc.title}`}
+                  onClick={(e) => e.detail === 0 && onSeek(s.startMs, s.sceneId)}
+                >
+                  {sc.id}
+                </button>
+              );
+            })}
+            <i className="fph" style={{ left: `${(tMs / total) * 100}%` }} />
+          </div>
+        </div>
 
-      <div className="lh top2">
-        <span className="nm">{scene ? `${scene.id} · seconds` : 'Seconds'}</span>
-      </div>
-      <div className="lb top2 ruler" {...scrub}>
-        {ticks.map((t) => (
-          <i key={t} className={`tk${t % steps.label === 0 ? ' lbl' : ''}`} style={{ left: pct(t) }} />
-        ))}
-        {ticks
-          .filter((t) => t % steps.label === 0 && t < dur - steps.label / 3)
-          .map((t) => (
-            <span key={`l${t}`} className="tl-l" style={{ left: pct(t) }}>
-              {t / 1000}
-            </span>
+        <div className="lh top2">
+          <span className="nm">{scene ? `${scene.id} · seconds` : 'Seconds'}</span>
+        </div>
+        <div className="lb top2 ruler" {...scrub}>
+          {ticks.map((t) => (
+            <i key={t} className={`tk${t % steps.label === 0 ? ' lbl' : ''}`} style={{ left: pct(t) }} />
           ))}
-      </div>
-
-      {layers.map((layer) => {
-        const sel = layer.id === selectedLayer;
-        const off = hiddenLayers?.has(layer.id) ?? false;
-        return (
-          <LaneRow key={layer.id} head={<><Icon name={kindIcon(layer.kind)} /><span className="nm">{layer.id}</span></>} sel={sel} scrub={scrub}>
-            <button
-              type="button"
-              className={`barx${sel ? ' sel' : ''}${off ? ' off' : ''}`}
-              style={{ left: pct(layer.startMs), width: `calc(${pct(layer.endMs)} - ${pct(layer.startMs)})` }}
-              title={`${layer.id} · ${(layer.startMs / 1000).toFixed(2)}–${(layer.endMs / 1000).toFixed(2)} s`}
-              onClick={() => onPickLayer(layer.id)}
-            >
-              <span>{barText(layer)}</span>
-            </button>
-          </LaneRow>
-        );
-      })}
-
-      {scene?.masia ? (
-        <LaneRow head={<><Icon name="person" /><span className="nm">Masia</span></>} scrub={scrub}>
-          <span className="barx" style={{ left: pct(scene.masia.startMs), width: `calc(${pct(scene.masia.endMs)} - ${pct(scene.masia.startMs)})` }}>
-            <span>on screen</span>
-          </span>
-        </LaneRow>
-      ) : null}
-
-      {scene ? (
-        <LaneRow head={<><Icon name="text" /><span className="nm">Narration</span></>} scrub={scrub}>
-          {scene.sentences.length === 0 ? <span className="barx empty-lane">Silent</span> : null}
-          {scene.sentences.map((s) => {
-            const own = s.text[lang];
-            const text = own ?? pickLang(s.text, spec.languages);
-            const startMs = drag?.sentenceId === s.id && drag.edge === 'startMs' ? drag.ms : s.startMs;
-            const endMs = drag?.sentenceId === s.id && drag.edge === 'endMs' ? drag.ms : s.endMs;
-            const tip = `${s.id} · ${(startMs / 1000).toFixed(2)}–${(endMs / 1000).toFixed(2)} s · ${own === undefined ? `no ${langName(lang)} text; ` : ''}${text}`;
-            return (
-              <span key={s.id} className={`barx nar${own === undefined ? ' other' : ''}${drag?.sentenceId === s.id ? ' drag' : ''}`} style={{ left: pct(startMs), width: `calc(${pct(endMs)} - ${pct(startMs)} - 2px)` }} title={tip}>
-                <span className="nar-t">{text}</span>
-                {sound ? (
-                  <>
-                    <i className="nar-e l" title={`Drag: when ${s.id} starts`} {...edgeDrag(s.id, 'startMs', s.startMs, s.endMs)} />
-                    <i className="nar-e r" title={`Drag: when ${s.id} ends`} {...edgeDrag(s.id, 'endMs', s.endMs, s.startMs)} />
-                  </>
-                ) : null}
+          {ticks
+            .filter((t) => t % steps.label === 0 && t < dur - steps.label / 3)
+            .map((t) => (
+              <span key={`l${t}`} className="tl-l" style={{ left: pct(t) }}>
+                {t / 1000}
               </span>
-            );
-          })}
-        </LaneRow>
-      ) : null}
+            ))}
+        </div>
 
-      {scene && span && sound ? (
-        <SoundLanes
-          sound={sound.timeline}
-          sceneId={scene.id}
-          sceneStartMs={span.startMs}
-          durMs={dur}
-          monitor={sound.monitor}
-          onMonitor={sound.onMonitor}
-          open={sound.open}
-          onOpen={sound.onOpen}
-          onPickVoice={sound.onPickVoice}
-          onPickLayer={onPickLayer}
-          scrub={scrub}
-        />
-      ) : null}
+        {layers.map((layer) => {
+          const sel = layer.id === selectedLayer;
+          const off = hiddenLayers?.has(layer.id) ?? false;
+          return (
+            <LaneRow key={layer.id} head={<><Icon name={kindIcon(layer.kind)} /><span className="nm">{layer.id}</span></>} sel={sel} scrub={scrub}>
+              <button
+                type="button"
+                className={`barx${sel ? ' sel' : ''}${off ? ' off' : ''}`}
+                style={{ left: pct(layer.startMs), width: `calc(${pct(layer.endMs)} - ${pct(layer.startMs)})` }}
+                title={`${layer.id} · ${(layer.startMs / 1000).toFixed(2)}–${(layer.endMs / 1000).toFixed(2)} s`}
+                onClick={() => onPickLayer(layer.id)}
+              >
+                <span>{barText(layer)}</span>
+              </button>
+            </LaneRow>
+          );
+        })}
 
-      {scene ? (
-        <LaneRow head={<><Icon name="key" /><span className="nm">Camera</span></>} scrub={scrub}>
-          {keys.length === 0 ? <span className="barx empty-lane">Static</span> : null}
-          {keys.slice(1).map((k, i) => (
-            <i key={`c${k.tMs}`} className="cline" style={{ left: pct(keys[i]!.tMs), width: `calc(${pct(k.tMs)} - ${pct(keys[i]!.tMs)})` }} />
-          ))}
-          {keys.map((k) => (
-            <i key={k.tMs} className={`ckey${edge(k.tMs)}`} style={{ left: pct(k.tMs) }} title={`${(k.tMs / 1000).toFixed(2)} s · zoom ${k.zoom}`} />
-          ))}
-        </LaneRow>
-      ) : null}
+        {scene?.masia ? (
+          <LaneRow head={<><Icon name="person" /><span className="nm">Masia</span></>} scrub={scrub}>
+            <span className="barx" style={{ left: pct(scene.masia.startMs), width: `calc(${pct(scene.masia.endMs)} - ${pct(scene.masia.startMs)})` }}>
+              <span>on screen</span>
+            </span>
+          </LaneRow>
+        ) : null}
 
-      {extra.map((lane) => (
-        <LaneRow key={lane.key} head={lane.head} scrub={scrub} tall={lane.tall}>
-          {lane.body}
-        </LaneRow>
-      ))}
+        {scene ? (
+          <LaneRow head={<><Icon name="text" /><span className="nm">Narration</span></>} scrub={scrub}>
+            {scene.sentences.length === 0 ? <span className="barx empty-lane">Silent</span> : null}
+            {scene.sentences.map((s) => {
+              const own = s.text[lang];
+              const text = own ?? pickLang(s.text, spec.languages);
+              const startMs = drag?.sentenceId === s.id && drag.edge === 'startMs' ? drag.ms : s.startMs;
+              const endMs = drag?.sentenceId === s.id && drag.edge === 'endMs' ? drag.ms : s.endMs;
+              const tip = `${s.id} · ${(startMs / 1000).toFixed(2)}–${(endMs / 1000).toFixed(2)} s · ${own === undefined ? `no ${langName(lang)} text; ` : ''}${text}`;
+              return (
+                <span key={s.id} className={`barx nar${own === undefined ? ' other' : ''}${drag?.sentenceId === s.id ? ' drag' : ''}`} style={{ left: pct(startMs), width: `calc(${pct(endMs)} - ${pct(startMs)} - 2px)` }} title={tip}>
+                  <span className="nar-t">{text}</span>
+                  {sound ? (
+                    <>
+                      <i className="nar-e l" title={`Drag: when ${s.id} starts`} {...edgeDrag(s.id, 'startMs', s.startMs, s.endMs)} />
+                      <i className="nar-e r" title={`Drag: when ${s.id} ends`} {...edgeDrag(s.id, 'endMs', s.endMs, s.startMs)} />
+                    </>
+                  ) : null}
+                </span>
+              );
+            })}
+          </LaneRow>
+        ) : null}
 
-      {local !== null ? <i className="ph" /> : null}
+        {scene && span && sound ? (
+          <SoundLanes
+            sound={sound.timeline}
+            sceneId={scene.id}
+            sceneStartMs={span.startMs}
+            durMs={dur}
+            monitor={sound.monitor}
+            onMonitor={sound.onMonitor}
+            open={sound.open}
+            onOpen={sound.onOpen}
+            onPickVoice={sound.onPickVoice}
+            onPickLayer={onPickLayer}
+            scrub={scrub}
+          />
+        ) : null}
+
+        {scene ? (
+          <LaneRow head={<><Icon name="key" /><span className="nm">Camera</span></>} scrub={scrub}>
+            {keys.length === 0 ? <span className="barx empty-lane">Static</span> : null}
+            {keys.slice(1).map((k, i) => (
+              <i key={`c${k.tMs}`} className="cline" style={{ left: pct(keys[i]!.tMs), width: `calc(${pct(k.tMs)} - ${pct(keys[i]!.tMs)})` }} />
+            ))}
+            {keys.map((k) => (
+              <i key={k.tMs} className={`ckey${edge(k.tMs)}`} style={{ left: pct(k.tMs) }} title={`${(k.tMs / 1000).toFixed(2)} s · zoom ${k.zoom}`} />
+            ))}
+          </LaneRow>
+        ) : null}
+
+        {extra.map((lane) => (
+          <LaneRow key={lane.key} head={lane.head} scrub={scrub} tall={lane.tall}>
+            {lane.body}
+          </LaneRow>
+        ))}
+
+        {local !== null ? <i className="ph" /> : null}
+      </div>
     </div>
   );
 }

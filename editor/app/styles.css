@@ -240,7 +240,8 @@ kbd { font: 500 var(--st-t-11)/1 var(--st-font); color: inherit; opacity: 0.8; }
 @media (max-width: 1279px) { .tc-film { display: none; } }
 
 /* ── Timeline (the selected scene; the film overview on top) ── */
-.tl { display: grid; grid-template-columns: var(--lane-hw) minmax(0, 1fr); align-content: start; position: relative; background: var(--st-plane-1); border-top: 1px solid var(--st-line); user-select: none; max-height: 232px; overflow-y: auto; overflow-x: hidden; }
+.tl { position: relative; background: var(--st-plane-1); border-top: 1px solid var(--st-line); user-select: none; max-height: 232px; overflow-y: auto; overflow-x: hidden; }
+.tl-g { display: grid; grid-template-columns: var(--lane-hw) minmax(0, 1fr); align-content: start; position: relative; }
 .lh { height: var(--st-lane); display: flex; align-items: center; gap: 5px; padding: 0 var(--st-8); color: var(--st-ink-2); font-size: var(--st-t-11); border-right: 1px solid var(--st-line); border-bottom: 1px solid color-mix(in oklch, var(--st-line) 55%, transparent); white-space: nowrap; overflow: hidden; min-width: 0; background: var(--st-plane-1); }
 .lh .ic { width: 12px; height: 12px; color: var(--st-ink-3); }
 .lh .nm { overflow: hidden; text-overflow: ellipsis; }
@@ -326,7 +327,7 @@ button.barx { text-align: left; }
 .mon .ms.solo[aria-pressed="true"] { background: var(--st-accent-fill); border-color: var(--st-accent-fill); color: var(--st-on-accent); }
 .aclip { position: absolute; top: 3px; bottom: 3px; border-radius: var(--st-r-s); background: var(--st-plane-2); box-shadow: inset 0 0 0 1px var(--st-line-2); overflow: hidden; min-width: 3px; color: var(--st-ink-2); font-size: var(--st-t-11); text-align: left; }
 button.aclip:hover { box-shadow: inset 0 0 0 1px var(--st-ink-3); }
-.aclip.voice { background: color-mix(in oklch, var(--st-accent) 14%, var(--st-plane-2)); }
+.aclip.voice { background: color-mix(in oklab, var(--st-accent) 14%, var(--st-plane-2)); }
 .aclip.stale { color: var(--st-stale); box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--st-stale) 60%, transparent); background: repeating-linear-gradient(135deg, var(--st-stale-soft) 0 4px, transparent 4px 8px); }
 .aclip.muted { background: none; box-shadow: inset 0 0 0 1px var(--st-line); color: var(--st-ink-3); }
 .aclip.cut0 { border-top-left-radius: 0; border-bottom-left-radius: 0; }
