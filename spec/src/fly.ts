@@ -40,6 +40,13 @@ export const FLY_CODES: Readonly<Record<string, readonly [Axis, 1 | -1]>> = {
 };
 /** The keys that make the flight faster while held. */
 export const FLY_FAST_CODES: readonly string[] = ['ShiftLeft', 'ShiftRight'];
+/** The keys that turn the camera while held, as a drag does: left and right turn, up and down look up and down. */
+export const FLY_LOOK_CODES: Readonly<Record<string, readonly ['yaw' | 'pitch', 1 | -1]>> = {
+  ArrowLeft: ['yaw', -1],
+  ArrowRight: ['yaw', 1],
+  ArrowUp: ['pitch', 1],
+  ArrowDown: ['pitch', -1],
+};
 
 export interface FlyOptions {
   /** Metres a second at the normal pace. */
@@ -48,6 +55,8 @@ export interface FlyOptions {
   fastTimes?: number;
   /** Degrees the camera turns per pixel of drag. Default 0.2. */
   degPerPx?: number;
+  /** Degrees a second the camera turns while an arrow key is held. Default 60. */
+  turnDegPerS?: number;
   /** How far ahead of the eye the aim point is put, metres: it is what a path's `look` records. Default 10 x `speedMps`. */
   aimM?: number;
 }
@@ -66,6 +75,7 @@ export class FlyRig {
   speedMps: number;
   readonly fastTimes: number;
   readonly degPerPx: number;
+  readonly turnDegPerS: number;
   /** How far ahead the aim point is put; the page may change it between steps, as it may the pace. */
   aimM: number;
   private readonly held = new Set<string>();
@@ -75,6 +85,7 @@ export class FlyRig {
     this.speedMps = opts.speedMps;
     this.fastTimes = opts.fastTimes ?? 5;
     this.degPerPx = opts.degPerPx ?? 0.2;
+    this.turnDegPerS = opts.turnDegPerS ?? 60;
     this.aimM = opts.aimM ?? 10 * opts.speedMps;
     this.eye = [...pose.eye];
     this.fovDeg = pose.fovDeg;
@@ -86,7 +97,7 @@ export class FlyRig {
 
   /** A key went down or up. True when it is one of the flight's keys (the page then keeps it from scrolling or typing). */
   key(code: string, down: boolean): boolean {
-    if (!(code in FLY_CODES) && !FLY_FAST_CODES.includes(code)) return false;
+    if (!(code in FLY_CODES) && !(code in FLY_LOOK_CODES) && !FLY_FAST_CODES.includes(code)) return false;
     if (down) this.held.add(code);
     else this.held.delete(code);
     return true;
@@ -97,9 +108,9 @@ export class FlyRig {
     this.held.clear();
   }
 
-  /** True while a movement key is held. */
+  /** True while a movement or a turning key is held. */
   get moving(): boolean {
-    for (const code of this.held) if (code in FLY_CODES) return true;
+    for (const code of this.held) if (code in FLY_CODES || code in FLY_LOOK_CODES) return true;
     return false;
   }
 
@@ -116,15 +127,19 @@ export class FlyRig {
     return [Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p)];
   }
 
-  /** Move for `dtS` seconds with the keys held now. Two keys at once (forward and right) are no faster than one. */
+  /** Turn and move for `dtS` seconds with the keys held now. Two keys at once (forward and right) are no faster than one. */
   step(dtS: number): void {
     const axis = { forward: 0, right: 0, up: 0 };
+    const look = { yaw: 0, pitch: 0 };
     let fast = false;
     for (const code of this.held) {
       const k = FLY_CODES[code];
+      const l = FLY_LOOK_CODES[code];
       if (k) axis[k[0]] += k[1];
+      else if (l) look[l[0]] += l[1];
       else fast = true;
     }
+    if (dtS > 0 && (look.yaw || look.pitch)) this.turn((look.yaw * this.turnDegPerS * dtS) / this.degPerPx, (-look.pitch * this.turnDegPerS * dtS) / this.degPerPx);
     const f = this.dir;
     const y = this.yawDeg * RAD;
     const right: FlightVec3 = [Math.cos(y), 0, Math.sin(y)];

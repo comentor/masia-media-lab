@@ -56,6 +56,29 @@ describe('free flight: the rig', () => {
     rig.turn(360, 0);
     expect(rig.yawDeg).toBeCloseTo(-90);
   });
+
+  it('turns by the arrow keys at its own rate while they are held, and still never past straight up', () => {
+    const rig = new FlyRig(start, { speedMps: 10, turnDegPerS: 45 });
+    const was = [...rig.eye];
+    expect(rig.key('ArrowRight', true)).toBe(true);
+    expect(rig.moving).toBe(true);
+    rig.step(2);
+    expect(rig.yawDeg).toBeCloseTo(90);
+    expect(rig.eye).toEqual(was);
+    rig.key('ArrowRight', false);
+    rig.key('ArrowUp', true);
+    rig.step(0.5);
+    expect(rig.pitchDeg).toBeCloseTo(22.5);
+    rig.step(10);
+    expect(rig.pitchDeg).toBe(89);
+    rig.key('ArrowUp', false);
+    rig.key('ArrowLeft', true);
+    rig.key('ArrowRight', true);
+    rig.step(1);
+    expect(rig.yawDeg).toBeCloseTo(90);
+    rig.release();
+    expect(rig.moving).toBe(false);
+  });
 });
 
 describe('free flight: the recorder', () => {
