@@ -9,6 +9,7 @@ engine), so it has no scene here.
 ```bash
 pnpm --filter @masia-media-lab/blender render -- --out out/island --only 60,165,270     # three frames, PNG
 pnpm --filter @masia-media-lab/blender render -- --out out/island.mp4 --from 0 --to 89  # three seconds, mp4
+pnpm --filter @masia-media-lab/blender render -- --out out/pack --pack --only 60,270,600 # a control pack of three frames
 pnpm --filter @masia-media-lab/blender test                                              # the tests; the render test needs Docker
 ```
 
@@ -37,6 +38,7 @@ are kept for the next run.
 | `--gpu` | off | OptiX on an NVIDIA GPU |
 | `--cpus` `--memory` | `6` `6g` | the container's limits; Blender's threads follow `--cpus` unless `--threads` is given |
 | `--world` | the manifest's model | a local `.glb` instead of the one in `assets.json` |
+| `--pack` | off | `--out` becomes a control pack (below): `beauty/`, `depth/`, `normals/`, `ids/`, `camera.json`, `manifest.json` |
 
 ## The flight path and its frame
 
@@ -119,6 +121,37 @@ vertices in five meshes), in km with +Y up. The far tiles colour by vertex, so t
 `setViewOffset` as above. Light, air and sky are Blender's here; a three.js scene draws its own. The island viewer does not do this today:
 its film-island button loads a smaller model of the near window, centred its own way, and its Flight camera flies the miniature.
 
+## The control pack
+
+`--pack` writes the city's control pack ([`city`](../city/README.md), the same files, encodings and `manifest.json`, built by the city's
+own code) out of the same Cycles render, so neural's `readControlPack` and the gates' `readPack` take it unchanged: `beauty/fNNNN.png`
+is the Cycles frame; `depth/` is the Z pass in metres along the view axis, log-coded between `camera.json`'s near and far; `normals/` is
+the Normal pass turned from Blender's world into view space with the city's signs (+X right, +Y up, +Z toward the camera); `ids/` is the
+object index pass, palette index = id, with the legend of `scene/island.json` (0 sky, 1 sea, 2 lake, 3 land: the three terrain tiles are
+one id); `camera.json` is built from the flight path, not read back from Blender, and the run stops if Blender's camera differs from it
+(eye over 5 cm, an axis over 1e-5, the angle, shift or clip planes); `manifest.json` lists every file with its sha256 and the content
+hash, plus the world model, the path and `island.json` with theirs (`render.json`, Blender's own log of the run, sits beside them,
+unlisted). It differs from the three.js pack in four ways: the film's lens shift puts the principal point at (W/2, 0.46 H), which
+`camera.json` says in `intrinsics.principalPointPx` and `convention.projection`, while the city's `project` / `unproject` assume the
+centre and would be 0.04 H off; depth and id come from each pixel's first Cycles sample, which lands anywhere in the 1.5 px filter
+footprint, and the normal is the average of the samples, where three.js draws all three at the pixel centre without antialiasing (so the
+ids stay whole numbers here too, and edges fall on either side of a pixel); near and far are the camera's clip planes, 20 m and 700 km
+on every frame, so one code is 1.6e-4 of the depth (the city moves its near with each frame); and a pack holds one lens, refused
+otherwise. Checked on frames 60, 270 and 600 of `film.json` at 1280x720 ([record](records/pack-2026-12-14.json)): at four pixels a frame
+(the centre, the pixel under the view axis, two on near land) the decoded depth lies within the model's depths under the footprint
+(`src/pack-check.ts`: rays from `camera.json` alone into the model's 1,882,862 triangles), within 8.5e-5 of the depth through the
+pixel's centre (about half a code), and the sky pixel under the axis is sky in both; no code sits at the far plane (the farthest is 241
+km), no sky pixel has a depth, and the mean normal of the land points up and toward the camera (0.04, 0.91, 0.21 on frame 60), of the
+sea straight up. Rendered a second time, the pack came out the same 13 files byte for byte, so the same content hash (the frames carry
+no PNG text for that: Blender's stamp holds the date and render times). Not checked: any model on the pack (neither the neural bench nor
+an adapter was run, locally or paid), the depth of the sea beyond its surface (the Z pass holds the water's surface), other pixels and
+frames than these, the GPU path, and the same bytes on another machine or image build.
+
+![Frames 60, 270 and 600 of the film's flight as a pack: beauty, depth, normals and ids](media/pack-sheet.jpg)
+
+The depth column is stretched per tile to the codes the frame holds (near light, far dark, no geometry black); the normals are shown as
+stored, (n + 1) / 2, so a surface facing up is green and one facing the camera bluer.
+
 ## What the tests prove
 
 - `test/render.test.ts`, the container proof: Blender renders a synthetic world (a grey ground named like the island's tiles and a green
@@ -131,6 +164,16 @@ its film-island button loads a smaller model of the near window, centred its own
 - `test/assets.test.ts`, offline: the manifest passes its schema, which ties each URL to its package and the first 12 characters of
   its sha256; a file is fetched from a local bucket folder and then from the cache; a file whose hash does not match is refused and
   leaves nothing behind; a damaged cache file is replaced; a missing file and a 404 fail with the file's name.
+- `test/render.test.ts`, the same container proof with `--pack`: a ground and a box of lake rendered for two frames; at three pixels the
+  id is the box's or the ground's, the normal is the face's turned into view space (within 0.01), and the depth decodes within the
+  model's depths under the pixel's filter footprint (`src/pack-check.ts`, from the triangles and `camera.json`); neural's
+  `readControlPack` reads the pack; no code is at the far plane. In both container tests the PNG frames carry no text (Blender's stamp of
+  the date and render times), which would make the same render different bytes.
+- `test/pack.test.ts`, offline: Cycles' raw passes made up from a scene whose depth and normals are known, turned into a pack, read by
+  neural's `readControlPack` and the gates' `readPack` / `packTruth` as they are; every pixel's depth within half a code, normal within
+  1e-4 and id exact; a point lands where `src/project.ts` puts it through `camera.json`'s matrix and shifted principal point; the
+  manifest's keys and order are the city's; a Blender camera 1 m off the path, an id where the depth says sky, two lenses in one pack
+  and `--pack` with an mp4 are refused.
 - `test/cli.test.ts`: the options, their refusals and the frame selection, and the `docker run` arguments (limits, mounts, GPU).
 
 ## Files
@@ -143,15 +186,19 @@ its film-island button loads a smaller model of the near window, centred its own
 | `src/docker.ts` | what Docker is there, the image tag (Blender version and a hash of the Dockerfile), the `docker run` arguments |
 | `src/assets.ts`, `src/assets-cli.ts`, `assets.json` | the manifest of large files, its schema, the fetch with the sha256 check and the cache |
 | `src/project.ts` | the flight-path camera as a pinhole in TypeScript, for the tests |
-| `media/`, `records/` | the comparison sheet and the record of the render it shows |
+| `src/pack.ts` | the control pack from Cycles' passes: depth to metres, the normal to view space, the ids, `camera.json` from the path checked against Blender's camera; the quantiser, PNG encoders and both JSON files are the city's (`@masia-media-lab/city`) |
+| `src/pack-check.ts` | a pack's depth against the world model's own triangles, by a ray built from `camera.json` alone (`pnpm pack:check -- --pack <dir> --world <glb> [--pixel x,y]`) |
+| `media/`, `records/` | the comparison sheet and the pack sheet, and the records of the renders they show |
 
 ## Not done
 
 - **The whole flight has not been rendered** from this package: six frames, and the estimate above.
-- **Determinism is not checked.** The image pins Ubuntu by digest and Blender by sha256 but not the Ubuntu packages, so two builds
-  can differ; no frame was rendered twice to compare.
+- **Determinism is checked on one machine only:** the pack's three frames rendered twice in one image gave the same bytes (above).
+  The image pins Ubuntu by digest and Blender by sha256 but not the Ubuntu packages, so two builds can differ; no other machine or
+  build was compared.
 - **The GPU path has not been run** (`--gpu`); nor the image on an ARM machine (the Blender build is x64 only).
 - **The film's look** (the list above): its painted sky, land materials, forest, ice, effects and post are not here.
 - **The three.js viewer does not fly `film.json`** over this model; what it would take is under
   [Flying the same file in three.js](#flying-the-same-file-in-threejs).
 - **The city (scene 12)** has no Blender scene: the film did not render it in Blender.
+- **No model has been run on a pack from here** (the list under [The control pack](#the-control-pack)).

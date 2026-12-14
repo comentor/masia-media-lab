@@ -1,0 +1,435 @@
+{
+  "what": "The control pack of three frames of the film's flight (island/flights/film.json), rendered by this package with --pack, its depth checked against the world model and its four layers shown in media/pack-sheet.jpg. No model was run on it.",
+  "date": "2026-12-14",
+  "code": "740c1a48efe2d1ad9cdcda5e52f927e89561490d",
+  "command": "pnpm --filter @masia-media-lab/blender render -- --scene island --pack --out <dir> --only 60,270,600 --size 1280x720 --samples 64 --cpus 6 --memory 6g",
+  "machine": "the machine of records/2026-12-14.json (AMD Ryzen 9 7900, Docker Desktop on WSL2), the container held to 6 CPUs and 6 GB, Blender on 6 threads; other programs were running.",
+  "blender": "5.2.3 LTS",
+  "image": "masia-media-lab-blender:5.2.3-7b7da8910518 (the image of records/2026-12-14.json)",
+  "world": {
+    "file": "https://media.masia.to/lab/blender/a3e68e7663ea-island-world.glb",
+    "sha256": "a3e68e7663ea1892682cef7bd1cd4d1ad89728a42f6fdfa2c0dd2d6d192367e9"
+  },
+  "size": [
+    1280,
+    720
+  ],
+  "samples": 64,
+  "device": "CPU",
+  "setup_s": 4.96,
+  "seconds_a_frame": {
+    "mean": 31.81,
+    "frames": {
+      "60": 34.85,
+      "270": 29.73,
+      "600": 30.84
+    },
+    "what": "the render, the EXR of the passes and the beauty PNG, inside Blender; reading the passes and writing the pack in node comes after (the whole command took 106 s for the three frames, image and model already there)"
+  },
+  "pack": {
+    "pack": "blender-island-control-pack",
+    "version": 1,
+    "frames": [
+      60,
+      270,
+      600
+    ],
+    "contentHash": "e13f46500a308f38acfcaa41fc008be4f0f56f728c63132d91b2c71f5f7dafdb",
+    "files": [
+      {
+        "path": "beauty/f0060.png",
+        "bytes": 964814,
+        "sha256": "8d5644e59960a2984e65de4a5f0557717c75138d83ab39fd724c77ca61c52c91"
+      },
+      {
+        "path": "beauty/f0270.png",
+        "bytes": 968279,
+        "sha256": "ee0fb9ff8072138dba3109bd10f914ca1deb64619a3e595451f9fcfe985a98dd"
+      },
+      {
+        "path": "beauty/f0600.png",
+        "bytes": 813704,
+        "sha256": "7a0c75efb91c8e30c2cb663080d0d0adcafdb3d96bd6fb50008a5cfe0dd61c00"
+      },
+      {
+        "path": "camera.json",
+        "bytes": 2733,
+        "sha256": "dbe66685c908cf39c97a27d9a917171900270d76087d58cedfeb0256d73286e9"
+      },
+      {
+        "path": "depth/f0060.png",
+        "bytes": 162301,
+        "sha256": "9cc525436d10520e414e680ec17fdb68d822a261b1ef9b3bf13cc63a3d0aa843"
+      },
+      {
+        "path": "depth/f0270.png",
+        "bytes": 231548,
+        "sha256": "83f5dbc68f906257b6938a6c3aa7c3ace7034ecc0a39c73e34716318756292a4"
+      },
+      {
+        "path": "depth/f0600.png",
+        "bytes": 193019,
+        "sha256": "a8e7d7e34c9a9bb687f9e1b07a4aa73af115d64184f065fa4947e12cf98434ee"
+      },
+      {
+        "path": "ids/f0060.png",
+        "bytes": 5888,
+        "sha256": "10ca287ef2048a4daa7ff3306f969649fca18025bf29a687cba4edcb9d30959b"
+      },
+      {
+        "path": "ids/f0270.png",
+        "bytes": 4317,
+        "sha256": "3a6876a045a793e837ff7d7b1da8b1a21de7604f84272e9841ab6e3c145e2bc8"
+      },
+      {
+        "path": "ids/f0600.png",
+        "bytes": 3583,
+        "sha256": "8dc2fd0221413ac5a93dbe9d99ad620e7faa3b4ccee2711ead20f3c457da5958"
+      },
+      {
+        "path": "normals/f0060.png",
+        "bytes": 1321425,
+        "sha256": "7f62930a90d5e6d0209694906cb7c9b838c656229e7930bb7703eb2f08f5fc20"
+      },
+      {
+        "path": "normals/f0270.png",
+        "bytes": 2082895,
+        "sha256": "cc0e8a0dcc917727c8cbaeeea2ce799dbf551995d0de691fc1abec16b419047c"
+      },
+      {
+        "path": "normals/f0600.png",
+        "bytes": 1646063,
+        "sha256": "66041f45cba859fa0030fe3f097ee9a309953343c78109e2e65753546dedf9b4"
+      }
+    ],
+    "flight": {
+      "file": "island/flights/film.json",
+      "sha256": "ded8227136b7b19a96977e7040b804e4ac959d061c124f2dfec37e64a43a920e",
+      "frames": 900
+    },
+    "scene": {
+      "file": "blender/scene/island.json",
+      "sha256": "88843920b704c5f56f723f6a6d6509d6aac1d5d38be05f7216ca5a6e2772a0e3"
+    },
+    "blendedPixels": 0,
+    "classified": {
+      "lakes": 2,
+      "sea": 1,
+      "terrain_n": 3,
+      "terrain_t1": 3,
+      "terrain_t2": 3
+    },
+    "depthRelativeStep": {
+      "min": 0.00015965915922225944,
+      "max": 0.00015965915922225944,
+      "what": "one code is this fraction of z"
+    }
+  },
+  "depth_check": {
+    "how": "src/pack-check.ts: for a pixel, the depth its code decodes to (camera.json's near and far) against the eye-space depth of the world model's own triangles (1882862 of them, read from the .glb) along rays built from camera.json alone: through the pixel's centre and through the four corners of a square 0.75 px either side of it (half of Cycles' 1.5 px pixel filter, where the pass's one sample can land). 640,360 is the frame's centre; 640,331 the pixel under the view axis (the lens shift puts it at 0.46 of the height).",
+    "tolerance": "within: the decoded depth lies between the smallest and the largest of the five model depths, each widened by one code step (a fraction codeStep of z). relativeToCentre is (pack - centre ray) / centre ray, for scale.",
+    "checks": [
+      {
+        "frame": 60,
+        "pixel": [
+          640,
+          360
+        ],
+        "packM": 137002.94,
+        "modelCentreM": 137008.72,
+        "modelFootprintM": [
+          131657.76,
+          143905.73
+        ],
+        "relativeToCentre": -4.22e-05,
+        "codeStep": 0.00016,
+        "within": true
+      },
+      {
+        "frame": 60,
+        "pixel": [
+          640,
+          331
+        ],
+        "packM": 0,
+        "modelCentreM": null,
+        "modelFootprintM": null,
+        "relativeToCentre": null,
+        "codeStep": 0.00016,
+        "within": true
+      },
+      {
+        "frame": 60,
+        "pixel": [
+          640,
+          620
+        ],
+        "packM": 12496.32,
+        "modelCentreM": 12496.31,
+        "modelFootprintM": [
+          12463.82,
+          12528.99
+        ],
+        "relativeToCentre": 6.03e-07,
+        "codeStep": 0.00016,
+        "within": true
+      },
+      {
+        "frame": 60,
+        "pixel": [
+          320,
+          680
+        ],
+        "packM": 7661.74,
+        "modelCentreM": 7661.87,
+        "modelFootprintM": [
+          7650.41,
+          7673.45
+        ],
+        "relativeToCentre": -1.73e-05,
+        "codeStep": 0.00016,
+        "within": true
+      },
+      {
+        "frame": 270,
+        "pixel": [
+          640,
+          360
+        ],
+        "packM": 108014.98,
+        "modelCentreM": 108005.81,
+        "modelFootprintM": [
+          103557.83,
+          112743.24
+        ],
+        "relativeToCentre": 8.49e-05,
+        "codeStep": 0.00016,
+        "within": true
+      },
+      {
+        "frame": 270,
+        "pixel": [
+          640,
+          331
+        ],
+        "packM": 0,
+        "modelCentreM": null,
+        "modelFootprintM": null,
+        "relativeToCentre": null,
+        "codeStep": 0.00016,
+        "within": true
+      },
+      {
+        "frame": 270,
+        "pixel": [
+          640,
+          620
+        ],
+        "packM": 6814.47,
+        "modelCentreM": 6814.01,
+        "modelFootprintM": [
+          6797.69,
+          6830.79
+        ],
+        "relativeToCentre": 6.75e-05,
+        "codeStep": 0.00016,
+        "within": true
+      },
+      {
+        "frame": 270,
+        "pixel": [
+          320,
+          680
+        ],
+        "packM": 6876.77,
+        "modelCentreM": 6877.16,
+        "modelFootprintM": [
+          6861.91,
+          6892.61
+        ],
+        "relativeToCentre": -5.7e-05,
+        "codeStep": 0.00016,
+        "within": true
+      },
+      {
+        "frame": 600,
+        "pixel": [
+          640,
+          360
+        ],
+        "packM": 61822.11,
+        "modelCentreM": 61824.04,
+        "modelFootprintM": [
+          59321.0,
+          64634.78
+        ],
+        "relativeToCentre": -3.12e-05,
+        "codeStep": 0.00016,
+        "within": true
+      },
+      {
+        "frame": 600,
+        "pixel": [
+          640,
+          331
+        ],
+        "packM": 0,
+        "modelCentreM": null,
+        "modelFootprintM": null,
+        "relativeToCentre": null,
+        "codeStep": 0.00016,
+        "within": true
+      },
+      {
+        "frame": 600,
+        "pixel": [
+          640,
+          620
+        ],
+        "packM": 2712.35,
+        "modelCentreM": 2712.22,
+        "modelFootprintM": [
+          2707.53,
+          2716.92
+        ],
+        "relativeToCentre": 4.94e-05,
+        "codeStep": 0.00016,
+        "within": true
+      },
+      {
+        "frame": 600,
+        "pixel": [
+          320,
+          680
+        ],
+        "packM": 2429.42,
+        "modelCentreM": 2429.5,
+        "modelFootprintM": [
+          2426.27,
+          2432.75
+        ],
+        "relativeToCentre": -3.6e-05,
+        "codeStep": 0.00016,
+        "within": true
+      }
+    ]
+  },
+  "sheet": {
+    "file": "media/pack-sheet.jpg",
+    "per_frame": [
+      {
+        "frame": 60,
+        "solidFraction": 0.5169,
+        "ids": {
+          "sky": 445199,
+          "sea": 192628,
+          "lake": 52,
+          "land": 283721
+        },
+        "unmatchedIdPixels": 0,
+        "depthM": {
+          "min": 6649.0,
+          "max": 241173.1
+        },
+        "codes": {
+          "min": 36369,
+          "max": 58861,
+          "atFar": 0
+        },
+        "skyWithCode": 0,
+        "meanViewNormal": {
+          "land": [
+            0.044,
+            0.91,
+            0.212
+          ],
+          "sea": [
+            0.0,
+            1.0,
+            -0.002
+          ]
+        },
+        "nonUnitNormals": 0
+      },
+      {
+        "frame": 270,
+        "solidFraction": 0.5231,
+        "ids": {
+          "sky": 439545,
+          "sea": 9527,
+          "lake": 0,
+          "land": 472528
+        },
+        "unmatchedIdPixels": 0,
+        "depthM": {
+          "min": 5059.6,
+          "max": 201136.3
+        },
+        "codes": {
+          "min": 34658,
+          "max": 57724,
+          "atFar": 0
+        },
+        "skyWithCode": 0,
+        "meanViewNormal": {
+          "land": [
+            -0.017,
+            0.897,
+            0.222
+          ],
+          "sea": [
+            -0.011,
+            0.999,
+            -0.01
+          ]
+        },
+        "nonUnitNormals": 0
+      },
+      {
+        "frame": 600,
+        "solidFraction": 0.5591,
+        "ids": {
+          "sky": 406292,
+          "sea": 0,
+          "lake": 0,
+          "land": 515308
+        },
+        "unmatchedIdPixels": 0,
+        "depthM": {
+          "min": 1881.1,
+          "max": 145874.8
+        },
+        "codes": {
+          "min": 28461,
+          "max": 55712,
+          "atFar": 0
+        },
+        "skyWithCode": 0,
+        "meanViewNormal": {
+          "land": [
+            -0.071,
+            0.918,
+            0.107
+          ],
+          "sea": null
+        },
+        "nonUnitNormals": 0
+      }
+    ],
+    "what": "per frame: the share of pixels with geometry, pixels per id, the depth range decoded, the codes used and how many sit at the far plane (65535), sky pixels with a depth code, the mean view-space normal of land and sea, and normals that are not unit vectors"
+  },
+  "rendered_again": {
+    "how": "the same command into a second folder right after, the same image, model, path and machine; every file compared by sha256",
+    "contentHash": "e13f46500a308f38acfcaa41fc008be4f0f56f728c63132d91b2c71f5f7dafdb",
+    "same_content_hash": true,
+    "files_differing": [
+      "render.json"
+    ],
+    "note": "render.json, Blender's log of the run, holds the seconds it took, so it differs; it is not in the manifest"
+  },
+  "not_checked": [
+    "no model was run on the pack (neither the neural bench nor any adapter): readControlPack and the gates' readPack read packs of this kind in the tests (test/pack.test.ts, test/render.test.ts), not this one",
+    "depth at pixels other than the four per frame above; the sea, whose surface is what the Z pass holds",
+    "the GPU path; the same bytes on another machine or from another build of the image"
+  ]
+}
