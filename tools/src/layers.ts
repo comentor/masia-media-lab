@@ -25,7 +25,7 @@ export const studioLayerSet = defineTool({
   name: 'studio_layer_set',
   summary: 'Changes one layer of a scene: when it shows, its depth, opacity and fit, or its text.',
   description:
-    'Change one layer of a scene: startMs, endMs (scene-local), z (depth, 0 = focal plane), opacity 0..1, blend, fit; for a video layer rate and inMs (source offset); for a text layer text {lang: string} (the languages given are replaced) and style. Fields you leave out keep their value. Engine params: studio_engine_params_set. Previews until you repeat it with apply: true and the preview\'s planHash.',
+    'Change one layer of a scene: startMs, endMs (scene-local), z (depth, 0 = focal plane), opacity 0..1, blend, fit, parked (true: kept with its settings but not drawn and not heard; false: back in the picture); for a video layer rate and inMs (source offset); for a text layer text {lang: string} (the languages given are replaced) and style. Fields you leave out keep their value. Engine params: studio_engine_params_set. Previews until you repeat it with apply: true and the preview\'s planHash.',
   write: true,
   schema: z.object({
     scene: sceneArg,
@@ -36,6 +36,7 @@ export const studioLayerSet = defineTool({
     opacity: z.number().optional().describe('0..1'),
     blend: BlendSchema.optional(),
     fit: FitSchema.optional(),
+    parked: z.boolean().optional().describe('true: keep the layer but do not draw it (a reference, an engine or a neural pass beside the film); false: draw it again'),
     rate: z.number().optional().describe('Video layers: constant playback rate'),
     inMs: z.number().int().optional().describe('Video layers: source offset where the layer starts playing'),
     text: textArg.optional().describe('Text layers: text per language'),
@@ -55,7 +56,7 @@ export const studioLayerSet = defineTool({
       (spec) => {
         const now = layerOf(spec, scene, layer);
         const patch: Record<string, unknown> = {};
-        for (const key of ['startMs', 'endMs', 'z', 'opacity', 'blend', 'fit'] as const) if (fields[key] !== undefined) patch[key] = fields[key];
+        for (const key of ['startMs', 'endMs', 'z', 'opacity', 'blend', 'fit', 'parked'] as const) if (fields[key] !== undefined) patch[key] = fields[key];
         if (now && (fields.rate !== undefined || fields.inMs !== undefined)) {
           if (now.kind !== 'video') return refusal('NOT_VIDEO', `Layer ${layer} is a ${now.kind} layer; rate and inMs are for video layers.`);
           patch['video'] = { ...(now.video ?? { rate: 1 }), ...(fields.rate !== undefined ? { rate: fields.rate } : {}), ...(fields.inMs !== undefined ? { inMs: fields.inMs } : {}) };

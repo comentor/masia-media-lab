@@ -294,13 +294,16 @@ export function layerSet(spec: FilmSpec, args: z.input<typeof LayerSetArgs>, opt
   if (isRefusal(layer)) return layer;
   const patch = a.value.patch;
   const merged: Layer = { ...layer, ...patch };
+  // a layer that is not parked has no `parked` at all: unparking takes the field away
+  if (patch.parked === false) delete merged.parked;
   const bad = windowProblem(scene, merged.startMs, merged.endMs);
   if (bad) return bad;
   const problem = layerProblem(merged);
   if (problem) return problem;
   const changes: Change[] = [];
   for (const key of Object.keys(patch) as Array<keyof typeof patch>) {
-    if (JSON.stringify(layer[key]) !== JSON.stringify(patch[key])) changes.push({ kind: 'layer.set', sceneId: scene.id, layerId: layer.id, field: key, from: layer[key], to: patch[key] });
+    if (key === 'parked' ? (layer.parked ?? false) === patch.parked : JSON.stringify(layer[key]) === JSON.stringify(patch[key])) continue;
+    changes.push({ kind: 'layer.set', sceneId: scene.id, layerId: layer.id, field: key, from: layer[key], to: patch[key] });
   }
   if (changes.length === 0) return commit(spec, spec, []);
   return editScene(spec, scene.id, 'LAYER_ILLEGAL', (s) => {

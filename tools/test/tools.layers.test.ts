@@ -55,6 +55,18 @@ describe('studio_layer_set', () => {
     expect(await b.call('studio_layer_set', { scene: 's01', layer: 'sky', z: 3, apply: true, planHash: preview['planHash'] })).toMatchObject({ success: false, code: 'PLAN_STALE' });
   });
 
+  it('parks a layer and turns it back on: unparked, the layer has no parked field at all', async () => {
+    const r = await applied('studio_layer_set', { scene: 's01', layer: 'stars-near', parked: true });
+    expect(r).toMatchObject({ success: true, draftVersion: 1 });
+    expect((await s01()).layers.find((l) => l.id === 'stars-near')).toMatchObject({ parked: true });
+    // asking for what it already is changes nothing
+    expect((await b.call('studio_layer_set', { scene: 's01', layer: 'stars-near', parked: true }))['changes']).toEqual([]);
+    await applied('studio_layer_set', { scene: 's01', layer: 'stars-near', parked: false });
+    expect((await s01()).layers.find((l) => l.id === 'stars-near')).not.toHaveProperty('parked');
+    expect((await b.call('studio_layer_set', { scene: 's01', layer: 'stars-near', parked: false }))['changes']).toEqual([]);
+    expect(await errors()).toEqual([]);
+  });
+
   it('changes the text of a text layer per language and refuses video fields on it', async () => {
     const r = await applied('studio_layer_set', { scene: 's01', layer: 'title', text: { en: 'A new title' }, startMs: 500 });
     expect(r.success).toBe(true);
