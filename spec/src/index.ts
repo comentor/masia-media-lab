@@ -12,6 +12,7 @@ export * from './engines.ts';
 export * from './sound.ts';
 export * from './flight-path.ts';
 export * from './fly.ts';
+export * from './viewers.ts';
 export { stableJson, sha256Hex } from './hash.ts';
 export * from './params-hash.ts';
 export * from './parse.ts';

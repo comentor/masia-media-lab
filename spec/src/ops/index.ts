@@ -11,6 +11,7 @@ export * from './masia.ts';
 export * from './bed.ts';
 export * from './city.ts';
 export * from './flight.ts';
+export * from './viewer.ts';
 export * from './engine.ts';
 export * from './artifacts.ts';
 export * from './sound.ts';

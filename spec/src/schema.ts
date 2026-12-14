@@ -19,6 +19,7 @@
  * Where every sound plays in film time is derived, by one function: `audioTimeline` (sound.ts).
  */
 import { z } from 'zod';
+import { LayerViewerSchema } from './viewers.ts';
 
 export const SPEC_VERSION = 1 as const;
 
@@ -254,6 +255,8 @@ export const LayerSchema = z.object({
   fadeOutMs: ms.optional(),
   /** Parked layers stay in the scene (with their ids, params and artifacts) but are not drawn. */
   parked: z.boolean().optional(),
+  /** Where a person can look around this layer's world: a page, or a Blender scene with a camera path (viewers.ts). */
+  viewer: LayerViewerSchema.optional(),
 });
 
 /** A picture parked on the scene's shelf: off the timeline, kept with the scene. */

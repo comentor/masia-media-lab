@@ -266,6 +266,15 @@ function validateArtifacts(scene: Scene, at: string, add: (p: Problem) => void):
       }
     }
   });
+  // a Blender viewer's camera path is a data artifact of the scene, like an engine's `path` param
+  scene.layers.forEach((l, i) => {
+    if (l.viewer?.kind !== 'blender' || l.viewer.path === undefined) return;
+    const p = `${at}.layers[${i}].viewer.path`;
+    const lb = { ...base, layerId: l.id } as const;
+    const art = byId.get(l.viewer.path);
+    if (!art) add({ kind: 'artifact-unknown', severity: 'error', path: p, ...lb, message: `the Blender viewer of layer ${l.id} names path "${l.viewer.path}", but scene ${scene.id} has no such artifact` });
+    else if (art.kind !== 'data') add({ kind: 'artifact-kind', severity: 'error', path: p, ...lb, message: `the Blender viewer of layer ${l.id} takes a data artifact as its path, but "${l.viewer.path}" is a ${art.kind}` });
+  });
   const passIds = new Set<string>();
   (scene.neural ?? []).forEach((n, i) => {
     const p = `${at}.neural[${i}]`;

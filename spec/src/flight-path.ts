@@ -19,7 +19,8 @@
  *   aspect.
  * - `shiftY` (optional, default 0): a vertical lens shift, a share of the frame height; positive moves the view up (the picture
  *   moves down), like Blender's `shift_y` and three.js `setViewOffset`. The film's island flight uses -0.04: a level camera puts
- *   the horizon at 46 % of the height from the top instead of 50 %. Keys carry no lens shift: frames made into keys lose it.
+ *   the horizon at 46 % of the height from the top instead of 50 %. Keys carry one lens shift for the whole path (their own
+ *   `shiftY`): frames that all share one keep it as keys, and every frame sampled from the keys gets it back.
  *
  * Units and axes are the scene's own; every scene here has x east, y up, z south (-z north). `scene` names the world `eye` and
  * `look` are in: the `island` and `city` engines fly metres in their own worlds; `island/flights/film.json` is the film's flight in
@@ -142,6 +143,8 @@ export const FlightKeysSchema = z
     scene: FlightSceneSchema,
     interpolation: z.literal('hermite'),
     keys: z.array(FlightKeySchema),
+    /** A vertical lens shift held over the whole path, as a frame's `shiftY`; absent: none. */
+    shiftY: finite.min(-1).max(1).optional(),
   })
   .superRefine((doc, ctx) => {
     for (const message of flightKeyProblems(doc.keys)) ctx.addIssue({ code: 'custom', path: ['keys'], message });
@@ -216,7 +219,7 @@ export function sampleFlightKeys(doc: FlightKeys, fps: number, lensDeg: number):
   const frames: FlightFrame[] = [];
   for (let i = 0; i < count; i++) {
     const t = Math.round((i / fps) * 1e6) / 1e6;
-    frames.push({ t, ...at(t) });
+    frames.push({ t, ...at(t), ...(doc.shiftY !== undefined && doc.shiftY !== 0 ? { shiftY: doc.shiftY } : {}) });
   }
   return { version: FLIGHT_PATH_VERSION, scene: doc.scene, fps, frames };
 }
@@ -276,11 +279,14 @@ export function simplifyFlight(path: FlightFrames, tol: FlightTolerance = FLIGHT
     look: [round(f.look[0], 3), round(f.look[1], 3), round(f.look[2], 3)],
     ...(fixedLens ? {} : { fovDeg: round(f.fovDeg, 2) }),
   });
+  const shift = frames[0]!.shiftY ?? 0;
+  // one lens shift held over every frame stays with the keys; a shift that changes is not something keys can say
+  const lens = shift !== 0 && frames.every((f) => (f.shiftY ?? 0) === shift) ? { shiftY: shift } : {};
   const chosen = new Set<number>([0, Math.max(1, frames.length - 1)].filter((i) => i < frames.length));
   // a path of one frame is a hold: the same camera twice, a frame apart
   if (frames.length === 1) {
     const f = frames[0]!;
-    return { version: FLIGHT_PATH_VERSION, scene: path.scene, interpolation: 'hermite', keys: [keyOf(f), keyOf({ ...f, t: f.t + 1 / path.fps })] };
+    return { version: FLIGHT_PATH_VERSION, scene: path.scene, interpolation: 'hermite', keys: [keyOf(f), keyOf({ ...f, t: f.t + 1 / path.fps })], ...lens };
   }
   const build = (): FlightKey[] => [...chosen].sort((a, b) => a - b).map((i) => keyOf(frames[i]!));
   for (;;) {
@@ -296,7 +302,7 @@ export function simplifyFlight(path: FlightFrames, tol: FlightTolerance = FLIGHT
         worst = i;
       }
     });
-    if (worst < 0) return { version: FLIGHT_PATH_VERSION, scene: path.scene, interpolation: 'hermite', keys };
+    if (worst < 0) return { version: FLIGHT_PATH_VERSION, scene: path.scene, interpolation: 'hermite', keys, ...lens };
     chosen.add(worst);
   }
 }

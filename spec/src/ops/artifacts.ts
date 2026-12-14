@@ -32,6 +32,8 @@ export interface ArtifactUser {
   reads?: true;
   /** The scene's keyframe track, by its control pack. */
   keyframes?: true;
+  /** The layer's Blender viewer flies the artifact as its camera path (`viewer.path`). */
+  viewer?: true;
   /** The film's music bed plays the artifact's file. */
   bed?: true;
   neuralId?: string;
@@ -48,6 +50,7 @@ export function describeUser(u: ArtifactUser): string {
   if (u.engine) return `layer ${u.layerId} (its engine)`;
   if (u.reads) return `layer ${u.layerId} (its engine reads it)`;
   if (u.keyframes) return 'the keyframe track (control pack)';
+  if (u.viewer) return `layer ${u.layerId} (its Blender viewer's path)`;
   if (u.bed) return "the film's music bed";
   if (u.neuralId) return `neural pass ${u.neuralId}`;
   if (u.takeId) return u.sentenceId ? `take ${u.takeId} of sentence ${u.sentenceId} (${u.lang})` : `scene take ${u.takeId} (${u.lang})`;
@@ -92,6 +95,7 @@ export function artifactUsers(scene: Scene, artifactId: string, film?: Pick<Film
     if (!artifact || layer.kind !== 'procedural' || !layer.generator || !engineReads(layer.generator).includes(artifactId)) continue;
     if (!out.some((u) => u.layerId === layer.id)) out.push({ layerId: layer.id, reads: true });
   }
+  for (const layer of scene.layers) if (layer.viewer?.kind === 'blender' && layer.viewer.path === artifactId) out.push({ layerId: layer.id, viewer: true });
   for (const n of scene.neural ?? []) if (n.controlPack === artifactId) out.push({ neuralId: n.id });
   if (scene.keyframes?.controlPack === artifactId) out.push({ keyframes: true });
   for (const s of scene.sentences) {
