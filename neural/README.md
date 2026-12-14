@@ -257,50 +257,36 @@ machine). There is no one-shot row, as the flight does not fit one job.
 - **steps of 80, no selection**: the model's window, joined end to end. Three jobs of 80, 80 and 16 new frames, each started on the
   last frame of the one before; seed 1.
 - **steps of 80, the gates pick**: the same windows, three trials each; seed 1 is the no-selection clip's trial where the inputs are the same.
-- **steps of 16, the gates pick**: eleven steps of 16, three trials each, as in the first table.
+- **steps of 16, the gates pick**: eleven steps of 16, three trials each, as in the first table. Not finished, and not in the table.
 
 The two models start a step differently. WAN 2.2 Fun Control 14B is given the locked frame as frame 0 of the step. LTX-Video's IC-LoRA
 on Replicate takes no start frame (`describe().steps.start` is false), so each of its steps is a new picture under the same control,
 and the seam is whatever the model draws at the joint.
 
-**What the numbers say.**
-- **WAN, steps against one shot.** Stepping lost geometry step after step: shape medians 0.61, 0.43, 0.33, 0.25 over steps 1 to 4,
-  where the one-shot clip holds 0.56 to 0.66. Step 5 is the far view, which scores high in both (0.70 and 0.90) and, as the chapter
-  below found, cannot tell a wrong picture from a right one. Frames under their bar: 52 of 81 stepped, 29 of 81 in one shot. The
-  stepped clip passed the flicker gate and the one-shot clip failed it; its seams (24, 12, 9, 4 levels) fall with the motion inside
-  the steps (19, 15, 11, 1).
-- **WAN, the gates' pick.** It did not stop the drift. The picked clip reads 0.63, 0.44, 0.41, 0.33 and 0.71 over the five steps,
-  against 0.61, 0.43, 0.33, 0.25 and 0.70 with no selection: the same fall from step 1 to step 4, higher by 0.08 at steps 3 and 4 and
-  by 0.02 or less elsewhere. Clip median 0.487 against 0.491, frames under their bar 50 of 81 against 52; both pass the flicker gate.
-  The three seeds of a step read within 0.05 of each other on every step (0.60 to 0.63 at step 1, 0.31 to 0.35 at step 4), and at
-  steps 3 and 4 all three trials read above the no-selection clip: the higher reading came with the start frames the earlier picks
-  left (seed 2 at step 1 by 0.015, seed 3 at step 2), not from the choice at those steps, and one clip a mode cannot tell that from
-  seed noise. Its seams (27, 14, 13, 4 levels) are higher than with no selection, as is the motion inside its steps (21, 19, 14, 1).
-  It took 6,556 s of GPU against 2,855 s.
-- **LTX-Video.** All three clips have every frame under its bar (81 of 81) and clip medians of 0.21 (one shot), 0.19 (steps) and 0.17
-  (the gates' pick). Without a start frame every joint is a cut: seams of 47 to 74 levels with no selection, 37 to 74 with it, against a
-  motion of 0.5 to 53 levels inside the steps. Three trials a step did not raise the shape: on step 1 the three seeds read 0.23, 0.17 and 0.11
-  and the gates kept seed 1; on steps 3 to 5 they kept seed 2, which lowered the seam at steps 3 and 5 (64 to 56, 47 to 37 levels) and
-  moved the shape both ways (0.23 to 0.17 at step 3, 0.03 to 0.13 at step 4, -0.44 to -0.32 at step 5). At this model's seams the
-  score's seam term outweighs its shape term: at step 3 the gates took seed 2 (shape 0.17, trial seam 55 levels) over seed 3 (0.25, 64).
+**What the records say.** Steering exists and has been measured, on one scene; the records do not show that it gains anything.
+- **The 81-frame clip, one job of either model: the steps gave no gain.** On WAN, one shot left 29 of 81 frames under their bar
+  (clip median 0.63, [record](steer/city/comfy-wan-one-shot/steer.json)), steps of 16 with no selection 52 of 81 (0.49,
+  [record](steer/city/comfy-wan-steps/steer.json)), and steps of 16 with the gates' pick of three a step 50 of 81 (0.49,
+  [record](steer/city/comfy-wan-picked/steer.json)). Stepping lost geometry step after step, shape medians 0.61, 0.43, 0.33, 0.25 over
+  steps 1 to 4 with no selection and 0.63, 0.44, 0.41, 0.33 with the pick, where one shot holds 0.56 to 0.66; the pick did not stop the
+  fall. Step 5 is the far view, which reads high in every mode (0.70 to 0.90) and, as the chapter below found, cannot tell a wrong
+  picture from a right one. Both stepped clips passed the flicker gate and the one-shot clip failed it. Wall time: 2,855 s with no
+  selection, 6,556 s with the pick (each record's `wallTimeS`).
+- **LTX-Video, the same clip.** Every frame of all three clips is under its bar (81 of 81), clip medians 0.21, 0.19 and 0.17
+  ([one shot](steer/city/replicate-one-shot/steer.json), [steps](steer/city/replicate-steps/steer.json),
+  [the pick](steer/city/replicate-picked/steer.json)). It takes no start frame, so every joint is a cut: seams of 37 to 74 levels.
+- **The whole flight, 177 frames, longer than a job (WAN only).** Here the picked clip reads better: 33 of 177 frames under their bar
+  against 55 with no selection, clip median 0.64 against 0.61 ([picked](steer/city-177/comfy-wan-picked-80/steer.json),
+  [no selection](steer/city-177/comfy-wan-steps-80/steer.json)); by window 0.62, 0.66, 0.87 against 0.61, 0.60, 0.77, and thirds with
+  10, 13 and 10 frames under against 10, 29 and 16. One clip a mode cannot separate that from seed noise: it is one seed series, the
+  records keep only the trial each step locked, and from the second window on the picked clip starts each window on another frame
+  than the clip without selection does.
+- **The third mode on the whole flight, steps of 16 with the gates' pick, was not finished**: the ComfyUI worker crashed partway
+  (an access violation in its VAE decode) and no record of it is kept, so nothing is said here about how it ends.
 
-**The short clip and the whole flight.** On the 81-frame clip, which is one job of the model, one shot kept the geometry best (29 of 81
-frames under their bar), steps of 16 lost it step by step (52 of 81), and the gates' pick of three a step did not change that (50 of 81).
-On the whole flight (177 frames, longer than a job; WAN only), the model's window joined end to end held each window about where the
-first one stood: 0.61, 0.60, 0.77 by window, 55 of 177 under, thirds 0.62, 0.59 and 0.77 with 10, 29 and 16 frames under. With the
-gates' pick of three a window it read 0.62, 0.66, 0.87, with 33 of 177 under and thirds of 10, 13 and 10 under. Here the picked clip did
-read better, but that is not clearly the pick's doing. A window's three seeds read within 0.05 of each other (0.58 to 0.62, 0.62 to 0.66,
-0.86 to 0.88), close to the clips' difference at window 2 (0.06). The last window's three trials all read above the no-selection
-clip's 0.77, because they started on another frame. Steps of 16 with the gates' pick, on the whole flight, stopped at step 3 of 11 when
-the ComfyUI worker crashed (an access violation in its VAE decode). Read like the other two over frames 0 to 48, the steps of 16 fell
-as the short clip's steps did: 0.652, 0.601, 0.524, with every frame of step 3 under its bar. The windows held 0.661, 0.646, 0.624
-there with the pick and 0.655, 0.638, 0.610 without. These steps are not in the table, as a record is of a whole clip. Runs on the whole flight: 3
-jobs (19 min) with no selection, 9 with the pick (51 min; the first window's seed 1 is the no-selection clip's), and 9 of the 33
-planned for steps of 16 (39 min). This proves neither that the pick helps on a long clip nor how steps of 16 end there. It is one seed
-series, one scene and one model, and the steps of 16 did not finish. The flight's last third is the far view, where the gate reads high
-whatever is drawn, so the drift is read there by the frames under their bar, not by the median. The short clip also spreads 81 frames
-over the 180-frame flight (2.2 flight frames to a frame), while the whole flight goes one flight frame to a frame, so the two tables do
-not compare frame for frame.
+The flight's last third is the far view, where the gate reads high whatever is drawn, so drift there is read by the frames under
+their bar, not by the median. The short clip spreads 81 frames over the 180-frame flight (2.2 flight frames to a frame), while the
+whole flight goes one flight frame to a frame, so the two tables do not compare frame for frame.
 
 ![The city, LTX-Video: the pack's frame at the end of each step, then one shot, steps, the gates' pick](steer/city/sheet-replicate.jpg)
 
@@ -321,7 +307,7 @@ far view both draw the cluster as a glowing ball without the pack's aurora plume
 
 **What this does not show.** One scene, one clip a mode, three seeds a step, on one machine for WAN and on Replicate for LTX-Video. It
 does not measure a model: a different seed series could reorder the rows. The whole flight was steered on WAN alone, and its steps of
-16 stopped at step 3 of 11 (the board keeps them; `step` goes on from step 4). The island has not been steered. The floor (`plan --floor`)
+16 were not finished. The island has not been steered. The floor (`plan --floor`)
 was not used, so nothing here says what a step that stays open costs. A person's pick (`pick`) was not exercised on these clips, only
 in the tests.
 

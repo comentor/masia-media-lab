@@ -4,8 +4,9 @@
 > five steps of 16) was steered on LTX-Video 13B with its depth IC-LoRA (Replicate) and on WAN 2.2 Fun Control 14B (this machine),
 > with one trial a step and with three, and read against the bench's one-shot runs. The city's whole flight (177 frames, longer than one
 > job of the model) was steered on WAN in the model's window joined end to end, with one trial a window and with three; its steps of 16
-> stopped at step 3 of 11 when the worker crashed. The tables and what they say are in the
-> [README](README.md#steering-a-clip-step-by-step). One clip a mode, one scene; the island has not been steered.
+> were not finished (the worker crashed), and no record of them is kept. The records show no gain from steering on the 81-frame clip
+> and, on the whole flight, a better reading for the gates' pick that one clip a mode cannot separate from seed noise. The tables and
+> what they say are in the [README](README.md#steering-a-clip-step-by-step). One clip a mode, one scene; the island has not been steered.
 
 A scene is not made again whole when one stretch of it goes wrong. It is made a step at a time: a step is a few frames that go on
 from the frame the step before was locked on. Each step is tried N times (N seeds). The gates read every trial against the pack's
