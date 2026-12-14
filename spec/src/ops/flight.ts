@@ -1,14 +1,14 @@
 /**
  * flightPathSet: give a 3D engine layer (`island`, `city`) a camera path, or take it away.
  *
- * The path is flight keys (`../flight-keys.ts`) kept as a scene artifact of kind `data` whose `src` is the keys themselves (a
+ * The path is flight keys (`../flight-path.ts`) kept as a scene artifact of kind `data` whose `src` is the keys themselves (a
  * `data:` URL, so the film file carries its path), and the layer's `path` param names it. One op, one draft version: the artifact
  * and the param change together, and the scene gate judges the result. Whether the eye stays out of the ground (or out of the
  * city) is the engine's to judge: the tools ask the engine before they call this. Taking the path away clears the param and
  * drops the artifact this op made, when nothing else names it.
  */
 import { z } from 'zod';
-import { FLIGHT_SCENES, FlightKeysSchema, flightKeysArtifact, flightKeysFromSrc, flightSeconds, type FlightKeys, type FlightScene } from '../flight-keys.ts';
+import { FLIGHT_SCENES, FlightKeysSchema, flightKeysArtifact, flightKeysFromSrc, flightSeconds, type FlightKeys, type FlightScene } from '../flight-path.ts';
 import { LayerSchema, type Artifact, type FilmSpec, type Layer, type Scene } from '../schema.ts';
 import { artifactUsers } from './artifacts.ts';
 import { checkDraft, clone, commit, parseArgs, refuse, type Change, type OpResult, type WriteOpts } from './result.ts';

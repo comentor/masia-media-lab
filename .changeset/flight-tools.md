@@ -3,7 +3,7 @@
 '@masia-media-lab/studio-tools': minor
 ---
 
-A camera path as data for the `island` and `city` layers. The spec gains `flight-keys.ts` (frames and keys, their zod schemas, a
+A camera path as data for the `island` and `city` layers. The spec's `flight-path.ts` gains the keys form (its zod schema, a
 Hermite sampler and `simplifyFlight` with a stated tolerance), `fly.ts` (a hand-flown camera, a recorder and the save call a viewer
 makes, with no DOM in it), a `path` param on the `city` generator, and two ops: `flightPathSet`, which keeps the keys as a `data`
 artifact named by the layer's `path`, and `sceneRenderAdd`, which adds a render of a scene as a parked video layer. The tools gain

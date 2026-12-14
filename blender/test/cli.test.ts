@@ -3,7 +3,7 @@ import { parseRenderArgs } from '../src/cli.ts';
 import { buildFailure, dockerRunArgs, imageTag, run, RunError } from '../src/docker.ts';
 import { frameSelection } from '../src/render.ts';
 
-const path = { version: 1 as const, scene: 'island', fps: 30, frames: Array.from({ length: 10 }, (_, i) => ({ t: i / 30, eye: [0, 1, 0] as [number, number, number], look: [0, 1, -1] as [number, number, number], fovDeg: 60 })) };
+const path = { version: 1 as const, scene: 'island' as const, fps: 30, frames: Array.from({ length: 10 }, (_, i) => ({ t: i / 30, eye: [0, 1, 0] as [number, number, number], look: [0, 1, -1] as [number, number, number], fovDeg: 60 })) };
 
 describe('render arguments', () => {
   it('reads the documented command, with pnpm\'s bare -- in front', () => {

@@ -434,7 +434,7 @@ and `frame(flightS)` calls `drawAt`, the function `drawFrame` calls too.
   are the frames they were before the film's law came. Under the film's law the same layer would have turned up to 25 degrees a second at 12 s, not 19 (see "How smooth it is"), which is why it stays on the first.
   Giving the layer a `flight` field is the missing change, and it touches the spec, the player and the tool; it was not made here.
 - **A camera path instead of the flight.** The layer's `path` param names a `data` artifact of the scene holding flight keys (spec's
-  `flight-keys.ts`); the layer then flies those keys (`src/path.ts`, `pathCameras`) over the same city, with the flight's lens and the
+  `flight-path.ts`); the layer then flies those keys (`src/path.ts`, `pathCameras`) over the same city, with the flight's lens and the
   free camera's clip planes, and its timings are not read. Empty, the layer flies `variantOf` as above, the same frames as before the param came. The
   tools `studio_flight_get`, `studio_flight_keys_set` and `studio_flight_reset` read, write and drop it ([`tools/`](../tools/README.md#the-tools)).
 - **One renderer, a few stages.** A WebGL context is scarce and building a stage is the slow part of a first frame, so the world keeps one renderer (recreated when the size changes) and the

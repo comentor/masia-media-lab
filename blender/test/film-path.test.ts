@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parseFlightPath } from '@masia-media-lab/spec';
+import { parseFlightFrames } from '@masia-media-lab/spec';
 import { repoRoot } from '../src/assets.ts';
 import { horizontalFovDeg, projectPoint } from '../src/project.ts';
 
-const film = parseFlightPath(JSON.parse(readFileSync(join(repoRoot(), 'island', 'flights', 'film.json'), 'utf8')));
+const film = parseFlightFrames(JSON.parse(readFileSync(join(repoRoot(), 'island', 'flights', 'film.json'), 'utf8')));
 
 describe('the film\'s island flight (island/flights/film.json)', () => {
   it('is a valid flight path: 900 frames at 30 fps, one every 1/30 s', () => {

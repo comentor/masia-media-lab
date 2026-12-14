@@ -13,7 +13,7 @@ import { packTruth, readPack } from '@masia-media-lab/gates';
 import { contentHashOf, readControlPack } from '@masia-media-lab/neural/src/pack.ts';
 import { applyM4, decodeDepth, decodeNormalComponent, DEPTH_CODE_NONE, depthRelativeStep } from '@masia-media-lab/city/pack';
 import { decodePng, encodeRgb8 } from '@masia-media-lab/city/png';
-import { parseFlightPath, type FlightFrame, type FlightPath } from '@masia-media-lab/spec';
+import { parseFlightFrames, type FlightFrame, type FlightFrames } from '@masia-media-lab/spec';
 import { SCENE_DIR } from '../src/docker.ts';
 import { M_PER_KM, PACK_NAME, packSceneSchema, SHIFTED_PROJECTION, writePack, type PackRun, type PackScene } from '../src/pack.ts';
 import { checkPixelDepth, glbTriangles } from '../src/pack-check.ts';
@@ -34,7 +34,7 @@ const LAKE = 2;
 const GROUND = { x: [-10, 10], z: [-30, 10] } as const;
 const WALL = { x: [0.05, 0.35], y: [0, 0.12], z: -0.8 } as const;
 
-const path: FlightPath = parseFlightPath({
+const path: FlightFrames = parseFlightFrames({
   version: 1,
   scene: 'island',
   fps: 30,
@@ -112,7 +112,7 @@ async function stage(dir: string, scene: PackScene, o: Stage = {}): Promise<void
   }
 }
 
-const runOf = (dir: string, scene: PackScene, p: FlightPath = path): PackRun => ({
+const runOf = (dir: string, scene: PackScene, p: FlightFrames = path): PackRun => ({
   outDir: dir, path: p, written: WRITTEN, width: W, height: H, scene,
   classified: { terrain_t1: LAND, terrain_t2: LAND, lakes: LAKE },
   blender: '5.2.3', samples: 4, device: 'CPU',
@@ -284,7 +284,7 @@ describe('render --pack refuses, before it starts Docker', () => {
   });
   it('frames of two lenses', async () => {
     const file = join(root, 'two-lenses.json');
-    await writeFile(file, JSON.stringify(parseFlightPath({ ...path, frames: path.frames.map((f, i) => (i === 3 ? { ...f, fovDeg: 40 } : f)) })));
+    await writeFile(file, JSON.stringify(parseFlightFrames({ ...path, frames: path.frames.map((f, i) => (i === 3 ? { ...f, fovDeg: 40 } : f)) })));
     await expect(render({ ...base, path: file, out: join(root, 'never') })).rejects.toThrow(/another lens/);
     expect(existsSync(join(root, 'never'))).toBe(false);
   });
@@ -306,7 +306,7 @@ describe('writePack refuses', () => {
   it('two lenses in one pack', async () => {
     const dir = join(root, 'lens');
     await stage(dir, scene);
-    const zoomed = parseFlightPath({ ...path, frames: path.frames.map((f, i) => (i === 3 ? { ...f, fovDeg: 40 } : f)) });
+    const zoomed = parseFlightFrames({ ...path, frames: path.frames.map((f, i) => (i === 3 ? { ...f, fovDeg: 40 } : f)) });
     await expect(writePack(runOf(dir, scene, zoomed))).rejects.toThrow(/another lens/);
   });
 });

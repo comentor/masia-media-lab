@@ -1,6 +1,6 @@
 /**
  * Free flight in an engine's viewer: a camera flown by hand, the recorder that turns what was flown into a camera path
- * (`./flight-keys.ts`), and "save to scene". Pure: the page hands in key codes, drag distances and its clock; nothing here
+ * (`./flight-path.ts`), and "save to scene". Pure: the page hands in key codes, drag distances and its clock; nothing here
  * reads a page, a clock or a random number of its own, so a test can fly the same way a person does.
  *
  * Controls (by `KeyboardEvent.code`, so they sit where W, A, S, D sit on any keyboard layout):
@@ -25,7 +25,7 @@ import {
   type FlightScene,
   type FlightTolerance,
   type FlightVec3,
-} from './flight-keys.ts';
+} from './flight-path.ts';
 
 type Axis = 'forward' | 'right' | 'up';
 

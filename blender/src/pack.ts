@@ -17,7 +17,7 @@ import { readFile, rm, writeFile, mkdir } from 'node:fs/promises';
 import { endianness } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
-import type { FlightFrame, FlightPath } from '@masia-media-lab/spec';
+import type { FlightFrame, FlightFrames } from '@masia-media-lab/spec';
 import { quantiser } from '@masia-media-lab/city/control-quant';
 import { intrinsicsOf, type PackCameraFrame, type PackIntrinsics } from '@masia-media-lab/city/pack';
 import { packCameraFile, packManifest, sha256, type LegendEntry, type PackFile } from '@masia-media-lab/city/pack-manifest';
@@ -191,7 +191,7 @@ export async function readRawPasses(outDir: string, frame: number): Promise<{ ra
 
 export interface PackRun {
   readonly outDir: string;
-  readonly path: FlightPath;
+  readonly path: FlightFrames;
   /** The frames rendered, in order. */
   readonly written: readonly number[];
   readonly width: number;
@@ -215,7 +215,7 @@ export interface PackWritten {
 const frameFile = (kind: string, i: number): string => `${kind}/f${String(i).padStart(4, '0')}.png`;
 
 /** The one lens of a pack's frames (`camera.json` holds one set of intrinsics); throws when the frames have more than one. */
-export function packLens(path: FlightPath, written: readonly number[]): FlightFrame {
+export function packLens(path: FlightFrames, written: readonly number[]): FlightFrame {
   const first = path.frames[written[0]!]!;
   for (const i of written) {
     const f = path.frames[i]!;

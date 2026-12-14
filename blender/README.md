@@ -31,7 +31,7 @@ are kept for the next run.
 | option | default | |
 |---|---|---|
 | `--scene` | `island` | the only scene |
-| `--path` | `island/flights/film.json` | a flight path of the scene (`flightPathSchema` of [`spec`](../spec/README.md)) |
+| `--path` | `island/flights/film.json` | a flight path of the scene (`FlightFramesSchema` of [`spec`](../spec/README.md)) |
 | `--out` | (required) | a folder of `frame_NNNN.png` (NNNN = the frame's index in the path) and `render.json`, or a file ending in `.mp4` (H.264, CRF 18, at the path's fps) |
 | `--from` `--to`, `--only` | the whole path | a range, or a list such as `0,100,450` (PNG only) |
 | `--size` | `1280x720` | the film was 1920x1080 |
@@ -43,7 +43,7 @@ are kept for the next run.
 
 ## The flight path and its frame
 
-A flight path is one camera, frame by frame, as JSON (`flightPathSchema` in [`spec`](../spec/README.md)):
+A flight path is one camera, frame by frame, as JSON (`FlightFramesSchema` in [`spec`](../spec/README.md)):
 `{ version: 1, scene, fps, frames: [{ t, eye, look, fovDeg, shiftY? }] }`.
 
 For the island, `eye` and `look` are in the frame of the world model, which is glTF's:

@@ -99,7 +99,7 @@ export const GENERATOR_DEFS: Record<GeneratorId, { doc: string; params: Record<s
       gronoS: { type: 'number', default: 0.5, min: 0, max: CITY_MAX_FLIGHT_S / 2, doc: 'The camera nearly parks this long at the second stop of the flight, a grono: the city\'s word for a family, one heart sphere with nine homes around it, seconds.', title: 'Stop at the grono', unit: 's', group: 'Flight' },
       nodeS: { type: 'number', default: 0.5, min: 0, max: CITY_MAX_FLIGHT_S / 2, doc: 'The camera nearly parks this long at the third stop, a node: the cluster of twelve families (gronos) the home belongs to, seconds.', title: 'Stop at the node', unit: 's', group: 'Flight' },
       finalS: { type: 'number', default: 1.2, min: 0.1, max: CITY_MAX_FLIGHT_S / 2, doc: 'From arrival on the whole city to the end of the flight, a slow drift back, seconds.', title: 'Final drift', unit: 's', group: 'Flight' },
-      path: { type: 'string', default: '', artifact: ['data'], doc: 'A camera path of the scene to fly instead of the zoom-out: the id of a data artifact holding flight keys (spec flight-keys.ts). Empty: the zoom-out. The timings above do not move a path.', title: 'Camera path', group: 'Flight' },
+      path: { type: 'string', default: '', artifact: ['data'], doc: 'A camera path of the scene to fly instead of the zoom-out: the id of a data artifact holding flight keys (spec flight-path.ts). Empty: the zoom-out. The timings above do not move a path.', title: 'Camera path', group: 'Flight' },
     },
   },
   // The scene engines. Their params are not listed here: each engine's package has a zod schema of all of them and registers it

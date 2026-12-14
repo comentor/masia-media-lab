@@ -5,7 +5,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rename, rm } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
-import { parseFlightPath, type FlightPath } from '@masia-media-lab/spec';
+import { parseFlightFrames, type FlightFrames } from '@masia-media-lab/spec';
 import { fetchAsset, readManifest, repoRoot, sha256File } from './assets.ts';
 import { dockerRunArgs, dockerStatus, ensureImage, hostUser, imageTag, run, SCENE_DIR, type Mount } from './docker.ts';
 import { packLens, packSceneSchema, writePack, type PackWritten } from './pack.ts';
@@ -46,7 +46,7 @@ export interface RenderResult {
 export class RenderSetupError extends Error {}
 
 /** The frame indices a render covers (all of them, a range or a list), checked against the path. */
-export function frameSelection(path: FlightPath, o: Pick<RenderOptions, 'from' | 'to' | 'only'>): number[] {
+export function frameSelection(path: FlightFrames, o: Pick<RenderOptions, 'from' | 'to' | 'only'>): number[] {
   const n = path.frames.length;
   let idx: number[];
   if (o.only && o.only.length) {
@@ -68,7 +68,7 @@ export async function render(o: RenderOptions): Promise<RenderResult> {
   const scene = SCENES[o.scene];
   if (!scene) throw new RenderSetupError(`unknown scene ${String(o.scene)}; known: ${Object.keys(SCENES).join(', ')}`);
   const pathFile = resolve(o.path);
-  const path = parseFlightPath(JSON.parse(await readFile(pathFile, 'utf8')));
+  const path = parseFlightFrames(JSON.parse(await readFile(pathFile, 'utf8')));
   if (path.scene !== o.scene) throw new RenderSetupError(`${pathFile} is a path of the scene "${path.scene}", not "${o.scene}"`);
   const idx = frameSelection(path, o);
   const mp4 = /\.mp4$/i.test(o.out);

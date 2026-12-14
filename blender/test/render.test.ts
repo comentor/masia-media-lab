@@ -14,7 +14,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { readControlPack } from '@masia-media-lab/neural/src/pack.ts';
 import { decodeDepth, decodeNormalComponent } from '@masia-media-lab/city/pack';
 import { decodePng } from '@masia-media-lab/city/png';
-import type { FlightPath } from '@masia-media-lab/spec';
+import type { FlightFrames } from '@masia-media-lab/spec';
 import { dockerStatus, imageId, imageTag } from '../src/docker.ts';
 import { M_PER_KM } from '../src/pack.ts';
 import { checkPixelDepth, glbTriangles } from '../src/pack-check.ts';
@@ -33,7 +33,7 @@ const W = 320;
 const H = 180;
 const MARKER: [number, number, number] = [1.5, 1.2, -10];
 
-const path: FlightPath = {
+const path: FlightFrames = {
   version: 1, scene: 'island', fps: 30,
   frames: [
     { t: 0, eye: [0, 2, 0], look: [0, 2, -1], fovDeg: 50, shiftY: -0.04 },
@@ -75,7 +75,7 @@ function greenCentroid(png: ReturnType<typeof readPng>): { x: number; y: number;
 }
 
 /** A pack is one lens (camera.json holds one set of intrinsics): the second frame aimed elsewhere, through the first one's lens. */
-const packPath: FlightPath = { ...path, frames: [path.frames[0]!, { ...path.frames[1]!, fovDeg: 50, shiftY: -0.04 }] };
+const packPath: FlightFrames = { ...path, frames: [path.frames[0]!, { ...path.frames[1]!, fovDeg: 50, shiftY: -0.04 }] };
 
 /** The pack's world: the same ground, and a box of lake standing on it, every mesh a name of island.json's legend. */
 const LAKE_BOX: [number, number, number] = [1.5, 0.4, -10];
