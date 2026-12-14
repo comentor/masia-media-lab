@@ -98,9 +98,67 @@ params, the GL string and the sha256 of every frame. One run on one Mac (SwiftSh
 found 6 frames of scene 4 identical across two browsers and two orders, and 90 frames of scene 4 at 1280 × 720 took a median of
 44 ms each, with no read of `Math.random` on any of them.
 
+## Control pack
+
+`pnpm --filter @masia-media-lab/sphere control -- --scene 4 --frames 16 --size 256x144 --out <dir>` (scene 3, 4, 5 or 6)
+
+![Scene 4, frames 0, 115, 192 and 423: beauty, depth, normals and part ids](media/control-sheet.jpg)
+
+Rows are beauty, depth, normals and ids; columns are frames 0, 115, 192 and 423 of scene 4. In those frames the nest is shut (its petals carry the yellow hatch id), half open with the capsule (orange) inside, fully open, and finally the capsule is off its rails.
+
+This is the city's control pack (see the city README, § The control pack) made for a film scene of the sphere. The same harness writes it (`@masia-media-lab/city/control-run`), with the same files, encodings and manifest. Per frame it writes:
+
+- `beauty/`;
+- `depth/`: 16-bit, in metres, log-encoded between that frame's near and far;
+- `normals/`: 16-bit, view space;
+- `ids/`: 8-bit indexed; the palette index is the id.
+
+Once per pack it writes `camera.json` (the intrinsics, plus `worldToCamera`, eye, target, near and far for each frame) and `manifest.json` (every file with its sha256, plus a content hash). Frame i is layer second i / fps, so beauty is `pnpm render`'s frame byte for byte.
+
+The other options are:
+
+- `--frames F`: F frames spread over the scene, first and last included;
+- `--frames F --from N --stride S`;
+- `--frames a..b`;
+- `--only i,j,…`;
+- `--fps`, `--params JSON`, `--seed`;
+- `--contact sheet.jpg`: this sheet;
+- `--gpu`.
+
+| id | name | parts |
+|---|---|---|
+| 0 | `sky` | nothing solid: the background, and the capsule's halo (additive, no depth) |
+| 1 | `home-shell` | the home sphere's skin |
+| 2 | `home-hatch` | the four nest petals: outer skin, underside, hinge pin |
+| 3 | `home-nest` | the hole's cut edge, the well, the cradle ring, the glow, the lit seam of the shut nest |
+| 4 | `home-rails` | the rail sleeves, both knees, the sled |
+| 5 | `capsule-shell` | the capsule's skin, seams and inner face, its bottom hatch, the hatches' cut edges |
+| 6 | `capsule-hatch` | the capsule's top hatch, both faces |
+
+`BODY_IDS` (`@masia-media-lab/sphere/control-ids`) groups these ids by sphere: the home sphere is 1 to 4 and the capsule is 5 and 6. `manifest.bodies` repeats the grouping with each body's radius and centre: the home sphere sits at the origin, and the capsule sits at `poseAt(params, t).ball.centre`. Every mesh the model draws has exactly one id or is listed as not solid. If a new mesh is neither, the pack stops instead of dropping it.
+
+`sample-control/` is the pack that command writes: 16 frames of scene 4 at 256 × 144, 65 files, 2 057 294 bytes, content hash `446b1459…` (given in full in its `manifest.json`). That is more than the 1.5 MB planned for it. The encodings are the city's byte for byte, and at this size the 16-bit normals alone take 1.05 MB. `--frames 11` or `--size 192x108` would fit the budget.
+
+`test/control-pack.test.ts` writes its packs with the command itself and reads them back from disk. The numbers below come from one run on one Mac (SwiftShader).
+
+- Two runs give the same bytes.
+- Another skin changes every beauty frame and leaves depth, normals, ids and the camera unchanged.
+- Beauty equals the render's frame.
+- The capsule mask is empty in all 11 frames where `open` = 0. Its first pixels appear at `open` 0.036, it is non-empty from 0.05 on, and it grows as the petals part. Through the eject, it is in the mask while the capsule's centre is in the picture, and it leaves once the capsule's disc has left.
+- Reprojection: each frame k of scene 3 (frames 450–453, camera moving in) is carried into k+1 through its depth and both cameras. On static parts the median relative depth error is 5.3e‑4, 97.5 % of pixels fall within 0.5 %, and 99.5 % land on the same id. The bounds are 2e‑3, 90 % and 98 %. As a negative control, holding the camera still raises the median to 6.4e‑3, with no pixel within 0.5 %.
+- Static parts are found by comparing world matrices in node, so the opening petals are excluded, and they do not reproject.
+- The sphere's pack and a city pack written by the city's own command pass one contract check (`test/pack-contract.ts`). It covers:
+  - files and their hashes;
+  - the encodings;
+  - rigid cameras;
+  - no depth and no normal on the sky;
+  - a depth within near..far on every solid pixel;
+  - unit normals within 3 codes;
+  - zero blended pixels.
+
 ## Tests
 
-`pnpm --filter @masia-media-lab/sphere test`: 41 tests in 8 files, all passing in one run on that Mac. They check that the
+`pnpm --filter @masia-media-lab/sphere test`: 60 tests in 10 files, all passing in one run on that Mac (the control pack's claims are listed above). They check that the
 schema refuses `open: 2` and names the knob; that at `open = 0` every petal lies on the skin and touches both neighbours, and at
 `open = 1` neighbouring petals stand more than a metre apart and nothing blocks the capsule's way out; that `poseAt` reads no
 clock and no `Math.random`; that the same second gives the same PNG bytes in one browser and in a fresh one; that a skin swap
