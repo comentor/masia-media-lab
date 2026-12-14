@@ -84,7 +84,8 @@ export function isDemoWorkingCopy(argv: readonly string[], env: NodeJS.ProcessEn
 
 /**
  * The film a demo starts as, ready to be written at `target`. The page serves media only from the film file's own folder,
- * so the stills an example points at (relative paths that climb out of the examples folder) are copied to
+ * so the stills and the files an example points at (relative paths that climb out of the examples folder: `src`, and the
+ * waveform `peaks` of an audio artifact) are copied to
  * `<target folder>/media/` and the returned film refers to them there. A film without relative media comes back untouched.
  * With `footage` each scene plays its segment of the published cut instead of the still (see footage.ts); a film that does
  * not line up with the cut stays as stills.
@@ -132,6 +133,9 @@ export function mediaName(original: string, taken: ReadonlySet<string>): string 
   for (let k = 2; ; k += 1) if (!taken.has(`${k}-${long}`)) return `${k}-${long}`;
 }
 
+/** The keys whose string value names a file of the film: a layer's or an artifact's `src`, an audio artifact's `peaks`. */
+const MEDIA_KEYS: ReadonlySet<string> = new Set(['src', 'peaks']);
+
 function isRelativeMedia(src: string): boolean {
   return !isAbsolute(src) && !/^[a-z][a-z0-9+.-]*:/i.test(src);
 }
@@ -141,7 +145,7 @@ function collectRelativeSources(node: unknown, into: Set<string>): void {
     for (const item of node) collectRelativeSources(item, into);
   } else if (node && typeof node === 'object') {
     for (const [key, value] of Object.entries(node)) {
-      if (key === 'src' && typeof value === 'string') {
+      if (MEDIA_KEYS.has(key) && typeof value === 'string') {
         if (isRelativeMedia(value)) into.add(value);
       } else collectRelativeSources(value, into);
     }
@@ -154,7 +158,7 @@ function localizeSources(node: unknown, map: ReadonlyMap<string, string>): void 
   } else if (node && typeof node === 'object') {
     const record = node as Record<string, unknown>;
     for (const [key, value] of Object.entries(record)) {
-      if (key === 'src' && typeof value === 'string') record[key] = map.get(value) ?? value;
+      if (MEDIA_KEYS.has(key) && typeof value === 'string') record[key] = map.get(value) ?? value;
       else localizeSources(value, map);
     }
   }

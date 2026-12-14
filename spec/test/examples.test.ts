@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { FilmSpecSchema, hasErrors, sceneSpans, totalDurationMs, validate, resolveTime } from '../src/index.ts';
+import { FilmSpecSchema, audioTimeline, hasErrors, sceneSounds, sceneSpans, totalDurationMs, validate, resolveTime } from '../src/index.ts';
 import { loadExample } from './helpers.ts';
 
 describe('lore-short', () => {
@@ -37,10 +37,16 @@ describe('lore-12', () => {
   const spec = loadExample('lore-12');
   const published = [11_220, 16_800, 25_840, 19_280, 18_160, 25_420, 31_520, 28_200, 20_260, 24_860, 27_060, 19_860];
 
-  it('is the published cut: twelve scenes, 268484 ms, valid without warnings', () => {
+  // The German files of scenes 1 and 3-9 read other words than these scenes say: no German take there, so no German text.
+  const NO_GERMAN = ['s01', 's03', 's04', 's05', 's06', 's07', 's08', 's09', 's12'];
+
+  it('is the published cut: twelve scenes, 268484 ms, valid; its only warnings are the German text it does not have', () => {
     expect(spec.scenes.map((s) => s.durMs)).toEqual(published);
     expect(totalDurationMs(spec)).toBe(268_484);
-    expect(validate(spec)).toEqual([]);
+    const problems = validate(spec);
+    expect(problems.filter((p) => p.kind !== 'language-missing')).toEqual([]);
+    const missing = new Set(problems.map((p) => `${p.sceneId}:${p.path.split('.').at(-1)}`));
+    expect([...missing].sort()).toEqual(NO_GERMAN.map((id) => `${id}:de`));
     expect(spec.scenes.map((s) => s.id)).toEqual(Array.from({ length: 12 }, (_, i) => `s${String(i + 1).padStart(2, '0')}`));
   });
   it('starts each scene where the published timeline does (0:00, 0:11, 0:28 ... 4:09)', () => {
@@ -88,13 +94,44 @@ describe('lore-12', () => {
       }
     }
   });
-  it('carries the artifacts.json of the engine package a scene uses, as it is', () => {
+  it('voices every scene in English and Ukrainian, and in German where the German file reads the scene, from one file a scene', () => {
+    expect(spec.languages).toEqual(['en', 'uk', 'de']);
+    const voiced = (lang: string) => audioTimeline(spec, lang).tracks.find((t) => t.kind === 'voice')!.clips;
+    for (const lang of ['en', 'uk']) {
+      const clips = voiced(lang);
+      expect(clips.map((c) => c.sceneId), lang).toEqual(spec.scenes.map((s) => s.id));
+      for (const c of clips) {
+        expect(c.scope, `${lang} ${c.sceneId}`).toBe('scene');
+        expect(c.stale, `${lang} ${c.sceneId}`).toBeUndefined();
+        expect(c.src, `${lang} ${c.sceneId}`).toMatch(/^https:\/\/media\.masia\.to\/landing-audio\/(en|ua)\//);
+        expect(c.marks?.length, `${lang} ${c.sceneId}`).toBe(spec.scenes.find((s) => s.id === c.sceneId)!.sentences.length);
+      }
+    }
+    expect(voiced('de').map((c) => c.sceneId)).toEqual(spec.scenes.map((s) => s.id).filter((id) => !NO_GERMAN.includes(id)));
+    // every sentence has its words in each language its scene is voiced in
+    for (const s of spec.scenes) for (const x of s.sentences) for (const lang of Object.keys(s.voice ?? {})) expect(x.text[lang]?.trim(), `${x.id} ${lang}`).toBeTruthy();
+  });
+  it('fits each take in its scene and pause, but the one published file that is longer (uk s11)', () => {
+    const over = ['en', 'uk', 'de'].flatMap((lang) => sceneSounds(spec, lang).filter((s) => s.state !== 'ok').map((s) => `${lang} ${s.sceneId} ${s.state}`));
+    expect(over).toEqual(['uk s11 too-long']);
+  });
+  it('keeps each take\'s waveform peaks in the repo, measured from that very file (its sha256)', () => {
+    for (const s of spec.scenes) {
+      for (const a of (s.artifacts ?? []).filter((x) => x.kind === 'audio')) {
+        expect(a.peaks, `${s.id} ${a.id}`).toBeDefined();
+        const peaks = JSON.parse(readFileSync(new URL(`../examples/${a.peaks}`, import.meta.url), 'utf8'));
+        expect(peaks, `${s.id} ${a.id}`).toMatchObject({ format: 'mml-peaks/1', sha256: a.sha256 });
+        expect(peaks.min.length, `${s.id} ${a.id}`).toBe(peaks.max.length);
+      }
+    }
+  });
+  it('carries the artifacts.json of the engine package a scene uses, as it is, before its voice takes', () => {
     const pkgOf: Record<string, string> = { sphere: 'sphere', island: 'island', pickup: 'pickup', 'comic-flip': 'comic-flip', papyrus: 'papyrus', city: 'city' };
     for (const s of spec.scenes) {
       const pkg = s.layers.map((l) => pkgOf[l.generator ?? '']).find(Boolean);
       if (!pkg) continue;
       const listed = JSON.parse(readFileSync(new URL(`../../${pkg}/artifacts.json`, import.meta.url), 'utf8'));
-      expect(s.artifacts, `${s.id} (${pkg})`).toEqual(listed);
+      expect(s.artifacts?.filter((a) => a.kind !== 'audio'), `${s.id} (${pkg})`).toEqual(listed);
     }
   });
   it('resolves film time to the right scene, the pause and the transition', () => {

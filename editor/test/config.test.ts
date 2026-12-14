@@ -69,6 +69,14 @@ describe('seeding a working copy', () => {
       const size = (await stat(join(dir, a.src))).size;
       if (a.bytes !== undefined) expect(size, a.id).toBe(a.bytes);
     }
+    // the voice takes stay at their URLs; the waveform peaks drawn for them are copied like any other file
+    const audio = spec.scenes.flatMap((s) => s.artifacts ?? []).filter((a) => a.kind === 'audio');
+    expect(audio.length).toBe(27);
+    for (const a of audio) {
+      expect(a.src, a.id).toMatch(/^https:\/\//);
+      expect(a.peaks, a.id).toMatch(/^media\/[^/]+\.json$/);
+      expect(JSON.parse(await readFile(join(dir, a.peaks!), 'utf8')), a.id).toMatchObject({ format: 'mml-peaks/1', sha256: a.sha256 });
+    }
     // two packages ship a words-en.json and an index.ts: each keeps its own copy
     const wordsEn = new Set(spec.scenes.flatMap((s) => s.artifacts ?? []).filter((a) => a.id === 'words-en').map((a) => a.src));
     expect(wordsEn.size).toBe(2);

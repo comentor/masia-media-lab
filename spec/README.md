@@ -29,7 +29,8 @@ The contract is additive from the first push: new ops, new optional fields, new 
 ## What it is
 
 A film as one JSON document, validated by zod, plus the pure functions that edit it. The same 12-scene lore film that runs
-268.484 s on masia.to is `examples/lore-12.json` here: 81 narration sentences, 12 camera moves, 12 transitions, no pixels.
+268.484 s on masia.to is `examples/lore-12.json` here: 81 narration sentences, 12 camera moves, 12 transitions, no pixels, and the
+voice of the film's narrator as published: one take a scene in English and Ukrainian, in German for 3 of the 12 scenes.
 `pnpm test` runs 193 tests offline, including a split at every sentence boundary of both examples (all results validate and keep
 the runtime to the millisecond).
 
@@ -165,6 +166,15 @@ The three edge cases below come from the production tools that edited the real f
 - `lore-12.json`: sentence times come from the public word alignment of the published cut (`media.masia.to/landing-video/story/cut-en.2026-11-21c.json`). Three sentences
   that the aligner collapsed to a few ms are stretched into the adjacent silence (`scripts/build-lore-12.mjs`, `repairCollapsed`). Titles, transitions and camera moves
   are this example's choices, not read from the production film. The file is ASCII: typographic quotes are `\u` escapes.
+- `lore-12.json` voice: each scene has a scene take (see The model, "Scene takes") in `en` and `uk`, and in `de` for s02, s10 and s11: the published
+  file of the voice of the film's narrator, by its https URL on media.masia.to (not stored here, see [NOTICE](../NOTICE)), with its
+  sha256, its speech start, the scene time it plays at and a mark per sentence (`scripts/lore-12-voice.mjs`). Its waveform peaks are
+  in the repo (`examples/lore-film/media/peaks/`). The German files of s01 and s03-s09 read other words than those scenes (the German
+  cut moved the text of scenes 3-9, and its s01 file starts at the second sentence), and the German s12 file ends inside its last two
+  words (their timings are 35 and 65 ms long), so those scenes have no German take and no German text: `validate` warns `language-missing` for them, and nothing else. The Ukrainian file of s02, s08, s09, s11 and s12 reads the
+  scene in fewer sentences than the English cut; its words are split over the English sentences by spoken time, at punctuation, so a
+  sentence's `uk` text is what the file says in its place, not a translation of it. One published file is longer than its
+  scene here: `uk` s11, by 160 ms (`studio_audio_get` reports it `too-long`; the voice gates fail it).
 - The `city` layer is checked for its numbers and the rule across them, not for what the 3D scene will do with them: the city's own planner aims at 10 m between the eye and every
   surface and came closer on some seeds (6.6 m on seed 3 in the sweep, see [`city/`](../city/README.md)), so the spec does not promise a clearance. `cityFlightSet` changes a
   flight; adding a `city` layer to a scene is `layerAdd`, an op that has no tool.

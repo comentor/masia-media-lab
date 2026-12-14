@@ -5,6 +5,11 @@
 // (from the public word alignment of the cut, see lore-12-data.mjs). What is chosen here: scene titles,
 // transitions and camera moves. Pictures are stills expected at <repo>/examples/lore-film/media/scene-NN.jpg.
 //
+// The voice is the film's narrator as published (lore-12-voice.mjs): one take a scene in English and Ukrainian, and in German where
+// the German file reads the scene's text. Each take is an audio artifact at its public https URL (the file is not in this repo,
+// see NOTICE) with its waveform peaks at <repo>/examples/lore-film/media/peaks/<lang>-sNN.json. The Ukrainian and German text of
+// a sentence is what that file says in the sentence's place (the take's marks).
+//
 // Each scene is dressed in the layers of the engine that made it (DRESS below), over its still, which stays the bottom layer: an
 // engine that cannot draw draws nothing and the still shows. The engine's params are its film values: the sphere's are
 // FILM_SCENES of ../../sphere/src/params.ts (read from there, not copied); the island, pickup, comic-flip and papyrus schemas
@@ -14,11 +19,14 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { FILM_SCENES } from '../../sphere/src/params.ts';
-import { totalDurationMs } from '../src/index.ts';
+import { sceneText, textHashOf, totalDurationMs } from '../src/index.ts';
 import { assertValid, layer } from './lib.mjs';
 import { LORE_SCENES } from './lore-12-data.mjs';
+import { LORE_VOICE } from './lore-12-voice.mjs';
 
 const PUBLISHED_TOTAL_MS = 268484;
+const LANGUAGES = ['en', 'uk', 'de'];
+const LANGUAGE_NAMES = { en: 'English', uk: 'Ukrainian', de: 'German' };
 
 // Where the cut's aligner collapsed several words into a few milliseconds, a sentence comes out at
 // 60-170 characters per second. Give such a sentence the time it needs at a normal pace (17 cps) by growing
@@ -130,6 +138,49 @@ const DRESS = [
   (d) => ({ layers: [engine(d, 'city', { seed: 1, flightS: d / 1000, holdS: 3.5, gronoS: 1, nodeS: 1, finalS: 4 })], artifacts: artifactsOf('city') }),
 ];
 
+/** The scene's published takes: their audio artifacts, and `voice` with one take a language, fresh against the scene's text. */
+function narrator(scene, n) {
+  const takes = LORE_VOICE.find((v) => v.scene === scene.id)?.langs ?? {};
+  const artifacts = [];
+  const voice = {};
+  for (const lang of LANGUAGES) {
+    const t = takes[lang];
+    if (!t) continue;
+    const artifact = `vo.${scene.id}.${lang}.w1`;
+    artifacts.push({
+      id: artifact,
+      kind: 'audio',
+      title: `The film's narrator, scene ${n}, ${LANGUAGE_NAMES[lang]}`,
+      src: t.url,
+      sha256: t.sha256,
+      bytes: t.bytes,
+      note: 'The published take, not stored in this repo (NOTICE).',
+      peaks: `../../examples/lore-film/media/peaks/${lang}-${scene.id}.json`,
+    });
+    voice[lang] = {
+      takes: [{
+        id: 'w1',
+        artifact,
+        speechStartMs: t.speechStartMs,
+        durMs: t.durMs,
+        atMs: t.atMs,
+        marks: t.marks,
+        sha256: t.sha256,
+        made: { adapter: 'published', voice: 'narrator', textHash: textHashOf(sceneText(scene, lang)), at: t.lastModified },
+      }],
+    };
+  }
+  return { artifacts, voice };
+}
+
+/** A sentence's text in every language its scene has a take in: English as published, the others as their take says it. */
+function textOf(sceneId, i, en) {
+  const takes = LORE_VOICE.find((v) => v.scene === sceneId)?.langs ?? {};
+  const text = { en };
+  for (const lang of LANGUAGES) if (lang !== 'en' && takes[lang]) text[lang] = takes[lang].marks[i].text;
+  return text;
+}
+
 let repairs = 0;
 const scenes = LORE_SCENES.map((data, k) => {
   const n = k + 1;
@@ -139,14 +190,14 @@ const scenes = LORE_SCENES.map((data, k) => {
   repairs += rows.filter((r) => r.repaired).length;
   const last = k === LORE_SCENES.length - 1;
   const dress = DRESS[k](d, rows);
-  return {
+  const scene = {
     id,
     title: data.title,
     durMs: d,
     // The cut is 268484 ms; its twelve pages add up to 268480. The last 4 ms are a held frame.
     pauseMs: last ? PUBLISHED_TOTAL_MS - LORE_SCENES.reduce((sum, s) => sum + s.pageMs, 0) : 0,
     parked: false,
-    sentences: rows.map((r, i) => ({ id: `${id}.${i + 1}`, text: { en: r.text }, startMs: r.startMs, endMs: r.endMs })),
+    sentences: rows.map((r, i) => ({ id: `${id}.${i + 1}`, text: textOf(id, i, r.text), startMs: r.startMs, endMs: r.endMs })),
     layers: [layer({ id: 'still', kind: 'image', src: `../../${stillOf(n)}`, startMs: 0, endMs: d, z: 0, fit: 'cover' }), ...dress.layers],
     ...(dress.masia ? { masia: dress.masia } : {}),
     camera: { keys: MOVES[k](d) },
@@ -154,6 +205,8 @@ const scenes = LORE_SCENES.map((data, k) => {
     shelf: [],
     artifacts: dress.artifacts,
   };
+  const { artifacts, voice } = narrator(scene, n);
+  return { ...scene, artifacts: [...scene.artifacts, ...artifacts], voice };
 });
 
 const spec = {
@@ -161,7 +214,7 @@ const spec = {
   title: 'Lore film, English cut',
   fps: 30,
   size: { w: 1920, h: 1080 },
-  languages: ['en'],
+  languages: LANGUAGES,
   scenes,
   draft: { version: 0 },
 };
@@ -172,4 +225,7 @@ if (total !== PUBLISHED_TOTAL_MS) throw new Error(`total ${total} ms, expected $
 // Keep the file pure ASCII: typographic quotes and the dash stay as \u escapes, which JSON.parse turns back into the characters.
 const json = JSON.stringify(spec, null, 2).replace(/[^\x00-\x7F]/g, (c) => String.fromCharCode(92) + 'u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
 writeFileSync(fileURLToPath(new URL('../examples/lore-12.json', import.meta.url)), `${json}\n`);
-console.log(`lore-12: ${scenes.length} scenes, ${(total / 1000).toFixed(3)} s, ${repairs} collapsed sentence(s) repaired, ${warnings.length} warnings -> examples/lore-12.json`);
+// The only warnings: the German text of the scenes the German files do not read.
+const other = warnings.filter((w) => !(w.kind === 'language-missing' && w.path.endsWith('.text.de')));
+if (other.length) throw new Error(`unexpected warnings:\n${other.map((w) => `  ${w.kind} ${w.path} - ${w.message}`).join('\n')}`);
+console.log(`lore-12: ${scenes.length} scenes, ${(total / 1000).toFixed(3)} s, ${repairs} collapsed sentence(s) repaired, ${warnings.length} warnings (German text missing where no German take) -> examples/lore-12.json`);

@@ -240,8 +240,10 @@ the `--demo` seeding, the retiming plan of the demo video, a snapshot of the too
 - The UI is experimental. The page edits titles, durations, pauses, order, parking, the character's span, shelving, every layer
   (window, depth, opacity, blend, fit, engine params, text, video rate), camera keys, sentences and artifacts; the bed is edited by tools only. There is no undo button: the Activity tab records, it does not revert.
 - Only `lore-12` has footage; `lore-short` and `hello-film` are procedural. `hello-film` carries an English voiceover and two
-  effects that the export mixes; the page does not play them yet (see the mix follower above). The footage lives at a public URL this
-  repository does not control: if it moves, `MML_FOOTAGE=off` gives the stills.
+  effects; `lore-12` carries the narrator's published takes, one a scene in English and Ukrainian and in German for three scenes
+  (spec/README.md), and its footage is muted in every scene that has them, since the cut's own sound is its English narration. The
+  footage and the takes live at public URLs this repository does not control: if they move, `MML_FOOTAGE=off` gives the stills and
+  the page plays no voice.
 - Sound is preview-side and needs a click in browsers that block autoplay. The demo video below has no audio.
 - Making a scene longer plays on into the footage after it, which the next scene then plays again. In the recorded demo the model
   noticed this and added the second as a pause instead of lengthening the clip; both are valid edits of different things.

@@ -43,8 +43,8 @@ describe('the scene engines in the editor', () => {
     }
   });
 
-  it('finds the 12-scene film valid against the engines\' own schemas: no error, no warning', () => {
-    expect(validate(film())).toEqual([]);
+  it('finds the 12-scene film valid against the engines\' own schemas: no error, and no warning but the German text the scenes without a German take lack', () => {
+    expect(validate(film()).filter((p) => !(p.kind === 'language-missing' && p.path.endsWith('.de')))).toEqual([]);
   });
 
   it('lays the sphere scenes out with the sphere package\'s own film values', () => {
