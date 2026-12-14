@@ -37,15 +37,18 @@ describe('the task set', () => {
 
   // The four neural tools, the five keyframe tools and the three steer tools joined the registry after the answers were recorded: no
   // task asks for them yet, and they are named here as not covered. A tool leaves this list in the change that records a task using it.
-  const UNCOVERED = [...NEURAL_TOOLS, ...KEYFRAME_TOOLS, ...STEER_TOOLS].map((t) => t.name);
+  // The camera path and scene render tools are not covered yet either.
+  const UNCOVERED = [...NEURAL_TOOLS, ...KEYFRAME_TOOLS, ...STEER_TOOLS]
+    .map((t) => t.name)
+    .concat('studio_flight_get', 'studio_flight_keys_set', 'studio_flight_reset', 'studio_scene_render');
 
-  it('uses every one of the 36 editing tools in its recorded answers, and names the 12 it does not cover', async () => {
+  it('uses every one of the 36 editing tools in its recorded answers, and names the 16 it does not cover', async () => {
     const used = new Set<string>();
     for (const t of tasks) for (const name of recordedTools(await loadRecording(t.id))) used.add(name);
     const covered = REGISTRY.tools.map((t) => t.name).filter((name) => !UNCOVERED.includes(name));
     expect(covered).toHaveLength(36);
     expect(covered.filter((name) => !used.has(name))).toEqual([]);
-    expect(UNCOVERED).toHaveLength(12);
+    expect(UNCOVERED).toHaveLength(16);
     expect(UNCOVERED.filter((name) => used.has(name)), 'covered now: take it off the list').toEqual([]);
     expect(UNCOVERED.filter((name) => !REGISTRY.get(name)), 'not in the registry').toEqual([]);
   });

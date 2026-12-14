@@ -6,7 +6,7 @@ setup below):
 | Package | What it is |
 |---|---|
 | [`@masia-media-lab/spec`](../spec/) | FilmSpec v1: the schema, validation, derived time, camera model and the pure edit ops |
-| [`@masia-media-lab/studio-tools`](../tools/) | The 48 studio tools of `REGISTRY` (`tools/src/registry.ts`) and the `FilmStore` port they run on, with a JSON-file store and an in-memory store |
+| [`@masia-media-lab/studio-tools`](../tools/) | The 52 studio tools of `REGISTRY` (`tools/src/registry.ts`) and the `FilmStore` port they run on, with a JSON-file store and an in-memory store |
 
 Everything else in the workspace is `"private": true` and is never published. A new package joins the release by dropping
 `"private": true`, getting a `build` script (`node ../scripts/build-lib.mjs`), a `publishConfig.exports` map that points into

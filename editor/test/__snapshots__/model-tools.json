@@ -1449,6 +1449,403 @@
     "eager_input_streaming": true
   },
   {
+    "name": "studio_flight_get",
+    "description": "Read the camera path of an \"island\" or \"city\" layer as keys: { index, at (path second), eye [x, y, z], look [x, y, z], fovDeg?, ease? }, metres, y up. A layer without a path of its own gets its engine's flight read as keys (edit them with studio_flight_keys_set and it becomes the layer's path). Also: how layer seconds map to path seconds, named points (marks) with the key nearest each, notes on what the world has, and the lowest clearance.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "layer": {
+          "type": "string",
+          "description": "Id of a procedural layer whose generator is \"island\" or \"city\""
+        }
+      },
+      "required": [
+        "scene",
+        "layer"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_flight_keys_set",
+    "description": "Edit the camera path of an \"island\" or \"city\" layer: keys (the whole path), or a patch of the keys studio_flight_get lists: move (index + at / eye / look / shiftEye / shiftLook / fovDeg / ease), remove (indexes), add (keys, placed by their second). Indexes are those before the call. Times must rise; a path that comes closer to the ground (the city: to any surface) than the engine's floor is refused. Previews until you repeat it with apply: true and the preview's planHash.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "layer": {
+          "type": "string",
+          "description": "Id of a procedural layer whose generator is \"island\" or \"city\""
+        },
+        "keys": {
+          "description": "The whole path, replacing it: at least two keys, times rising",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "at": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Path second"
+              },
+              "eye": {
+                "type": "array",
+                "items": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "Camera position [x, y, z], metres, y up"
+              },
+              "look": {
+                "type": "array",
+                "items": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "Point the camera aims at [x, y, z]"
+              },
+              "fovDeg": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "exclusiveMaximum": 180
+              },
+              "ease": {
+                "type": "string",
+                "enum": [
+                  "linear",
+                  "inOutSine",
+                  "outCubic"
+                ]
+              }
+            },
+            "required": [
+              "at",
+              "eye",
+              "look"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "add": {
+          "description": "Keys to add",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "at": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Path second"
+              },
+              "eye": {
+                "type": "array",
+                "items": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "Camera position [x, y, z], metres, y up"
+              },
+              "look": {
+                "type": "array",
+                "items": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "Point the camera aims at [x, y, z]"
+              },
+              "fovDeg": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "exclusiveMaximum": 180
+              },
+              "ease": {
+                "type": "string",
+                "enum": [
+                  "linear",
+                  "inOutSine",
+                  "outCubic"
+                ]
+              }
+            },
+            "required": [
+              "at",
+              "eye",
+              "look"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "move": {
+          "description": "Keys to change",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "index": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Index of the key as studio_flight_get lists it (before this call)"
+              },
+              "at": {
+                "description": "New path second; may not pass a neighbouring key",
+                "type": "number",
+                "minimum": 0
+              },
+              "eye": {
+                "description": "New eye",
+                "type": "array",
+                "items": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "look": {
+                "description": "New aim point",
+                "type": "array",
+                "items": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "shiftEye": {
+                "description": "Add to the eye, metres; [0, 20, 0] raises the camera 20 m",
+                "type": "array",
+                "items": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "shiftLook": {
+                "description": "Add to the aim point, metres",
+                "type": "array",
+                "items": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "fovDeg": {
+                "description": "Vertical field of view, degrees",
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "exclusiveMaximum": 180
+              },
+              "ease": {
+                "description": "Time warp of the span that starts at this key",
+                "type": "string",
+                "enum": [
+                  "linear",
+                  "inOutSine",
+                  "outCubic"
+                ]
+              }
+            },
+            "required": [
+              "index"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "remove": {
+          "description": "Indexes of keys to remove",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "apply": {
+          "description": "Write the change. Without it the call is a preview",
+          "type": "boolean"
+        },
+        "planHash": {
+          "description": "The planHash the preview returned; needed with apply: true",
+          "type": "string"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "layer"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_flight_reset",
+    "description": "Take the camera path off an \"island\" or \"city\" layer: the layer flies its engine's own flight again (the island's route, the city's zoom-out), and the path artifact goes when nothing else names it. Previews until you repeat it with apply: true and the preview's planHash.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "layer": {
+          "type": "string",
+          "description": "Id of a procedural layer whose generator is \"island\" or \"city\""
+        },
+        "apply": {
+          "description": "Write the change. Without it the call is a preview",
+          "type": "boolean"
+        },
+        "planHash": {
+          "description": "The planHash the preview returned; needed with apply: true",
+          "type": "string"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "layer"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_scene_render",
+    "description": "Render one scene to an mp4 in the film's folder (renders/) and add it to the scene as a NEW parked video layer plus a video artifact; nothing the scene plays changes. layers: \"engine\" (default) renders the scene's parked 3D engine layers alone, \"film\" the scene as it plays. fromS/toS: seconds inside the scene (default: all of it). scale: share of the film's size (default 0.5). Takes a while; returns the file and the seconds it took.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "fromS": {
+          "description": "Second inside the scene to start at (default 0)",
+          "type": "number",
+          "minimum": 0
+        },
+        "toS": {
+          "description": "Second inside the scene to stop at (default: its end)",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "layers": {
+          "description": "\"engine\": the parked engine layers alone (default); \"film\": the scene as it plays",
+          "type": "string",
+          "enum": [
+            "engine",
+            "film"
+          ]
+        },
+        "scale": {
+          "description": "Share of the film's width and height, 0.05..1 (default 0.5)",
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 1
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
     "name": "studio_audio_get",
     "description": "Read the film's sound in one language (default the first): the clips of the voice, sfx, footage and bed tracks in film ms (the same timeline the export mixes and the preview plays), the bed's duck windows, per sentence its takes, the picked one and its state: ok, missing (no take), stale (the text changed after it was read) or too-long (it outlasts the sentence), and the scenes voiced by one take of the whole scene (scope scene). Read it before any sound edit.",
     "input_schema": {

@@ -3,6 +3,7 @@ import { makeRegistry } from './define.ts';
 import { studioArtifactAttach, studioArtifactDetach, studioArtifactsGet } from './artifacts.ts';
 import { studioBedSet } from './bed.ts';
 import { studioCityFlightSet } from './city.ts';
+import { FLIGHT_TOOLS } from './flight.ts';
 import { studioFramePlace, studioFrameRestore, studioFrameRetime, studioFrameSceneRead, studioFrameSceneSet, studioFrameShelve } from './frames.ts';
 import { studioCameraKeysSet, studioEngineParamsSet, studioLayerAdd, studioLayerRemove, studioLayerSet, studioSentenceSet } from './layers.ts';
 import { studioMasiaAttach, studioMasiaPorthole, studioMasiaSpan } from './masia.ts';
@@ -42,6 +43,7 @@ export const REGISTRY = makeRegistry([
   studioMasiaPorthole,
   studioBedSet,
   studioCityFlightSet,
+  ...FLIGHT_TOOLS,
   ...SOUND_TOOLS,
   ...NEURAL_TOOLS,
   ...KEYFRAME_TOOLS,

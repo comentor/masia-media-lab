@@ -5,7 +5,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { KEYFRAME_TOOLS, NEURAL_TOOLS, REGISTRY, SOUND_TOOLS, STEER_TOOLS } from '../src/index.ts';
+import { FLIGHT_TOOLS, KEYFRAME_TOOLS, NEURAL_TOOLS, REGISTRY, SOUND_TOOLS, STEER_TOOLS } from '../src/index.ts';
 import { README, tableIn, toolsTable, withTable, TABLE_END, TABLE_START } from '../scripts/readme.ts';
 
 const ROOT = join(import.meta.dirname, '..', '..');
@@ -71,7 +71,7 @@ describe('the number of tools the docs give', () => {
 
   it('is each group\'s own where this README says how many tools a file holds', () => {
     const words: Record<string, number> = { three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
-    const groups: Record<string, number> = { SOUND_TOOLS: SOUND_TOOLS.length, NEURAL_TOOLS: NEURAL_TOOLS.length, KEYFRAME_TOOLS: KEYFRAME_TOOLS.length, STEER_TOOLS: STEER_TOOLS.length };
+    const groups: Record<string, number> = { SOUND_TOOLS: SOUND_TOOLS.length, NEURAL_TOOLS: NEURAL_TOOLS.length, KEYFRAME_TOOLS: KEYFRAME_TOOLS.length, STEER_TOOLS: STEER_TOOLS.length, FLIGHT_TOOLS: FLIGHT_TOOLS.length };
     const found = [...readme.matchAll(/holds (\w+) tools .*?exported as `(\w+)`/g)].map((m) => [m[2]!, words[m[1]!]] as const);
     expect(found.map(([group]) => group).sort()).toEqual(Object.keys(groups).sort());
     for (const [group, n] of found) expect(n, group).toBe(groups[group]);

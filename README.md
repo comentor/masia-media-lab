@@ -4,7 +4,7 @@
 
 A short film here is one JSON file of scenes and layers that code plays frame by frame, so the same instant renders to the same
 bytes: the city flight rendered three times on one machine gave 0 of 180 frames different
-([record](city/records/mini-render-3x-2026-12-14.json)). An agent edits that file only through [48 typed tools](tools/README.md#the-tools)
+([record](city/records/mini-render-3x-2026-12-14.json)). An agent edits that file only through [52 typed tools](tools/README.md#the-tools)
 (a live run passed all 44 film-editing tasks in [`evals/`](evals/README.md):
 [run](evals/runs/2026-12-14T102022Z-claude-cli/results.json)), and eight PASS/FAIL [gates](gates/README.md) judge the finished
 mp4. The city and the island run as 3D viewers in the browser, with nothing to install:
@@ -159,7 +159,7 @@ at `/viewers/island/` and `/viewers/city/` and builds them on the first request.
 
 ## Make a film
 
-A film is one JSON file. The editor changes it only through 48 typed tools, which a script, an agent or an MCP client can call
+A film is one JSON file. The editor changes it only through 52 typed tools, which a script, an agent or an MCP client can call
 as well. [`docs/making-a-film.md`](docs/making-a-film.md) goes from an empty file to an mp4 that passes the gates, with what
 every command printed when it ran: scenes and layers, an engine and its params, voice takes in a stock voice, effects and a
 bed, a control pack, a neural pass and keyframes on the fake models, the export and the gates. What needs a GPU
@@ -228,7 +228,7 @@ Watch the [full English cut](https://media.masia.to/landing-video/story/cut-en.2
 | Exact geometry as control signals for a video model | Per frame of the city flight and of a scripted island flight: the frame, depth in metres, normals, an id mask and the camera, checked against known geometry; one local model family has consumed it, scored by a shape gate ([in detail](#control-signals-in-detail)) | [`city/`](city/README.md#the-control-pack), [`island/`](island/README.md#the-control-pack), [`neural/`](neural/) |
 | Steering a clip a few frames at a time | A loop that makes a clip in steps, tries each step on a few seeds and lets the gates (or a person) lock one ([`STEER.md`](neural/STEER.md)); it runs, and it has not shown a gain ([in detail](#steering-a-clip-in-detail)) | [`neural/`](neural/README.md#steering-a-clip-step-by-step) |
 | Compositing and camera movement | Layered scenes with painted plates, baked clips, live painters and per-frame occluders. The film's 12 scene harnesses are documented scene by scene; their code is private | [`examples/lore-film`](examples/lore-film/) |
-| Structured editing that an agent can drive | A film as one validated JSON spec; 48 typed tools over a prompt box, scripts or MCP; dry runs and version checks | [`spec/`](spec/), [`tools/`](tools/), [`editor/`](editor/) |
+| Structured editing that an agent can drive | A film as one validated JSON spec; 52 typed tools over a prompt box, scripts or MCP; dry runs and version checks | [`spec/`](spec/), [`tools/`](tools/), [`editor/`](editor/) |
 | Generation and automatic evaluation of the output | Capped, resumable, logged generation: a dollar cap, a content-addressed cache and a call log (model outputs themselves do not reproduce); eight PASS/FAIL gates over a finished mp4 | [`gen/`](gen/), [`gates/`](gates/) |
 | Scene engines a layer plays | Scenes 3 to 12 as engines with typed params and a frame that is a pure function of the params and `t`, each with the list of files it is made of: the home sphere (3 to 6), the island flight (7), the pickup drive (8, 9), the comic page that turns over (10), the brief in letter stones (11), the city (12). The 12-scene spec plays them as layers over each scene's still ([one frame of each](docs/media/scenes/)) | [`sphere/`](sphere/), [`island/`](island/), [`pickup/`](pickup/), [`comic-flip/`](comic-flip/), [`papyrus/`](papyrus/), [`city/`](city/) |
 | Paired control data | The clean frame, depth, normals and object mask of each frame of the procedural worlds, as a sample set | [`dataset/`](dataset/) |
@@ -293,7 +293,7 @@ the code in this repository, or a screen recording of the editor or the city vie
 
 ## The editor
 
-A prompt goes to a model together with 48 tools. Each tool is one pure operation on the spec (split a scene, reorder, retime,
+A prompt goes to a model together with 52 tools. Each tool is one pure operation on the spec (split a scene, reorder, retime,
 park, place a frame, attach a character) and reports what it changed. Larger edits run as a dry run first and apply only with
 that plan's hash. Every write checks the spec version, so a stale edit cannot overwrite a newer one. Films are read and written
 through a `FilmStore` port; this repository ships a JSON-file store and an in-memory one. Most edits to the published film

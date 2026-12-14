@@ -10,7 +10,7 @@ const EXPECTED = [
   'studio_frame_place', 'studio_frame_shelve', 'studio_frame_restore', 'studio_frame_retime',
   'studio_frame_scene_read', 'studio_frame_scene_set',
   'studio_masia_attach', 'studio_masia_span', 'studio_masia_porthole', 'studio_bed_set',
-  'studio_city_flight_set',
+  'studio_city_flight_set', 'studio_flight_get', 'studio_flight_keys_set', 'studio_flight_reset', 'studio_scene_render',
   'studio_layer_set', 'studio_layer_add', 'studio_layer_remove', 'studio_engine_params_set', 'studio_camera_keys_set', 'studio_sentence_set',
   'studio_artifacts_get', 'studio_artifact_attach', 'studio_artifact_detach',
   'studio_neural_attach', 'studio_neural_run_add', 'studio_neural_pick', 'studio_neural_get',
@@ -36,7 +36,7 @@ describe('tool registry', () => {
 
   it('marks reads as reads', () => {
     const reads = REGISTRY.tools.filter((t) => !t.write).map((t) => t.name).sort();
-    expect(reads).toEqual(['studio_artifacts_get', 'studio_audio_get', 'studio_frame_scene_read', 'studio_keyframes_get', 'studio_neural_get', 'studio_scenes_get', 'studio_steer_get']);
+    expect(reads).toEqual(['studio_artifacts_get', 'studio_audio_get', 'studio_flight_get', 'studio_frame_scene_read', 'studio_keyframes_get', 'studio_neural_get', 'studio_scenes_get', 'studio_steer_get']);
   });
 
   it('turns every schema into JSON schema for the API, with eager input streaming on', () => {
@@ -57,7 +57,7 @@ describe('tool registry', () => {
     const previewed = REGISTRY.tools.filter((t) => t.write && 'apply' in t.schema.shape).map((t) => t.name);
     for (const name of ['studio_layer_set', 'studio_layer_add', 'studio_layer_remove', 'studio_engine_params_set', 'studio_camera_keys_set', 'studio_sentence_set', 'studio_artifact_attach', 'studio_artifact_detach',
       'studio_voice_take_add', 'studio_voice_take_pick', 'studio_voice_take_remove', 'studio_sfx_add', 'studio_sfx_set', 'studio_sfx_remove', 'studio_mix_set',
-      'studio_steer_step', 'studio_steer_pick']) {
+      'studio_steer_step', 'studio_steer_pick', 'studio_flight_keys_set', 'studio_flight_reset']) {
       expect(previewed, name).toContain(name);
       expect(REGISTRY.get(name)!.description, name).toContain('apply: true');
     }

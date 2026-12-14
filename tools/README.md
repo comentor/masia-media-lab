@@ -1,6 +1,6 @@
 # @masia-media-lab/studio-tools
 
-The studio tool catalogue: 48 typed tools that edit a [FilmSpec](../spec/) (split a scene, reorder, retime, park, place a
+The studio tool catalogue: 52 typed tools that edit a [FilmSpec](../spec/) (split a scene, reorder, retime, park, place a
 frame, attach a character, set the music bed, change the flight of a 3D city layer, edit any layer, engine param, camera key
 or sentence, attach the files a scene is made of), and the `FilmStore` port they run on. The editor in this repository, its MCP
 server and its prompt box all call these tools. So can your own agent, script or service.
@@ -25,7 +25,7 @@ const { result, entry } = await callTool(REGISTRY, 'studio_scenes_get', {}, { st
 
 | Import | What it gives you |
 |---|---|
-| `REGISTRY` | the 48 tools ([table below](#the-tools)): name, `summary` (one plain sentence, for people), description (at most 600 characters, for a model), zod `schema`, `write` flag, `run` |
+| `REGISTRY` | the 52 tools ([table below](#the-tools)): name, `summary` (one plain sentence, for people), description (at most 600 characters, for a model), zod `schema`, `write` flag, `run` |
 | `callTool(registry, name, args, ctx)` | validates the arguments, runs the tool, turns every failure into a refusal (`success: false`, never a throw) and writes a change-log entry; when that entry cannot be stored the answer says so (and `outcome.logError` carries the reason) instead of the line vanishing |
 | `defineTool`, `makeRegistry` | make your own tools with the same contract and the same refusals |
 | `FilmStore` | the storage port: `read`, `write(next, expectedVersion)`, `watch`, `appendLog`, `readLog`, `reset`, `exists` |
@@ -37,7 +37,7 @@ const { result, entry } = await callTool(REGISTRY, 'studio_scenes_get', {}, { st
 ## The tools
 
 <!-- tools-table -->
-48 tools, in the order of `REGISTRY`: 7 read the film, 41 can change it. Made from
+52 tools, in the order of `REGISTRY`: 8 read the film, 44 can change it. Made from
 `src/registry.ts` by `pnpm --filter @masia-media-lab/studio-tools readme`; `test/readme.test.ts` fails when this table and
 the registry differ.
 
@@ -71,6 +71,10 @@ the registry differ.
 | `studio_masia_porthole` | write | Turns the round window frame around the narrator character on or off in a scene. |
 | `studio_bed_set` | write | Sets or removes the film's background music, its volume and its fades. |
 | `studio_city_flight_set` | write | Changes the camera flight of a 3D city layer: its seed, its length and which stretch of it the scene shows. |
+| `studio_flight_get` | read | Reads the camera path of a 3D island or city layer as keys, with named points to aim at and the lowest the camera comes. |
+| `studio_flight_keys_set` | write | Replaces or patches the camera path keys of a 3D island or city layer, refusing a path that runs backwards in time or into the ground. |
+| `studio_flight_reset` | write | Takes the camera path off a 3D island or city layer: it flies its engine's own flight again. |
+| `studio_scene_render` | write | Renders one scene (by default its parked 3D engine layers alone) to a video and adds it to the scene as a parked video layer. |
 | `studio_audio_get` | read | Reads the film's sound in one language (voice, effects, clip sound and music) and which sentences lack a recording that fits. |
 | `studio_voice_take_add` | write | Adds a recorded reading of a sentence, or of a whole scene, in one language. |
 | `studio_voice_take_pick` | write | Chooses which recorded reading of a sentence or a scene plays. |
@@ -96,6 +100,8 @@ the registry differ.
 How the groups behave:
 
 `studio_city_flight_set` is new in this repository (the production tools have no city layer) and is the tool for the 3D city layer (a `city` generator): seed, `fromS` (the flight second the layer starts at, from 0 up to `flightS`), `flightS` and the four timings of the fly-out. The published tools describe and check the layer; drawing it takes the unpublished `player/` and `city/` packages of the source repository. It previews first and applies with the preview's `planHash`, like `studio_frame_retime`. The preview and the applied answer both carry a `flight` object: the numbers after the change, where the layer's window ends in the flight (`toS`) and how long it holds the last view (`holdsLastViewS`). A layer that is not a city layer is refused `NOT_CITY`; a flight whose timings take more than half of it, and a `fromS` past the end of the flight, are `LAYER_ILLEGAL`; a negative `fromS` is `BAD_ARGS` that names `fromS`. One layer is one flight: after a scene split each half is its own layer, and a flight change made to one half moves the seam (the other half keeps flying the old flight). A city layer is added like any other layer, with `studio_layer_add`.
+
+`src/flight.ts` holds four tools for the camera path of a 3D layer and for a single-scene render, in `REGISTRY` and exported as `FLIGHT_TOOLS`. A camera path is flight keys (`FlightKeysSchema` in the spec package, `spec/src/flight-keys.ts`): `{ at, eye, look, fovDeg?, ease? }` in metres and path seconds, Hermite between the keys. It lives in the film as a `data` artifact of the scene (`path-<layer>`, the JSON in its `src` as a `data:` URL) that the layer's `path` param names; the op is `flightPathSet`. `studio_flight_get` (read) lists the keys a layer flies: its path, or, without one, its engine's own flight read as keys, with named points of the world (`marks`, each with the key nearest it), notes on what the world has, and the lowest clearance. `studio_flight_keys_set` replaces the keys or patches them (`move` by index with `at`, `eye`, `look`, `shiftEye`, `shiftLook`, `fovDeg`, `ease`; `remove` by index; `add`, placed by its second); times must rise (`BAD_KEYS`) and a path that comes closer than the engine's floor is refused `PATH_TOO_LOW` (the island: 60 m above the highest ground within 60 m of the eye, or the sea; the city: 10 m from any surface). `studio_flight_reset` takes the path off. Both writes preview first and apply with the preview's `planHash`. `studio_scene_render` renders one scene (by default its parked engine layers alone) to `renders/` in the film's folder and adds the video as a NEW parked video layer plus a video artifact (`sceneRenderAdd`); nothing the scene plays changes. The tools know no engine: a process registers each engine's `FlightWorld` (`registerFlightWorld`: its own flight as keys, the clearance check, the marks) and a `SceneRenderer` (`registerSceneRenderer`); the editor registers the island, the city and the film export. Without them a path is still read and reset, a write is refused `ENGINE_MISSING` and a render `RENDER_MISSING`.
 
 The scene edits, one field or one param at a time, all preview first and write with the preview's `planHash`:
 
