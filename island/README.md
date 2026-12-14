@@ -260,6 +260,26 @@ In the viewer: Camera, Flight (key 4) turns the orbit controls off and shows a p
 looks along the seam, but with the weld the seam is not something the eye can pick out of the picture, which is what the weld is for: over the paste
 it is a cliff with a saw-tooth edge, and the heat overlay and the pack's ids show where it is.
 
+## In a film
+
+A film spec plays the flight as an `island` layer: `{ "kind": "procedural", "generator": "island", "params": { ... } }`. The knobs are one zod
+schema in `src/params.ts` (`IslandParamsSchema`), every one with the value the film's scene 7 uses, so `{}` is that scene:
+
+| knob | default | what it does |
+|---|---|---|
+| `seed` | 1 | the world seed: outline, terrain and the route over them |
+| `weld` | `weld` | the ground that is flown: `paste`, `crossfade` or `weld` |
+| `startS` | 0 | the flight second the layer starts at (0 to 30) |
+| `speed` | 0.95 | flight seconds per layer second; scene 7 runs 31.52 s, so at 0.95 the flight ends with the scene |
+
+`src/scene.ts` turns a layer second into a flight second (`flightSecond`: `startS + t * speed`, held at both ends of the flight), a pure
+function the tests pin. `viewer/film.ts` (`islandWorld`, exported as `@masia-media-lab/island/film`) is the drawing side: it builds the
+world and the miniature once per seed and ground (`viewer/stage-scene.ts`, the same scene the control pack renders), keeps one WebGL
+renderer per frame size, and for each frame puts the camera at `cameraAt(flightSecond(...))` and returns the canvas. The player mounts it
+through `@masia-media-lab/player/engines`; the spec's `timeOffsetMs` is added to the layer's time before the flight second is taken.
+`artifacts.json` lists what a scene that uses this layer points at (the engine, the route, the terrain map, a frame of the film and the control sheet), each picture with
+its SHA-256 and size.
+
 ## The control pack
 
 The flight is deterministic, so the shape of the ground and the place of the camera, which a video model would otherwise have to guess, can be written

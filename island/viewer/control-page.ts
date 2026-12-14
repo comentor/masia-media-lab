@@ -11,16 +11,14 @@
  * the geometry pass writes its depth from `gl_FragCoord.w` and has no log-depth chunks.
  */
 import * as THREE from "three";
-import { ID, ID_PALETTE, ISLAND_ID_TABLES, cellIds } from "../src/classes.ts";
-import { FOV_DEG, ISLAND_FLIGHT, type FlightCamera, type IslandFlight, islandFlight } from "../src/flight.ts";
-import { hashGridBytes } from "../src/grid.ts";
-import { DEFAULT_WORLD, type VariantName, buildWorld } from "../src/world.ts";
+import { ID, ID_PALETTE, ISLAND_ID_TABLES } from "../src/classes.ts";
+import { FOV_DEG, type FlightCamera, type IslandFlight } from "../src/flight.ts";
+import type { VariantName } from "../src/world.ts";
 import { intrinsicsOf } from "@masia-media-lab/city/pack";
 import { classify, makePasses, type Passes } from "@masia-media-lab/city/passes";
 import { base64, quantiser, type PackFrame, type PackPageInfo } from "@masia-media-lab/city/control-quant";
-import { BG, Miniature, WATER_KM, fogFor, lightLevel, makeLights } from "./miniature.ts";
-import { viewPayload } from "./payload.ts";
-import { sha256Hex } from "./sha256.ts";
+import { BG } from "./miniature.ts";
+import { islandScene } from "./stage-scene.ts";
 
 export interface IslandConfig {
   readonly seed: number;
@@ -53,14 +51,6 @@ export interface IslandFrame extends PackFrame {
   readonly triangles: number;
 }
 
-/** The pack's sea: a square reaching this many km from the island's centre on each side (the far plane is 120 km), cut into squares of this many km. */
-const SEA_HALF_KM = 150;
-const SEA_CELL_KM = 2;
-const SEA_SEGMENTS = (2 * SEA_HALF_KM) / SEA_CELL_KM;
-
-/** The scene is in metres (the viewer's km, scaled by this). */
-const M_PER_KM = 1000;
-
 /**
  * Everything one seed and one size build: the renderer, the scene, the pass renderer and the flight, plus what `init` reports.
  * `islandStage` and `drawIsland` are the page's two halves, exported so another harness (the paired dataset) can draw the
@@ -84,17 +74,7 @@ export type IslandCamera = Pick<FlightCamera, "position" | "target" | "up" | "fo
 let state: IslandStage | null = null;
 
 export function islandStage(cfg: IslandConfig): IslandStage {
-  const world = buildWorld({ ...DEFAULT_WORLD, seed: cfg.seed });
-  const data = viewPayload(world);
-  const ids = cellIds(world, cfg.weld);
-  const mini = new Miniature(data, cfg.weld, ids);
-  // The viewer's sea is two triangles 800 km wide, and over so large a triangle the rasteriser's interpolated depth is off by
-  // metres (measured: 1 to 9 m, with the sign changing from frame to frame). Cut into squares the sea is as exact as the land.
-  mini.water.geometry.dispose();
-  mini.water.geometry = new THREE.PlaneGeometry(2 * SEA_HALF_KM, 2 * SEA_HALF_KM, SEA_SEGMENTS, SEA_SEGMENTS)
-    .rotateX(-Math.PI / 2)
-    .translate(0, WATER_KM, 0);
-  const heightsHash = sha256Hex(hashGridBytes(world.height[cfg.weld])).slice(0, 16);
+  const { scene, data, mini, ids, flight, heightsHash } = islandScene(cfg.seed, cfg.weld);
 
   const canvas = document.getElementById("c") as HTMLCanvasElement;
   // The renderer of the viewer's beauty (antialiased, a canvas that keeps what was drawn), at pixel ratio 1 so the frame is exactly the size asked for.
@@ -107,18 +87,6 @@ export function islandStage(cfg: IslandConfig): IslandStage {
   const dbg = gl.getExtension("WEBGL_debug_renderer_info");
   const glName = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : "unknown";
 
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(BG);
-  // The viewer's fog, for the same subject (the land's half diagonal), in metres.
-  const { near, far } = fogFor(mini.radius * M_PER_KM);
-  scene.fog = new THREE.Fog(BG, near, far);
-  const lights = makeLights();
-  lightLevel(lights, false);
-  scene.add(...lights.all);
-  mini.group.scale.setScalar(M_PER_KM);
-  scene.add(mini.group);
-
-  const flight = islandFlight({ w: data.w, h: data.h, cellM: data.cellM, height: data.heights[cfg.weld], mask: data.mask, centre: data.centre }, ISLAND_FLIGHT);
   const camera = new THREE.PerspectiveCamera(FOV_DEG, cfg.width / cfg.height, 1, 1000);
 
   const passes = makePasses(renderer, scene, camera, cfg.width, cfg.height, classify(scene, ISLAND_ID_TABLES));
