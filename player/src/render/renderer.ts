@@ -1,5 +1,5 @@
 import { isGeneratorId } from '@masia-media-lab/spec';
-import { areaOf, drawGenerator, type GenEnv } from '../gen/index.ts';
+import { areaOf, drawGenerator, isEngineId, type GenEnv } from '../gen/index.ts';
 import { applyLayerView, layerView, sampleCamera, type CameraState } from '../time/camera.ts';
 import { clamp01 } from '../time/easing.ts';
 import { clipTimeMs } from '../time/retime.ts';
@@ -73,7 +73,10 @@ export class FilmRenderer {
     this.#frame = { w: spec.size.w, h: spec.size.h };
     for (const scene of spec.scenes) this.#sceneById.set(scene.id, scene);
     const { assets } = opts;
-    this.#env = { cityShot: assets.cityShot ? (flight) => assets.cityShot!(flight) : undefined };
+    this.#env = {
+      cityShot: assets.cityShot ? (flight) => assets.cityShot!(flight) : undefined,
+      engineShot: assets.engineShot ? (key) => assets.engineShot!(key) : undefined,
+    };
   }
 
   /** Where film time `tMs` falls; times outside the film hold its first or last frame. Null for a film that plays nothing. */
@@ -207,7 +210,7 @@ export class FilmRenderer {
       ctx.globalAlpha = alpha;
       ctx.globalCompositeOperation = layer.blend === 'screen' ? 'screen' : layer.blend === 'multiply' ? 'multiply' : 'source-over';
       applyLayerView(ctx, layerView(cam, layer), frame);
-      const ok = this.#drawLayer(ctx, layer, localMs);
+      const ok = this.#drawLayer(ctx, layer, localMs, scene);
       ctx.restore();
       if (record) (ok ? info.layers : info.missing).push(layer.id);
     }
@@ -231,13 +234,17 @@ export class FilmRenderer {
     return a;
   }
 
-  /** Draw one layer in design space with the camera applied. False when its picture is missing (a placeholder is drawn). */
-  #drawLayer(ctx: CanvasRenderingContext2D, layer: Layer, localMs: number): boolean {
+  /**
+   * Draw one layer in design space with the camera applied. False when its picture is missing (a placeholder is drawn), or when it
+   * is a scene engine's layer and its engine is not there (nothing is drawn: the layers under it, the scene's still, stay visible).
+   */
+  #drawLayer(ctx: CanvasRenderingContext2D, layer: Layer, localMs: number, scene: Scene): boolean {
     const { w, h } = this.#frame;
     const layerMs = localMs - layer.startMs;
     switch (layer.kind) {
       case 'procedural': {
-        if (!layer.generator || !drawGenerator(layer.generator, ctx, areaOf(w, h), layer.params, layerMs, this.#env)) {
+        if (!layer.generator || !drawGenerator(layer.generator, ctx, areaOf(w, h), layer.params, layerMs, this.#env, scene.artifacts)) {
+          if (isEngineId(layer.generator)) return false;
           return this.#placeholder(ctx, layer, isGeneratorId(layer.generator) ? `${layer.generator}: nothing to draw it with` : `unknown generator: ${layer.generator ?? '(none)'}`);
         }
         return true;

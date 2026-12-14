@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { areaOf } from '../src/gen/index.ts';
 import { GENERATORS, resolveGeneratorParams } from '@masia-media-lab/spec';
-import { DRAWERS, ENGINE_SLOTS, GENERATOR_IDS, dotX, drawGenerator, gosperBoundary, gosperCells, gosperOutline, hash2, hashSeed, makeStars, makeTraffic, mulberry32, starAt } from '../src/engine.ts';
+import { DRAWERS, ENGINE_IDS, GENERATOR_IDS, dotX, drawGenerator, gosperBoundary, gosperCells, gosperOutline, hash2, hashSeed, makeStars, makeTraffic, mulberry32, starAt } from '../src/engine.ts';
 import { recordingSurface } from './helpers/recording.ts';
 
 describe('seeded randomness', () => {
@@ -167,7 +167,7 @@ describe('the generator table of the spec', () => {
   });
 
   it('draws every generator that needs nothing from the host with only its defaults, without throwing', () => {
-    for (const id of GENERATORS.filter((g) => g !== 'city' && !(ENGINE_SLOTS as readonly string[]).includes(g))) {
+    for (const id of GENERATORS.filter((g) => g !== 'city' && !(ENGINE_IDS as readonly string[]).includes(g))) {
       const s = recordingSurface();
       expect(drawGenerator(id, s.ctx, areaOf(1280, 720), undefined, 1234)).toBe(true);
       expect(s.log.length).toBeGreaterThan(0);
@@ -180,8 +180,8 @@ describe('the generator table of the spec', () => {
     expect(s.log).toEqual([]);
   });
 
-  it('says it could not draw a scene engine the player does not mount yet, so the caller draws a placeholder', () => {
-    for (const id of ENGINE_SLOTS) {
+  it('says it could not draw a scene engine whose shot the host did not prepare (the engines have their own tests: engines.test.ts)', () => {
+    for (const id of ENGINE_IDS) {
       const s = recordingSurface();
       expect(drawGenerator(id, s.ctx, areaOf(1280, 720), undefined, 1234)).toBe(false);
       expect(s.log).toEqual([]);

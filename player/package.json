@@ -10,7 +10,8 @@
     "./engine": "./src/engine.ts",
     "./node": "./src/node/static.ts",
     "./capture": "./src/capture.ts",
-    "./city": "./src/city.ts"
+    "./city": "./src/city.ts",
+    "./engines": "./src/engines.ts"
   },
   "scripts": {
     "dev": "vite",
@@ -23,15 +24,40 @@
     "mediabunny": "^1.0.0"
   },
   "peerDependencies": {
-    "@masia-media-lab/city": "workspace:*"
+    "@masia-media-lab/city": "workspace:*",
+    "@masia-media-lab/comic-flip": "workspace:*",
+    "@masia-media-lab/island": "workspace:*",
+    "@masia-media-lab/papyrus": "workspace:*",
+    "@masia-media-lab/pickup": "workspace:*",
+    "@masia-media-lab/sphere": "workspace:*"
   },
   "peerDependenciesMeta": {
     "@masia-media-lab/city": {
+      "optional": true
+    },
+    "@masia-media-lab/comic-flip": {
+      "optional": true
+    },
+    "@masia-media-lab/island": {
+      "optional": true
+    },
+    "@masia-media-lab/papyrus": {
+      "optional": true
+    },
+    "@masia-media-lab/pickup": {
+      "optional": true
+    },
+    "@masia-media-lab/sphere": {
       "optional": true
     }
   },
   "devDependencies": {
     "@masia-media-lab/city": "workspace:*",
+    "@masia-media-lab/comic-flip": "workspace:*",
+    "@masia-media-lab/island": "workspace:*",
+    "@masia-media-lab/papyrus": "workspace:*",
+    "@masia-media-lab/pickup": "workspace:*",
+    "@masia-media-lab/sphere": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",

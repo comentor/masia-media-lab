@@ -1,9 +1,10 @@
-import type { ParamValue } from '@masia-media-lab/spec';
+import type { Artifact, ParamValue } from '@masia-media-lab/spec';
 import type { CityFlight, CityShot } from './city.ts';
+import type { EngineShot } from './engine.ts';
 
 export type Ctx2D = CanvasRenderingContext2D;
 
-/** A generator's params with every default filled in (`resolveGeneratorParams` from `@masia-media-lab/spec`). */
+/** A generator's params with every default filled in (`resolveGeneratorParams` from `@masia-media-lab/spec`); for a scene engine, the layer's own params. */
 export type Resolved = Record<string, ParamValue>;
 
 /** Where a procedural layer draws: the design-pixel frame, plus the overscan the camera may reveal. */
@@ -22,17 +23,21 @@ export interface GenArea {
 export interface GenEnv {
   /** The prepared flight for a `city` layer, or null when no world was handed in or it could not be prepared. */
   readonly cityShot?: (flight: CityFlight) => CityShot | null;
+  /** The prepared shot of a scene-engine layer by its key (`engineKey`), or null when its engine was not handed in or could not prepare it. */
+  readonly engineShot?: (key: string) => EngineShot | null;
 }
 
 export interface GenInput {
   ctx: Ctx2D;
   area: GenArea;
-  /** Resolved params: every key of the generator's table is present. */
+  /** Resolved params: every key of the generator's table is present. A scene engine gets the layer's own params instead (it fills its defaults itself). */
   p: Resolved;
   /** Layer-local time, ms (0 at the layer's start), plus the layer's `timeOffsetMs`. */
   tMs: number;
   /** Absent when a generator is drawn on its own (the unit tests). */
   env?: GenEnv;
+  /** The artifacts of the layer's scene (a scene engine's layer names them in its params). */
+  artifacts?: readonly Artifact[];
 }
 
 /** Draws one layer. Returns false when it could not (a generator that needs something the host did not provide); no return is a draw. */
