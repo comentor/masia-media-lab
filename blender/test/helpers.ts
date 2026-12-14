@@ -89,6 +89,21 @@ export function box(h: number): Pick<MeshIn, 'pos' | 'nrm' | 'idx'> {
   return { pos, nrm, idx };
 }
 
+/** The keys of a PNG's text chunks (tEXt, zTXt, iTXt): where Blender's metadata stamp (date, render time) would be. */
+export function pngTextKeys(buf: Buffer): string[] {
+  const keys: string[] = [];
+  for (let p = 8; p < buf.length; ) {
+    const len = buf.readUInt32BE(p);
+    const type = buf.toString('ascii', p + 4, p + 8);
+    if (type === 'tEXt' || type === 'zTXt' || type === 'iTXt') {
+      const body = buf.subarray(p + 8, p + 8 + len);
+      keys.push(body.toString('latin1', 0, body.indexOf(0)));
+    }
+    p += 12 + len;
+  }
+  return keys;
+}
+
 /** An 8-bit RGB or RGBA, non-interlaced PNG -> { width, height, channels, data }. */
 export function readPng(buf: Buffer): { width: number; height: number; channels: number; data: Uint8Array } {
   let p = 8;

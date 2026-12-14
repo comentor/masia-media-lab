@@ -274,7 +274,7 @@ export async function writePack(run: PackRun): Promise<PackWritten> {
     written: run.written,
     width,
     height,
-    beauty: `Blender Cycles' own frame, unchanged: 8-bit sRGB PNG, view transform ${scene.render.view_transform} at exposure ${scene.render.exposure}, ${run.samples} samples denoised with OpenImageDenoise; the land, water, air, sky and light of scene/island.json`,
+    beauty: `Blender Cycles' own frame, its pixels unchanged (its PNG text, Cycles' render times, left out so the same render is the same bytes): 8-bit sRGB PNG, view transform ${scene.render.view_transform} at exposure ${scene.render.exposure}, ${run.samples} samples denoised with OpenImageDenoise; the land, water, air, sky and light of scene/island.json`,
     depth: `linear eye-space depth in metres, log-encoded between that frame's own near and far (camera.json), which are the camera's clip planes (${nearM} m and ${farM} m); Cycles' Z pass, so the depth of each pixel's FIRST sample, not an average over its samples, and that sample lies anywhere in the pixel filter's ${scene.render.filter_width} px footprint`,
     normals: "view-space unit normal Cycles shaded with: its Normal pass, in world space, turned into view space by the frame's worldToCamera; the model's own vertex normals interpolated across each triangle, averaged over the pixel's samples and normalised again, so a pixel on the border of two surfaces points between them",
     legend,

@@ -17,7 +17,7 @@ import { M_PER_KM } from '../src/pack.ts';
 import { checkPixelDepth, glbTriangles } from '../src/pack-check.ts';
 import { cameraBasis, projectPoint } from '../src/project.ts';
 import { render } from '../src/render.ts';
-import { box, glb, readPng } from './helpers.ts';
+import { box, glb, pngTextKeys, readPng } from './helpers.ts';
 
 const docker = dockerStatus();
 const W = 320;
@@ -95,7 +95,9 @@ describe.skipIf(!docker.ok)('Blender in the container (island scene script)', ()
     expect(r.frames.map((f) => f.i)).toEqual([0, 1]);
     for (const f of r.frames) {
       const want = projectPoint(path.frames[f.i]!, MARKER, W, H)!;
-      const got = greenCentroid(readPng(await readFile(f.file)));
+      const png = await readFile(f.file);
+      expect(pngTextKeys(png), 'no metadata stamp: the same render, the same bytes').toEqual([]);
+      const got = greenCentroid(readPng(png));
       expect(got.n).toBeGreaterThan(4);
       expect(Math.abs(got.x - want.x)).toBeLessThan(1.5);
       expect(Math.abs(got.y - want.y)).toBeLessThan(1.5);
@@ -130,6 +132,7 @@ describe.skipIf(!docker.ok)('Blender in the container (island scene script)', ()
       const cam = cameras.frames.find((c: { frame: number }) => c.frame === i);
       const read = async (kind: string) => decodePng(await readFile(join(dir, 'pack', kind, `f000${i}.png`)));
       const [depth, normals, ids] = [await read('depth'), await read('normals'), await read('ids')];
+      expect(pngTextKeys(await readFile(join(dir, 'pack', 'beauty', `f000${i}.png`))), 'no metadata stamp in the frame').toEqual([]);
       expect(Math.max(...depth.samples)).toBeLessThan(65535);
       expect([ids.samples[0], depth.samples[0], normals.samples[0], normals.samples[1], normals.samples[2]]).toEqual([0, 0, 32768, 32768, 32768]);
       const { right, up, forward } = cameraBasis(f);

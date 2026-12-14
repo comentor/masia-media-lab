@@ -324,6 +324,9 @@ def setup_render(cfg, a, w, h):
     sc.render.image_settings.file_format = 'PNG'
     sc.render.image_settings.color_mode = 'RGB'
     sc.render.image_settings.color_depth = '8'
+    for p in sc.render.bl_rna.properties:                 # no metadata stamp (date, render time) in the PNGs: the same render, the same bytes
+        if p.identifier.startswith('use_stamp_') and p.identifier != 'use_stamp_labels' and not p.is_readonly:
+            setattr(sc.render, p.identifier, False)
     sc.view_settings.view_transform = r['view_transform']
     sc.view_settings.look = 'None'
     sc.view_settings.exposure = float(r['exposure'])
@@ -365,6 +368,21 @@ def as_exr(im):
     im.exr_codec = 'ZIP'
 
 
+def drop_png_text(p):
+    """save_render writes Cycles' own fields (samples and render times) as PNG text chunks even with the stamp off; dropped, so
+    the same render is the same bytes (the pixels are not touched: every other chunk is copied as it is)"""
+    with open(p, 'rb') as f:
+        b = f.read()
+    keep, at = [b[:8]], 8
+    while at < len(b):
+        n = int.from_bytes(b[at:at + 4], 'big')
+        if b[at + 4:at + 8] not in (b'tEXt', b'zTXt', b'iTXt'):
+            keep.append(b[at:at + 12 + n])
+        at += 12 + n
+    with open(p, 'wb') as f:
+        f.write(b''.join(keep))
+
+
 def render_pack_frame(sc, out, i, cam, cd, w, h):
     """One frame for the pack: the passes into a multilayer EXR, the frame (the same render, saved as a PNG through the same view
     transform as write_still) into beauty/, then the EXR's passes into raw float32 files, and the EXR removed."""
@@ -379,7 +397,9 @@ def render_pack_frame(sc, out, i, cam, cd, w, h):
     sc.render.filepath = exr
     bpy.ops.render.render(write_still=True)
     as_png(im)
-    bpy.data.images['Render Result'].save_render(os.path.join(out, 'beauty', 'f%04d.png' % i))
+    beauty = os.path.join(out, 'beauty', 'f%04d.png' % i)
+    bpy.data.images['Render Result'].save_render(beauty)
+    drop_png_text(beauty)
 
     inp = oiio.ImageInput.open(exr)
     if inp is None:
