@@ -10,7 +10,7 @@
  *   run        one take of a segment, with the inputs it was made on. A run whose inputs are no longer the segment's is stale: approving
  *              another candidate for keyframe k makes the runs of the two segments that touch k stale (k-1 -> k and k -> k+1), and no other.
  *
- * зводить Д6: these types belong to the film's schema (a scene's `keyframes`, beside `artifacts` and `neural`). They live here until the
+ * зводить лід: these types belong to the film's schema (a scene's `keyframes`, beside `artifacts` and `neural`). They live here until the
  * schema has them; the studio tools hold a copy (tools/src/keyframes.ts) to a test that runs both on the same track.
  */
 import { createHash } from 'node:crypto';
