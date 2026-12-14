@@ -23,11 +23,3 @@ pnpm film still examples/city-flight/city-flight.json --at 10 --out examples/cit
 ([`tools/`](../../tools/README.md)); to look at it live, open a copy in the editor (it edits the file it is given, in place):
 `pnpm dev --demo hello-film --spec <copy>`. `pnpm --filter @masia-media-lab/example-city-flight test` checks that it validates,
 needs no media and that the second scene picks the flight up where the first stops.
-
-## Not done / known gaps
-
-- The `city` layer flies the 6 s miniature flight with its timings changed; the 40 s zoom-out cannot be asked for from a
-  film spec (there is no field for it).
-- Rendering it is slow: about 2.6 frames per second on software GL with no GPU. The 141 s above is one run.
-- There is no demo of its own in the editor, so the three suggested prompts under the stage are hello-film's and do not
-  fit this film.

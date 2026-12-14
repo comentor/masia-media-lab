@@ -78,8 +78,7 @@ stops at `configure-pages` with a message that says so.
 ## Not done / known gaps
 
 - The site is the index and the two 3D viewers only; no other package has a page here.
-- `site/dist/` is built, not committed, and GitHub Pages serves it from the workflow. Nothing checks the published site
-  after a deploy except the browser test on the built folder.
+- `site/dist/` is built, not committed, and GitHub Pages serves it from the workflow. The browser test runs on the built
+  folder before the upload; nothing checks the published site after a deploy.
 - The viewers compute their worlds in JavaScript in the visitor's browser, so a geometry hash or a frame hash a page
-  quotes is that browser's, not a promise across browsers.
-- The index has no search, no dark/light switch of its own and no mobile-specific layout beyond what the stylesheet does.
+  shows is that browser's; the city's pixel identity is claimed only for the Chromium and software GL its bake uses.

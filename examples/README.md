@@ -23,3 +23,11 @@ they are. A film given with `--spec` is the exception: the editor edits that fil
 copy `city-flight.json` first. city-flight has no demo of its own, so the three suggested prompts under the stage are
 hello-film's and do not fit it. Its city layers draw in the preview, loaded from a separate chunk the first time a film needs it;
 this was checked on the dev server in the bundled Chromium, not on the built editor page.
+
+## Not done / known gaps
+
+- `hello-film`'s voice is a stock voice of a local speech model, not a performance, and its two effects are generated from a
+  seed. It has no video layer, no scene-engine layer and no music bed.
+- `city-flight`'s `city` layer flies the 6 s miniature flight with its timings changed: the 40 s zoom-out of the city viewer
+  cannot be asked for from a film spec (there is no field for it). Its render ran at about 2.6 frames a second on software GL.
+- The render times in the two READMEs are one run each, on one machine. Each example README is held to 25 lines by its test.

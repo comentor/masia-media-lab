@@ -154,7 +154,8 @@ API the export drives; `src/dev` is the dev page.
 - `renderAt` is synchronous, so a video frame that has not been decoded yet is not waited for: `prepare(t)` has to be
   called first. A film driven by a clock the player does not own can therefore draw a stale video frame.
 - The character is a placeholder glyph, not the product's animated one.
-- An engine layer whose package is missing draws a placeholder card instead of the engine; the export stops rather than
-  encode one.
-- The dev page serves the repository read-only for a spec's relative paths. It is a development server bound to
-  loopback, not a thing to run anywhere else.
+- A scene-engine layer whose engine is not loaded draws nothing (the layers under it, such as the scene's still, stay
+  visible); any other generator with nothing to draw it gets a placeholder card, and so does a picture that did not load. The
+  export stops only for a `city` layer whose 3D world could not be made; a missing picture is a warning.
+- The dev page serves the repository read-only for a spec's relative paths. It is a development server on 127.0.0.1,
+  not a thing to run anywhere else.

@@ -16,6 +16,11 @@ into the editor's prompt box, 38 tasks, one fresh process per task. Every number
 Before the run, one task (`scene-set-longer`) ran once on its own to check the runner: it passed, cost $0.164 with a
 cold cache, and is not part of these numbers.
 
+Two more live runs of the same 38 tasks followed on 2026-12-14, with the same runner and model and the `ask-caption` check
+fixed (case 1 below): 38 / 38 each, $2.48 and $2.33, a median of 8.4 s and 9.1 s and of 3 tool calls a task
+([`runs/2026-12-14T005549Z-claude-cli/`](runs/2026-12-14T005549Z-claude-cli/summary.md),
+[`runs/2026-12-14T010107Z-claude-cli/`](runs/2026-12-14T010107Z-claude-cli/summary.md)). The rest of this page reads the first run.
+
 ## Run it
 
 ```sh
@@ -158,14 +163,15 @@ editor's own loop on the Messages API) was not run live; CI runs the same loop o
   latest values the tools returned).
 - `src/`: the checks, the runners, the run loop and the report. `bin/tee-claude.mjs` copies Claude Code's stream to a log
   so the token counts of its final `result` event can be read.
-- `runs/<time>-claude-cli/`: the live run these numbers come from.
+- `runs/<time>-claude-cli/`: the three live runs; the numbers on this page are the first one's unless it says otherwise.
 
 ## Not done / known gaps
 
-- One run, one model, 38 tasks: not a benchmark. What a single run does not show is spelled out in
+- Three runs of one model on 38 tasks: not a benchmark. What a single run does not show is spelled out in
   [What one run does not show](#what-one-run-does-not-show).
 - The tasks are scored against the spec after the fact by checks written beside them; one of those checks was itself
-  wrong in this run.
+  wrong in the first run.
+- The six sound tasks and the nine neural and keyframe tools have recorded answers or nothing; no live run has met them.
 - Only the Claude Code runner has been exercised live. The `api` runner has run against a scripted client in tests, not
   against the live API.
 - Nothing here measures whether an edit was a *good* edit: the scores say the spec changed as the task asked.

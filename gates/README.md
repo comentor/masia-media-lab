@@ -2,7 +2,7 @@
 
 Evaluation chapter of masia-media-lab. `gates check film.mp4` measures a finished video with ffmpeg and judges it by eight gates. On the published 4:28 cut (1080p60, 16 109 frames) it takes about 95 s on a shared dev machine and passes 8 of 8. Each gate is a pure function over a measured series; 194 tests cover them (the eight, the shape gate and the voice gates below) on ffmpeg-generated fixtures and need nothing but ffmpeg (no keys, no GPU, no network).
 
-**ffmpeg 5 or newer.** The loudness pass runs `ebur128=peak=true` and on ffmpeg 4.4 (macOS, measured 2026-12-14) that filter prints its summary and then ends with `Error reinitializing filters!` and exit 1, which every caller reads as a failure: 17 of the 194 tests fail there, and so do `gates check` and `gates sound --master` on any real file. The gates that do not measure sound are unaffected.
+**ffmpeg 5 or newer.** The loudness pass runs `ebur128=peak=true`. An ffmpeg 4.4 build on macOS was seen printing that filter's summary and then ending with `Error reinitializing filters!` and exit 1, which every caller reads as a failure, so the loudness tests, `gates check` and `gates sound --master` fail there; the gates that do not measure sound are unaffected. The 194 tests passed with ffmpeg 8.0.1.
 
 ## Why gates
 

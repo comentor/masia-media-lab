@@ -15,8 +15,8 @@ typed tool and the preview redraws. `pnpm i && pnpm dev` opens this page.
 | Number | What was run | The record |
 |---|---|---|
 | **2 of 21 model runs passed the shape gate** | a local Wan 2.2 Fun Control model (5B, then the 14B pair) restyling a city flight under depth or edge control, scored frame by frame against the pack's own geometry | [`neural/README.md`](neural/README.md#the-live-runs) |
-| **0 of 180 frames differed across three renders** | the 6 s city flight baked three times on one machine (software GL, the Chromium Playwright 1.60 installs); the viewer's exact frames matched the bake's PNG hashes 7 of 7 | [`city/README.md`](city/README.md#determinism) |
-| **37 of 38 film-editing tasks passed, $2.60, median 9.3 s a task** | one live run on 2026-12-13: a model typing into the editor's prompt box, its spec scored afterwards | [`evals/runs/2026-12-13T231558Z-claude-cli/results.json`](evals/runs/2026-12-13T231558Z-claude-cli/results.json) |
+| **0 of 180 frames differed across three renders** | the 6 s miniature city flight rendered three times in full on one machine (software GL, the Chromium Playwright 1.60 installs) and compared frame by frame; not checked across machines | [`city/README.md`](city/README.md#renders) |
+| **37 of 38 film-editing tasks passed, then 38 of 38 twice** | three live runs of the same 38 tasks on 2026-12-13 and 14: a model typing into the editor's prompt box, the film file it left scored afterwards; $2.33 to $2.60 a run, a median of 8.4 to 9.3 s a task. The one fail of the first run was the scoring check's, fixed before the other two | [`evals/README.md`](evals/README.md), [`evals/runs/`](evals/runs/) (one `results.json` a run) |
 
 Every number in this repository is from a run that is written down somewhere in it. Where a number is a bound a test
 asserts rather than something measured, the package README says so.
@@ -202,7 +202,7 @@ repository (its local-worker adapter has, through ComfyUI, from the neural chapt
 | Part | Where it lives | State |
 |---|---|---|
 | Masia's production tools | Masia's private repository | Made the published film: the 12 scene harnesses, the studio tools over Postgres, the Blender island pipeline and 3.3 GB of island render data. The docs describe them and cite their private paths (`apps/...`, `tools/...`); none of that code is here. |
-| The public packages | `spec`, `tools`, `player`, `export`, `gates`, `gen`, `island`, `city`, `sphere`, `pickup`, `comic-flip`, `papyrus`, `neural`, `dataset`, `evals` | New code written for this repository. It rebuilds the production ideas at a smaller scale, runs from a clone, and its tests run offline. `island` and `city` ship runnable miniatures and their 3D viewers, not the film-scale renders. |
+| The public packages | `spec`, `tools`, `player`, `export`, `gates`, `gen`, `sound`, `island`, `city`, `sphere`, `pickup`, `comic-flip`, `papyrus`, `neural`, `dataset`, `evals`, `site` | New code written for this repository. It rebuilds the production ideas at a smaller scale, runs from a clone, and its tests run offline. `island` and `city` ship runnable miniatures and their 3D viewers, not the film-scale renders. |
 | The experimental editor | [`editor/`](editor/) | A local page and an MCP server over the public packages. One film, one machine, no accounts, no undo. |
 | Masia's private studio | Masia's private repository | Still runs its earlier copy of the tools. Moving it onto this core through a `FilmStore` adapter over its Postgres tables is planned; it does not run on it today. |
 
