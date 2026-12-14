@@ -8,18 +8,33 @@
  * test, and so are the pure functions that plan the steps, pick, and say what went stale (a test runs both on the same track:
  * test/tools.steer.test.ts). The scene keeps the track as `steer`, beside the fields the schema knows, until the schema has it.
  *
- * Not in the registry yet: `STEER_TOOLS` is the list to add to it (зводить лід).
+ * The gates' numbers a trial carries are the film schema's (`@masia-media-lab/spec`), as a keyframe segment's run carries them.
+ *
+ * Not in the registry yet: `STEER_TOOLS` is the list to add to it.
  */
 import { z } from 'zod';
-import { clone, commit, refuse, sha256Hex, type Change, type FilmSpec, type OpResult, type Refusal, type Scene } from '@masia-media-lab/spec';
+import {
+  FlickerNumbersSchema,
+  SeamNumbersSchema,
+  SegmentRunSchema,
+  ShapeNumbersSchema,
+  clone,
+  commit,
+  refuse,
+  sha256Hex,
+  type Change,
+  type FilmSpec,
+  type OpResult,
+  type Refusal,
+  type Scene,
+} from '@masia-media-lab/spec';
 import { refuseWith, runPreviewed } from './common.ts';
 import { defineTool, expectedDraftVersionArg } from './define.ts';
-import { SeamNumbersSchema } from './keyframes.ts';
-import { FlickerNumbersSchema, ShapeNumbersSchema, type ArtifactRecord } from './neural.ts';
 
-const shortId = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/, 'a short lower-case id: letters, digits, - and _, up to 64');
-const hex64 = z.string().regex(/^[0-9a-f]{64}$/, '64 lower-case hex digits');
-const count = z.number().int().min(0);
+/** The id rule of a trial, the hash rule and the count rule: the schema's, as a keyframe segment's run has them. */
+const shortId = SegmentRunSchema.shape.id;
+const hex64 = SegmentRunSchema.shape.inputsHash;
+const count = SegmentRunSchema.shape.seed;
 
 export const StepInputsSchema = z.object({
   start: hex64.nullable().describe('The sha256 of the frame the step starts on: the locked last frame of the step before; null for the first step'),
@@ -187,8 +202,8 @@ export function stepState(step: StepView, floor: Floor | null): { readonly state
 
 // -- the ops ----------------------------------------------------------------------------------------------------------------------
 
-/** A scene with the fields the film's schema does not have yet. */
-type SceneWithSteer = Scene & { artifacts?: ArtifactRecord[]; steer?: SteerTrackView };
+/** A scene with the track the film's schema does not have yet. */
+type SceneWithSteer = Scene & { steer?: SteerTrackView };
 
 const isRefusal = (v: unknown): v is Refusal => typeof v === 'object' && v !== null && (v as { ok?: unknown }).ok === false;
 const ids = (xs: readonly { id: string }[] | undefined): string[] => (xs ?? []).map((x) => x.id);

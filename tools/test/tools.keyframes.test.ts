@@ -4,16 +4,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { z } from 'zod';
+import { FilmSpecSchema, hasErrors, validate, type CandidateSchema, type KeyframeSchema, type KeyframeTrackSchema, type SegmentInputsSchema, type SegmentRunSchema, type SegmentSchema } from '@masia-media-lab/spec';
 import * as contract from '../../neural/src/keyframes.ts';
 import type { Candidate, Keyframe, KeyframeTrack, Segment, SegmentInputs, SegmentRun } from '../../neural/src/keyframes.ts';
 import { JsonFileStore } from '../src/json-file-store.ts';
 import * as copy from '../src/keyframes.ts';
-import { KEYFRAME_TOOLS, type CandidateSchema, type KeyframeSchema, type KeyframeTrackSchema, type SegmentInputsSchema, type SegmentRunSchema, type SegmentSchema } from '../src/keyframes.ts';
-import { NEURAL_TOOLS } from '../src/neural.ts';
-import { REGISTRY, callTool, makeRegistry, type ToolResult } from '../src/index.ts';
+import { KEYFRAME_TOOLS } from '../src/keyframes.ts';
+import { REGISTRY, callTool, type ToolResult } from '../src/index.ts';
 import { film, seedScene } from './helpers';
 
-// The tools' schemas are the argument-side copy of the keyframes contract: the two must say the same, or this file does not compile.
+// The keyframes command reads the film's schema (re-exported by neural/src/keyframes.ts): the two must say the same, or this file does not compile.
 type DeepReadonly<T> = T extends readonly (infer U)[] ? readonly DeepReadonly<U>[] : T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 const contractHolds: [
@@ -76,7 +76,7 @@ describe('the schemas and the contract', () => {
 
 // -- the tools ----------------------------------------------------------------------------------------------------------------------
 
-const registry = makeRegistry([...REGISTRY.tools, ...NEURAL_TOOLS, ...KEYFRAME_TOOLS]);
+const registry = REGISTRY;
 
 let dir: string;
 let store: JsonFileStore;
@@ -224,5 +224,32 @@ describe('studio_keyframes_get', () => {
     expect(s.segments.map((x) => x.state)).toEqual(['ready', 'ready', 'ready']);
     expect(await call('studio_keyframes_get', { scene: 'zz' })).toMatchObject({ success: false, code: 'SCENE_UNKNOWN' });
     expect((await call('studio_keyframes_get', { scene: 's02' })).message).toMatch(/^0 keyframes/);
+  });
+});
+
+describe('the keyframes in the film', () => {
+  it('are in the registry, once each', () => {
+    const names = REGISTRY.tools.map((t) => t.name);
+    for (const t of KEYFRAME_TOOLS) expect(names.filter((n) => n === t.name), t.name).toHaveLength(1);
+  });
+
+  it('go through the film file and back as they were, and the film stays valid', async () => {
+    await four();
+    await approveAll();
+    for (const s of (await track()).segments) await write('studio_segment_run', { scene: 's01', segment: s.id, run: runOf(s, 'take-1') });
+    const { spec } = await store.read();
+    const back = FilmSpecSchema.parse(JSON.parse(JSON.stringify(spec)));
+    expect(back).toEqual(spec);
+    expect(back.scenes[0]!.keyframes!.segments.map((s) => s.pick)).toEqual(['take-1', 'take-1', 'take-1']);
+    expect(hasErrors(validate(back))).toBe(false);
+    // a reopened store reads the same track
+    expect((await new JsonFileStore(join(dir, 'film.json')).read()).spec.scenes[0]!.keyframes).toEqual(spec.scenes[0]!.keyframes);
+  });
+
+  it('are what studio_frame_scene_read gives back for the scene, and only for a scene that has them', async () => {
+    await four();
+    const read = await call('studio_frame_scene_read', { scene: 's01' });
+    expect(read['keyframes']).toEqual(await track());
+    expect('keyframes' in (await call('studio_frame_scene_read', { scene: 's02' }))).toBe(false);
   });
 });

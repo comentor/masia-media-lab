@@ -8,7 +8,8 @@
  *  - A scene's picture and voice are one `video` layer: the cut's URL, played at rate 1 from `inMs` = the page's start.
  *    The spec's own ops then do the editing: a split continues the second half at the source millisecond the first half
  *    reached, a reorder moves the layer with its scene, a park drops it, a retime changes its rate.
- *  - The preview's audio follows the same layer ({@link audioAt}), so what is heard is what the picture shows.
+ *  - The layer's sound is the footage track of the film's sound (audioTimeline), so what is heard is what the picture shows.
+ *    The cut's sound is its English narration: a scene with voice takes of its own keeps it muted and speaks with those.
  *  - A cut should not chop a word: {@link alignToWords} moves a sentence edge that falls inside a word to the word's edge,
  *    so a split before any sentence lands in the silence between two words.
  */
@@ -122,7 +123,11 @@ export function footageFilm(stills: FilmSpec, cue: Cue, rung: FootageRung = DEFA
     return {
       ...aligned.scene,
       layers: [
-        { id: CUT_LAYER_ID, kind: 'video', src, startMs: 0, endMs: scene.durMs, z: 0, opacity: 1, fit: 'cover', video: { rate: 1, inMs: page.startMs } },
+        {
+          id: CUT_LAYER_ID, kind: 'video', src, startMs: 0, endMs: scene.durMs, z: 0, opacity: 1, fit: 'cover', video: { rate: 1, inMs: page.startMs },
+          // The cut's sound is its English narration: a scene with voice takes of its own speaks with them, the cut stays silent.
+          ...(hasVoice(scene) ? { audio: { gainDb: 0, muted: true } } : {}),
+        },
         ...scene.layers.filter((l) => l !== still),
       ],
       shelf: [...scene.shelf, { id: STILL_LAYER_ID, kind: 'image', src: still.src!, ...(still.fit ? { fit: still.fit } : {}) }],
@@ -131,6 +136,12 @@ export function footageFilm(stills: FilmSpec, cue: Cue, rung: FootageRung = DEFA
     };
   });
   return { ok: true, spec: { ...stills, scenes }, moved };
+}
+
+/** Whether a scene has a voice take of its own, of the whole scene or of a sentence, in any language. */
+function hasVoice(scene: Scene): boolean {
+  const any = (voice: Record<string, { takes: unknown[] }> | undefined): boolean => Object.values(voice ?? {}).some((v) => v.takes.length > 0);
+  return any(scene.voice) || scene.sentences.some((s) => any(s.voice));
 }
 
 /** The footage layer of a scene: the topmost `video` layer with a source. */

@@ -1,94 +1,61 @@
-import { useEffect, useMemo, useRef } from 'react';
+/** Activity: every tool call on the film, whoever made it (the page, the model, an MCP client), newest first, with what it changed. */
 import { formatChange } from '@masia-media-lab/studio-tools/diff';
 import type { LogEntry } from '@masia-media-lab/studio-tools';
-import type { RunView } from './run-view';
 
 const time = (iso: string): string => new Date(iso).toLocaleTimeString([], { hour12: false });
 
-function argsLine(args: unknown): string {
-  if (typeof args !== 'object' || args === null) return '';
-  return Object.entries(args as Record<string, unknown>)
-    .filter(([k]) => k !== 'expectedDraftVersion')
-    .map(([k, v]) => `${k}=${typeof v === 'string' ? v : JSON.stringify(v)}`)
-    .join(' ');
+const WHO: Record<LogEntry['actor'], string> = { ui: 'You', llm: 'Model', mcp: 'MCP', script: 'Script' };
+
+function Version({ entry }: { entry: LogEntry }): React.ReactElement {
+  if (entry.mode === 'refused') return <span className="tag fail">Refused</span>;
+  if (entry.mode === 'write') return <>v{entry.version.from} → v{entry.version.to}</>;
+  return <>{entry.mode}</>;
 }
 
 function Entry({ entry }: { entry: LogEntry }): React.ReactElement {
-  if (entry.tool === '(prompt)') {
+  if (entry.tool === '(prompt)' || entry.tool === '(answer)') {
+    const asked = entry.tool === '(prompt)';
     return (
-      <li className="entry prompt-entry">
-        <span className="who">you</span> {entry.message}
-      </li>
-    );
-  }
-  if (entry.tool === '(answer)') {
-    return (
-      <li className="entry answer-entry">
-        <span className="who">model</span> {entry.message}
+      <li className={asked ? 'prompt-entry' : 'answer-entry'}>
+        <span className="at">{time(entry.at)}</span>
+        <span className="who">{asked ? 'You' : 'Model'}</span>
+        <span className="msg">{entry.message}</span>
+        <span className="ver">{asked ? 'asked' : 'answer'}</span>
       </li>
     );
   }
   return (
-    <li className={`entry ${entry.mode}`} data-testid="log-entry">
-      <div className="entry-head">
-        <span className="time">{time(entry.at)}</span>
-        <span className={`actor ${entry.actor}`}>{entry.client && entry.actor === 'mcp' ? `mcp · ${entry.client}` : entry.actor}</span>
+    <li data-testid="log-entry" className={entry.mode}>
+      <span className="at">{time(entry.at)}</span>
+      <span className="who" title={entry.client ? `${WHO[entry.actor]} · ${entry.client}` : WHO[entry.actor]}>
+        {WHO[entry.actor]}
+      </span>
+      <span className="msg">
         <code className="tool">{entry.tool}</code>
-        <span className={`mode ${entry.mode}`}>{entry.mode}</span>
-        {entry.mode === 'write' ? <span className="ver">v{entry.version.from} → v{entry.version.to}</span> : null}
-      </div>
-      <div className="args">{argsLine(entry.args)}</div>
-      <div className="msg">{entry.message}</div>
-      {entry.changes.length > 0 ? (
-        <pre className="diff">
-          {entry.changes.map((c, i) => (
-            <div key={i} className={c.op}>{formatChange(c)}</div>
-          ))}
-          {entry.truncated > 0 ? <div className="muted">… {entry.truncated} more</div> : null}
-        </pre>
-      ) : null}
+        {entry.message}
+        {entry.changes.map((c, i) => (
+          <span key={i} className="chg">
+            {formatChange(c)}
+          </span>
+        ))}
+        {entry.truncated > 0 ? <span className="chg">… {entry.truncated} more</span> : null}
+      </span>
+      <span className="ver">
+        <Version entry={entry} />
+      </span>
     </li>
   );
 }
 
-export function ChangeLog({ log, run }: { log: LogEntry[]; run: RunView }): React.ReactElement {
-  const end = useRef<HTMLDivElement>(null);
-  const shown = useMemo(() => log, [log]);
-  useEffect(() => {
-    end.current?.scrollIntoView({ block: 'end' });
-  }, [shown.length, run.steps.length, run.steps]);
-
+export function ChangeLog({ log, hidden }: { log: LogEntry[]; hidden: boolean }): React.ReactElement {
   return (
-    <section className="changelog" data-testid="changelog">
-      <div className="prompt-head">
-        <strong>Change log</strong>
-        <span className="muted">every tool call, whoever made it</span>
-      </div>
-      <ul>
-        {shown.map((entry) => (
+    <div className="dock-body" role="tabpanel" id="dock-activity" aria-labelledby="tab-activity" hidden={hidden} data-testid="changelog">
+      <ul className="log">
+        {[...log].reverse().map((entry) => (
           <Entry key={entry.id} entry={entry} />
         ))}
-        {run.active || run.error ? (
-          <li className="entry live">
-            <div className="entry-head">
-              <span className="actor llm">llm</span>
-              <span className="muted">{run.active ? 'working…' : 'stopped'}</span>
-            </div>
-            {run.steps.map((step, i) =>
-              step.kind === 'text' ? (
-                <p key={i} className="live-text">{step.text}</p>
-              ) : (
-                <div key={step.id} className={`live-tool ${step.status}`}>
-                  <code>{step.name}</code> <span className="muted">{argsLine(step.input)}</span> {step.status === 'running' ? '…' : null}
-                </div>
-              ),
-            )}
-            {run.error ? <p className="help">{run.error}</p> : null}
-          </li>
-        ) : null}
-        {shown.length === 0 && !run.active ? <li className="muted pad">No tool calls yet. Edit the film from the page, from the prompt box, or from an MCP client.</li> : null}
+        {log.length === 0 ? <li className="empty-log">No edits yet. Edits from the panels, the prompt and MCP clients all land here, newest first.</li> : null}
       </ul>
-      <div ref={end} />
-    </section>
+    </div>
   );
 }

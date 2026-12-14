@@ -39,8 +39,13 @@ export function gateLoudness(l: Loudness | null, opts: LoudnessOptions = {}, th:
   const silent = !Number.isFinite(l.integrated) || l.integrated < th.silentLufs;
   if (silent) problems.push(`the sound is silence (${level(l.integrated)} LUFS)`);
   else if (Math.abs(l.integrated - target) > tol + 1e-9) problems.push(`${level(l.integrated)} LUFS is ${round(Math.abs(l.integrated - target), 1)} LU from the target ${target}`);
-  if (Number.isFinite(l.truePeak) && l.truePeak > ceiling + 1e-9) problems.push(`true peak ${level(l.truePeak)} dBTP is over the ${ceiling} ceiling`);
-  if (Number.isFinite(l.range) && l.range > lraMax + 1e-9) problems.push(`loudness range ${level(l.range)} LU is over ${lraMax}`);
+  // digital silence prints -inf for the peak (and may for the range): that is a reading, and the silence is already named above.
+  // Anywhere else a peak or a range that is not a number was not measured, and a number that was not measured is not inside the bar.
+  // +inf is a peak with no end: over the ceiling, not unmeasured.
+  if (Number.isNaN(l.truePeak) || (l.truePeak === Number.NEGATIVE_INFINITY && !silent)) problems.push('true peak was not measured');
+  else if (l.truePeak > ceiling + 1e-9) problems.push(`true peak ${level(l.truePeak)} dBTP is over the ${ceiling} ceiling`);
+  if (Number.isNaN(l.range) || (!Number.isFinite(l.range) && !silent)) problems.push('loudness range was not measured');
+  else if (l.range > lraMax + 1e-9) problems.push(`loudness range ${level(l.range)} LU is over ${lraMax}`);
 
   return {
     id: 'loudness',

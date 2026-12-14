@@ -1,0 +1,23 @@
+{
+  "id": "scene-set-longer",
+  "film": "hello-film",
+  "kind": "edit",
+  "prompt": "Give the Morning scene two more seconds.",
+  "expect": [
+    {
+      "check": "equals",
+      "path": "scenes[s03].durMs",
+      "value": 8500
+    },
+    {
+      "check": "totalMs",
+      "delta": 2000
+    },
+    {
+      "check": "only",
+      "paths": [
+        "scenes[s03]"
+      ]
+    }
+  ]
+}

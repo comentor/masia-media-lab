@@ -1,0 +1,25 @@
+{
+  "id": "artifact-attach",
+  "film": "lore-12",
+  "kind": "edit",
+  "prompt": "Attach the 3D model media/city.glb to the Masia City scene as an artifact titled \"City model\".",
+  "expect": [
+    {
+      "check": "find",
+      "path": "scenes[s12].artifacts",
+      "where": {
+        "kind": "model",
+        "src": "media/city.glb",
+        "title": {
+          "$regex": "^city model$"
+        }
+      }
+    },
+    {
+      "check": "only",
+      "paths": [
+        "scenes[s12].artifacts"
+      ]
+    }
+  ]
+}

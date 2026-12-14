@@ -1,0 +1,48 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {
+            "scenes": [
+              "s12"
+            ],
+            "detail": true
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_city_flight_set",
+          "input": {
+            "scene": "s12",
+            "layer": "city",
+            "fromS": 3,
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_city_flight_set",
+          "input": {
+            "scene": "s12",
+            "layer": "city",
+            "fromS": 3,
+            "apply": true,
+            "planHash": "$planHash",
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "text": "The city layer now starts 3 s into its flight."
+    }
+  ]
+}

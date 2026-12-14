@@ -1,0 +1,40 @@
+[
+  {
+    "id": "island-engine",
+    "kind": "engine",
+    "title": "island: the seeded world flown by one camera (generator \"island\")",
+    "src": "../../island/viewer/film.ts",
+    "note": "islandWorld.shot(params, width, height).frame(layerS); the knobs are IslandParamsSchema in ../../island/src/params.ts, the layer second to flight second is flightSecond in ../../island/src/scene.ts."
+  },
+  {
+    "id": "island-flight",
+    "kind": "engine",
+    "title": "The flight: the route over the island, its six beats and its clearance floor",
+    "src": "../../island/src/flight.ts",
+    "note": "A pure function of time once the world is built; the control pack is drawn from the same camera."
+  },
+  {
+    "id": "terrain-map",
+    "kind": "image",
+    "title": "The world and the route, seen from above",
+    "src": "../../island/media/terrain-map.jpg",
+    "sha256": "80ea1a5220864fcda1eac699565a001cd42ff2a5bdf0b4d3751cc3ded9911168",
+    "bytes": 66383
+  },
+  {
+    "id": "flyover-valley",
+    "kind": "image",
+    "title": "A frame of the film's own flight over the island, about 2:07",
+    "src": "../../island/media/flyover-valley.jpg",
+    "sha256": "4acc8c4f4f79497e400ec8c53ffbe047e526ebf6f208c1bd559f6df81f53b656",
+    "bytes": 110042
+  },
+  {
+    "id": "control-pack",
+    "kind": "image",
+    "title": "Beauty, depth, normals and ids at the six beats of the flight",
+    "src": "../../island/media/control-pack.jpg",
+    "sha256": "dcb390cd848c103404a0339b52a575fd7b61d1fd7f7bbed94988ce0ac52fd081",
+    "bytes": 115396
+  }
+]

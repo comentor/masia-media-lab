@@ -1,0 +1,27 @@
+{
+  "name": "@masia-media-lab/sound",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "description": "The film's sound as files: voice takes from a swappable synthesis adapter (a fake one and a local open model), sound effects made by code, waveform peaks, and a picture of the track layout.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "engines": {
+    "node": ">=22.6"
+  },
+  "scripts": {
+    "sound": "node --experimental-strip-types src/cli.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@masia-media-lab/spec": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

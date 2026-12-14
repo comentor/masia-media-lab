@@ -1,0 +1,19 @@
+{
+  "id": "layer-opacity",
+  "film": "lore-short",
+  "kind": "edit",
+  "prompt": "Make the caption in the Left turns scene half transparent.",
+  "expect": [
+    {
+      "check": "equals",
+      "path": "scenes[s02].layers[caption].opacity",
+      "value": 0.5
+    },
+    {
+      "check": "only",
+      "paths": [
+        "scenes[s02].layers[caption].opacity"
+      ]
+    }
+  ]
+}

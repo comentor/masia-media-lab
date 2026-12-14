@@ -56,6 +56,10 @@ export interface Thresholds {
   /** Quieter than this over the whole file is silence for a person. */
   readonly silentLufs: number;
 
+  // voice
+  /** Under a voice clip the bed must sit at least this many LU below the voice (both as the mix plays them). */
+  readonly voiceOverBedLu: number;
+
   // silence
   /** Below this level is silence, dBFS. */
   readonly silenceDb: number;
@@ -150,6 +154,11 @@ export const DEFAULTS: Thresholds = Object.freeze({
   truePeakMaxDb: -1,
   lraMax: 12,
   silentLufs: -40,
+
+  // A choice, not a measurement: speech over music is commonly mixed 10 LU or more apart, and under that the words
+  // compete with the music for a listener on a phone speaker. An unducked bed at the bed's default gain (-14 dB) over a
+  // music file mastered at -14 LUFS sits 8 LU under a voice at -20 LUFS, and fails; the default duck (9 dB) clears it.
+  voiceOverBedLu: 10,
 
   silenceDb: -50,
   silenceMinS: 2,

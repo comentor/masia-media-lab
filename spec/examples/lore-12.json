@@ -7,7 +7,9 @@
     "h": 1080
   },
   "languages": [
-    "en"
+    "en",
+    "uk",
+    "de"
   ],
   "scenes": [
     {
@@ -20,7 +22,8 @@
         {
           "id": "s01.1",
           "text": {
-            "en": "Toots!"
+            "en": "Toots!",
+            "uk": "\u0422\u0443\u0446!"
           },
           "startMs": 150,
           "endMs": 410
@@ -28,7 +31,8 @@
         {
           "id": "s01.2",
           "text": {
-            "en": "I\u2019m Masia."
+            "en": "I\u2019m Masia.",
+            "uk": "\u042f \u2014 \u041c\u0430\u0441\u044f."
           },
           "startMs": 790,
           "endMs": 1670
@@ -36,7 +40,8 @@
         {
           "id": "s01.3",
           "text": {
-            "en": "Cosmic fluffball, traveler, as they say, collector of spooky adventures, and, as it turns out, not the best pilot in the galaxy."
+            "en": "Cosmic fluffball, traveler, as they say, collector of spooky adventures, and, as it turns out, not the best pilot in the galaxy.",
+            "uk": "\u041a\u043e\u0441\u043c\u0456\u0447\u043d\u0438\u0439 \u043f\u0443\u0448\u0438\u0441\u0442\u0438\u043a, \u043f\u0443\u0442\u0454\u0448\u0435\u0441\u0442\u0432\u0454\u043d\u043d\u0456\u0446\u0430, \u044f\u043a \u0442\u043e \u043a\u0430\u0436\u0443\u0442\u044c, \u0445\u0435\u0445\u0435, \u043a\u043e\u043b\u0435\u043a\u0446\u0456\u043e\u043d\u0435\u0440\u043a\u0430 \u0441\u0442\u0440\u044c\u043e\u043c\u043d\u0438\u0445 \u043f\u0440\u0438\u0433\u043e\u0434 \u0456, \u044f\u043a \u0437\u02bc\u044f\u0441\u0443\u0432\u0430\u043b\u043e\u0441\u044f, \u043d\u0435 \u043d\u0430\u0439\u043a\u0440\u0430\u0449\u0438\u0439 \u043f\u0456\u043b\u043e\u0442 \u0443 \u0433\u0430\u043b\u0430\u043a\u0442\u0438\u0446\u0456."
           },
           "startMs": 1670,
           "endMs": 10670
@@ -52,8 +57,35 @@
           "startMs": 0,
           "endMs": 11220,
           "fit": "cover"
+        },
+        {
+          "z": 0,
+          "opacity": 0.9,
+          "startMs": 0,
+          "endMs": 11220,
+          "id": "stars",
+          "kind": "procedural",
+          "generator": "starfield",
+          "params": {
+            "count": 90,
+            "seed": 12,
+            "twinkle": 0.2,
+            "drift": 0.02,
+            "color": "#cfe3ff"
+          },
+          "blend": "screen"
         }
       ],
+      "masia": {
+        "startMs": 790,
+        "endMs": 10670,
+        "seat": {
+          "x": 0.84,
+          "y": 0.72,
+          "scale": 0.3,
+          "tiltDeg": -6
+        }
+      },
       "camera": {
         "keys": [
           {
@@ -75,7 +107,115 @@
         "kind": "cut",
         "ms": 0
       },
-      "shelf": []
+      "shelf": [],
+      "artifacts": [
+        {
+          "id": "film-still",
+          "kind": "image",
+          "title": "The film's own frame of scene 1",
+          "src": "../../examples/lore-film/media/scene-01.jpg",
+          "sha256": "acb823ef3caf55caed07c284339eef852bfd5c0a4058a5139854fb94cf43913a",
+          "bytes": 142327
+        },
+        {
+          "id": "vo.s01.en.w1",
+          "kind": "audio",
+          "title": "The film's narrator, scene 1, English",
+          "src": "https://media.masia.to/landing-audio/en/s-deck.team.story.1.1dc88f21.93eb49.mp3",
+          "sha256": "700d36b69819ca42b0328d22b176aeeff209a7b9e55628f58c262cbf38cd5ca2",
+          "bytes": 173132,
+          "note": "The published take, not stored in this repo (NOTICE).",
+          "peaks": "../../examples/lore-film/media/peaks/en-s01.json"
+        },
+        {
+          "id": "vo.s01.uk.w1",
+          "kind": "audio",
+          "title": "The film's narrator, scene 1, Ukrainian",
+          "src": "https://media.masia.to/landing-audio/ua/s-deck.team.story.1.88186dbd.a9a4d7.mp3",
+          "sha256": "a2bf6d2413dc95aa04a5664d8bf3170b338747e7689dea708b62e472edf94f19",
+          "bytes": 142028,
+          "note": "The published take, not stored in this repo (NOTICE).",
+          "peaks": "../../examples/lore-film/media/peaks/uk-s01.json"
+        }
+      ],
+      "voice": {
+        "en": {
+          "takes": [
+            {
+              "id": "w1",
+              "artifact": "vo.s01.en.w1",
+              "speechStartMs": 440,
+              "durMs": 10920,
+              "atMs": 150,
+              "marks": [
+                {
+                  "sentence": "s01.1",
+                  "startMs": 440,
+                  "endMs": 700,
+                  "text": "Toots!"
+                },
+                {
+                  "sentence": "s01.2",
+                  "startMs": 1080,
+                  "endMs": 1960,
+                  "text": "I\u2019m Masia."
+                },
+                {
+                  "sentence": "s01.3",
+                  "startMs": 1960,
+                  "endMs": 10960,
+                  "text": "Cosmic fluffball, traveler, as they say, collector of spooky adventures, and, as it turns out, not the best pilot in the galaxy."
+                }
+              ],
+              "sha256": "700d36b69819ca42b0328d22b176aeeff209a7b9e55628f58c262cbf38cd5ca2",
+              "made": {
+                "adapter": "published",
+                "voice": "narrator",
+                "textHash": "7c38b093032b6ad91b5561a2c5d077fe4b6a3b3dcf7c86c5130c16f3446ecad5",
+                "at": "2026-10-20T17:37:34Z"
+              }
+            }
+          ]
+        },
+        "uk": {
+          "takes": [
+            {
+              "id": "w1",
+              "artifact": "vo.s01.uk.w1",
+              "speechStartMs": 400,
+              "durMs": 10600,
+              "atMs": 150,
+              "marks": [
+                {
+                  "sentence": "s01.1",
+                  "startMs": 400,
+                  "endMs": 560,
+                  "text": "\u0422\u0443\u0446!"
+                },
+                {
+                  "sentence": "s01.2",
+                  "startMs": 560,
+                  "endMs": 1900,
+                  "text": "\u042f \u2014 \u041c\u0430\u0441\u044f."
+                },
+                {
+                  "sentence": "s01.3",
+                  "startMs": 2280,
+                  "endMs": 10700,
+                  "text": "\u041a\u043e\u0441\u043c\u0456\u0447\u043d\u0438\u0439 \u043f\u0443\u0448\u0438\u0441\u0442\u0438\u043a, \u043f\u0443\u0442\u0454\u0448\u0435\u0441\u0442\u0432\u0454\u043d\u043d\u0456\u0446\u0430, \u044f\u043a \u0442\u043e \u043a\u0430\u0436\u0443\u0442\u044c, \u0445\u0435\u0445\u0435, \u043a\u043e\u043b\u0435\u043a\u0446\u0456\u043e\u043d\u0435\u0440\u043a\u0430 \u0441\u0442\u0440\u044c\u043e\u043c\u043d\u0438\u0445 \u043f\u0440\u0438\u0433\u043e\u0434 \u0456, \u044f\u043a \u0437\u02bc\u044f\u0441\u0443\u0432\u0430\u043b\u043e\u0441\u044f, \u043d\u0435 \u043d\u0430\u0439\u043a\u0440\u0430\u0449\u0438\u0439 \u043f\u0456\u043b\u043e\u0442 \u0443 \u0433\u0430\u043b\u0430\u043a\u0442\u0438\u0446\u0456."
+                }
+              ],
+              "sha256": "a2bf6d2413dc95aa04a5664d8bf3170b338747e7689dea708b62e472edf94f19",
+              "made": {
+                "adapter": "published",
+                "voice": "narrator",
+                "textHash": "b3cf9b42422c8920b9084c658414d2aefb5fce0ccc8e97b8b2e48f73a163ae89",
+                "at": "2026-10-20T16:50:10Z"
+              }
+            }
+          ]
+        }
+      }
     },
     {
       "id": "s02",
@@ -87,7 +227,9 @@
         {
           "id": "s02.1",
           "text": {
-            "en": "Especially when it comes to turning left."
+            "en": "Especially when it comes to turning left.",
+            "uk": "\u041e\u0441\u043e\u0431\u043b\u0438\u0432\u043e \u043a\u043e\u043b\u0438 \u0442\u0440\u0435\u0431\u0430 \u043f\u043e\u0432\u0435\u0440\u0442\u0430\u0442\u0438 \u0432\u043b\u0456\u0432\u043e.",
+            "de": "Vor allem, wenn es ums Linksabbiegen geht."
           },
           "startMs": 150,
           "endMs": 2470
@@ -95,7 +237,9 @@
         {
           "id": "s02.2",
           "text": {
-            "en": "I am deeply afraid of left turns on cosmic highways."
+            "en": "I am deeply afraid of left turns on cosmic highways.",
+            "uk": "\u042f \u0434\u0443\u0436\u0435 \u0431\u043e\u044e\u0441\u044f \u043f\u043e\u0432\u043e\u0440\u043e\u0442\u0456\u0432 \u0432\u043b\u0456\u0432\u043e \u043d\u0430 \u043a\u043e\u0441\u043c\u0456\u0447\u043d\u0438\u0445 \u0442\u0440\u0430\u0441\u0430\u0445 \u2014",
+            "de": "Ich habe panische Angst vor Linksabbiegen auf kosmischen Autobahnen."
           },
           "startMs": 3100,
           "endMs": 6159
@@ -103,7 +247,9 @@
         {
           "id": "s02.3",
           "text": {
-            "en": "I can get so scared that I'll fly into a neighbouring galaxy just to avoid making one."
+            "en": "I can get so scared that I'll fly into a neighbouring galaxy just to avoid making one.",
+            "uk": "\u043c\u043e\u0436\u0443 \u0442\u0430\u043a \u0437\u0430\u0431\u043e\u044f\u0442\u0438\u0441\u044f, \u0448\u043e \u043f\u043e\u043b\u0435\u0447\u0443 \u0432 \u0441\u0443\u0441\u0456\u0434\u043d\u044e \u0433\u0430\u043b\u0430\u043a\u0442\u0438\u043a\u0443, \u0430\u0431\u0438 \u0442\u0456\u043b\u044c\u043a\u0438 \u043d\u0435 \u043f\u043e\u0432\u0435\u0440\u0442\u0430\u0442\u0438.",
+            "de": "Ich kann mich so sehr davor f\u00fcrchten, dass ich lieber in die Nachbargalaxie fliege, nur um es nicht tun zu m\u00fcssen."
           },
           "startMs": 6159,
           "endMs": 10970
@@ -111,7 +257,9 @@
         {
           "id": "s02.4",
           "text": {
-            "en": "Perfectly reasonable strategy, by the way."
+            "en": "Perfectly reasonable strategy, by the way.",
+            "uk": "\u041d\u043e\u0440\u043c\u0430\u043b\u044c\u043d\u0430 \u0441\u0442\u0440\u0430\u0442\u0435\u0433\u0456\u044f, \u043a\u0441\u0442\u0430\u0442\u0456.",
+            "de": "V\u00f6llig vern\u00fcnftige Strategie \u00fcbrigens."
           },
           "startMs": 11370,
           "endMs": 13410
@@ -119,7 +267,9 @@
         {
           "id": "s02.5",
           "text": {
-            "en": "Do not judge."
+            "en": "Do not judge.",
+            "uk": "\u041d\u0435 \u0437\u0430\u0441\u0443\u0434\u0436\u0443\u0439\u0442\u0435,",
+            "de": "Kein Urteil bitte."
           },
           "startMs": 13590,
           "endMs": 14170
@@ -127,7 +277,9 @@
         {
           "id": "s02.6",
           "text": {
-            "en": "Everyone has their own survival methods."
+            "en": "Everyone has their own survival methods.",
+            "uk": "\u0443 \u0432\u0441\u0456\u0445 \u0441\u0432\u043e\u0457 \u043c\u0435\u0442\u043e\u0434\u0438 \u0432\u0438\u0436\u0438\u0432\u0430\u043d\u043d\u044f.",
+            "de": "Jeder hat so seine \u00dcberlebensmethoden."
           },
           "startMs": 14330,
           "endMs": 16250
@@ -143,6 +295,41 @@
           "startMs": 0,
           "endMs": 16800,
           "fit": "cover"
+        },
+        {
+          "z": 0,
+          "opacity": 0.8,
+          "startMs": 0,
+          "endMs": 16800,
+          "id": "stars",
+          "kind": "procedural",
+          "generator": "starfield",
+          "params": {
+            "count": 120,
+            "seed": 21,
+            "twinkle": 0.3,
+            "drift": 0.01
+          },
+          "blend": "screen"
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 16800,
+          "id": "traffic",
+          "kind": "procedural",
+          "generator": "traffic",
+          "params": {
+            "count": 70,
+            "lanes": 6,
+            "seed": 5,
+            "speed": 0.12,
+            "color": "#ffd27a",
+            "radius": 0.005,
+            "top": 0.4,
+            "bottom": 0.72
+          }
         }
       ],
       "camera": {
@@ -166,7 +353,217 @@
         "kind": "crossfade",
         "ms": 700
       },
-      "shelf": []
+      "shelf": [],
+      "artifacts": [
+        {
+          "id": "film-still",
+          "kind": "image",
+          "title": "The film's own frame of scene 2",
+          "src": "../../examples/lore-film/media/scene-02.jpg",
+          "sha256": "c1285162df3f819cbc024302529ed9d3eed71ca0d3d94338bc53ef2c7b0c99cf",
+          "bytes": 139845
+        },
+        {
+          "id": "vo.s02.en.w1",
+          "kind": "audio",
+          "title": "The film's narrator, scene 2, English",
+          "src": "https://media.masia.to/landing-audio/en/s-deck.team.story.2.8f22c5c7.c76c59.mp3",
+          "sha256": "9b2eb1e84d978b8846097f087dc52bc7e95d199f83ae04d852e02f2a74af4bc5",
+          "bytes": 212588,
+          "note": "The published take, not stored in this repo (NOTICE).",
+          "peaks": "../../examples/lore-film/media/peaks/en-s02.json"
+        },
+        {
+          "id": "vo.s02.uk.w1",
+          "kind": "audio",
+          "title": "The film's narrator, scene 2, Ukrainian",
+          "src": "https://media.masia.to/landing-audio/ua/s-deck.team.story.2.6b208f34.5bcf1c.mp3",
+          "sha256": "df7ef5ef83857172f33a45ad365b6413c0ed0fda706b3f8bd16970eaee0a9ad7",
+          "bytes": 212588,
+          "note": "The published take, not stored in this repo (NOTICE).",
+          "peaks": "../../examples/lore-film/media/peaks/uk-s02.json"
+        },
+        {
+          "id": "vo.s02.de.w1",
+          "kind": "audio",
+          "title": "The film's narrator, scene 2, German",
+          "src": "https://media.masia.to/landing-audio/de/s-deck.team.story.12.0f54d9c8.split-1-3-dbeacb.mp3",
+          "sha256": "b4eeb3c14c3af13c50adb2ac309b5e3bff7cbae3b4243c4170d27cd62ea628fa",
+          "bytes": 169964,
+          "note": "The published take, not stored in this repo (NOTICE).",
+          "peaks": "../../examples/lore-film/media/peaks/de-s02.json"
+        }
+      ],
+      "voice": {
+        "en": {
+          "takes": [
+            {
+              "id": "w1",
+              "artifact": "vo.s02.en.w1",
+              "speechStartMs": 600,
+              "durMs": 16500,
+              "atMs": 150,
+              "marks": [
+                {
+                  "sentence": "s02.1",
+                  "startMs": 600,
+                  "endMs": 2920,
+                  "text": "Especially when it comes to turning left."
+                },
+                {
+                  "sentence": "s02.2",
+                  "startMs": 6300,
+                  "endMs": 6609,
+                  "text": "I am deeply afraid of left turns on cosmic highways."
+                },
+                {
+                  "sentence": "s02.3",
+                  "startMs": 6609,
+                  "endMs": 11420,
+                  "text": "I can get so scared that I'll fly into a neighbouring galaxy just to avoid making one."
+                },
+                {
+                  "sentence": "s02.4",
+                  "startMs": 11820,
+                  "endMs": 13860,
+                  "text": "Perfectly reasonable strategy, by the way."
+                },
+                {
+                  "sentence": "s02.5",
+                  "startMs": 14040,
+                  "endMs": 14620,
+                  "text": "Do not judge."
+                },
+                {
+                  "sentence": "s02.6",
+                  "startMs": 14780,
+                  "endMs": 16700,
+                  "text": "Everyone has their own survival methods."
+                }
+              ],
+              "sha256": "9b2eb1e84d978b8846097f087dc52bc7e95d199f83ae04d852e02f2a74af4bc5",
+              "made": {
+                "adapter": "published",
+                "voice": "narrator",
+                "textHash": "21e1816dc71c83347c95740bc7ad4d71067db946f0dfb83fc91c16052c544007",
+                "at": "2026-10-20T17:38:38Z"
+              }
+            }
+          ]
+        },
+        "uk": {
+          "takes": [
+            {
+              "id": "w1",
+              "artifact": "vo.s02.uk.w1",
+              "speechStartMs": 480,
+              "durMs": 15360,
+              "atMs": 150,
+              "marks": [
+                {
+                  "sentence": "s02.1",
+                  "startMs": 480,
+                  "endMs": 2840,
+                  "text": "\u041e\u0441\u043e\u0431\u043b\u0438\u0432\u043e \u043a\u043e\u043b\u0438 \u0442\u0440\u0435\u0431\u0430 \u043f\u043e\u0432\u0435\u0440\u0442\u0430\u0442\u0438 \u0432\u043b\u0456\u0432\u043e."
+                },
+                {
+                  "sentence": "s02.2",
+                  "startMs": 3000,
+                  "endMs": 6360,
+                  "text": "\u042f \u0434\u0443\u0436\u0435 \u0431\u043e\u044e\u0441\u044f \u043f\u043e\u0432\u043e\u0440\u043e\u0442\u0456\u0432 \u0432\u043b\u0456\u0432\u043e \u043d\u0430 \u043a\u043e\u0441\u043c\u0456\u0447\u043d\u0438\u0445 \u0442\u0440\u0430\u0441\u0430\u0445 \u2014"
+                },
+                {
+                  "sentence": "s02.3",
+                  "startMs": 6360,
+                  "endMs": 10820,
+                  "text": "\u043c\u043e\u0436\u0443 \u0442\u0430\u043a \u0437\u0430\u0431\u043e\u044f\u0442\u0438\u0441\u044f, \u0448\u043e \u043f\u043e\u043b\u0435\u0447\u0443 \u0432 \u0441\u0443\u0441\u0456\u0434\u043d\u044e \u0433\u0430\u043b\u0430\u043a\u0442\u0438\u043a\u0443, \u0430\u0431\u0438 \u0442\u0456\u043b\u044c\u043a\u0438 \u043d\u0435 \u043f\u043e\u0432\u0435\u0440\u0442\u0430\u0442\u0438."
+                },
+                {
+                  "sentence": "s02.4",
+                  "startMs": 11180,
+                  "endMs": 12760,
+                  "text": "\u041d\u043e\u0440\u043c\u0430\u043b\u044c\u043d\u0430 \u0441\u0442\u0440\u0430\u0442\u0435\u0433\u0456\u044f, \u043a\u0441\u0442\u0430\u0442\u0456."
+                },
+                {
+                  "sentence": "s02.5",
+                  "startMs": 13080,
+                  "endMs": 14000,
+                  "text": "\u041d\u0435 \u0437\u0430\u0441\u0443\u0434\u0436\u0443\u0439\u0442\u0435,"
+                },
+                {
+                  "sentence": "s02.6",
+                  "startMs": 14000,
+                  "endMs": 15540,
+                  "text": "\u0443 \u0432\u0441\u0456\u0445 \u0441\u0432\u043e\u0457 \u043c\u0435\u0442\u043e\u0434\u0438 \u0432\u0438\u0436\u0438\u0432\u0430\u043d\u043d\u044f."
+                }
+              ],
+              "sha256": "df7ef5ef83857172f33a45ad365b6413c0ed0fda706b3f8bd16970eaee0a9ad7",
+              "made": {
+                "adapter": "published",
+                "voice": "narrator",
+                "textHash": "dab0aca160bc6d225c08b2e13a0e9aab5e7a2e4fb4deffd93135ff5291dcf1f6",
+                "at": "2026-10-20T16:51:03Z"
+              }
+            }
+          ]
+        },
+        "de": {
+          "takes": [
+            {
+              "id": "w1",
+              "artifact": "vo.s02.de.w1",
+              "speechStartMs": 260,
+              "durMs": 13822,
+              "atMs": 150,
+              "marks": [
+                {
+                  "sentence": "s02.1",
+                  "startMs": 260,
+                  "endMs": 1680,
+                  "text": "Vor allem, wenn es ums Linksabbiegen geht."
+                },
+                {
+                  "sentence": "s02.2",
+                  "startMs": 1980,
+                  "endMs": 4620,
+                  "text": "Ich habe panische Angst vor Linksabbiegen auf kosmischen Autobahnen."
+                },
+                {
+                  "sentence": "s02.3",
+                  "startMs": 4880,
+                  "endMs": 9140,
+                  "text": "Ich kann mich so sehr davor f\u00fcrchten, dass ich lieber in die Nachbargalaxie fliege, nur um es nicht tun zu m\u00fcssen."
+                },
+                {
+                  "sentence": "s02.4",
+                  "startMs": 9140,
+                  "endMs": 11220,
+                  "text": "V\u00f6llig vern\u00fcnftige Strategie \u00fcbrigens."
+                },
+                {
+                  "sentence": "s02.5",
+                  "startMs": 11420,
+                  "endMs": 12080,
+                  "text": "Kein Urteil bitte."
+                },
+                {
+                  "sentence": "s02.6",
+                  "startMs": 12520,
+                  "endMs": 14000,
+                  "text": "Jeder hat so seine \u00dcberlebensmethoden."
+                }
+              ],
+              "sha256": "b4eeb3c14c3af13c50adb2ac309b5e3bff7cbae3b4243c4170d27cd62ea628fa",
+              "made": {
+                "adapter": "published",
+                "voice": "narrator",
+                "textHash": "3fd34c88ab9d9f2180ef90742419025514b8025bc621a85055744486e9519064",
+                "at": "2026-10-16T02:57:58Z"
+              }
+            }
+          ]
+        }
+      }
     },
     {
       "id": "s03",
@@ -178,7 +575,8 @@
         {
           "id": "s03.1",
           "text": {
-            "en": "Ah, right, where was I."
+            "en": "Ah, right, where was I.",
+            "uk": "\u0422\u0430\u043a, \u043f\u0440\u043e \u0448\u043e \u0446\u0435 \u044f."
           },
           "startMs": 150,
           "endMs": 1230
@@ -186,7 +584,8 @@
         {
           "id": "s03.2",
           "text": {
-            "en": "I found myself on Earth after a little mishap with my tiny airplane somewhere in the midst of a long and absolutely wild journey through the stars."
+            "en": "I found myself on Earth after a little mishap with my tiny airplane somewhere in the midst of a long and absolutely wild journey through the stars.",
+            "uk": "\u041e\u043f\u0438\u043d\u0438\u043b\u0430\u0441\u044f \u044f \u0441\u0435\u0440\u0435\u0434 \u0432\u0430\u0441 \u043f\u0456\u0441\u043b\u044f \u043d\u0435\u0412\u0435\u043b\u0438\u0447\u043a\u043e\u0457 \u0430\u0432\u0430\u0440\u0456\u0457 \u043c\u043e\u0433\u043e \u0441\u0430\u043c\u043e\u043b\u044c\u043e\u0442\u0456\u043a\u0430 \u0434\u0435\u0441\u044c \u043f\u043e\u0441\u0435\u0440\u0435\u0434 \u0434\u043e\u0432\u0433\u043e\u0457 \u0456 \u0430\u0431\u0441\u043e\u043b\u044e\u0442\u043d\u043e \u0441\u043a\u0430\u0436\u0435\u043d\u043e\u0457 \u043f\u043e\u0434\u043e\u0440\u043e\u0436\u0456 \u043a\u0440\u0456\u0437\u044c \u0437\u043e\u0440\u0456."
           },
           "startMs": 1430,
           "endMs": 9530
@@ -194,7 +593,8 @@
         {
           "id": "s03.3",
           "text": {
-            "en": "I was flying perfectly fine, trust me."
+            "en": "I was flying perfectly fine, trust me.",
+            "uk": "\u042f \u0434\u0443\u0436\u0435 \u0433\u0430\u0440\u043d\u043e \u0441\u043e\u0431\u0456 \u043b\u0435\u0442\u0456\u043b\u0430, \u043f\u043e\u0432\u0456\u0440\u0442\u0435."
           },
           "startMs": 9970,
           "endMs": 13230
@@ -202,7 +602,8 @@
         {
           "id": "s03.4",
           "text": {
-            "en": "I wasn\u2019t touching anything."
+            "en": "I wasn\u2019t touching anything.",
+            "uk": "\u041d\u0456\u0447\u043e\u0433\u043e \u043d\u0435 \u0447\u0456\u043f\u0430\u043b\u0430."
           },
           "startMs": 13430,
           "endMs": 15270
@@ -210,7 +611,8 @@
         {
           "id": "s03.5",
           "text": {
-            "en": "Almost."
+            "en": "Almost.",
+            "uk": "\u041c\u0430\u0439\u0436\u0435."
           },
           "startMs": 15670,
           "endMs": 16170
@@ -218,7 +620,8 @@
         {
           "id": "s03.6",
           "text": {
-            "en": "I was thinking about all sorts of cutlets, gazing at the stars, keeping my course more or less where I needed to \u2014 and then bam: something distracted me."
+            "en": "I was thinking about all sorts of cutlets, gazing at the stars, keeping my course more or less where I needed to \u2014 and then bam: something distracted me.",
+            "uk": "\u0414\u0443\u043c\u0430\u043b\u0430 \u043f\u0440\u043e \u0432\u0441\u0456\u043b\u044f\u043a\u0456 \u043a\u043e\u0442\u043b\u0454\u0442\u0438, \u0434\u0438\u0432\u0438\u043b\u0430\u0441\u044f \u043d\u0430 \u0437\u043e\u0440\u0456, \u0442\u0440\u0438\u043c\u0430\u043b\u0430 \u043a\u0443\u0440\u0441 \u0431\u0456\u043b\u044c\u0448-\u043c\u0435\u043d\u0448 \u0442\u0443\u0434\u0438, \u043a\u0443\u0434\u0438 \u0442\u0440\u0435\u0431\u0430 \u2014 \u0456 \u0442\u0443\u0442 \u0445\u043b\u043e\u0431\u0438\u0441\u044c: \u043c\u0435\u043d\u0435 \u0449\u043e\u0441\u044c \u0432\u0456\u0434\u0432\u043e\u043b\u0456\u043a\u043b\u043e."
           },
           "startMs": 16510,
           "endMs": 25410
@@ -234,6 +637,57 @@
           "startMs": 0,
           "endMs": 25840,
           "fit": "cover"
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 25840,
+          "id": "sky",
+          "kind": "procedural",
+          "generator": "gradient",
+          "params": {
+            "from": "#02030c",
+            "to": "#0b1030",
+            "angleDeg": 180
+          }
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 25840,
+          "id": "stars",
+          "kind": "procedural",
+          "generator": "starfield",
+          "params": {
+            "count": 400,
+            "seed": 31,
+            "twinkle": 0.4,
+            "drift": 0
+          }
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 25840,
+          "id": "sphere",
+          "kind": "procedural",
+          "generator": "sphere",
+          "params": {
+            "openAtS": -1,
+            "ejectAtS": -1,
+            "slowmo": 1,
+            "camTarget": "subject",
+            "camDist": 160,
+            "camDistFrom": 5000,
+            "camMoveS": 25.84,
+            "camMoveEase": "linear",
+            "camAz": -40,
+            "camAzRate": 1.2,
+            "camEl": 10
+          }
         }
       ],
       "camera": {
@@ -263,7 +717,175 @@
         "kind": "crossfade",
         "ms": 700
       },
-      "shelf": []
+      "shelf": [],
+      "artifacts": [
+        {
+          "id": "sphere-engine",
+          "kind": "engine",
+          "title": "sphere: the home sphere with its 2 x 2 nest and the capsule it ejects (generator \"sphere\")",
+          "src": "../../sphere/src/scene.ts",
+          "note": "buildSphere(params) and poseAt(params, t); the knobs are sphereParamsSchema in ../../sphere/src/params.ts."
+        },
+        {
+          "id": "sphere-mechanism",
+          "kind": "engine",
+          "title": "The opening: one function moves the four petals of the nest, the capsule on its rails and its hatch",
+          "src": "../../sphere/src/pose.ts",
+          "note": "mechanism(open, eject, hatch, releaseM) and poseAt(params, t): scenes 3 and 4 open the nest and eject the capsule, scenes 5 and 6 pose the capsule alone."
+        },
+        {
+          "id": "skin-film",
+          "kind": "texture",
+          "title": "Film skin: the uniform albedo atlas, 16 x 10 scutes per tile",
+          "src": "../../sphere/skins/film.jpg",
+          "sha256": "6caeb96a06894236e0b9f1fb91274255bea6a2a7f1436603012042a50ff8f6c0",
+          "bytes": 500046,
+          "note": "Resampled from the public https://media.masia.to/review/2026-11-29-film-sphere-bake-2k/sphere-plate-uniform-albedo-1k.png"
+        },
+        {
+          "id": "skin-contrast",
+          "kind": "texture",
+          "title": "Contrast skin: warm stripes, a yellow equator band and magenta poles",
+          "src": "../../sphere/skins/contrast.jpg",
+          "sha256": "b8acb3beb3cdf777d1deac2f880693c958003790f3600dcb6b1a2936f2fca60b",
+          "bytes": 290067,
+          "note": "Baked from skins/src/contrast-source.png (pnpm skin:contrast-source) to check a skin swap"
+        },
+        {
+          "id": "vo.s03.en.w1",
+          "kind": "audio",
+          "title": "The film's narrator, scene 3, English",
+          "src": "https://media.masia.to/landing-audio/en/s-deck.team.story.3.3bb9e492.24e197.mp3",
+          "sha256": "4cc3624923b59ce972a7c1b8f1da31261da65cb6381ea0f2ce6bdfabef627656",
+          "bytes": 326348,
+          "note": "The published take, not stored in this repo (NOTICE).",
+          "peaks": "../../examples/lore-film/media/peaks/en-s03.json"
+        },
+        {
+          "id": "vo.s03.uk.w1",
+          "kind": "audio",
+          "title": "The film's narrator, scene 3, Ukrainian",
+          "src": "https://media.masia.to/landing-audio/ua/s-deck.team.story.3.16442cbb.65d2de.mp3",
+          "sha256": "d39cfb48a14256345b0a3d104fa2bbd5a3c7338d30e5ceaf5099f4c8651b9d63",
+          "bytes": 326348,
+          "note": "The published take, not stored in this repo (NOTICE).",
+          "peaks": "../../examples/lore-film/media/peaks/uk-s03.json"
+        }
+      ],
+      "voice": {
+        "en": {
+          "takes": [
+            {
+              "id": "w1",
+              "artifact": "vo.s03.en.w1",
+              "speechStartMs": 320,
+              "durMs": 25540,
+              "atMs": 150,
+              "marks": [
+                {
+                  "sentence": "s03.1",
+                  "startMs": 320,
+                  "endMs": 1400,
+                  "text": "Ah, right, where was I."
+                },
+                {
+                  "sentence": "s03.2",
+                  "startMs": 1600,
+                  "endMs": 9700,
+                  "text": "I found myself on Earth after a little mishap with my tiny airplane somewhere in the midst of a long and absolutely wild journey through the stars."
+                },
+                {
+                  "sentence": "s03.3",
+                  "startMs": 10140,
+                  "endMs": 13400,
+                  "text": "I was flying perfectly fine, trust me."
+                },
+                {
+                  "sentence": "s03.4",
+                  "startMs": 13600,
+                  "endMs": 15440,
+                  "text": "I wasn\u2019t touching anything."
+                },
+                {
+                  "sentence": "s03.5",
+                  "startMs": 15840,
+                  "endMs": 16340,
+                  "text": "Almost."
+                },
+                {
+                  "sentence": "s03.6",
+                  "startMs": 16680,
+                  "endMs": 25580,
+                  "text": "I was thinking about all sorts of cutlets, gazing at the stars, keeping my course more or less where I needed to \u2014 and then bam: something distracted me."
+                }
+              ],
+              "sha256": "4cc3624923b59ce972a7c1b8f1da31261da65cb6381ea0f2ce6bdfabef627656",
+              "made": {
+                "adapter": "published",
+                "voice": "narrator",
+                "textHash": "58bb13ccbd29e188852be20add8e2f0770de72af731ec340d6b0af79783c1eb7",
+                "at": "2026-10-20T17:42:29Z"
+              }
+            }
+          ]
+        },
+        "uk": {
+          "takes": [
+            {
+              "id": "w1",
+              "artifact": "vo.s03.uk.w1",
+              "speechStartMs": 840,
+              "durMs": 23620,
+              "atMs": 150,
+              "marks": [
+                {
+                  "sentence": "s03.1",
+                  "startMs": 840,
+                  "endMs": 1940,
+                  "text": "\u0422\u0430\u043a, \u043f\u0440\u043e \u0448\u043e \u0446\u0435 \u044f."
+                },
+                {
+                  "sentence": "s03.2",
+                  "startMs": 2480,
+                  "endMs": 9960,
+                  "text": "\u041e\u043f\u0438\u043d\u0438\u043b\u0430\u0441\u044f \u044f \u0441\u0435\u0440\u0435\u0434 \u0432\u0430\u0441 \u043f\u0456\u0441\u043b\u044f \u043d\u0435\u0412\u0435\u043b\u0438\u0447\u043a\u043e\u0457 \u0430\u0432\u0430\u0440\u0456\u0457 \u043c\u043e\u0433\u043e \u0441\u0430\u043c\u043e\u043b\u044c\u043e\u0442\u0456\u043a\u0430 \u0434\u0435\u0441\u044c \u043f\u043e\u0441\u0435\u0440\u0435\u0434 \u0434\u043e\u0432\u0433\u043e\u0457 \u0456 \u0430\u0431\u0441\u043e\u043b\u044e\u0442\u043d\u043e \u0441\u043a\u0430\u0436\u0435\u043d\u043e\u0457 \u043f\u043e\u0434\u043e\u0440\u043e\u0436\u0456 \u043a\u0440\u0456\u0437\u044c \u0437\u043e\u0440\u0456."
+                },
+                {
+                  "sentence": "s03.3",
+                  "startMs": 10120,
+                  "endMs": 12240,
+                  "text": "\u042f \u0434\u0443\u0436\u0435 \u0433\u0430\u0440\u043d\u043e \u0441\u043e\u0431\u0456 \u043b\u0435\u0442\u0456\u043b\u0430, \u043f\u043e\u0432\u0456\u0440\u0442\u0435."
+                },
+                {
+                  "sentence": "s03.4",
+                  "startMs": 12560,
+                  "endMs": 13640,
+                  "text": "\u041d\u0456\u0447\u043e\u0433\u043e \u043d\u0435 \u0447\u0456\u043f\u0430\u043b\u0430."
+                },
+                {
+                  "sentence": "s03.5",
+                  "startMs": 13900,
+                  "endMs": 14520,
+                  "text": "\u041c\u0430\u0439\u0436\u0435."
+                },
+                {
+                  "sentence": "s03.6",
+                  "startMs": 14900,
+                  "endMs": 24200,
+                  "text": "\u0414\u0443\u043c\u0430\u043b\u0430 \u043f\u0440\u043e \u0432\u0441\u0456\u043b\u044f\u043a\u0456 \u043a\u043e\u0442\u043b\u0454\u0442\u0438, \u0434\u0438\u0432\u0438\u043b\u0430\u0441\u044f \u043d\u0430 \u0437\u043e\u0440\u0456, \u0442\u0440\u0438\u043c\u0430\u043b\u0430 \u043a\u0443\u0440\u0441 \u0431\u0456\u043b\u044c\u0448-\u043c\u0435\u043d\u0448 \u0442\u0443\u0434\u0438, \u043a\u0443\u0434\u0438 \u0442\u0440\u0435\u0431\u0430 \u2014 \u0456 \u0442\u0443\u0442 \u0445\u043b\u043e\u0431\u0438\u0441\u044c: \u043c\u0435\u043d\u0435 \u0449\u043e\u0441\u044c \u0432\u0456\u0434\u0432\u043e\u043b\u0456\u043a\u043b\u043e."
+                }
+              ],
+              "sha256": "d39cfb48a14256345b0a3d104fa2bbd5a3c7338d30e5ceaf5099f4c8651b9d63",
+              "made": {
+                "adapter": "published",
+                "voice": "narrator",
+                "textHash": "d088c9c9961894b48d511082454fcb280ea8257106c1a003a23dd604e13995e3",
+                "at": "2026-10-20T16:53:50Z"
+              }
+            }
+          ]
+        }
+      }
     },
     {
       "id": "s04",
@@ -275,7 +897,8 @@
         {
           "id": "s04.1",
           "text": {
-            "en": "Perhaps, a space raccoon."
+            "en": "Perhaps, a space raccoon.",
+            "uk": "\u041c\u043e\u0436\u043b\u0438\u0432\u043e, \u043a\u043e\u0441\u043c\u0456\u0447\u043d\u0438\u0439 \u0454\u043d\u043e\u0442."
           },
           "startMs": 150,
           "endMs": 1890
@@ -283,7 +906,8 @@
         {
           "id": "s04.2",
           "text": {
-            "en": "Perhaps, thoughts about food."
+            "en": "Perhaps, thoughts about food.",
+            "uk": "\u041c\u043e\u0436\u043b\u0438\u0432\u043e, \u0434\u0443\u043c\u043a\u0438 \u043f\u0440\u043e \u043f\u043e\u0457\u0441\u0442\u0438."
           },
           "startMs": 3147,
           "endMs": 4853
@@ -291,7 +915,8 @@
         {
           "id": "s04.3",
           "text": {
-            "en": "Perhaps, the \"do not press\" button, which of course had to be finally pressed, because why is it just staring at me from my panel."
+            "en": "Perhaps, the \"do not press\" button, which of course had to be finally pressed, because why is it just staring at me from my panel.",
+            "uk": "\u041c\u043e\u0436\u043b\u0438\u0432\u043e, \u043a\u043d\u043e\u043f\u043a\u0430 \u00ab\u043d\u0435 \u043d\u0430\u0442\u0438\u0441\u043a\u0430\u0442\u0438\u00bb, \u044f\u043a\u0443, \u043e\u0447\u0435\u0432\u0438\u0434\u043d\u043e, \u0442\u0440\u0435\u0431\u0430 \u0431\u0443\u043b\u043e \u0432\u0436\u0435 \u043d\u0430\u0442\u0438\u0441\u043d\u0443\u0442\u0438 \u0432 \u043a\u0456\u043d\u0446\u0456 \u043a\u0456\u043d\u0446\u0456\u0432, \u0431\u043e \u0448\u043e \u0432\u043e\u043d\u0430 \u043c\u0435\u043d\u0456 \u043c\u0430\u044f\u0447\u0438\u0442\u044c \u043f\u0440\u043e\u0441\u0442\u043e \u0442\u0430\u043a \u043d\u0430 \u043f\u0430\u043d\u0435\u043b\u0456."
           },
           "startMs": 4853,
           "endMs": 11090
@@ -299,7 +924,8 @@
         {
           "id": "s04.4",
           "text": {
-            "en": "I just needed to hit it, you know."
+            "en": "I just needed to hit it, you know.",
+            "uk": "\u042f \u0436 \u043d\u0435 \u0437\u0430\u043b\u0456\u0437\u043d\u0430."
           },
           "startMs": 11490,
           "endMs": 13610
@@ -307,7 +933,8 @@
         {
           "id": "s04.5",
           "text": {
-            "en": "Anyway."
+            "en": "Anyway.",
+            "uk": "\u041a\u043e\u0440\u043e\u0447\u0454."
           },
           "startMs": 15350,
           "endMs": 15830
@@ -315,7 +942,8 @@
         {
           "id": "s04.6",
           "text": {
-            "en": "I catapulted on to your planet."
+            "en": "I catapulted on to your planet.",
+            "uk": "\u042f \u043a\u0430\u0442\u0430\u043f\u0443\u043b\u044c\u0442\u0443\u0432\u0430\u043b\u0430\u0441\u044f \u043d\u0435\u043f\u043e\u0434\u0430\u043b\u0456\u043a \u0432\u0430\u0448\u043e\u0457 \u043f\u043b\u0430\u043d\u0435\u0442\u0438."
           },
           "startMs": 16370,
           "endMs": 18730
@@ -331,6 +959,51 @@
           "startMs": 0,
           "endMs": 19280,
           "fit": "cover"
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 19280,
+          "id": "sky",
+          "kind": "procedural",
+          "generator": "gradient",
+          "params": {
+            "from": "#03050f",
+            "to": "#14305a",
+            "angleDeg": 180
+          }
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 19280,
+          "id": "stars",
+          "kind": "procedural",
+          "generator": "starfield",
+          "params": {
+            "count": 400,
+            "seed": 41,
+            "twinkle": 0.4,
+            "drift": 0
+          }
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 19280,
+          "id": "sphere",
+          "kind": "procedural",
+          "generator": "sphere",
+          "params": {
+            "openS": 0.3,
+            "ejectAtS": 0.25,
+            "releaseM": 45,
+            "camAz": -28,
+            "camDist": 52
+          }
         }
       ],
       "camera": {
@@ -354,7 +1027,175 @@
         "kind": "dip",
         "ms": 600
       },
-      "shelf": []
+      "shelf": [],
+      "artifacts": [
+        {
+          "id": "sphere-engine",
+          "kind": "engine",
+          "title": "sphere: the home sphere with its 2 x 2 nest and the capsule it ejects (generator \"sphere\")",
+          "src": "../../sphere/src/scene.ts",
+          "note": "buildSphere(params) and poseAt(params, t); the knobs are sphereParamsSchema in ../../sphere/src/params.ts."
+        },
+        {
+          "id": "sphere-mechanism",
+          "kind": "engine",
+          "title": "The opening: one function moves the four petals of the nest, the capsule on its rails and its hatch",
+          "src": "../../sphere/src/pose.ts",
+          "note": "mechanism(open, eject, hatch, releaseM) and poseAt(params, t): scenes 3 and 4 open the nest and eject the capsule, scenes 5 and 6 pose the capsule alone."
+        },
+        {
+          "id": "skin-film",
+          "kind": "texture",
+          "title": "Film skin: the uniform albedo atlas, 16 x 10 scutes per tile",
+          "src": "../../sphere/skins/film.jpg",
+          "sha256": "6caeb96a06894236e0b9f1fb91274255bea6a2a7f1436603012042a50ff8f6c0",
+          "bytes": 500046,
+          "note": "Resampled from the public https://media.masia.to/review/2026-11-29-film-sphere-bake-2k/sphere-plate-uniform-albedo-1k.png"
+        },
+        {
+          "id": "skin-contrast",
+          "kind": "texture",
+          "title": "Contrast skin: warm stripes, a yellow equator band and magenta poles",
+          "src": "../../sphere/skins/contrast.jpg",
+          "sha256": "b8acb3beb3cdf777d1deac2f880693c958003790f3600dcb6b1a2936f2fca60b",
+          "bytes": 290067,
+          "note": "Baked from skins/src/contrast-source.png (pnpm skin:contrast-source) to check a skin swap"
+        },
+        {
+          "id": "vo.s04.en.w1",
+          "kind": "audio",
+          "title": "The film's narrator, scene 4, English",
+          "src": "https://media.masia.to/landing-audio/en/s-deck.team.story.4.a2c383ab.84d027.mp3",
+          "sha256": "2185a01d76e4cdece21dd28a4a8e60cf5414a00a0c5caecfc4f2353eebaad60d",
+          "bytes": 241388,
+          "note": "The published take, not stored in this repo (NOTICE).",
+          "peaks": "../../examples/lore-film/media/peaks/en-s04.json"
+        },
+        {
+          "id": "vo.s04.uk.w1",
+          "kind": "audio",
+          "title": "The film's narrator, scene 4, Ukrainian",
+          "src": "https://media.masia.to/landing-audio/ua/s-deck.team.story.4.6b7057f7.a0519e.mp3",
+          "sha256": "415c24db2d548e99ec5a928ecf8e66660e5b25b28fbbb830d6b18c98613e9812",
+          "bytes": 242252,
+          "note": "The published take, not stored in this repo (NOTICE).",
+          "peaks": "../../examples/lore-film/media/peaks/uk-s04.json"
+        }
+      ],
+      "voice": {
+        "en": {
+          "takes": [
+            {
+              "id": "w1",
+              "artifact": "vo.s04.en.w1",
+              "speechStartMs": 240,
+              "durMs": 18980,
+              "atMs": 150,
+              "marks": [
+                {
+                  "sentence": "s04.1",
+                  "startMs": 240,
+                  "endMs": 1980,
+                  "text": "Perhaps, a space raccoon."
+                },
+                {
+                  "sentence": "s04.2",
+                  "startMs": 4460,
+                  "endMs": 4943,
+                  "text": "Perhaps, thoughts about food."
+                },
+                {
+                  "sentence": "s04.3",
+                  "startMs": 4943,
+                  "endMs": 11180,
+                  "text": "Perhaps, the \"do not press\" button, which of course had to be finally pressed, because why is it just staring at me from my panel."
+                },
+                {
+                  "sentence": "s04.4",
+                  "startMs": 11580,
+                  "endMs": 13700,
+                  "text": "I just needed to hit it, you know."
+                },
+                {
+                  "sentence": "s04.5",
+                  "startMs": 15440,
+                  "endMs": 15920,
+                  "text": "Anyway."
+                },
+                {
+                  "sentence": "s04.6",
+                  "startMs": 16460,
+                  "endMs": 18820,
+                  "text": "I catapulted on to your planet."
+                }
+              ],
+              "sha256": "2185a01d76e4cdece21dd28a4a8e60cf5414a00a0c5caecfc4f2353eebaad60d",
+              "made": {
+                "adapter": "published",
+                "voice": "narrator",
+                "textHash": "d4ee8b3d6113947530d4afb73434df3ab336e758c612b7d385e52bced985ec9b",
+                "at": "2026-10-20T17:46:06Z"
+              }
+            }
+          ]
+        },
+        "uk": {
+          "takes": [
+            {
+              "id": "w1",
+              "artifact": "vo.s04.uk.w1",
+              "speechStartMs": 200,
+              "durMs": 17000,
+              "atMs": 150,
+              "marks": [
+                {
+                  "sentence": "s04.1",
+                  "startMs": 200,
+                  "endMs": 2020,
+                  "text": "\u041c\u043e\u0436\u043b\u0438\u0432\u043e, \u043a\u043e\u0441\u043c\u0456\u0447\u043d\u0438\u0439 \u0454\u043d\u043e\u0442."
+                },
+                {
+                  "sentence": "s04.2",
+                  "startMs": 2240,
+                  "endMs": 4180,
+                  "text": "\u041c\u043e\u0436\u043b\u0438\u0432\u043e, \u0434\u0443\u043c\u043a\u0438 \u043f\u0440\u043e \u043f\u043e\u0457\u0441\u0442\u0438."
+                },
+                {
+                  "sentence": "s04.3",
+                  "startMs": 4660,
+                  "endMs": 12020,
+                  "text": "\u041c\u043e\u0436\u043b\u0438\u0432\u043e, \u043a\u043d\u043e\u043f\u043a\u0430 \u00ab\u043d\u0435 \u043d\u0430\u0442\u0438\u0441\u043a\u0430\u0442\u0438\u00bb, \u044f\u043a\u0443, \u043e\u0447\u0435\u0432\u0438\u0434\u043d\u043e, \u0442\u0440\u0435\u0431\u0430 \u0431\u0443\u043b\u043e \u0432\u0436\u0435 \u043d\u0430\u0442\u0438\u0441\u043d\u0443\u0442\u0438 \u0432 \u043a\u0456\u043d\u0446\u0456 \u043a\u0456\u043d\u0446\u0456\u0432, \u0431\u043e \u0448\u043e \u0432\u043e\u043d\u0430 \u043c\u0435\u043d\u0456 \u043c\u0430\u044f\u0447\u0438\u0442\u044c \u043f\u0440\u043e\u0441\u0442\u043e \u0442\u0430\u043a \u043d\u0430 \u043f\u0430\u043d\u0435\u043b\u0456."
+                },
+                {
+                  "sentence": "s04.4",
+                  "startMs": 12260,
+                  "endMs": 13160,
+                  "text": "\u042f \u0436 \u043d\u0435 \u0437\u0430\u043b\u0456\u0437\u043d\u0430."
+                },
+                {
+                  "sentence": "s04.5",
+                  "startMs": 13620,
+                  "endMs": 14060,
+                  "text": "\u041a\u043e\u0440\u043e\u0447\u0454."
+                },
+                {
+                  "sentence": "s04.6",
+                  "startMs": 15360,
+                  "endMs": 16980,
+                  "text": "\u042f \u043a\u0430\u0442\u0430\u043f\u0443\u043b\u044c\u0442\u0443\u0432\u0430\u043b\u0430\u0441\u044f \u043d\u0435\u043f\u043e\u0434\u0430\u043b\u0456\u043a \u0432\u0430\u0448\u043e\u0457 \u043f\u043b\u0430\u043d\u0435\u0442\u0438."
+                }
+              ],
+              "sha256": "415c24db2d548e99ec5a928ecf8e66660e5b25b28fbbb830d6b18c98613e9812",
+              "made": {
+                "adapter": "published",
+                "voice": "narrator",
+                "textHash": "f6b3453051cc002fccdb0e2724eee5f9837492214d94ff6b2f70d03c7e16b00d",
+                "at": "2026-10-20T16:55:06Z"
+              }
+            }
+          ]
+        }
+      }
     },
     {
       "id": "s05",
@@ -366,7 +1207,8 @@
         {
           "id": "s05.1",
           "text": {
-            "en": "Through the impact with the atmosphere, a couple of unsuccessful flips, and one very dramatic hook, I've forgotten some facts about my life."
+            "en": "Through the impact with the atmosphere, a couple of unsuccessful flips, and one very dramatic hook, I've forgotten some facts about my life.",
+            "uk": "\u0427\u0435\u0440\u0435\u0437 \u0443\u0434\u0430\u0440 \u043e\u0431 \u0430\u0442\u043c\u043e\u0441\u0444\u0435\u0440\u0443, \u043f\u0430\u0440\u0443 \u043d\u0435\u0432\u0434\u0430\u043b\u0438\u0445 \u043f\u0435\u0440\u0435\u0432\u043e\u0440\u043e\u0442\u0456\u0432 \u0456 \u043e\u0434\u0438\u043d \u0434\u0443\u0436\u0435 \u0434\u0440\u0430\u043c\u0430\u0442\u0438\u0447\u043d\u0438\u0439 \u0445\u0443\u043a, \u044f \u0442\u0440\u043e\u0445\u0438 \u0437\u0430\u0431\u0443\u043b\u0430 \u0434\u0435\u044f\u043a\u0456 \u0444\u0430\u043a\u0442\u0438 \u0441\u0432\u043e\u0433\u043e \u0436\u0438\u0442\u0442\u044f."
           },
           "startMs": 150,
           "endMs": 8450
@@ -374,7 +1216,8 @@
         {
           "id": "s05.2",
           "text": {
-            "en": "Not completely."
+            "en": "Not completely.",
+            "uk": "\u041d\u0435 \u0442\u0435 \u0448\u043e\u0431 \u043f\u043e\u0432\u043d\u0456\u0441\u0442\u044e."
           },
           "startMs": 8690,
           "endMs": 9590
@@ -382,7 +1225,8 @@
         {
           "id": "s05.3",
           "text": {
-            "en": "Some parts."
+            "en": "Some parts.",
+            "uk": "\u0427\u0430\u0441\u0442\u0438\u043d\u0430\u043c\u0438."
           },
           "startMs": 9850,
           "endMs": 10430
@@ -390,7 +1234,8 @@
         {
           "id": "s05.4",
           "text": {
-            "en": "You know, like: the puzzle is there, but someone chewed the box with the picture, and the same raccoon seems to have taken a few pieces."
+            "en": "You know, like: the puzzle is there, but someone chewed the box with the picture, and the same raccoon seems to have taken a few pieces.",
+            "uk": "\u041d\u0443, \u0442\u0456\u043f\u0430 \u0437\u043d\u0430\u0454\u0442\u0435: \u043f\u0430\u0437\u043b \u0454, \u0430\u043b\u0435 \u0445\u0442\u043e\u0441\u044c \u043f\u043e\u0436\u0443\u0432\u0430\u0432 \u043a\u043e\u0440\u043e\u0431\u043a\u0443 \u0437 \u043a\u0430\u0440\u0442\u0438\u043d\u043a\u043e\u044e, \u0430 \u0449\u0435 \u043f\u0430\u0440\u0443 \u0434\u0435\u0442\u0430\u043b\u0435\u0439, \u0437\u0434\u0430\u0454\u0442\u044c\u0441\u044f, \u0437\u0430\u0431\u0440\u0430\u0432 \u0442\u043e\u0439 \u0441\u0430\u043c\u0438\u0439 \u0454\u043d\u043e\u0442."
           },
           "startMs": 10710,
           "endMs": 17610
@@ -406,6 +1251,58 @@
           "startMs": 0,
           "endMs": 18160,
           "fit": "cover"
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 18160,
+          "id": "sky",
+          "kind": "procedural",
+          "generator": "gradient",
+          "params": {
+            "from": "#050b1c",
+            "to": "#1d4f5a",
+            "angleDeg": 180
+          }
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 18160,
+          "id": "stars",
+          "kind": "procedural",
+          "generator": "starfield",
+          "params": {
+            "count": 400,
+            "seed": 51,
+            "twinkle": 0.4,
+            "drift": 0
+          }
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 18160,
+          "id": "sphere",
+          "kind": "procedural",
+          "generator": "sphere",
+          "params": {
+            "subject": "capsule",
+            "openAtS": -1,
+            "ejectAtS": -1,
+            "slowmo": 1,
+            "heat": 1,
+            "charge": 0.6,
+            "rollRate": 2.4,
+            "rollAxis": 0.4,
+            "camTarget": "ball",
+            "camDist": 16,
+            "camAz": 20,
+            "camEl": 8
+          }
         }
       ],
       "camera": {
@@ -431,7 +1328,151 @@
         "kind": "crossfade",
         "ms": 900
       },
-      "shelf": []
+      "shelf": [],
+      "artifacts": [
+        {
+          "id": "sphere-engine",
+          "kind": "engine",
+          "title": "sphere: the home sphere with its 2 x 2 nest and the capsule it ejects (generator \"sphere\")",
+          "src": "../../sphere/src/scene.ts",
+          "note": "buildSphere(params) and poseAt(params, t); the knobs are sphereParamsSchema in ../../sphere/src/params.ts."
+        },
+        {
+          "id": "sphere-mechanism",
+          "kind": "engine",
+          "title": "The opening: one function moves the four petals of the nest, the capsule on its rails and its hatch",
+          "src": "../../sphere/src/pose.ts",
+          "note": "mechanism(open, eject, hatch, releaseM) and poseAt(params, t): scenes 3 and 4 open the nest and eject the capsule, scenes 5 and 6 pose the capsule alone."
+        },
+        {
+          "id": "skin-film",
+          "kind": "texture",
+          "title": "Film skin: the uniform albedo atlas, 16 x 10 scutes per tile",
+          "src": "../../sphere/skins/film.jpg",
+          "sha256": "6caeb96a06894236e0b9f1fb91274255bea6a2a7f1436603012042a50ff8f6c0",
+          "bytes": 500046,
+          "note": "Resampled from the public https://media.masia.to/review/2026-11-29-film-sphere-bake-2k/sphere-plate-uniform-albedo-1k.png"
+        },
+        {
+          "id": "skin-contrast",
+          "kind": "texture",
+          "title": "Contrast skin: warm stripes, a yellow equator band and magenta poles",
+          "src": "../../sphere/skins/contrast.jpg",
+          "sha256": "b8acb3beb3cdf777d1deac2f880693c958003790f3600dcb6b1a2936f2fca60b",
+          "bytes": 290067,
+          "note": "Baked from skins/src/contrast-source.png (pnpm skin:contrast-source) to check a skin swap"
+        },
+        {
+          "id": "vo.s05.en.w1",
+          "kind": "audio",
+          "title": "The film's narrator, scene 5, English",
+          "src": "https://media.masia.to/landing-audio/en/s-deck.team.story.5.5b053890.6d34de.mp3",
+          "sha256": "426d14c07149dd95aeab1f67072fca4dceb54cb1ef7de9874a2cc56399c55ba3",
+          "bytes": 252332,
+          "note": "The published take, not stored in this repo (NOTICE).",
+          "peaks": "../../examples/lore-film/media/peaks/en-s05.json"
+        },
+        {
+          "id": "vo.s05.uk.w1",
+          "kind": "audio",
+          "title": "The film's narrator, scene 5, Ukrainian",
+          "src": "https://media.masia.to/landing-audio/ua/s-deck.team.story.5.0f65030c.a5bbdf.mp3",
+          "sha256": "ad82942f6c5043b4743155cf8f12496c0b633a4cda75e5fb3a9ccaedd2fe736c",
+          "bytes": 252332,
+          "note": "The published take, not stored in this repo (NOTICE).",
+          "peaks": "../../examples/lore-film/media/peaks/uk-s05.json"
+        }
+      ],
+      "voice": {
+        "en": {
+          "takes": [
+            {
+              "id": "w1",
+              "artifact": "vo.s05.en.w1",
+              "speechStartMs": 680,
+              "durMs": 17860,
+              "atMs": 150,
+              "marks": [
+                {
+                  "sentence": "s05.1",
+                  "startMs": 680,
+                  "endMs": 8980,
+                  "text": "Through the impact with the atmosphere, a couple of unsuccessful flips, and one very dramatic hook, I've forgotten some facts about my life."
+                },
+                {
+                  "sentence": "s05.2",
+                  "startMs": 9220,
+                  "endMs": 10120,
+                  "text": "Not completely."
+                },
+                {
+                  "sentence": "s05.3",
+                  "startMs": 10380,
+                  "endMs": 10960,
+                  "text": "Some parts."
+                },
+                {
+                  "sentence": "s05.4",
+                  "startMs": 11240,
+                  "endMs": 18140,
+                  "text": "You know, like: the puzzle is there, but someone chewed the box with the picture, and the same raccoon seems to have taken a few pieces."
+                }
+              ],
+              "sha256": "426d14c07149dd95aeab1f67072fca4dceb54cb1ef7de9874a2cc56399c55ba3",
+              "made": {
+                "adapter": "published",
+                "voice": "narrator",
+                "textHash": "5912a5262ef3513dbad37de4b293d50dd08dff10525d9a715282984203dc535f",
+                "at": "2026-10-20T17:48:56Z"
+              }
+            }
+          ]
+        },
+        "uk": {
+          "takes": [
+            {
+              "id": "w1",
+              "artifact": "vo.s05.uk.w1",
+              "speechStartMs": 520,
+              "durMs": 17640,
+              "atMs": 150,
+              "marks": [
+                {
+                  "sentence": "s05.1",
+                  "startMs": 520,
+                  "endMs": 8580,
+                  "text": "\u0427\u0435\u0440\u0435\u0437 \u0443\u0434\u0430\u0440 \u043e\u0431 \u0430\u0442\u043c\u043e\u0441\u0444\u0435\u0440\u0443, \u043f\u0430\u0440\u0443 \u043d\u0435\u0432\u0434\u0430\u043b\u0438\u0445 \u043f\u0435\u0440\u0435\u0432\u043e\u0440\u043e\u0442\u0456\u0432 \u0456 \u043e\u0434\u0438\u043d \u0434\u0443\u0436\u0435 \u0434\u0440\u0430\u043c\u0430\u0442\u0438\u0447\u043d\u0438\u0439 \u0445\u0443\u043a, \u044f \u0442\u0440\u043e\u0445\u0438 \u0437\u0430\u0431\u0443\u043b\u0430 \u0434\u0435\u044f\u043a\u0456 \u0444\u0430\u043a\u0442\u0438 \u0441\u0432\u043e\u0433\u043e \u0436\u0438\u0442\u0442\u044f."
+                },
+                {
+                  "sentence": "s05.2",
+                  "startMs": 8780,
+                  "endMs": 9980,
+                  "text": "\u041d\u0435 \u0442\u0435 \u0448\u043e\u0431 \u043f\u043e\u0432\u043d\u0456\u0441\u0442\u044e."
+                },
+                {
+                  "sentence": "s05.3",
+                  "startMs": 10080,
+                  "endMs": 10700,
+                  "text": "\u0427\u0430\u0441\u0442\u0438\u043d\u0430\u043c\u0438."
+                },
+                {
+                  "sentence": "s05.4",
+                  "startMs": 10840,
+                  "endMs": 17960,
+                  "text": "\u041d\u0443, \u0442\u0456\u043f\u0430 \u0437\u043d\u0430\u0454\u0442\u0435: \u043f\u0430\u0437\u043b \u0454, \u0430\u043b\u0435 \u0445\u0442\u043e\u0441\u044c \u043f\u043e\u0436\u0443\u0432\u0430\u0432 \u043a\u043e\u0440\u043e\u0431\u043a\u0443 \u0437 \u043a\u0430\u0440\u0442\u0438\u043d\u043a\u043e\u044e, \u0430 \u0449\u0435 \u043f\u0430\u0440\u0443 \u0434\u0435\u0442\u0430\u043b\u0435\u0439, \u0437\u0434\u0430\u0454\u0442\u044c\u0441\u044f, \u0437\u0430\u0431\u0440\u0430\u0432 \u0442\u043e\u0439 \u0441\u0430\u043c\u0438\u0439 \u0454\u043d\u043e\u0442."
+                }
+              ],
+              "sha256": "ad82942f6c5043b4743155cf8f12496c0b633a4cda75e5fb3a9ccaedd2fe736c",
+              "made": {
+                "adapter": "published",
+                "voice": "narrator",
+                "textHash": "d2ff7e4826c8b0b2b44688f567593cc0115039a86c6da1acd4d79356eaa42914",
+                "at": "2026-10-20T16:56:02Z"
+              }
+            }
+          ]
+        }
+      }
     },
     {
       "id": "s06",
@@ -443,7 +1484,8 @@
         {
           "id": "s06.1",
           "text": {
-            "en": "I remember some fragments."
+            "en": "I remember some fragments.",
+            "uk": "\u042f \u043f\u0430\u043c\u02bc\u044f\u0442\u0430\u044e \u044f\u043a\u0456\u0441\u044c \u0443\u0440\u0438\u0432\u043a\u0438."
           },
           "startMs": 150,
           "endMs": 1370
@@ -451,7 +1493,8 @@
         {
           "id": "s06.2",
           "text": {
-            "en": "And a feeling that somewhere there's my home, but the navigator is like: \"signal lost,\" and I'm like: great, very informative, thanks."
+            "en": "And a feeling that somewhere there's my home, but the navigator is like: \"signal lost,\" and I'm like: great, very informative, thanks.",
+            "uk": "\u0406 \u0432\u0456\u0434\u0447\u0443\u0442\u0442\u044f, \u0449\u043e \u0434\u0435\u0441\u044c \u0454 \u043c\u0456\u0439 \u0434\u0456\u043c, \u0430\u043b\u0435 \u043d\u0430\u0432\u0456\u0433\u0430\u0442\u043e\u0440 \u0442\u0430\u043a\u0438\u0439: \u00ab\u0441\u0438\u0433\u043d\u0430\u043b \u0432\u0442\u0440\u0430\u0447\u0435\u043d\u043e\u00bb, \u0430 \u044f \u0442\u0430\u043a\u0430: \u0447\u0443\u0434\u043e\u0432\u043e, \u0434\u0443\u0436\u0435 \u0456\u043d\u0444\u043e\u0440\u043c\u0430\u0442\u0438\u0432\u043d\u043e, \u0434\u044f\u043a\u0443\u044e."
           },
           "startMs": 1370,
           "endMs": 8850
@@ -459,7 +1502,8 @@
         {
           "id": "s06.3",
           "text": {
-            "en": "I have a different logic, different habits, a different level of tolerance for chaos and water."
+            "en": "I have a different logic, different habits, a different level of tolerance for chaos and water.",
+            "uk": "\u0423 \u043c\u0435\u043d\u0435 \u0456\u043d\u0448\u0430 \u043b\u043e\u0433\u0456\u043a\u0430, \u0456\u043d\u0448\u0456 \u0437\u0432\u0438\u0447\u043a\u0438, \u0456\u043d\u0448\u0438\u0439 \u0440\u0456\u0432\u0435\u043d\u044c \u0442\u0435\u0440\u043f\u0438\u043c\u043e\u0441\u0442\u0456 \u0434\u043e \u0445\u0430\u043e\u0441\u0443 \u0456 \u0432\u043e\u0434\u0438."
           },
           "startMs": 9190,
           "endMs": 15570
@@ -467,7 +1511,8 @@
         {
           "id": "s06.4",
           "text": {
-            "en": "Especially water."
+            "en": "Especially water.",
+            "uk": "\u041e\u0441\u043e\u0431\u043b\u0438\u0432\u043e \u0434\u043e \u0432\u043e\u0434\u0438."
           },
           "startMs": 15870,
           "endMs": 18050
@@ -475,7 +1520,8 @@
         {
           "id": "s06.5",
           "text": {
-            "en": "Water is generally a suspicious substance, behaving too confidently for a liquid."
+            "en": "Water is generally a suspicious substance, behaving too confidently for a liquid.",
+            "uk": "\u0412\u043e\u0434\u0430 \u2014 \u0446\u0435 \u0432\u0437\u0430\u0433\u0430\u043b\u0456 \u043f\u0456\u0434\u043e\u0437\u0440\u0456\u043b\u0430 \u0441\u0443\u0431\u0441\u0442\u0430\u043d\u0446\u0456\u044f, \u044f\u043a\u0430 \u043f\u043e\u0432\u043e\u0434\u0438\u0442\u044c\u0441\u044f \u0437\u0430\u043d\u0430\u0434\u0442\u043e \u0441\u0430\u043c\u043e\u0432\u043f\u0435\u0432\u043d\u0435\u043d\u043e \u044f\u043a \u0434\u043b\u044f \u0440\u0456\u0434\u0438\u043d\u0438."
           },
           "startMs": 18410,
           "endMs": 23330
@@ -483,7 +1529,8 @@
         {
           "id": "s06.6",
           "text": {
-            "en": "But that's a different story."
+            "en": "But that's a different story.",
+            "uk": "\u0410\u043b\u0435 \u0442\u043e \u043e\u043a\u0440\u0435\u043c\u0430 \u0456\u0441\u0442\u043e\u0440\u0456\u044f."
           },
           "startMs": 23510,
           "endMs": 25010
@@ -499,6 +1546,59 @@
           "startMs": 0,
           "endMs": 25420,
           "fit": "cover"
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 25420,
+          "id": "sky",
+          "kind": "procedural",
+          "generator": "gradient",
+          "params": {
+            "from": "#060a14",
+            "to": "#2a3550",
+            "angleDeg": 180
+          }
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 25420,
+          "id": "stars",
+          "kind": "procedural",
+          "generator": "starfield",
+          "params": {
+            "count": 400,
+            "seed": 61,
+            "twinkle": 0.4,
+            "drift": 0
+          }
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 25420,
+          "id": "sphere",
+          "kind": "procedural",
+          "generator": "sphere",
+          "params": {
+            "subject": "capsule",
+            "openAtS": -1,
+            "ejectAtS": -1,
+            "slowmo": 1,
+            "heat": 0,
+            "charge": 0.06,
+            "roll": 1.1,
+            "rollRate": 0.35,
+            "rollAxis": 0.4,
+            "camTarget": "ball",
+            "camDist": 13,
+            "camAz": -25,
+            "camEl": 12
+          }
         }
       ],
       "camera": {
@@ -522,7 +1622,175 @@
         "kind": "crossfade",
         "ms": 900
       },
-      "shelf": []
+      "shelf": [],
+      "artifacts": [
+        {
+          "id": "sphere-engine",
+          "kind": "engine",
+          "title": "sphere: the home sphere with its 2 x 2 nest and the capsule it ejects (generator \"sphere\")",
+          "src": "../../sphere/src/scene.ts",
+          "note": "buildSphere(params) and poseAt(params, t); the knobs are sphereParamsSchema in ../../sphere/src/params.ts."
+        },
+        {
+          "id": "sphere-mechanism",
+          "kind": "engine",
+          "title": "The opening: one function moves the four petals of the nest, the capsule on its rails and its hatch",
+          "src": "../../sphere/src/pose.ts",
+          "note": "mechanism(open, eject, hatch, releaseM) and poseAt(params, t): scenes 3 and 4 open the nest and eject the capsule, scenes 5 and 6 pose the capsule alone."
+        },
+        {
+          "id": "skin-film",
+          "kind": "texture",
+          "title": "Film skin: the uniform albedo atlas, 16 x 10 scutes per tile",
+          "src": "../../sphere/skins/film.jpg",
+          "sha256": "6caeb96a06894236e0b9f1fb91274255bea6a2a7f1436603012042a50ff8f6c0",
+          "bytes": 500046,
+          "note": "Resampled from the public https://media.masia.to/review/2026-11-29-film-sphere-bake-2k/sphere-plate-uniform-albedo-1k.png"
+        },
+        {
+          "id": "skin-contrast",
+          "kind": "texture",
+          "title": "Contrast skin: warm stripes, a yellow equator band and magenta poles",
+          "src": "../../sphere/skins/contrast.jpg",
+          "sha256": "b8acb3beb3cdf777d1deac2f880693c958003790f3600dcb6b1a2936f2fca60b",
+          "bytes": 290067,
+          "note": "Baked from skins/src/contrast-source.png (pnpm skin:contrast-source) to check a skin swap"
+        },
+        {
+          "id": "vo.s06.en.w1",
+          "kind": "audio",
+          "title": "The film's narrator, scene 6, English",
+          "src": "https://media.masia.to/landing-audio/en/s-deck.team.story.6.afe73894.4dd513.mp3",
+          "sha256": "cc18db4cd5d6d5ef9e5ab4bcc9252053f3e23b72fc4793cd38b69ed403ac95ed",
+          "bytes": 326348,
+          "note": "The published take, not stored in this repo (NOTICE).",
+          "peaks": "../../examples/lore-film/media/peaks/en-s06.json"
+        },
+        {
+          "id": "vo.s06.uk.w1",
+          "kind": "audio",
+          "title": "The film's narrator, scene 6, Ukrainian",
+          "src": "https://media.masia.to/landing-audio/ua/s-deck.team.story.6.0373bcb0.103587.mp3",
+          "sha256": "bbbb95e029e42769ada118d9e75278a51f6a933b14fe9cd3ee0c89ad40094eb5",
+          "bytes": 326348,
+          "note": "The published take, not stored in this repo (NOTICE).",
+          "peaks": "../../examples/lore-film/media/peaks/uk-s06.json"
+        }
+      ],
+      "voice": {
+        "en": {
+          "takes": [
+            {
+              "id": "w1",
+              "artifact": "vo.s06.en.w1",
+              "speechStartMs": 360,
+              "durMs": 25120,
+              "atMs": 150,
+              "marks": [
+                {
+                  "sentence": "s06.1",
+                  "startMs": 360,
+                  "endMs": 1580,
+                  "text": "I remember some fragments."
+                },
+                {
+                  "sentence": "s06.2",
+                  "startMs": 1580,
+                  "endMs": 9060,
+                  "text": "And a feeling that somewhere there's my home, but the navigator is like: \"signal lost,\" and I'm like: great, very informative, thanks."
+                },
+                {
+                  "sentence": "s06.3",
+                  "startMs": 9400,
+                  "endMs": 15780,
+                  "text": "I have a different logic, different habits, a different level of tolerance for chaos and water."
+                },
+                {
+                  "sentence": "s06.4",
+                  "startMs": 16080,
+                  "endMs": 18260,
+                  "text": "Especially water."
+                },
+                {
+                  "sentence": "s06.5",
+                  "startMs": 18620,
+                  "endMs": 23540,
+                  "text": "Water is generally a suspicious substance, behaving too confidently for a liquid."
+                },
+                {
+                  "sentence": "s06.6",
+                  "startMs": 23720,
+                  "endMs": 25220,
+                  "text": "But that's a different story."
+                }
+              ],
+              "sha256": "cc18db4cd5d6d5ef9e5ab4bcc9252053f3e23b72fc4793cd38b69ed403ac95ed",
+              "made": {
+                "adapter": "published",
+                "voice": "narrator",
+                "textHash": "a7302118b76ca7c6342be50afb6320ffe7b91c77ce770675ee2b07579828d3ae",
+                "at": "2026-10-20T17:51:13Z"
+              }
+            }
+          ]
+        },
+        "uk": {
+          "takes": [
+            {
+              "id": "w1",
+              "artifact": "vo.s06.uk.w1",
+              "speechStartMs": 440,
+              "durMs": 24500,
+              "atMs": 150,
+              "marks": [
+                {
+                  "sentence": "s06.1",
+                  "startMs": 440,
+                  "endMs": 2060,
+                  "text": "\u042f \u043f\u0430\u043c\u02bc\u044f\u0442\u0430\u044e \u044f\u043a\u0456\u0441\u044c \u0443\u0440\u0438\u0432\u043a\u0438."
+                },
+                {
+                  "sentence": "s06.2",
+                  "startMs": 2060,
+                  "endMs": 10240,
+                  "text": "\u0406 \u0432\u0456\u0434\u0447\u0443\u0442\u0442\u044f, \u0449\u043e \u0434\u0435\u0441\u044c \u0454 \u043c\u0456\u0439 \u0434\u0456\u043c, \u0430\u043b\u0435 \u043d\u0430\u0432\u0456\u0433\u0430\u0442\u043e\u0440 \u0442\u0430\u043a\u0438\u0439: \u00ab\u0441\u0438\u0433\u043d\u0430\u043b \u0432\u0442\u0440\u0430\u0447\u0435\u043d\u043e\u00bb, \u0430 \u044f \u0442\u0430\u043a\u0430: \u0447\u0443\u0434\u043e\u0432\u043e, \u0434\u0443\u0436\u0435 \u0456\u043d\u0444\u043e\u0440\u043c\u0430\u0442\u0438\u0432\u043d\u043e, \u0434\u044f\u043a\u0443\u044e."
+                },
+                {
+                  "sentence": "s06.3",
+                  "startMs": 10640,
+                  "endMs": 16020,
+                  "text": "\u0423 \u043c\u0435\u043d\u0435 \u0456\u043d\u0448\u0430 \u043b\u043e\u0433\u0456\u043a\u0430, \u0456\u043d\u0448\u0456 \u0437\u0432\u0438\u0447\u043a\u0438, \u0456\u043d\u0448\u0438\u0439 \u0440\u0456\u0432\u0435\u043d\u044c \u0442\u0435\u0440\u043f\u0438\u043c\u043e\u0441\u0442\u0456 \u0434\u043e \u0445\u0430\u043e\u0441\u0443 \u0456 \u0432\u043e\u0434\u0438."
+                },
+                {
+                  "sentence": "s06.4",
+                  "startMs": 16460,
+                  "endMs": 17460,
+                  "text": "\u041e\u0441\u043e\u0431\u043b\u0438\u0432\u043e \u0434\u043e \u0432\u043e\u0434\u0438."
+                },
+                {
+                  "sentence": "s06.5",
+                  "startMs": 17820,
+                  "endMs": 23000,
+                  "text": "\u0412\u043e\u0434\u0430 \u2014 \u0446\u0435 \u0432\u0437\u0430\u0433\u0430\u043b\u0456 \u043f\u0456\u0434\u043e\u0437\u0440\u0456\u043b\u0430 \u0441\u0443\u0431\u0441\u0442\u0430\u043d\u0446\u0456\u044f, \u044f\u043a\u0430 \u043f\u043e\u0432\u043e\u0434\u0438\u0442\u044c\u0441\u044f \u0437\u0430\u043d\u0430\u0434\u0442\u043e \u0441\u0430\u043c\u043e\u0432\u043f\u0435\u0432\u043d\u0435\u043d\u043e \u044f\u043a \u0434\u043b\u044f \u0440\u0456\u0434\u0438\u043d\u0438."
+                },
+                {
+                  "sentence": "s06.6",
+                  "startMs": 23260,
+                  "endMs": 24720,
+                  "text": "\u0410\u043b\u0435 \u0442\u043e \u043e\u043a\u0440\u0435\u043c\u0430 \u0456\u0441\u0442\u043e\u0440\u0456\u044f."
+                }
+              ],
+              "sha256": "bbbb95e029e42769ada118d9e75278a51f6a933b14fe9cd3ee0c89ad40094eb5",
+              "made": {
+                "adapter": "published",
+                "voice": "narrator",
+                "textHash": "4110bfcca57d47e337e0d5cb8665818bcea20b62382fdbc72394c8663cebb2f2",
+                "at": "2026-10-20T16:57:12Z"
+              }
+            }
+          ]
+        }
+      }
     },
     {
       "id": "s07",
@@ -534,7 +1802,8 @@
         {
           "id": "s07.1",
           "text": {
-            "en": "There are things on your planet that I really like."
+            "en": "There are things on your planet that I really like.",
+            "uk": "\u041d\u0430 \u0432\u0430\u0448\u0456\u0439 \u043f\u043b\u0430\u043d\u0435\u0442\u0456 \u0454 \u0440\u0435\u0447\u0456, \u044f\u043a\u0456 \u043c\u0435\u043d\u0456 \u0434\u0443\u0436\u0435 \u043f\u043e\u0434\u043e\u0431\u0430\u044e\u0442\u044c\u0441\u044f."
           },
           "startMs": 150,
           "endMs": 2710
@@ -542,7 +1811,8 @@
         {
           "id": "s07.2",
           "text": {
-            "en": "For example, mountains."
+            "en": "For example, mountains.",
+            "uk": "\u041d\u0430\u043f\u0440\u0438\u043a\u043b\u0430\u0434, \u0433\u043e\u0440\u0438."
           },
           "startMs": 3310,
           "endMs": 5190
@@ -550,7 +1820,8 @@
         {
           "id": "s07.3",
           "text": {
-            "en": "Snowy forests."
+            "en": "Snowy forests.",
+            "uk": "\u0417\u0430\u0441\u043d\u0456\u0436\u0435\u043d\u0456 \u043b\u0456\u0441\u0438."
           },
           "startMs": 6510,
           "endMs": 7330
@@ -558,7 +1829,8 @@
         {
           "id": "s07.4",
           "text": {
-            "en": "The night sky."
+            "en": "The night sky.",
+            "uk": "\u041d\u0456\u0447\u043d\u0435 \u043d\u0435\u0431\u043e."
           },
           "startMs": 7610,
           "endMs": 8290
@@ -566,7 +1838,8 @@
         {
           "id": "s07.5",
           "text": {
-            "en": "The aurora that visits you and looks as if someone accidentally spilled magic across the atmosphere."
+            "en": "The aurora that visits you and looks as if someone accidentally spilled magic across the atmosphere.",
+            "uk": "\u0410\u0432\u0440\u043e\u0440\u0430, \u044f\u043a\u0430 \u043f\u0440\u0438\u0445\u043e\u0434\u0438\u0442\u044c \u0434\u043e \u0432\u0430\u0441 \u0456 \u0432\u0438\u0433\u043b\u044f\u0434\u0430\u0454 \u0442\u0430\u043a, \u043d\u0456\u0431\u0438 \u0445\u0442\u043e\u0441\u044c \u0432\u0438\u043f\u0430\u0434\u043a\u043e\u0432\u043e \u043f\u0440\u043e\u043b\u0438\u0432 \u043c\u0430\u0433\u0456\u044e \u043d\u0430 \u0430\u0442\u043c\u043e\u0441\u0444\u0435\u0440\u0443."
           },
           "startMs": 8650,
           "endMs": 14590
@@ -574,7 +1847,8 @@
         {
           "id": "s07.6",
           "text": {
-            "en": "It reminds me of the landscapes of my home planet \u2014 at least what I remember of them."
+            "en": "It reminds me of the landscapes of my home planet \u2014 at least what I remember of them.",
+            "uk": "\u0426\u0435 \u043d\u0430\u0433\u0430\u0434\u0443\u0454 \u043c\u0435\u043d\u0456 \u043f\u0435\u0439\u0437\u0430\u0436\u0456 \u043c\u043e\u0454\u0457 \u0440\u0456\u0434\u043d\u043e\u0457 \u043f\u043b\u0430\u043d\u0435\u0442\u0438 \u2014 \u043f\u0440\u0438\u043d\u0430\u0439\u043c\u043d\u0456 \u0442\u0435, \u0449\u043e \u044f \u043f\u0440\u043e \u043d\u0438\u0445 \u043f\u0430\u043c\u02bc\u044f\u0442\u0430\u044e."
           },
           "startMs": 15490,
           "endMs": 21830
@@ -582,7 +1856,8 @@
         {
           "id": "s07.7",
           "text": {
-            "en": "I look at the aurora, the mountains and I think: someone is calling me home, but it's not quite connecting."
+            "en": "I look at the aurora, the mountains and I think: someone is calling me home, but it's not quite connecting.",
+            "uk": "\u0414\u0438\u0432\u043b\u044e\u0441\u044c \u043d\u0430 \u0430\u0432\u0440\u043e\u0440\u0443, \u0433\u043e\u0440\u0438 \u0456 \u0434\u0443\u043c\u0430\u044e: \u0445\u0442\u043e\u0441\u044c \u043a\u043b\u0438\u0447\u0435 \u043c\u0435\u043d\u0435 \u0434\u043e\u0434\u043e\u043c\u0443, \u0430\u043b\u0435 \u0434\u0435\u0441\u044c \u043d\u0435 \u043a\u0430\u043d\u0442\u0430\u0447\u0438\u0442\u044c \u0434\u043e \u043a\u0456\u043d\u0446\u044f."
           },
           "startMs": 22130,
           "endMs": 29430
@@ -598,6 +1873,16 @@
           "startMs": 0,
           "endMs": 31520,
           "fit": "cover"
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 31520,
+          "id": "island",
+          "kind": "procedural",
+          "generator": "island",
+          "params": {}
         }
       ],
       "camera": {
@@ -621,7 +1906,193 @@
         "kind": "dip",
         "ms": 800
       },
-      "shelf": []
+      "shelf": [],
+      "artifacts": [
+        {
+          "id": "island-engine",
+          "kind": "engine",
+          "title": "island: the seeded world flown by one camera (generator \"island\")",
+          "src": "../../island/viewer/film.ts",
+          "note": "islandWorld.shot(params, width, height).frame(layerS); the knobs are IslandParamsSchema in ../../island/src/params.ts, the layer second to flight second is flightSecond in ../../island/src/scene.ts."
+        },
+        {
+          "id": "island-flight",
+          "kind": "engine",
+          "title": "The flight: the route over the island, its six beats and its clearance floor",
+          "src": "../../island/src/flight.ts",
+          "note": "A pure function of time once the world is built; the control pack is drawn from the same camera."
+        },
+        {
+          "id": "terrain-map",
+          "kind": "image",
+          "title": "The world and the route, seen from above",
+          "src": "../../island/media/terrain-map.jpg",
+          "sha256": "80ea1a5220864fcda1eac699565a001cd42ff2a5bdf0b4d3751cc3ded9911168",
+          "bytes": 66383
+        },
+        {
+          "id": "flyover-valley",
+          "kind": "image",
+          "title": "A frame of the film's own flight over the island, about 2:07",
+          "src": "../../island/media/flyover-valley.jpg",
+          "sha256": "4acc8c4f4f79497e400ec8c53ffbe047e526ebf6f208c1bd559f6df81f53b656",
+          "bytes": 110042
+        },
+        {
+          "id": "control-pack",
+          "kind": "image",
+          "title": "Beauty, depth, normals and ids at the six beats of the flight",
+          "src": "../../island/media/control-pack.jpg",
+          "sha256": "dcb390cd848c103404a0339b52a575fd7b61d1fd7f7bbed94988ce0ac52fd081",
+          "bytes": 115396
+        },
+        {
+          "id": "vo.s07.en.w1",
+          "kind": "audio",
+          "title": "The film's narrator, scene 7, English",
+          "src": "https://media.masia.to/landing-audio/en/s-deck.team.story.7.cda051a4.87a0bd.mp3",
+          "sha256": "32648b2906a9c34ca688481f0176d9dc9e88058bd72941c8169dd46ef3d410df",
+          "bytes": 403532,
+          "note": "The published take, not stored in this repo (NOTICE).",
+          "peaks": "../../examples/lore-film/media/peaks/en-s07.json"
+        },
+        {
+          "id": "vo.s07.uk.w1",
+          "kind": "audio",
+          "title": "The film's narrator, scene 7, Ukrainian",
+          "src": "https://media.masia.to/landing-audio/ua/s-deck.team.story.7.52b97fc1.c7e172.mp3",
+          "sha256": "dfd5843897a287104f8c48fe50f4fe4c6fe3daa39afea4543ba195ddc96cb485",
+          "bytes": 403532,
+          "note": "The published take, not stored in this repo (NOTICE).",
+          "peaks": "../../examples/lore-film/media/peaks/uk-s07.json"
+        }
+      ],
+      "voice": {
+        "en": {
+          "takes": [
+            {
+              "id": "w1",
+              "artifact": "vo.s07.en.w1",
+              "speechStartMs": 360,
+              "durMs": 31220,
+              "atMs": 150,
+              "marks": [
+                {
+                  "sentence": "s07.1",
+                  "startMs": 360,
+                  "endMs": 2920,
+                  "text": "There are things on your planet that I really like."
+                },
+                {
+                  "sentence": "s07.2",
+                  "startMs": 3520,
+                  "endMs": 5400,
+                  "text": "For example, mountains."
+                },
+                {
+                  "sentence": "s07.3",
+                  "startMs": 6720,
+                  "endMs": 7540,
+                  "text": "Snowy forests."
+                },
+                {
+                  "sentence": "s07.4",
+                  "startMs": 7820,
+                  "endMs": 8500,
+                  "text": "The night sky."
+                },
+                {
+                  "sentence": "s07.5",
+                  "startMs": 8860,
+                  "endMs": 14800,
+                  "text": "The aurora that visits you and looks as if someone accidentally spilled magic across the atmosphere."
+                },
+                {
+                  "sentence": "s07.6",
+                  "startMs": 15700,
+                  "endMs": 22040,
+                  "text": "It reminds me of the landscapes of my home planet \u2014 at least what I remember of them."
+                },
+                {
+                  "sentence": "s07.7",
+                  "startMs": 22340,
+                  "endMs": 29640,
+                  "text": "I look at the aurora, the mountains and I think: someone is calling me home, but it's not quite connecting."
+                }
+              ],
+              "sha256": "32648b2906a9c34ca688481f0176d9dc9e88058bd72941c8169dd46ef3d410df",
+              "made": {
+                "adapter": "published",
+                "voice": "narrator",
+                "textHash": "86a33bfd4a2b9eb2e219f911b3cb4d3273844d92791c3cac2b0727793e00ff92",
+                "at": "2026-10-20T17:54:34Z"
+              }
+            }
+          ]
+        },
+        "uk": {
+          "takes": [
+            {
+              "id": "w1",
+              "artifact": "vo.s07.uk.w1",
+              "speechStartMs": 560,
+              "durMs": 30020,
+              "atMs": 150,
+              "marks": [
+                {
+                  "sentence": "s07.1",
+                  "startMs": 560,
+                  "endMs": 3880,
+                  "text": "\u041d\u0430 \u0432\u0430\u0448\u0456\u0439 \u043f\u043b\u0430\u043d\u0435\u0442\u0456 \u0454 \u0440\u0435\u0447\u0456, \u044f\u043a\u0456 \u043c\u0435\u043d\u0456 \u0434\u0443\u0436\u0435 \u043f\u043e\u0434\u043e\u0431\u0430\u044e\u0442\u044c\u0441\u044f."
+                },
+                {
+                  "sentence": "s07.2",
+                  "startMs": 4240,
+                  "endMs": 5380,
+                  "text": "\u041d\u0430\u043f\u0440\u0438\u043a\u043b\u0430\u0434, \u0433\u043e\u0440\u0438."
+                },
+                {
+                  "sentence": "s07.3",
+                  "startMs": 6480,
+                  "endMs": 7580,
+                  "text": "\u0417\u0430\u0441\u043d\u0456\u0436\u0435\u043d\u0456 \u043b\u0456\u0441\u0438."
+                },
+                {
+                  "sentence": "s07.4",
+                  "startMs": 8120,
+                  "endMs": 8900,
+                  "text": "\u041d\u0456\u0447\u043d\u0435 \u043d\u0435\u0431\u043e."
+                },
+                {
+                  "sentence": "s07.5",
+                  "startMs": 9460,
+                  "endMs": 14980,
+                  "text": "\u0410\u0432\u0440\u043e\u0440\u0430, \u044f\u043a\u0430 \u043f\u0440\u0438\u0445\u043e\u0434\u0438\u0442\u044c \u0434\u043e \u0432\u0430\u0441 \u0456 \u0432\u0438\u0433\u043b\u044f\u0434\u0430\u0454 \u0442\u0430\u043a, \u043d\u0456\u0431\u0438 \u0445\u0442\u043e\u0441\u044c \u0432\u0438\u043f\u0430\u0434\u043a\u043e\u0432\u043e \u043f\u0440\u043e\u043b\u0438\u0432 \u043c\u0430\u0433\u0456\u044e \u043d\u0430 \u0430\u0442\u043c\u043e\u0441\u0444\u0435\u0440\u0443."
+                },
+                {
+                  "sentence": "s07.6",
+                  "startMs": 15880,
+                  "endMs": 22220,
+                  "text": "\u0426\u0435 \u043d\u0430\u0433\u0430\u0434\u0443\u0454 \u043c\u0435\u043d\u0456 \u043f\u0435\u0439\u0437\u0430\u0436\u0456 \u043c\u043e\u0454\u0457 \u0440\u0456\u0434\u043d\u043e\u0457 \u043f\u043b\u0430\u043d\u0435\u0442\u0438 \u2014 \u043f\u0440\u0438\u043d\u0430\u0439\u043c\u043d\u0456 \u0442\u0435, \u0449\u043e \u044f \u043f\u0440\u043e \u043d\u0438\u0445 \u043f\u0430\u043c\u02bc\u044f\u0442\u0430\u044e."
+                },
+                {
+                  "sentence": "s07.7",
+                  "startMs": 22220,
+                  "endMs": 29760,
+                  "text": "\u0414\u0438\u0432\u043b\u044e\u0441\u044c \u043d\u0430 \u0430\u0432\u0440\u043e\u0440\u0443, \u0433\u043e\u0440\u0438 \u0456 \u0434\u0443\u043c\u0430\u044e: \u0445\u0442\u043e\u0441\u044c \u043a\u043b\u0438\u0447\u0435 \u043c\u0435\u043d\u0435 \u0434\u043e\u0434\u043e\u043c\u0443, \u0430\u043b\u0435 \u0434\u0435\u0441\u044c \u043d\u0435 \u043a\u0430\u043d\u0442\u0430\u0447\u0438\u0442\u044c \u0434\u043e \u043a\u0456\u043d\u0446\u044f."
+                }
+              ],
+              "sha256": "dfd5843897a287104f8c48fe50f4fe4c6fe3daa39afea4543ba195ddc96cb485",
+              "made": {
+                "adapter": "published",
+                "voice": "narrator",
+                "textHash": "61f8a38c1e458085d2d9f1e23347b32be9c62245a1d6e763174b7c164001a5af",
+                "at": "2026-10-20T17:08:14Z"
+              }
+            }
+          ]
+        }
+      }
     },
     {
       "id": "s08",
@@ -633,7 +2104,8 @@
         {
           "id": "s08.1",
           "text": {
-            "en": "But what can I say?"
+            "en": "But what can I say?",
+            "uk": "\u0410\u043b\u0435 \u0448\u043e \u044f \u043c\u043e\u0436\u0443 \u0441\u043a\u0430\u0437\u0430\u0442\u0438,"
           },
           "startMs": 150,
           "endMs": 930
@@ -641,7 +2113,8 @@
         {
           "id": "s08.2",
           "text": {
-            "en": "I\u2019ve been here a while, and you humans have your own chaos."
+            "en": "I\u2019ve been here a while, and you humans have your own chaos.",
+            "uk": "\u043f\u043e\u0436\u0438\u043b\u0430 \u0443 \u0432\u0430\u0441 \u0442\u0440\u043e\u0445\u0438 \u0456 \u0431\u0430\u0447\u0443,"
           },
           "startMs": 1150,
           "endMs": 4230
@@ -649,7 +2122,8 @@
         {
           "id": "s08.3",
           "text": {
-            "en": "Your weird traditions, your \u201cwe needed this yesterday,\u201d your seventeen-page forms and little household disasters."
+            "en": "Your weird traditions, your \u201cwe needed this yesterday,\u201d your seventeen-page forms and little household disasters.",
+            "uk": "\u0449\u043e \u0443 \u043b\u044e\u0434\u0441\u0442\u0432\u0430 \u0441\u0432\u0456\u0439 \u0445\u0430\u043e\u0441, \u0441\u0432\u043e\u0457 \u0434\u0438\u0432\u043d\u0456 \u0442\u0440\u0430\u0434\u0438\u0446\u0456\u0457,"
           },
           "startMs": 4730,
           "endMs": 10790
@@ -657,7 +2131,8 @@
         {
           "id": "s08.4",
           "text": {
-            "en": "And half of you have no bloody clue what\u2019s going on, where you\u2019re headed, or which way to run."
+            "en": "And half of you have no bloody clue what\u2019s going on, where you\u2019re headed, or which way to run.",
+            "uk": "\u0441\u0432\u043e\u0457 \u00ab\u0442\u0440\u0435\u0431\u0430 \u0431\u0443\u043b\u043e \u043d\u0430 \u0432\u0447\u043e\u0440\u0430\u00bb,"
           },
           "startMs": 11350,
           "endMs": 16770
@@ -665,7 +2140,8 @@
         {
           "id": "s08.5",
           "text": {
-            "en": "Honestly, I crashed a spaceship and somehow you lot still look like you\u2019re having a worse day."
+            "en": "Honestly, I crashed a spaceship and somehow you lot still look like you\u2019re having a worse day.",
+            "uk": "\u0441\u0432\u043e\u0457 \u0444\u043e\u0440\u043c\u0438 \u043d\u0430 17 \u0441\u0442\u043e\u0440\u0456\u043d\u043e\u043a \u0456 \u043c\u0430\u043b\u0435\u043d\u044c\u043a\u0456 \u043f\u043e\u0431\u0443\u0442\u043e\u0432\u0456 \u043a\u0430\u0442\u0430\u0441\u0442\u0440\u043e\u0444\u0438 \u0438 \u0448\u043e \u043f\u043e\u043b\u043e\u0432\u0438\u043d\u0456 \u0437 \u0432\u0430\u0441 \u043d\u0456\u0446 \u043d\u0435 \u0437\u0440\u043e\u0437\u0443\u043c\u0456\u043b\u043e -"
           },
           "startMs": 17230,
           "endMs": 22410
@@ -673,7 +2149,8 @@
         {
           "id": "s08.6",
           "text": {
-            "en": "And then you invented parents\u2019 group chats."
+            "en": "And then you invented parents\u2019 group chats.",
+            "uk": "\u043a\u0443\u0434\u0438 \u0433\u0440\u0435\u0431\u0442\u0438,"
           },
           "startMs": 22410,
           "endMs": 25670
@@ -681,7 +2158,8 @@
         {
           "id": "s08.7",
           "text": {
-            "en": "As if things weren\u2019t bad enough."
+            "en": "As if things weren\u2019t bad enough.",
+            "uk": "\u0434\u0435 \u0431\u0456\u0433\u0442\u0438."
           },
           "startMs": 25850,
           "endMs": 27710
@@ -697,6 +2175,18 @@
           "startMs": 0,
           "endMs": 28200,
           "fit": "cover"
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 28200,
+          "id": "pickup",
+          "kind": "procedural",
+          "generator": "pickup",
+          "params": {
+            "page": 8
+          }
         }
       ],
       "camera": {
@@ -720,7 +2210,402 @@
         "kind": "crossfade",
         "ms": 700
       },
-      "shelf": []
+      "shelf": [],
+      "artifacts": [
+        {
+          "id": "pickup-engine",
+          "kind": "engine",
+          "title": "pickup: scenes 8 and 9, the family pickup driving through town (generator \"pickup\")",
+          "src": "../../pickup/src/scene.ts",
+          "note": "pickupFrame(params, tMs) is the pure state of a frame; drawPickup draws it. The knobs are PickupParamsSchema in ../../pickup/src/params.ts."
+        },
+        {
+          "id": "wheel",
+          "kind": "engine",
+          "title": "The code-drawn comic wheel: tyre, tread crescent, rim, five spokes, hub",
+          "src": "../../pickup/src/wheel.ts",
+          "note": "No image: drawn on a canvas from the wheel* params."
+        },
+        {
+          "id": "words",
+          "kind": "data",
+          "title": "Word timings of pages 8 and 9 (English cut)",
+          "src": "../../pickup/data/words.json",
+          "sha256": "8a2af4425fb497cc5b8be6cf2bdda7f3aa4dbe0b21cca28dd823a16b740afb13",
+          "bytes": 10722,
+          "note": "Taken from the public https://media.masia.to/landing-video/story/cut-en.2026-11-21c.json"
+        },
+        {
+          "id": "gags",
+          "kind": "data",
+          "title": "Gag schedule: 132 actions bound to words",
+          "src": "../../pickup/data/gags.json",
+          "sha256": "a77e6f1128d3202f50965921531faa647488539c53ab3d6015a3d4f4fa4f6109",
+          "bytes": 31916
+        },
+        {
+          "id": "strips",
+          "kind": "data",
+          "title": "Comic strip layout of page 9 and the word each strip lands on",
+          "src": "../../pickup/data/strips.json",
+          "sha256": "d12fc56d67f89f4f576fc0d9f752ef6f0222e205995cb171471e1ae23d8f90a8",
+          "bytes": 2316
+        },
+        {
+          "id": "sprites",
+          "kind": "data",
+          "title": "Frame table of the sprite packs",
+          "src": "../../pickup/data/sprites.json",
+          "sha256": "8d3e03568527d20971d0bff3e2e2b2a5312860e9b6dfe32cd3c6e32ba93a3016",
+          "bytes": 27688
+        },
+        {
+          "id": "bg-far",
+          "kind": "image",
+          "title": "Far street layer: sky, mountains, townhouses",
+          "src": "../../pickup/media/bg-far.webp",
+          "sha256": "8984a05dab30f79e4217e1f5e5e4ea51ded3d4903b7624015102f7e5989ae18f",
+          "bytes": 66094
+        },
+        {
+          "id": "bg-mid",
+          "kind": "image",
+          "title": "Middle street layer: wall, lamps, trees",
+          "src": "../../pickup/media/bg-mid.webp",
+          "sha256": "acedc04ec75aec16fd63ea9cf5ca516dfc290cfa23114445cce661265c12cf1f",
+          "bytes": 227178
+        },
+        {
+          "id": "bg-near",
+          "kind": "image",
+          "title": "Near street layer: pavement and road",
+          "src": "../../pickup/media/bg-near.webp",
+          "sha256": "c22d97b6f7dc3150d5fd5df53eac7b0549fd6716146a8142e2b7acf0909df27d",
+          "bytes": 115772
+        },
+        {
+          "id": "car",
+          "kind": "image",
+          "title": "The pickup body, windows cut out, no wheels",
+          "src": "../../pickup/media/car.webp",
+          "sha256": "1e7c1ecb73c95bbd01c17eb65789409caaf211c142d09fe7d142bc3c22f0d300",
+          "bytes": 39668
+        },
+        {
+          "id": "interior-rear",
+          "kind": "image",
+          "title": "Empty cabin behind the rear window",
+          "src": "../../pickup/media/interior-rear.webp",
+          "sha256": "bd540d8f89f0e7d9a5bd7a0eebf0489e8f3bdc35bce94f7c7a5df6eaac0d474f",
+          "bytes": 6832
+        },
+        {
+          "id": "interior-front",
+          "kind": "image",
+          "title": "Empty cabin behind the front window",
+          "src": "../../pickup/media/interior-front.webp",
+          "sha256": "96272c2836ada226f3ec4d555334e9e9566c1de2cd9d8cda7cd29e3ec96eab33",
+          "bytes": 6820
+        },
+        {
+          "id": "window-masks",
+          "kind": "image",
+          "title": "Masks of the rear and front window panes",
+          "src": "../../pickup/media/window-masks.webp",
+          "sha256": "05f6e2ad1c3ef4f3d1658f48da74d1a31b1d1001387aed6848f8f025338cfed5",
+          "bytes": 310
+        },
+        {
+          "id": "paper",
+          "kind": "texture",
+          "title": "Paper grain over the frame",
+          "src": "../../pickup/media/paper.webp",
+          "sha256": "1a2033f4775762e3af08dee28e59be826a5fee5aea3078971df871e56409f37f",
+          "bytes": 9824
+        },
+        {
+          "id": "pack-dad",
+          "kind": "sprite-pack",
+          "title": "The dad: seat doll, faces and poses (10 images)",
+          "src": "../../pickup/media/packs/pack-dad.webp",
+          "sha256": "bed3d9e0b6cb667ea1ab1bd79146659dc1285d97dbe36f314a5cdd2ad4512057",
+          "bytes": 97612,
+          "note": "Frames: data/sprites.json"
+        },
+        {
+          "id": "pack-mom",
+          "kind": "sprite-pack",
+          "title": "The mom: seat doll, faces and poses (16 images)",
+          "src": "../../pickup/media/packs/pack-mom.webp",
+          "sha256": "7b8f474144fe79e2a520d717e873d6f54d4369958f1dfa3bf7d4ab2f91c7c23d",
+          "bytes": 165382,
+          "note": "Frames: data/sprites.json"
+        },
+        {
+          "id": "pack-elder",
+          "kind": "sprite-pack",
+          "title": "The elder girl: seat doll, faces and poses (13 images)",
+          "src": "../../pickup/media/packs/pack-elder.webp",
+          "sha256": "f12817bbf9e3af48615d7578ac6fac2c712d43852164bf37a4100d56566b3a19",
+          "bytes": 137576,
+          "note": "Frames: data/sprites.json"
+        },
+        {
+          "id": "pack-little",
+          "kind": "sprite-pack",
+          "title": "The little girl: seat doll, faces and poses (15 images)",
+          "src": "../../pickup/media/packs/pack-little.webp",
+          "sha256": "afeefd90db51fe9f308c21347717643695dc5ab09310163978ae88b1700fa209",
+          "bytes": 148512,
+          "note": "Frames: data/sprites.json"
+        },
+        {
+          "id": "pack-dog",
+          "kind": "sprite-pack",
+          "title": "The dog: seat doll, faces and poses (6 images)",
+          "src": "../../pickup/media/packs/pack-dog.webp",
+          "sha256": "47c7e0f200e9fded4923ff92fcf80636dd337e6416e4c21f52381b5f0c7f7f36",
+          "bytes": 77142,
+          "note": "Frames: data/sprites.json"
+        },
+        {
+          "id": "pack-props",
+          "kind": "sprite-pack",
+          "title": "Props (10 images)",
+          "src": "../../pickup/media/packs/pack-props.webp",
+          "sha256": "0181b95e630e4bd7db748a5b8b6c8aae402b9a9d46e71c27f8275856edb84e89",
+          "bytes": 86274,
+          "note": "Frames: data/sprites.json"
+        },
+        {
+          "id": "pack-street",
+          "kind": "sprite-pack",
+          "title": "Street sprites (7 images)",
+          "src": "../../pickup/media/packs/pack-street.webp",
+          "sha256": "f9991148ad6d407c3489b6525dace706635eb6e6c3c0e08b93c1750069747c6c",
+          "bytes": 277398,
+          "note": "Frames: data/sprites.json"
+        },
+        {
+          "id": "pack-bubble",
+          "kind": "sprite-pack",
+          "title": "Thought bubble pictures (12 images)",
+          "src": "../../pickup/media/packs/pack-bubble.webp",
+          "sha256": "65e2056ce624f517b43d342a94bc0083693f1113e197a9908e041a0f8341d7ce",
+          "bytes": 262818,
+          "note": "Frames: data/sprites.json"
+        },
+        {
+          "id": "strip-1",
+          "kind": "image",
+          "title": "Comic panel 1, lands on \"figuring\"",
+          "src": "../../pickup/media/strips/strip-1.webp",
+          "sha256": "5602e8621e6888f9fdca32c30a99cadd51da1e299a0419ee054584b8eb3ad26d",
+          "bytes": 227292
+        },
+        {
+          "id": "strip-2",
+          "kind": "image",
+          "title": "Comic panel 2, lands on \"rushing\"",
+          "src": "../../pickup/media/strips/strip-2.webp",
+          "sha256": "4e1c7fd5b785d51825bf7c11d428330e7559b36b7734f736beba039c1c21672a",
+          "bytes": 292982
+        },
+        {
+          "id": "strip-3",
+          "kind": "image",
+          "title": "Comic panel 3, lands on \"filling\"",
+          "src": "../../pickup/media/strips/strip-3.webp",
+          "sha256": "521be79b366d260236e94a396b8aee7ad452ae2a5f81e87bf0993b8cca995cc0",
+          "bytes": 108822
+        },
+        {
+          "id": "strip-4",
+          "kind": "image",
+          "title": "Comic panel 4, lands on \"saving\"",
+          "src": "../../pickup/media/strips/strip-4.webp",
+          "sha256": "27258bdee3223c27d40db2fb68f1c89e2a9928c7b389ec4adffd5c6d47ce68bc",
+          "bytes": 109880
+        },
+        {
+          "id": "strip-5",
+          "kind": "image",
+          "title": "Comic panel 5, lands on \"fixing\"",
+          "src": "../../pickup/media/strips/strip-5.webp",
+          "sha256": "0c4edc18dec6abb790882206dd8d80832939679683f9052877ddc5473fffcf78",
+          "bytes": 111968
+        },
+        {
+          "id": "strip-6",
+          "kind": "image",
+          "title": "Comic panel 6, lands on \"explaining\"",
+          "src": "../../pickup/media/strips/strip-6.webp",
+          "sha256": "1d55bf7c60a5dc408529c1cd7d81750a6787d7761fa186f10065b3cece0e0533",
+          "bytes": 66646
+        },
+        {
+          "id": "strip-7",
+          "kind": "image",
+          "title": "Comic panel 7, lands on \"putting\"",
+          "src": "../../pickup/media/strips/strip-7.webp",
+          "sha256": "434305c0e69ddec5b6acd1e0e83feef42401e96f67e8c5ba1a7e72828aaac234",
+          "bytes": 169660
+        },
+        {
+          "id": "masia-panel",
+          "kind": "image",
+          "title": "The picture that fills the hole in the middle of the strips",
+          "src": "../../pickup/media/masia-panel.webp",
+          "sha256": "b389c8ea0c9b71d44040edb88980d81afa89f648c975c6dec97c679fabfa2405",
+          "bytes": 84834
+        },
+        {
+          "id": "vo.s08.en.w1",
+          "kind": "audio",
+          "title": "The film's narrator, scene 8, English",
+          "src": "https://media.masia.to/landing-audio/en/s-deck.team.story.8.19a1cc63.01b36d.mp3",
+          "sha256": "8c823041939d8ae650e89f0eefb1188237fc1f95ad452634d7a4293452d8e760",
+          "bytes": 389708,
+          "note": "The published take, not stored in this repo (NOTICE).",
+          "peaks": "../../examples/lore-film/media/peaks/en-s08.json"
+        },
+        {
+          "id": "vo.s08.uk.w1",
+          "kind": "audio",
+          "title": "The film's narrator, scene 8, Ukrainian",
+          "src": "https://media.masia.to/landing-audio/ua/s-deck.team.story.8.d332c140.5e948e.mp3",
+          "sha256": "a2de98c01f9d2c3046e8cf59dc48fe1f5f1725106f4b67dc86077a0f5b85d8f6",
+          "bytes": 350828,
+          "note": "The published take, not stored in this repo (NOTICE).",
+          "peaks": "../../examples/lore-film/media/peaks/uk-s08.json"
+        }
+      ],
+      "voice": {
+        "en": {
+          "takes": [
+            {
+              "id": "w1",
+              "artifact": "vo.s08.en.w1",
+              "speechStartMs": 520,
+              "durMs": 27900,
+              "atMs": 150,
+              "marks": [
+                {
+                  "sentence": "s08.1",
+                  "startMs": 520,
+                  "endMs": 1300,
+                  "text": "But what can I say?"
+                },
+                {
+                  "sentence": "s08.2",
+                  "startMs": 1520,
+                  "endMs": 4600,
+                  "text": "I\u2019ve been here a while, and you humans have your own chaos."
+                },
+                {
+                  "sentence": "s08.3",
+                  "startMs": 5100,
+                  "endMs": 11160,
+                  "text": "Your weird traditions, your \u201cwe needed this yesterday,\u201d your seventeen-page forms and little household disasters."
+                },
+                {
+                  "sentence": "s08.4",
+                  "startMs": 11720,
+                  "endMs": 17140,
+                  "text": "And half of you have no bloody clue what\u2019s going on, where you\u2019re headed, or which way to run."
+                },
+                {
+                  "sentence": "s08.5",
+                  "startMs": 17600,
+                  "endMs": 22780,
+                  "text": "Honestly, I crashed a spaceship and somehow you lot still look like you\u2019re having a worse day."
+                },
+                {
+                  "sentence": "s08.6",
+                  "startMs": 22780,
+                  "endMs": 26040,
+                  "text": "And then you invented parents\u2019 group chats."
+                },
+                {
+                  "sentence": "s08.7",
+                  "startMs": 26220,
+                  "endMs": 28080,
+                  "text": "As if things weren\u2019t bad enough."
+                }
+              ],
+              "sha256": "8c823041939d8ae650e89f0eefb1188237fc1f95ad452634d7a4293452d8e760",
+              "made": {
+                "adapter": "published",
+                "voice": "narrator",
+                "textHash": "4dea1b726e7c2931c81c28405f2a91f6b962f1baf79561d58e3ace62c4e13da0",
+                "at": "2026-10-21T15:24:49Z"
+              }
+            }
+          ]
+        },
+        "uk": {
+          "takes": [
+            {
+              "id": "w1",
+              "artifact": "vo.s08.uk.w1",
+              "speechStartMs": 920,
+              "durMs": 27080,
+              "atMs": 150,
+              "marks": [
+                {
+                  "sentence": "s08.1",
+                  "startMs": 920,
+                  "endMs": 2460,
+                  "text": "\u0410\u043b\u0435 \u0448\u043e \u044f \u043c\u043e\u0436\u0443 \u0441\u043a\u0430\u0437\u0430\u0442\u0438,"
+                },
+                {
+                  "sentence": "s08.2",
+                  "startMs": 2460,
+                  "endMs": 4980,
+                  "text": "\u043f\u043e\u0436\u0438\u043b\u0430 \u0443 \u0432\u0430\u0441 \u0442\u0440\u043e\u0445\u0438 \u0456 \u0431\u0430\u0447\u0443,"
+                },
+                {
+                  "sentence": "s08.3",
+                  "startMs": 4980,
+                  "endMs": 10120,
+                  "text": "\u0449\u043e \u0443 \u043b\u044e\u0434\u0441\u0442\u0432\u0430 \u0441\u0432\u0456\u0439 \u0445\u0430\u043e\u0441, \u0441\u0432\u043e\u0457 \u0434\u0438\u0432\u043d\u0456 \u0442\u0440\u0430\u0434\u0438\u0446\u0456\u0457,"
+                },
+                {
+                  "sentence": "s08.4",
+                  "startMs": 10660,
+                  "endMs": 15260,
+                  "text": "\u0441\u0432\u043e\u0457 \u00ab\u0442\u0440\u0435\u0431\u0430 \u0431\u0443\u043b\u043e \u043d\u0430 \u0432\u0447\u043e\u0440\u0430\u00bb,"
+                },
+                {
+                  "sentence": "s08.5",
+                  "startMs": 15260,
+                  "endMs": 22420,
+                  "text": "\u0441\u0432\u043e\u0457 \u0444\u043e\u0440\u043c\u0438 \u043d\u0430 17 \u0441\u0442\u043e\u0440\u0456\u043d\u043e\u043a \u0456 \u043c\u0430\u043b\u0435\u043d\u044c\u043a\u0456 \u043f\u043e\u0431\u0443\u0442\u043e\u0432\u0456 \u043a\u0430\u0442\u0430\u0441\u0442\u0440\u043e\u0444\u0438 \u0438 \u0448\u043e \u043f\u043e\u043b\u043e\u0432\u0438\u043d\u0456 \u0437 \u0432\u0430\u0441 \u043d\u0456\u0446 \u043d\u0435 \u0437\u0440\u043e\u0437\u0443\u043c\u0456\u043b\u043e -"
+                },
+                {
+                  "sentence": "s08.6",
+                  "startMs": 22420,
+                  "endMs": 23000,
+                  "text": "\u043a\u0443\u0434\u0438 \u0433\u0440\u0435\u0431\u0442\u0438,"
+                },
+                {
+                  "sentence": "s08.7",
+                  "startMs": 23380,
+                  "endMs": 24020,
+                  "text": "\u0434\u0435 \u0431\u0456\u0433\u0442\u0438."
+                }
+              ],
+              "sha256": "a2de98c01f9d2c3046e8cf59dc48fe1f5f1725106f4b67dc86077a0f5b85d8f6",
+              "made": {
+                "adapter": "published",
+                "voice": "narrator",
+                "textHash": "1ebdeeedbadae4ffdee0547fef9a6e2100365b528942560ff28e0fb1f334a45d",
+                "at": "2026-10-20T17:11:14Z"
+              }
+            }
+          ]
+        }
+      }
     },
     {
       "id": "s09",
@@ -732,7 +2617,8 @@
         {
           "id": "s09.1",
           "text": {
-            "en": "So I can see that life here is not easy for many of you."
+            "en": "So I can see that life here is not easy for many of you.",
+            "uk": "\u0425\u0430\u0439\u0431\u043e\u0433\u043c\u0438\u043b\u0443\u0454,"
           },
           "startMs": 150,
           "endMs": 3230
@@ -740,7 +2626,8 @@
         {
           "id": "s09.2",
           "text": {
-            "en": "Honestly, my heart goes out to you."
+            "en": "Honestly, my heart goes out to you.",
+            "uk": "\u0447\u0435\u0441\u043d\u043e."
           },
           "startMs": 3470,
           "endMs": 5450
@@ -748,7 +2635,8 @@
         {
           "id": "s09.3",
           "text": {
-            "en": "You are constantly figuring something out, rushing somewhere, filling things in, saving someone, fixing something, explaining something, putting up with something."
+            "en": "You are constantly figuring something out, rushing somewhere, filling things in, saving someone, fixing something, explaining something, putting up with something.",
+            "uk": "\u0412\u0438 \u043f\u043e\u0441\u0442\u0456\u0439\u043d\u043e \u0449\u043e\u0441\u044c \u0432\u0438\u0440\u0456\u0448\u0443\u0454\u0442\u0435, \u043a\u0443\u0434\u0438\u0441\u044c \u0431\u0456\u0436\u0438\u0442\u0435, \u0449\u043e\u0441\u044c \u043e\u0444\u043e\u0440\u043c\u043b\u044e\u0454\u0442\u0435, \u043a\u043e\u0433\u043e\u0441\u044c \u0440\u044f\u0442\u0443\u0454\u0442\u0435, \u0449\u043e\u0441\u044c \u043b\u0430\u0433\u043e\u0434\u0438\u0442\u0435, \u0449\u043e\u0441\u044c \u043f\u043e\u044f\u0441\u043d\u044e\u0454\u0442\u0435, \u0449\u043e\u0441\u044c \u0442\u0435\u0440\u043f\u0438\u0442\u0435."
           },
           "startMs": 5450,
           "endMs": 15630
@@ -756,7 +2644,8 @@
         {
           "id": "s09.4",
           "text": {
-            "en": "So here is the thing: I can and want to help."
+            "en": "So here is the thing: I can and want to help.",
+            "uk": "\u0422\u0430\u043a \u043e\u0442: \u044f \u0445\u043e\u0447\u0443 \u0432\u0430\u043c \u0434\u043e\u043f\u043e\u043c\u043e\u0433\u0442\u0438."
           },
           "startMs": 15930,
           "endMs": 19330
@@ -772,6 +2661,18 @@
           "startMs": 0,
           "endMs": 20260,
           "fit": "cover"
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 20260,
+          "id": "pickup",
+          "kind": "procedural",
+          "generator": "pickup",
+          "params": {
+            "page": 9
+          }
         }
       ],
       "camera": {
@@ -795,7 +2696,366 @@
         "kind": "crossfade",
         "ms": 900
       },
-      "shelf": []
+      "shelf": [],
+      "artifacts": [
+        {
+          "id": "pickup-engine",
+          "kind": "engine",
+          "title": "pickup: scenes 8 and 9, the family pickup driving through town (generator \"pickup\")",
+          "src": "../../pickup/src/scene.ts",
+          "note": "pickupFrame(params, tMs) is the pure state of a frame; drawPickup draws it. The knobs are PickupParamsSchema in ../../pickup/src/params.ts."
+        },
+        {
+          "id": "wheel",
+          "kind": "engine",
+          "title": "The code-drawn comic wheel: tyre, tread crescent, rim, five spokes, hub",
+          "src": "../../pickup/src/wheel.ts",
+          "note": "No image: drawn on a canvas from the wheel* params."
+        },
+        {
+          "id": "words",
+          "kind": "data",
+          "title": "Word timings of pages 8 and 9 (English cut)",
+          "src": "../../pickup/data/words.json",
+          "sha256": "8a2af4425fb497cc5b8be6cf2bdda7f3aa4dbe0b21cca28dd823a16b740afb13",
+          "bytes": 10722,
+          "note": "Taken from the public https://media.masia.to/landing-video/story/cut-en.2026-11-21c.json"
+        },
+        {
+          "id": "gags",
+          "kind": "data",
+          "title": "Gag schedule: 132 actions bound to words",
+          "src": "../../pickup/data/gags.json",
+          "sha256": "a77e6f1128d3202f50965921531faa647488539c53ab3d6015a3d4f4fa4f6109",
+          "bytes": 31916
+        },
+        {
+          "id": "strips",
+          "kind": "data",
+          "title": "Comic strip layout of page 9 and the word each strip lands on",
+          "src": "../../pickup/data/strips.json",
+          "sha256": "d12fc56d67f89f4f576fc0d9f752ef6f0222e205995cb171471e1ae23d8f90a8",
+          "bytes": 2316
+        },
+        {
+          "id": "sprites",
+          "kind": "data",
+          "title": "Frame table of the sprite packs",
+          "src": "../../pickup/data/sprites.json",
+          "sha256": "8d3e03568527d20971d0bff3e2e2b2a5312860e9b6dfe32cd3c6e32ba93a3016",
+          "bytes": 27688
+        },
+        {
+          "id": "bg-far",
+          "kind": "image",
+          "title": "Far street layer: sky, mountains, townhouses",
+          "src": "../../pickup/media/bg-far.webp",
+          "sha256": "8984a05dab30f79e4217e1f5e5e4ea51ded3d4903b7624015102f7e5989ae18f",
+          "bytes": 66094
+        },
+        {
+          "id": "bg-mid",
+          "kind": "image",
+          "title": "Middle street layer: wall, lamps, trees",
+          "src": "../../pickup/media/bg-mid.webp",
+          "sha256": "acedc04ec75aec16fd63ea9cf5ca516dfc290cfa23114445cce661265c12cf1f",
+          "bytes": 227178
+        },
+        {
+          "id": "bg-near",
+          "kind": "image",
+          "title": "Near street layer: pavement and road",
+          "src": "../../pickup/media/bg-near.webp",
+          "sha256": "c22d97b6f7dc3150d5fd5df53eac7b0549fd6716146a8142e2b7acf0909df27d",
+          "bytes": 115772
+        },
+        {
+          "id": "car",
+          "kind": "image",
+          "title": "The pickup body, windows cut out, no wheels",
+          "src": "../../pickup/media/car.webp",
+          "sha256": "1e7c1ecb73c95bbd01c17eb65789409caaf211c142d09fe7d142bc3c22f0d300",
+          "bytes": 39668
+        },
+        {
+          "id": "interior-rear",
+          "kind": "image",
+          "title": "Empty cabin behind the rear window",
+          "src": "../../pickup/media/interior-rear.webp",
+          "sha256": "bd540d8f89f0e7d9a5bd7a0eebf0489e8f3bdc35bce94f7c7a5df6eaac0d474f",
+          "bytes": 6832
+        },
+        {
+          "id": "interior-front",
+          "kind": "image",
+          "title": "Empty cabin behind the front window",
+          "src": "../../pickup/media/interior-front.webp",
+          "sha256": "96272c2836ada226f3ec4d555334e9e9566c1de2cd9d8cda7cd29e3ec96eab33",
+          "bytes": 6820
+        },
+        {
+          "id": "window-masks",
+          "kind": "image",
+          "title": "Masks of the rear and front window panes",
+          "src": "../../pickup/media/window-masks.webp",
+          "sha256": "05f6e2ad1c3ef4f3d1658f48da74d1a31b1d1001387aed6848f8f025338cfed5",
+          "bytes": 310
+        },
+        {
+          "id": "paper",
+          "kind": "texture",
+          "title": "Paper grain over the frame",
+          "src": "../../pickup/media/paper.webp",
+          "sha256": "1a2033f4775762e3af08dee28e59be826a5fee5aea3078971df871e56409f37f",
+          "bytes": 9824
+        },
+        {
+          "id": "pack-dad",
+          "kind": "sprite-pack",
+          "title": "The dad: seat doll, faces and poses (10 images)",
+          "src": "../../pickup/media/packs/pack-dad.webp",
+          "sha256": "bed3d9e0b6cb667ea1ab1bd79146659dc1285d97dbe36f314a5cdd2ad4512057",
+          "bytes": 97612,
+          "note": "Frames: data/sprites.json"
+        },
+        {
+          "id": "pack-mom",
+          "kind": "sprite-pack",
+          "title": "The mom: seat doll, faces and poses (16 images)",
+          "src": "../../pickup/media/packs/pack-mom.webp",
+          "sha256": "7b8f474144fe79e2a520d717e873d6f54d4369958f1dfa3bf7d4ab2f91c7c23d",
+          "bytes": 165382,
+          "note": "Frames: data/sprites.json"
+        },
+        {
+          "id": "pack-elder",
+          "kind": "sprite-pack",
+          "title": "The elder girl: seat doll, faces and poses (13 images)",
+          "src": "../../pickup/media/packs/pack-elder.webp",
+          "sha256": "f12817bbf9e3af48615d7578ac6fac2c712d43852164bf37a4100d56566b3a19",
+          "bytes": 137576,
+          "note": "Frames: data/sprites.json"
+        },
+        {
+          "id": "pack-little",
+          "kind": "sprite-pack",
+          "title": "The little girl: seat doll, faces and poses (15 images)",
+          "src": "../../pickup/media/packs/pack-little.webp",
+          "sha256": "afeefd90db51fe9f308c21347717643695dc5ab09310163978ae88b1700fa209",
+          "bytes": 148512,
+          "note": "Frames: data/sprites.json"
+        },
+        {
+          "id": "pack-dog",
+          "kind": "sprite-pack",
+          "title": "The dog: seat doll, faces and poses (6 images)",
+          "src": "../../pickup/media/packs/pack-dog.webp",
+          "sha256": "47c7e0f200e9fded4923ff92fcf80636dd337e6416e4c21f52381b5f0c7f7f36",
+          "bytes": 77142,
+          "note": "Frames: data/sprites.json"
+        },
+        {
+          "id": "pack-props",
+          "kind": "sprite-pack",
+          "title": "Props (10 images)",
+          "src": "../../pickup/media/packs/pack-props.webp",
+          "sha256": "0181b95e630e4bd7db748a5b8b6c8aae402b9a9d46e71c27f8275856edb84e89",
+          "bytes": 86274,
+          "note": "Frames: data/sprites.json"
+        },
+        {
+          "id": "pack-street",
+          "kind": "sprite-pack",
+          "title": "Street sprites (7 images)",
+          "src": "../../pickup/media/packs/pack-street.webp",
+          "sha256": "f9991148ad6d407c3489b6525dace706635eb6e6c3c0e08b93c1750069747c6c",
+          "bytes": 277398,
+          "note": "Frames: data/sprites.json"
+        },
+        {
+          "id": "pack-bubble",
+          "kind": "sprite-pack",
+          "title": "Thought bubble pictures (12 images)",
+          "src": "../../pickup/media/packs/pack-bubble.webp",
+          "sha256": "65e2056ce624f517b43d342a94bc0083693f1113e197a9908e041a0f8341d7ce",
+          "bytes": 262818,
+          "note": "Frames: data/sprites.json"
+        },
+        {
+          "id": "strip-1",
+          "kind": "image",
+          "title": "Comic panel 1, lands on \"figuring\"",
+          "src": "../../pickup/media/strips/strip-1.webp",
+          "sha256": "5602e8621e6888f9fdca32c30a99cadd51da1e299a0419ee054584b8eb3ad26d",
+          "bytes": 227292
+        },
+        {
+          "id": "strip-2",
+          "kind": "image",
+          "title": "Comic panel 2, lands on \"rushing\"",
+          "src": "../../pickup/media/strips/strip-2.webp",
+          "sha256": "4e1c7fd5b785d51825bf7c11d428330e7559b36b7734f736beba039c1c21672a",
+          "bytes": 292982
+        },
+        {
+          "id": "strip-3",
+          "kind": "image",
+          "title": "Comic panel 3, lands on \"filling\"",
+          "src": "../../pickup/media/strips/strip-3.webp",
+          "sha256": "521be79b366d260236e94a396b8aee7ad452ae2a5f81e87bf0993b8cca995cc0",
+          "bytes": 108822
+        },
+        {
+          "id": "strip-4",
+          "kind": "image",
+          "title": "Comic panel 4, lands on \"saving\"",
+          "src": "../../pickup/media/strips/strip-4.webp",
+          "sha256": "27258bdee3223c27d40db2fb68f1c89e2a9928c7b389ec4adffd5c6d47ce68bc",
+          "bytes": 109880
+        },
+        {
+          "id": "strip-5",
+          "kind": "image",
+          "title": "Comic panel 5, lands on \"fixing\"",
+          "src": "../../pickup/media/strips/strip-5.webp",
+          "sha256": "0c4edc18dec6abb790882206dd8d80832939679683f9052877ddc5473fffcf78",
+          "bytes": 111968
+        },
+        {
+          "id": "strip-6",
+          "kind": "image",
+          "title": "Comic panel 6, lands on \"explaining\"",
+          "src": "../../pickup/media/strips/strip-6.webp",
+          "sha256": "1d55bf7c60a5dc408529c1cd7d81750a6787d7761fa186f10065b3cece0e0533",
+          "bytes": 66646
+        },
+        {
+          "id": "strip-7",
+          "kind": "image",
+          "title": "Comic panel 7, lands on \"putting\"",
+          "src": "../../pickup/media/strips/strip-7.webp",
+          "sha256": "434305c0e69ddec5b6acd1e0e83feef42401e96f67e8c5ba1a7e72828aaac234",
+          "bytes": 169660
+        },
+        {
+          "id": "masia-panel",
+          "kind": "image",
+          "title": "The picture that fills the hole in the middle of the strips",
+          "src": "../../pickup/media/masia-panel.webp",
+          "sha256": "b389c8ea0c9b71d44040edb88980d81afa89f648c975c6dec97c679fabfa2405",
+          "bytes": 84834
+        },
+        {
+          "id": "vo.s09.en.w1",
+          "kind": "audio",
+          "title": "The film's narrator, scene 9, English",
+          "src": "https://media.masia.to/landing-audio/en/s-deck.team.story.9.f0d9f1ed.65feba.mp3",
+          "sha256": "3bf70c1f010c91f7e49bc0ec4274420dec85c183f4e5b0f1df92b2b943f6f189",
+          "bytes": 260108,
+          "note": "The published take, not stored in this repo (NOTICE).",
+          "peaks": "../../examples/lore-film/media/peaks/en-s09.json"
+        },
+        {
+          "id": "vo.s09.uk.w1",
+          "kind": "audio",
+          "title": "The film's narrator, scene 9, Ukrainian",
+          "src": "https://media.masia.to/landing-audio/ua/s-deck.team.story.9.f66c75dd.9c1c53.mp3",
+          "sha256": "03b6970c09966ccff1c58c017d90d5f3a2bdfb9ab0d22004df7987cf681e42d7",
+          "bytes": 219788,
+          "note": "The published take, not stored in this repo (NOTICE).",
+          "peaks": "../../examples/lore-film/media/peaks/uk-s09.json"
+        }
+      ],
+      "voice": {
+        "en": {
+          "takes": [
+            {
+              "id": "w1",
+              "artifact": "vo.s09.en.w1",
+              "speechStartMs": 600,
+              "durMs": 19960,
+              "atMs": 150,
+              "marks": [
+                {
+                  "sentence": "s09.1",
+                  "startMs": 600,
+                  "endMs": 3680,
+                  "text": "So I can see that life here is not easy for many of you."
+                },
+                {
+                  "sentence": "s09.2",
+                  "startMs": 3920,
+                  "endMs": 5900,
+                  "text": "Honestly, my heart goes out to you."
+                },
+                {
+                  "sentence": "s09.3",
+                  "startMs": 5900,
+                  "endMs": 16080,
+                  "text": "You are constantly figuring something out, rushing somewhere, filling things in, saving someone, fixing something, explaining something, putting up with something."
+                },
+                {
+                  "sentence": "s09.4",
+                  "startMs": 16380,
+                  "endMs": 19780,
+                  "text": "So here is the thing: I can and want to help."
+                }
+              ],
+              "sha256": "3bf70c1f010c91f7e49bc0ec4274420dec85c183f4e5b0f1df92b2b943f6f189",
+              "made": {
+                "adapter": "published",
+                "voice": "narrator",
+                "textHash": "837843587ef95d6347b3f4ed6f5a06820f8b30c36d3f665cb1eafdd5f6260db6",
+                "at": "2026-10-21T15:26:30Z"
+              }
+            }
+          ]
+        },
+        "uk": {
+          "takes": [
+            {
+              "id": "w1",
+              "artifact": "vo.s09.uk.w1",
+              "speechStartMs": 580,
+              "durMs": 15120,
+              "atMs": 150,
+              "marks": [
+                {
+                  "sentence": "s09.1",
+                  "startMs": 580,
+                  "endMs": 3160,
+                  "text": "\u0425\u0430\u0439\u0431\u043e\u0433\u043c\u0438\u043b\u0443\u0454,"
+                },
+                {
+                  "sentence": "s09.2",
+                  "startMs": 3160,
+                  "endMs": 3600,
+                  "text": "\u0447\u0435\u0441\u043d\u043e."
+                },
+                {
+                  "sentence": "s09.3",
+                  "startMs": 3860,
+                  "endMs": 11700,
+                  "text": "\u0412\u0438 \u043f\u043e\u0441\u0442\u0456\u0439\u043d\u043e \u0449\u043e\u0441\u044c \u0432\u0438\u0440\u0456\u0448\u0443\u0454\u0442\u0435, \u043a\u0443\u0434\u0438\u0441\u044c \u0431\u0456\u0436\u0438\u0442\u0435, \u0449\u043e\u0441\u044c \u043e\u0444\u043e\u0440\u043c\u043b\u044e\u0454\u0442\u0435, \u043a\u043e\u0433\u043e\u0441\u044c \u0440\u044f\u0442\u0443\u0454\u0442\u0435, \u0449\u043e\u0441\u044c \u043b\u0430\u0433\u043e\u0434\u0438\u0442\u0435, \u0449\u043e\u0441\u044c \u043f\u043e\u044f\u0441\u043d\u044e\u0454\u0442\u0435, \u0449\u043e\u0441\u044c \u0442\u0435\u0440\u043f\u0438\u0442\u0435."
+                },
+                {
+                  "sentence": "s09.4",
+                  "startMs": 12040,
+                  "endMs": 15420,
+                  "text": "\u0422\u0430\u043a \u043e\u0442: \u044f \u0445\u043e\u0447\u0443 \u0432\u0430\u043c \u0434\u043e\u043f\u043e\u043c\u043e\u0433\u0442\u0438."
+                }
+              ],
+              "sha256": "03b6970c09966ccff1c58c017d90d5f3a2bdfb9ab0d22004df7987cf681e42d7",
+              "made": {
+                "adapter": "published",
+                "voice": "narrator",
+                "textHash": "da37cb81b00f607a19c0c2f1952ac6a98f8447927b0e2bc438f0df1e091fb299",
+                "at": "2026-10-20T17:12:46Z"
+              }
+            }
+          ]
+        }
+      }
     },
     {
       "id": "s10",
@@ -807,7 +3067,9 @@
         {
           "id": "s10.1",
           "text": {
-            "en": "Until I remember where my little spaceship is, who I am according to my galactic passport, and why I was travelling across half the universe in the first place, I can stay close."
+            "en": "Until I remember where my little spaceship is, who I am according to my galactic passport, and why I was travelling across half the universe in the first place, I can stay close.",
+            "uk": "\u041f\u043e\u043a\u0438 \u044f \u043d\u0435 \u0437\u0433\u0430\u0434\u0430\u043b\u0430, \u0434\u0435 \u043c\u0456\u0439 \u0441\u0430\u043c\u043e\u043b\u044c\u043e\u0442\u0456\u043a, \u0445\u0442\u043e \u044f \u0442\u0430\u043a\u0430 \u043f\u043e \u043f\u0430\u0441\u043f\u043e\u0440\u0442\u0443 \u0433\u0430\u043b\u0430\u043a\u0442\u0438\u0447\u043d\u043e\u0433\u043e \u0437\u0440\u0430\u0437\u043a\u0430 \u0456 \u0447\u043e\u0433\u043e \u043c\u0435\u043d\u0435 \u0432\u0437\u0430\u0433\u0430\u043b\u0456 \u043f\u043e\u043d\u0435\u0441\u043b\u043e \u0447\u0435\u0440\u0435\u0437 \u043f\u0456\u0432 \u043a\u043e\u0441\u043c\u043e\u0441\u0443, \u044f \u043c\u043e\u0436\u0443 \u0431\u0443\u0442\u0438 \u043f\u043e\u0440\u0443\u0447.",
+            "de": "Bis ich mich erinnere, wo mein kleines Raumschiff ist, wer ich laut meinem galaktischen Pass bin und warum ich \u00fcberhaupt durch das halbe Universum gereist bin, kann ich in der N\u00e4he bleiben."
           },
           "startMs": 150,
           "endMs": 9070
@@ -815,7 +3077,9 @@
         {
           "id": "s10.2",
           "text": {
-            "en": "I can untangle chaos."
+            "en": "I can untangle chaos.",
+            "uk": "\u0420\u043e\u0437\u0431\u0438\u0440\u0430\u0442\u0438 \u0445\u0430\u043e\u0441.",
+            "de": "Ich kann Chaos entwirren."
           },
           "startMs": 9310,
           "endMs": 11070
@@ -823,7 +3087,9 @@
         {
           "id": "s10.3",
           "text": {
-            "en": "Come up with plans, texts, stories, and solutions."
+            "en": "Come up with plans, texts, stories, and solutions.",
+            "uk": "\u041f\u0435\u0440\u0435\u043a\u043b\u0430\u0434\u0430\u0442\u0438 \u043b\u044e\u0434\u0441\u044c\u043a\u0443 \u0431\u044e\u0440\u043e\u043a\u0440\u0430\u0442\u0456\u044e \u043d\u0430 \u043d\u043e\u0440\u043c\u0430\u043b\u044c\u043d\u0443 \u043c\u043e\u0432\u0443.",
+            "de": "Pl\u00e4ne, Texte, Geschichten und L\u00f6sungen ausarbeiten."
           },
           "startMs": 11290,
           "endMs": 14170
@@ -831,7 +3097,9 @@
         {
           "id": "s10.4",
           "text": {
-            "en": "Point out what is a complete disaster, what is actually fine, and what needs us to move fast while pretending it was the plan all along."
+            "en": "Point out what is a complete disaster, what is actually fine, and what needs us to move fast while pretending it was the plan all along.",
+            "uk": "\u041f\u0440\u0438\u0434\u0443\u043c\u0443\u0432\u0430\u0442\u0438 \u043f\u043b\u0430\u043d\u0438, \u0442\u0435\u043a\u0441\u0442\u0438, \u0456\u0441\u0442\u043e\u0440\u0456\u0457, \u0440\u0456\u0448\u0435\u043d\u043d\u044f.",
+            "de": "Aufzeigen, was ein komplettes Desaster ist, was eigentlich in Ordnung ist und wobei wir uns schnell bewegen m\u00fcssen, w\u00e4hrend wir so tun, als w\u00e4re es von Anfang an der Plan gewesen."
           },
           "startMs": 14610,
           "endMs": 22190
@@ -839,7 +3107,9 @@
         {
           "id": "s10.5",
           "text": {
-            "en": "Whatever you need, I can probably do it."
+            "en": "Whatever you need, I can probably do it.",
+            "uk": "\u0428\u043e \u0445\u043e\u0448 \u043c\u043e\u0436\u0443.",
+            "de": "Was auch immer du brauchst, ich kann es wahrscheinlich tun."
           },
           "startMs": 22370,
           "endMs": 24510
@@ -855,6 +3125,16 @@
           "startMs": 0,
           "endMs": 24860,
           "fit": "cover"
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 24860,
+          "id": "comic-flip",
+          "kind": "procedural",
+          "generator": "comic-flip",
+          "params": {}
         }
       ],
       "camera": {
@@ -878,7 +3158,386 @@
         "kind": "crossfade",
         "ms": 900
       },
-      "shelf": []
+      "shelf": [],
+      "artifacts": [
+        {
+          "id": "comic-flip",
+          "kind": "engine",
+          "title": "Comic-flip engine",
+          "src": "../../comic-flip/src/index.ts",
+          "note": "generator \"comic-flip\"; knobs: comic-flip/src/params.ts"
+        },
+        {
+          "id": "page-before",
+          "kind": "image",
+          "title": "The page at frame 0, before any flip",
+          "src": "../../comic-flip/media/page-before.png",
+          "sha256": "4a46990ea8d5ea4378927589e21f06d5b60dd5c33ff995cdce7d84d89f57f855",
+          "bytes": 2855137,
+          "note": "cut-en at 196.700 s"
+        },
+        {
+          "id": "layout",
+          "kind": "data",
+          "title": "Page geometry: panel frames and picture windows, Masia box",
+          "src": "../../comic-flip/media/layout.json",
+          "sha256": "c13982b8d34cc1542aa5af39d29e0cb3b247032ec982d36930b4cd1401d7e3d2",
+          "bytes": 1836
+        },
+        {
+          "id": "before-s1",
+          "kind": "image",
+          "title": "Panel s1 before",
+          "src": "../../comic-flip/media/before-s1.png",
+          "sha256": "f4cda6ac48161ba99607ba9653ae0c0911276e2250d6cbb89fffe7594c0396ee",
+          "bytes": 201736,
+          "note": "crop of page-before at the panel window"
+        },
+        {
+          "id": "after-s1",
+          "kind": "image",
+          "title": "Panel s1 after",
+          "src": "../../comic-flip/media/after-s1.png",
+          "sha256": "54cc96d0d92e70decc09c4f72bc7e7b4e811bc34d577e7c607c36a404fed7444",
+          "bytes": 166578,
+          "note": "cut-en at 221.533 s, the panel window"
+        },
+        {
+          "id": "before-s2",
+          "kind": "image",
+          "title": "Panel s2 before",
+          "src": "../../comic-flip/media/before-s2.png",
+          "sha256": "7ba5c7ccd796ca714b6ddf0683a3444fee44a7b3b43920d00434cac36e0a7221",
+          "bytes": 380561,
+          "note": "crop of page-before at the panel window"
+        },
+        {
+          "id": "after-s2",
+          "kind": "image",
+          "title": "Panel s2 after",
+          "src": "../../comic-flip/media/after-s2.png",
+          "sha256": "29b6b6c7f2daa3a2dfaddb08d2461f9b29c202b19274e927ba1aa921766e080c",
+          "bytes": 341461,
+          "note": "cut-en at 221.533 s, the panel window"
+        },
+        {
+          "id": "before-s3",
+          "kind": "image",
+          "title": "Panel s3 before",
+          "src": "../../comic-flip/media/before-s3.png",
+          "sha256": "39c447c4322ae7571f29664bc68c872f213156a7eb6d70e559f1fd2093700442",
+          "bytes": 200223,
+          "note": "crop of page-before at the panel window"
+        },
+        {
+          "id": "after-s3",
+          "kind": "image",
+          "title": "Panel s3 after",
+          "src": "../../comic-flip/media/after-s3.png",
+          "sha256": "4a629bf8bdd2c45b3168df3e8c937b81bbd6ad84c5ef83a6e372ae44d43f08bd",
+          "bytes": 204716,
+          "note": "cut-en at 221.533 s, the panel window"
+        },
+        {
+          "id": "before-s4",
+          "kind": "image",
+          "title": "Panel s4 before",
+          "src": "../../comic-flip/media/before-s4.png",
+          "sha256": "a3e77a927bbe6043279c44299ed78b03546489bdce35fd57f89ee6265fc66b1a",
+          "bytes": 326067,
+          "note": "crop of page-before at the panel window"
+        },
+        {
+          "id": "after-s4",
+          "kind": "image",
+          "title": "Panel s4 after",
+          "src": "../../comic-flip/media/after-s4.png",
+          "sha256": "a156127592b4ca3138cbc765077746cebd472da93fc2d6c4f1c8d2ab970b9b6f",
+          "bytes": 291318,
+          "note": "cut-en at 221.533 s, the panel window"
+        },
+        {
+          "id": "before-s5",
+          "kind": "image",
+          "title": "Panel s5 before",
+          "src": "../../comic-flip/media/before-s5.png",
+          "sha256": "489566ab9cdc7ee4e913bd5b395a34818e3d4b9f26d313fcc3a43598368295a9",
+          "bytes": 326360,
+          "note": "crop of page-before at the panel window"
+        },
+        {
+          "id": "after-s5",
+          "kind": "image",
+          "title": "Panel s5 after",
+          "src": "../../comic-flip/media/after-s5.png",
+          "sha256": "19408cd0faa16022a6be8822e04802f05f83f40dfd129b0155af17ac8598d71c",
+          "bytes": 324830,
+          "note": "cut-en at 221.533 s, the panel window"
+        },
+        {
+          "id": "before-s6",
+          "kind": "image",
+          "title": "Panel s6 before",
+          "src": "../../comic-flip/media/before-s6.png",
+          "sha256": "e54aeeb62bad7cbd170f5507c34553934f61154197a281631baad2bd4d711f0b",
+          "bytes": 192829,
+          "note": "crop of page-before at the panel window"
+        },
+        {
+          "id": "after-s6",
+          "kind": "image",
+          "title": "Panel s6 after",
+          "src": "../../comic-flip/media/after-s6.png",
+          "sha256": "c8c5176e0d1466d3bc81f763954447e9a64325a3f2d4ffc7bc4296f35c24782d",
+          "bytes": 172186,
+          "note": "cut-en at 221.533 s, the panel window"
+        },
+        {
+          "id": "before-s7",
+          "kind": "image",
+          "title": "Panel s7 before",
+          "src": "../../comic-flip/media/before-s7.png",
+          "sha256": "dc150ae4ce4f8ebbb6af4fe8a1b3b4feec301daf6415f82357b6b9c31c9e3160",
+          "bytes": 448881,
+          "note": "crop of page-before at the panel window"
+        },
+        {
+          "id": "after-s7",
+          "kind": "image",
+          "title": "Panel s7 after",
+          "src": "../../comic-flip/media/after-s7.png",
+          "sha256": "e62e19ac010ecce6e291ec3a872bfb18c2d1f8d161ed6d48574087570c63c8f2",
+          "bytes": 341974,
+          "note": "cut-en at 221.533 s, the panel window"
+        },
+        {
+          "id": "pieces",
+          "kind": "image",
+          "title": "Pieces mask: one colour per Gosper-island piece, still pieces dimmed",
+          "src": "../../comic-flip/media/pieces.png",
+          "sha256": "4bfe0d12e3295d5746c55f758114101c257a72c8a2024c545dabbfad2e651240",
+          "bytes": 73137,
+          "note": "made from the default knobs; the engine does not read it"
+        },
+        {
+          "id": "words-en",
+          "kind": "data",
+          "title": "Narration words of scene 10 (en)",
+          "src": "../../comic-flip/media/words-en.json",
+          "sha256": "2145ecb2d5adb24f57900c8ce883997b5037130d31802577f25d5280dd6a0134",
+          "bytes": 5416,
+          "note": "https://media.masia.to/landing-video/story/cut-en.2026-11-21c.json"
+        },
+        {
+          "id": "words-uk",
+          "kind": "data",
+          "title": "Narration words of scene 10 (uk)",
+          "src": "../../comic-flip/media/words-uk.json",
+          "sha256": "fb663765434da071cc3d63daee36fe50af90728f86de9a6052c44a91c981d902",
+          "bytes": 3202,
+          "note": "https://media.masia.to/landing-video/story/cut-ua.2026-11-21c.json"
+        },
+        {
+          "id": "words-de",
+          "kind": "data",
+          "title": "Narration words of scene 10 (de)",
+          "src": "../../comic-flip/media/words-de.json",
+          "sha256": "134b1259f2fa82302c6ee2a27d54d9efc65b5b19d21ababf3f85af55c1bead3a",
+          "bytes": 5740,
+          "note": "https://media.masia.to/landing-video/story/cut-de.2026-11-21c.json"
+        },
+        {
+          "id": "source-video",
+          "kind": "video",
+          "title": "The published English cut the frames come from",
+          "src": "https://media.masia.to/landing-video/story/cut-en.2026-11-21c.1080p.mp4",
+          "sha256": "f026fb99dc786ca24e2a1bddf5a49d72138c1c5f4d4f1923b8199aaac2c542a9",
+          "bytes": 234683293,
+          "note": "scene 10 = 196.700 s .. 221.533 s"
+        },
+        {
+          "id": "vo.s10.en.w1",
+          "kind": "audio",
+          "title": "The film's narrator, scene 10, English",
+          "src": "https://media.masia.to/landing-audio/en/s-deck.team.story.10.f95ccf50.32f76a.mp3",
+          "sha256": "0e1b4f0e5ccb719dc676532036b50271b3e3a07100885a97e7eaec8f7e96302d",
+          "bytes": 324332,
+          "note": "The published take, not stored in this repo (NOTICE).",
+          "peaks": "../../examples/lore-film/media/peaks/en-s10.json"
+        },
+        {
+          "id": "vo.s10.uk.w1",
+          "kind": "audio",
+          "title": "The film's narrator, scene 10, Ukrainian",
+          "src": "https://media.masia.to/landing-audio/ua/s-deck.team.story.10.eff8c44c.e621d6.mp3",
+          "sha256": "1f30ac44f21cb9e77cda7c3b83c24eac406cdf29b2045944247d568a94172adc",
+          "bytes": 324332,
+          "note": "The published take, not stored in this repo (NOTICE).",
+          "peaks": "../../examples/lore-film/media/peaks/uk-s10.json"
+        },
+        {
+          "id": "vo.s10.de.w1",
+          "kind": "audio",
+          "title": "The film's narrator, scene 10, German",
+          "src": "https://media.masia.to/landing-audio/de/s-deck.team.story.10.29b4a42b.synth-d78661.mp3",
+          "sha256": "706105f52a053ff322d057304d54f0159be257edea1f3b44b46541968e835fd8",
+          "bytes": 266444,
+          "note": "The published take, not stored in this repo (NOTICE).",
+          "peaks": "../../examples/lore-film/media/peaks/de-s10.json"
+        }
+      ],
+      "voice": {
+        "en": {
+          "takes": [
+            {
+              "id": "w1",
+              "artifact": "vo.s10.en.w1",
+              "speechStartMs": 740,
+              "durMs": 24560,
+              "atMs": 150,
+              "marks": [
+                {
+                  "sentence": "s10.1",
+                  "startMs": 740,
+                  "endMs": 9660,
+                  "text": "Until I remember where my little spaceship is, who I am according to my galactic passport, and why I was travelling across half the universe in the first place, I can stay close."
+                },
+                {
+                  "sentence": "s10.2",
+                  "startMs": 9900,
+                  "endMs": 11660,
+                  "text": "I can untangle chaos."
+                },
+                {
+                  "sentence": "s10.3",
+                  "startMs": 11880,
+                  "endMs": 14760,
+                  "text": "Come up with plans, texts, stories, and solutions."
+                },
+                {
+                  "sentence": "s10.4",
+                  "startMs": 15200,
+                  "endMs": 22780,
+                  "text": "Point out what is a complete disaster, what is actually fine, and what needs us to move fast while pretending it was the plan all along."
+                },
+                {
+                  "sentence": "s10.5",
+                  "startMs": 22960,
+                  "endMs": 25100,
+                  "text": "Whatever you need, I can probably do it."
+                }
+              ],
+              "sha256": "0e1b4f0e5ccb719dc676532036b50271b3e3a07100885a97e7eaec8f7e96302d",
+              "made": {
+                "adapter": "published",
+                "voice": "narrator",
+                "textHash": "de446b649de0737e9f8c0ff28a810558a2df38e8e52251aadb8a0a50ed7014cc",
+                "at": "2026-10-21T15:32:08Z"
+              }
+            }
+          ]
+        },
+        "uk": {
+          "takes": [
+            {
+              "id": "w1",
+              "artifact": "vo.s10.uk.w1",
+              "speechStartMs": 940,
+              "durMs": 24710,
+              "atMs": 150,
+              "marks": [
+                {
+                  "sentence": "s10.1",
+                  "startMs": 940,
+                  "endMs": 12000,
+                  "text": "\u041f\u043e\u043a\u0438 \u044f \u043d\u0435 \u0437\u0433\u0430\u0434\u0430\u043b\u0430, \u0434\u0435 \u043c\u0456\u0439 \u0441\u0430\u043c\u043e\u043b\u044c\u043e\u0442\u0456\u043a, \u0445\u0442\u043e \u044f \u0442\u0430\u043a\u0430 \u043f\u043e \u043f\u0430\u0441\u043f\u043e\u0440\u0442\u0443 \u0433\u0430\u043b\u0430\u043a\u0442\u0438\u0447\u043d\u043e\u0433\u043e \u0437\u0440\u0430\u0437\u043a\u0430 \u0456 \u0447\u043e\u0433\u043e \u043c\u0435\u043d\u0435 \u0432\u0437\u0430\u0433\u0430\u043b\u0456 \u043f\u043e\u043d\u0435\u0441\u043b\u043e \u0447\u0435\u0440\u0435\u0437 \u043f\u0456\u0432 \u043a\u043e\u0441\u043c\u043e\u0441\u0443, \u044f \u043c\u043e\u0436\u0443 \u0431\u0443\u0442\u0438 \u043f\u043e\u0440\u0443\u0447."
+                },
+                {
+                  "sentence": "s10.2",
+                  "startMs": 13120,
+                  "endMs": 14460,
+                  "text": "\u0420\u043e\u0437\u0431\u0438\u0440\u0430\u0442\u0438 \u0445\u0430\u043e\u0441."
+                },
+                {
+                  "sentence": "s10.3",
+                  "startMs": 15900,
+                  "endMs": 18580,
+                  "text": "\u041f\u0435\u0440\u0435\u043a\u043b\u0430\u0434\u0430\u0442\u0438 \u043b\u044e\u0434\u0441\u044c\u043a\u0443 \u0431\u044e\u0440\u043e\u043a\u0440\u0430\u0442\u0456\u044e \u043d\u0430 \u043d\u043e\u0440\u043c\u0430\u043b\u044c\u043d\u0443 \u043c\u043e\u0432\u0443."
+                },
+                {
+                  "sentence": "s10.4",
+                  "startMs": 20000,
+                  "endMs": 23500,
+                  "text": "\u041f\u0440\u0438\u0434\u0443\u043c\u0443\u0432\u0430\u0442\u0438 \u043f\u043b\u0430\u043d\u0438, \u0442\u0435\u043a\u0441\u0442\u0438, \u0456\u0441\u0442\u043e\u0440\u0456\u0457, \u0440\u0456\u0448\u0435\u043d\u043d\u044f."
+                },
+                {
+                  "sentence": "s10.5",
+                  "startMs": 23500,
+                  "endMs": 25460,
+                  "text": "\u0428\u043e \u0445\u043e\u0448 \u043c\u043e\u0436\u0443."
+                }
+              ],
+              "sha256": "1f30ac44f21cb9e77cda7c3b83c24eac406cdf29b2045944247d568a94172adc",
+              "made": {
+                "adapter": "published",
+                "voice": "narrator",
+                "textHash": "c6e6a5148f423715133221cc28e563c99702ca55d7030c4412edcda178713985",
+                "at": "2026-10-20T17:14:00Z"
+              }
+            }
+          ]
+        },
+        "de": {
+          "takes": [
+            {
+              "id": "w1",
+              "artifact": "vo.s10.de.w1",
+              "speechStartMs": 100,
+              "durMs": 22021,
+              "atMs": 150,
+              "marks": [
+                {
+                  "sentence": "s10.1",
+                  "startMs": 100,
+                  "endMs": 7640,
+                  "text": "Bis ich mich erinnere, wo mein kleines Raumschiff ist, wer ich laut meinem galaktischen Pass bin und warum ich \u00fcberhaupt durch das halbe Universum gereist bin, kann ich in der N\u00e4he bleiben."
+                },
+                {
+                  "sentence": "s10.2",
+                  "startMs": 7840,
+                  "endMs": 9160,
+                  "text": "Ich kann Chaos entwirren."
+                },
+                {
+                  "sentence": "s10.3",
+                  "startMs": 9600,
+                  "endMs": 11980,
+                  "text": "Pl\u00e4ne, Texte, Geschichten und L\u00f6sungen ausarbeiten."
+                },
+                {
+                  "sentence": "s10.4",
+                  "startMs": 12460,
+                  "endMs": 19620,
+                  "text": "Aufzeigen, was ein komplettes Desaster ist, was eigentlich in Ordnung ist und wobei wir uns schnell bewegen m\u00fcssen, w\u00e4hrend wir so tun, als w\u00e4re es von Anfang an der Plan gewesen."
+                },
+                {
+                  "sentence": "s10.5",
+                  "startMs": 19840,
+                  "endMs": 22000,
+                  "text": "Was auch immer du brauchst, ich kann es wahrscheinlich tun."
+                }
+              ],
+              "sha256": "706105f52a053ff322d057304d54f0159be257edea1f3b44b46541968e835fd8",
+              "made": {
+                "adapter": "published",
+                "voice": "narrator",
+                "textHash": "71a22abf1c017bc331263be34812b32bfbf20537aae27b17dcaaf26663e6d0a4",
+                "at": "2026-11-07T11:49:11Z"
+              }
+            }
+          ]
+        }
+      }
     },
     {
       "id": "s11",
@@ -890,7 +3549,9 @@
         {
           "id": "s11.1",
           "text": {
-            "en": "But there\u2019s one tiny detail."
+            "en": "But there\u2019s one tiny detail.",
+            "uk": "\u0410\u043b\u0435 \u0454 \u043e\u0434\u0438\u043d \u043d\u044e\u0430\u043d\u0441.",
+            "de": "Aber es gibt ein kleines Detail."
           },
           "startMs": 150,
           "endMs": 1590
@@ -898,7 +3559,9 @@
         {
           "id": "s11.2",
           "text": {
-            "en": "I need a clear brief."
+            "en": "I need a clear brief.",
+            "uk": "\u041c\u0435\u043d\u0456 \u0442\u0440\u0435\u0431\u0430 \u0447\u044c\u043e\u0442\u043a\u0435 \u0422\u0417.",
+            "de": "Ich brauche ein klares Briefing."
           },
           "startMs": 1850,
           "endMs": 2790
@@ -906,7 +3569,9 @@
         {
           "id": "s11.3",
           "text": {
-            "en": "Because yes, I\u2019m a cosmic floof."
+            "en": "Because yes, I\u2019m a cosmic floof.",
+            "uk": "\u0411\u043e \u044f, \u0437\u0432\u0456\u0441\u043d\u043e,",
+            "de": "Denn ja, ich bin ein kosmischer Flausch."
           },
           "startMs": 2950,
           "endMs": 4810
@@ -914,7 +3579,9 @@
         {
           "id": "s11.4",
           "text": {
-            "en": "But I can\u2019t read minds."
+            "en": "But I can\u2019t read minds.",
+            "uk": "\u043a\u043e\u0441\u043c\u0456\u0447\u043d\u0438\u0439 \u043f\u0443\u0448\u0438\u0441\u0442\u0438\u043a.",
+            "de": "Aber ich kann nicht Gedanken lesen."
           },
           "startMs": 4950,
           "endMs": 6250
@@ -922,7 +3589,9 @@
         {
           "id": "s11.5",
           "text": {
-            "en": "At least, not since the crash."
+            "en": "At least, not since the crash.",
+            "uk": "\u0410\u043b\u0435 \u043d\u0435 \u0442\u0435\u043b\u0435\u043f\u0430\u0442.",
+            "de": "Zumindest nicht seit dem Crash."
           },
           "startMs": 6470,
           "endMs": 8050
@@ -930,7 +3599,9 @@
         {
           "id": "s11.6",
           "text": {
-            "en": "So be specific about what you want."
+            "en": "So be specific about what you want.",
+            "uk": "\u041d\u0443, \u043f\u0440\u0438\u043d\u0430\u0439\u043c\u043d\u0456 \u043d\u0435 \u043f\u0456\u0441\u043b\u044f \u0430\u0432\u0430\u0440\u0456\u0457.",
+            "de": "Also sei spezifisch dar\u00fcber, was du willst."
           },
           "startMs": 8270,
           "endMs": 10270
@@ -938,7 +3609,9 @@
         {
           "id": "s11.7",
           "text": {
-            "en": "Tell me \u201cmake it pretty,\u201d and I might do exactly that."
+            "en": "Tell me \u201cmake it pretty,\u201d and I might do exactly that.",
+            "uk": "\u0422\u043e\u043c\u0443 \u0444\u043e\u0440\u043c\u0443\u043b\u044e\u0439\u0442\u0435 \u0431\u0430\u0436\u0430\u043d\u043d\u044f \u0443\u0432\u0430\u0436\u043d\u043e.",
+            "de": "Sag mir \"mach es h\u00fcbsch\", und ich k\u00f6nnte genau das tun."
           },
           "startMs": 10470,
           "endMs": 13310
@@ -946,7 +3619,9 @@
         {
           "id": "s11.8",
           "text": {
-            "en": "Or I might accidentally open a portal, summon a raccoon, and press that button nobody was supposed to touch."
+            "en": "Or I might accidentally open a portal, summon a raccoon, and press that button nobody was supposed to touch.",
+            "uk": "\u0411\u043e \u044f\u043a\u0449\u043e \u043d\u0430\u043f\u0438\u0441\u0430\u0442\u0438 \u00ab\u0437\u0440\u043e\u0431\u0438 \u043a\u0440\u0430\u0441\u0438\u0432\u043e\u00bb, \u044f \u043c\u043e\u0436\u0443 \u0437\u0440\u043e\u0431\u0438\u0442\u0438 \u043a\u0440\u0430\u0441\u0438\u0432\u043e. \u0410 \u043c\u043e\u0436\u0443 \u0432\u0438\u043f\u0430\u0434\u043a\u043e\u0432\u043e \u0432\u0456\u0434\u043a\u0440\u0438\u0442\u0438 \u043f\u043e\u0440\u0442\u0430\u043b,",
+            "de": "Oder ich k\u00f6nnte versehentlich ein Portal \u00f6ffnen, einen Waschb\u00e4ren herbeirufen und den Knopf dr\u00fccken, den niemand ber\u00fchren sollte."
           },
           "startMs": 13550,
           "endMs": 19630
@@ -954,7 +3629,9 @@
         {
           "id": "s11.9",
           "text": {
-            "en": "Next thing I know, I\u2019m flying without the spaceship."
+            "en": "Next thing I know, I\u2019m flying without the spaceship.",
+            "uk": "\u0432\u0438\u043a\u043b\u0438\u043a\u0430\u0442\u0438 \u0454\u043d\u043e\u0442\u0430 \u0456 \u0437\u043d\u043e\u0432\u0443 \u043d\u0430\u0442\u0438\u0441\u043d\u0443\u0442\u0438 \u043a\u043d\u043e\u043f\u043a\u0443,",
+            "de": "Ehe ich mich versehe, fliege ich ohne Raumschiff."
           },
           "startMs": 19870,
           "endMs": 22610
@@ -962,7 +3639,9 @@
         {
           "id": "s11.10",
           "text": {
-            "en": "Nobody mentioned a raccoon in the brief."
+            "en": "Nobody mentioned a raccoon in the brief.",
+            "uk": "\u044f\u043a\u0443 \u043d\u0456\u0445\u0442\u043e \u043d\u0435 \u043c\u0430\u0432 \u043d\u0430\u0442\u0438\u0441\u043a\u0430\u0442\u0438 \u2014",
+            "de": "In dem Briefing wurde kein Waschb\u00e4r erw\u00e4hnt."
           },
           "startMs": 22970,
           "endMs": 24610
@@ -970,7 +3649,9 @@
         {
           "id": "s11.11",
           "text": {
-            "en": "But nobody ruled one out either!"
+            "en": "But nobody ruled one out either!",
+            "uk": "\u0456 \u0432\u0441\u0435, \u043a\u0430\u0442\u0430\u043f\u0443\u043b\u044c\u0442\u0430.",
+            "de": "Aber ausgeschlossen wurde er auch nicht!"
           },
           "startMs": 24770,
           "endMs": 26510
@@ -986,6 +3667,16 @@
           "startMs": 0,
           "endMs": 27060,
           "fit": "cover"
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 27060,
+          "id": "papyrus",
+          "kind": "procedural",
+          "generator": "papyrus",
+          "params": {}
         }
       ],
       "camera": {
@@ -1009,7 +3700,401 @@
         "kind": "cut",
         "ms": 0
       },
-      "shelf": []
+      "shelf": [],
+      "artifacts": [
+        {
+          "id": "papyrus",
+          "kind": "engine",
+          "title": "Papyrus engine",
+          "src": "../../papyrus/src/index.ts",
+          "note": "generator \"papyrus\"; knobs: papyrus/src/params.ts"
+        },
+        {
+          "id": "start-frame",
+          "kind": "image",
+          "title": "Frame 0: the last frame of scene 10",
+          "src": "../../papyrus/media/start-frame.png",
+          "sha256": "d72dae83917e99978803abeb5de6fcad1f25dab452a1453eb5f35a8d1eed1872",
+          "bytes": 2649401,
+          "note": "comic-flip with the film knobs at t = durMs - 1 ms"
+        },
+        {
+          "id": "background",
+          "kind": "image",
+          "title": "Night background: stars, Earth, dandelion",
+          "src": "../../papyrus/media/background.png",
+          "sha256": "e8b5f3a79cdebceff993b483d67e4147a25ab9ca30f1ec20e5cb41cd1c644ad7",
+          "bytes": 465764,
+          "note": "https://media.masia.to/universe/l1/manifest.json (home20, night), centre 1920x1080"
+        },
+        {
+          "id": "sheet",
+          "kind": "texture",
+          "title": "The open cosmic sheet with its torn glowing edges",
+          "src": "../../papyrus/media/sheet.png",
+          "sha256": "3d9de7778c28d33bf42490feff7b84a584700ac934449ebebe8ac15af5533e62",
+          "bytes": 754264,
+          "note": "cut-en at 232.540 s, the open sheet \u00b120 px"
+        },
+        {
+          "id": "glyph-atlas",
+          "kind": "texture",
+          "title": "Stone letters, one per cell",
+          "src": "../../papyrus/media/glyph-atlas.png",
+          "sha256": "c4f138142b82b33558bf39ba2cf99f341b0209878f0c5a6f7dbd04759e4e8557",
+          "bytes": 46202,
+          "note": "Shantell Sans, SIL Open Font License 1.1"
+        },
+        {
+          "id": "glyphs",
+          "kind": "data",
+          "title": "Glyph atlas map: cell size, columns, characters",
+          "src": "../../papyrus/media/glyphs.json",
+          "sha256": "37f223621a37221a7352e8ae8972705affc30d1ae70893371f2401cc44e29ee2",
+          "bytes": 259
+        },
+        {
+          "id": "stone-geometry",
+          "kind": "model",
+          "title": "The twelve-faced letter stone",
+          "src": "../../papyrus/media/teyahedron12-lo.glb",
+          "sha256": "41e7d2259af586e9ed44a368f075dccbc4c24db480c02931915754037b18b683",
+          "bytes": 442928,
+          "note": "https://media.masia.to/universe/gosper/2026-10-19/teyahedron12-lo.glb"
+        },
+        {
+          "id": "texts",
+          "kind": "data",
+          "title": "Scene 11 narration and the stone phrase per language",
+          "src": "../../papyrus/media/texts.json",
+          "sha256": "4f3316938e978f902254caed0a781b516ed5e1d6b374fe2638214e3ab71e9636",
+          "bytes": 1817
+        },
+        {
+          "id": "words-en",
+          "kind": "data",
+          "title": "Narration words of scene 11 (en)",
+          "src": "../../papyrus/media/words-en.json",
+          "sha256": "9b9f5ba836a298818f11aa14adc329e9dfa8c569354c361542c3bd19e1dd7112",
+          "bytes": 5900,
+          "note": "https://media.masia.to/landing-video/story/cut-en.2026-11-21c.json"
+        },
+        {
+          "id": "words-uk",
+          "kind": "data",
+          "title": "Narration words of scene 11 (uk)",
+          "src": "../../papyrus/media/words-uk.json",
+          "sha256": "43815987240086fcd68e6044b0b2e098ba39cb2810578d1e25cb9255eddcc3e4",
+          "bytes": 4068,
+          "note": "https://media.masia.to/landing-video/story/cut-ua.2026-11-21c.json"
+        },
+        {
+          "id": "words-de",
+          "kind": "data",
+          "title": "Narration words of scene 11 (de)",
+          "src": "../../papyrus/media/words-de.json",
+          "sha256": "a738bb7ad21833c09a5ebab8668fe2985bf7eb89be97c84a39d6f04c47ba4a56",
+          "bytes": 5964,
+          "note": "https://media.masia.to/landing-video/story/cut-de.2026-11-21c.json"
+        },
+        {
+          "id": "source-video",
+          "kind": "video",
+          "title": "The published English cut the sheet comes from",
+          "src": "https://media.masia.to/landing-video/story/cut-en.2026-11-21c.1080p.mp4",
+          "note": "scene 11 = 221.560 s .. 248.620 s"
+        },
+        {
+          "id": "vo.s11.en.w1",
+          "kind": "audio",
+          "title": "The film's narrator, scene 11, English",
+          "src": "https://media.masia.to/landing-audio/en/s-deck.team.story.11.9f7ba919.656e60.mp3",
+          "sha256": "24e394dd2cb5a8d283f839f872fc5d445c4a1c35ef174c14f1e04c34274cce22",
+          "bytes": 381932,
+          "note": "The published take, not stored in this repo (NOTICE).",
+          "peaks": "../../examples/lore-film/media/peaks/en-s11.json"
+        },
+        {
+          "id": "vo.s11.uk.w1",
+          "kind": "audio",
+          "title": "The film's narrator, scene 11, Ukrainian",
+          "src": "https://media.masia.to/landing-audio/ua/s-deck.team.story.11.98df291d.52b72d.mp3",
+          "sha256": "3a660a071cd705ed8c023f974a3f9cacf3754788d7b33d0e8a794c89f10f1feb",
+          "bytes": 381932,
+          "note": "The published take, not stored in this repo (NOTICE).",
+          "peaks": "../../examples/lore-film/media/peaks/uk-s11.json"
+        },
+        {
+          "id": "vo.s11.de.w1",
+          "kind": "audio",
+          "title": "The film's narrator, scene 11, German",
+          "src": "https://media.masia.to/landing-audio/de/s-deck.team.story.11.6f064c14.synth-f849ff.mp3",
+          "sha256": "9d41620fb77477aa21574bdbc8f21f9796f4face62aa751b061ea622349c45dd",
+          "bytes": 301004,
+          "note": "The published take, not stored in this repo (NOTICE).",
+          "peaks": "../../examples/lore-film/media/peaks/de-s11.json"
+        }
+      ],
+      "voice": {
+        "en": {
+          "takes": [
+            {
+              "id": "w1",
+              "artifact": "vo.s11.en.w1",
+              "speechStartMs": 800,
+              "durMs": 26760,
+              "atMs": 150,
+              "marks": [
+                {
+                  "sentence": "s11.1",
+                  "startMs": 800,
+                  "endMs": 2240,
+                  "text": "But there\u2019s one tiny detail."
+                },
+                {
+                  "sentence": "s11.2",
+                  "startMs": 2500,
+                  "endMs": 3440,
+                  "text": "I need a clear brief."
+                },
+                {
+                  "sentence": "s11.3",
+                  "startMs": 3600,
+                  "endMs": 5460,
+                  "text": "Because yes, I\u2019m a cosmic floof."
+                },
+                {
+                  "sentence": "s11.4",
+                  "startMs": 5600,
+                  "endMs": 6900,
+                  "text": "But I can\u2019t read minds."
+                },
+                {
+                  "sentence": "s11.5",
+                  "startMs": 7120,
+                  "endMs": 8700,
+                  "text": "At least, not since the crash."
+                },
+                {
+                  "sentence": "s11.6",
+                  "startMs": 8920,
+                  "endMs": 10920,
+                  "text": "So be specific about what you want."
+                },
+                {
+                  "sentence": "s11.7",
+                  "startMs": 11120,
+                  "endMs": 13960,
+                  "text": "Tell me \u201cmake it pretty,\u201d and I might do exactly that."
+                },
+                {
+                  "sentence": "s11.8",
+                  "startMs": 14200,
+                  "endMs": 20280,
+                  "text": "Or I might accidentally open a portal, summon a raccoon, and press that button nobody was supposed to touch."
+                },
+                {
+                  "sentence": "s11.9",
+                  "startMs": 20520,
+                  "endMs": 23260,
+                  "text": "Next thing I know, I\u2019m flying without the spaceship."
+                },
+                {
+                  "sentence": "s11.10",
+                  "startMs": 23620,
+                  "endMs": 25260,
+                  "text": "Nobody mentioned a raccoon in the brief."
+                },
+                {
+                  "sentence": "s11.11",
+                  "startMs": 25420,
+                  "endMs": 27160,
+                  "text": "But nobody ruled one out either!"
+                }
+              ],
+              "sha256": "24e394dd2cb5a8d283f839f872fc5d445c4a1c35ef174c14f1e04c34274cce22",
+              "made": {
+                "adapter": "published",
+                "voice": "narrator",
+                "textHash": "02cc157215460c6b7139f81ba7481a8a8ff5ade114dd7442eff7257b8cdc4068",
+                "at": "2026-10-21T15:38:39Z"
+              }
+            }
+          ]
+        },
+        "uk": {
+          "takes": [
+            {
+              "id": "w1",
+              "artifact": "vo.s11.uk.w1",
+              "speechStartMs": 140,
+              "durMs": 27220,
+              "atMs": 0,
+              "marks": [
+                {
+                  "sentence": "s11.1",
+                  "startMs": 140,
+                  "endMs": 2220,
+                  "text": "\u0410\u043b\u0435 \u0454 \u043e\u0434\u0438\u043d \u043d\u044e\u0430\u043d\u0441."
+                },
+                {
+                  "sentence": "s11.2",
+                  "startMs": 2440,
+                  "endMs": 4200,
+                  "text": "\u041c\u0435\u043d\u0456 \u0442\u0440\u0435\u0431\u0430 \u0447\u044c\u043e\u0442\u043a\u0435 \u0422\u0417."
+                },
+                {
+                  "sentence": "s11.3",
+                  "startMs": 4200,
+                  "endMs": 5120,
+                  "text": "\u0411\u043e \u044f, \u0437\u0432\u0456\u0441\u043d\u043e,"
+                },
+                {
+                  "sentence": "s11.4",
+                  "startMs": 5160,
+                  "endMs": 6240,
+                  "text": "\u043a\u043e\u0441\u043c\u0456\u0447\u043d\u0438\u0439 \u043f\u0443\u0448\u0438\u0441\u0442\u0438\u043a."
+                },
+                {
+                  "sentence": "s11.5",
+                  "startMs": 6500,
+                  "endMs": 7720,
+                  "text": "\u0410\u043b\u0435 \u043d\u0435 \u0442\u0435\u043b\u0435\u043f\u0430\u0442."
+                },
+                {
+                  "sentence": "s11.6",
+                  "startMs": 8100,
+                  "endMs": 9520,
+                  "text": "\u041d\u0443, \u043f\u0440\u0438\u043d\u0430\u0439\u043c\u043d\u0456 \u043d\u0435 \u043f\u0456\u0441\u043b\u044f \u0430\u0432\u0430\u0440\u0456\u0457."
+                },
+                {
+                  "sentence": "s11.7",
+                  "startMs": 9740,
+                  "endMs": 12020,
+                  "text": "\u0422\u043e\u043c\u0443 \u0444\u043e\u0440\u043c\u0443\u043b\u044e\u0439\u0442\u0435 \u0431\u0430\u0436\u0430\u043d\u043d\u044f \u0443\u0432\u0430\u0436\u043d\u043e."
+                },
+                {
+                  "sentence": "s11.8",
+                  "startMs": 12240,
+                  "endMs": 20300,
+                  "text": "\u0411\u043e \u044f\u043a\u0449\u043e \u043d\u0430\u043f\u0438\u0441\u0430\u0442\u0438 \u00ab\u0437\u0440\u043e\u0431\u0438 \u043a\u0440\u0430\u0441\u0438\u0432\u043e\u00bb, \u044f \u043c\u043e\u0436\u0443 \u0437\u0440\u043e\u0431\u0438\u0442\u0438 \u043a\u0440\u0430\u0441\u0438\u0432\u043e. \u0410 \u043c\u043e\u0436\u0443 \u0432\u0438\u043f\u0430\u0434\u043a\u043e\u0432\u043e \u0432\u0456\u0434\u043a\u0440\u0438\u0442\u0438 \u043f\u043e\u0440\u0442\u0430\u043b,"
+                },
+                {
+                  "sentence": "s11.9",
+                  "startMs": 20300,
+                  "endMs": 23400,
+                  "text": "\u0432\u0438\u043a\u043b\u0438\u043a\u0430\u0442\u0438 \u0454\u043d\u043e\u0442\u0430 \u0456 \u0437\u043d\u043e\u0432\u0443 \u043d\u0430\u0442\u0438\u0441\u043d\u0443\u0442\u0438 \u043a\u043d\u043e\u043f\u043a\u0443,"
+                },
+                {
+                  "sentence": "s11.10",
+                  "startMs": 23540,
+                  "endMs": 25620,
+                  "text": "\u044f\u043a\u0443 \u043d\u0456\u0445\u0442\u043e \u043d\u0435 \u043c\u0430\u0432 \u043d\u0430\u0442\u0438\u0441\u043a\u0430\u0442\u0438 \u2014"
+                },
+                {
+                  "sentence": "s11.11",
+                  "startMs": 25620,
+                  "endMs": 27360,
+                  "text": "\u0456 \u0432\u0441\u0435, \u043a\u0430\u0442\u0430\u043f\u0443\u043b\u044c\u0442\u0430."
+                }
+              ],
+              "sha256": "3a660a071cd705ed8c023f974a3f9cacf3754788d7b33d0e8a794c89f10f1feb",
+              "made": {
+                "adapter": "published",
+                "voice": "narrator",
+                "textHash": "7d8fc2eecf8285e9910f8f4f8993d1f44b74b2d86d2ea9f71ff3a7c5edd43eb3",
+                "at": "2026-10-20T17:15:18Z"
+              }
+            }
+          ]
+        },
+        "de": {
+          "takes": [
+            {
+              "id": "w1",
+              "artifact": "vo.s11.de.w1",
+              "speechStartMs": 100,
+              "durMs": 24901,
+              "atMs": 150,
+              "marks": [
+                {
+                  "sentence": "s11.1",
+                  "startMs": 100,
+                  "endMs": 1320,
+                  "text": "Aber es gibt ein kleines Detail."
+                },
+                {
+                  "sentence": "s11.2",
+                  "startMs": 1400,
+                  "endMs": 2680,
+                  "text": "Ich brauche ein klares Briefing."
+                },
+                {
+                  "sentence": "s11.3",
+                  "startMs": 2920,
+                  "endMs": 4920,
+                  "text": "Denn ja, ich bin ein kosmischer Flausch."
+                },
+                {
+                  "sentence": "s11.4",
+                  "startMs": 5040,
+                  "endMs": 6560,
+                  "text": "Aber ich kann nicht Gedanken lesen."
+                },
+                {
+                  "sentence": "s11.5",
+                  "startMs": 6620,
+                  "endMs": 7780,
+                  "text": "Zumindest nicht seit dem Crash."
+                },
+                {
+                  "sentence": "s11.6",
+                  "startMs": 7980,
+                  "endMs": 9940,
+                  "text": "Also sei spezifisch dar\u00fcber, was du willst."
+                },
+                {
+                  "sentence": "s11.7",
+                  "startMs": 10120,
+                  "endMs": 12560,
+                  "text": "Sag mir \"mach es h\u00fcbsch\", und ich k\u00f6nnte genau das tun."
+                },
+                {
+                  "sentence": "s11.8",
+                  "startMs": 12560,
+                  "endMs": 18340,
+                  "text": "Oder ich k\u00f6nnte versehentlich ein Portal \u00f6ffnen, einen Waschb\u00e4ren herbeirufen und den Knopf dr\u00fccken, den niemand ber\u00fchren sollte."
+                },
+                {
+                  "sentence": "s11.9",
+                  "startMs": 18720,
+                  "endMs": 21000,
+                  "text": "Ehe ich mich versehe, fliege ich ohne Raumschiff."
+                },
+                {
+                  "sentence": "s11.10",
+                  "startMs": 21140,
+                  "endMs": 23120,
+                  "text": "In dem Briefing wurde kein Waschb\u00e4r erw\u00e4hnt."
+                },
+                {
+                  "sentence": "s11.11",
+                  "startMs": 23260,
+                  "endMs": 24920,
+                  "text": "Aber ausgeschlossen wurde er auch nicht!"
+                }
+              ],
+              "sha256": "9d41620fb77477aa21574bdbc8f21f9796f4face62aa751b061ea622349c45dd",
+              "made": {
+                "adapter": "published",
+                "voice": "narrator",
+                "textHash": "8c1346ede2735e4286bc0697e58a26faa76ec4110c70a56b015f46451f75c253",
+                "at": "2026-11-07T11:49:48Z"
+              }
+            }
+          ]
+        }
+      }
     },
     {
       "id": "s12",
@@ -1021,7 +4106,8 @@
         {
           "id": "s12.1",
           "text": {
-            "en": "What was I saying\u2026"
+            "en": "What was I saying\u2026",
+            "uk": "\u0429\u043e \u0436 \u044f \u0449\u0435 \u0445\u043e\u0442\u0456\u043b\u0430 \u0441\u043a\u0430\u0437\u0430\u0442\u0438\u2026"
           },
           "startMs": 150,
           "endMs": 1968
@@ -1029,7 +4115,8 @@
         {
           "id": "s12.2",
           "text": {
-            "en": "Oh!"
+            "en": "Oh!",
+            "uk": "\u0410,"
           },
           "startMs": 1968,
           "endMs": 2190
@@ -1037,7 +4124,8 @@
         {
           "id": "s12.3",
           "text": {
-            "en": "I haven\u2019t shown you where I live."
+            "en": "I haven\u2019t shown you where I live.",
+            "uk": "\u043f\u043e\u043a\u0430\u0437\u0430\u0442\u0438 \u0434\u0435 \u0436\u0438\u0432\u0443."
           },
           "startMs": 2230,
           "endMs": 2710
@@ -1045,7 +4133,8 @@
         {
           "id": "s12.4",
           "text": {
-            "en": "See that sphere?"
+            "en": "See that sphere?",
+            "uk": "\u0411\u0430\u0447\u0438\u0442\u0435?"
           },
           "startMs": 2750,
           "endMs": 3510
@@ -1053,7 +4142,8 @@
         {
           "id": "s12.5",
           "text": {
-            "en": "That one\u2019s mine."
+            "en": "That one\u2019s mine.",
+            "uk": "\u041e\u0442\u0430 \u0441\u0444\u0435\u0440\u0430 - \u043c\u043e\u044f."
           },
           "startMs": 3750,
           "endMs": 4570
@@ -1061,7 +4151,8 @@
         {
           "id": "s12.6",
           "text": {
-            "en": "Other families live next door."
+            "en": "Other families live next door.",
+            "uk": "\u041f\u043e\u0440\u0443\u0447 \u0456\u043d\u0448\u0456 \u0440\u043e\u0434\u0438\u043d\u0438, \u0434\u0430\u043b\u0456 \u0446\u0456\u043b\u0456 \u0433\u0440\u043e\u043d\u0430,"
           },
           "startMs": 4830,
           "endMs": 6530
@@ -1069,7 +4160,8 @@
         {
           "id": "s12.7",
           "text": {
-            "en": "Further out, whole clusters."
+            "en": "Further out, whole clusters.",
+            "uk": "\u0430 \u043e\u043d \u0443\u0436\u0435 \u041c\u0430\u0441\u044f-\u0421\u0456\u0442\u0456."
           },
           "startMs": 7050,
           "endMs": 8690
@@ -1077,7 +4169,8 @@
         {
           "id": "s12.8",
           "text": {
-            "en": "And over there?"
+            "en": "And over there?",
+            "uk": "\u041f\u043e\u0447\u0438\u043d\u0430\u043b\u0438 \u0437 \u043e\u0434\u043d\u0456\u0454\u0457 \u0441\u0444\u0435\u0440\u0438."
           },
           "startMs": 8990,
           "endMs": 9570
@@ -1085,7 +4178,8 @@
         {
           "id": "s12.9",
           "text": {
-            "en": "Masia City."
+            "en": "Masia City.",
+            "uk": "\u041f\u043e\u0442\u0456\u043c \u044f\u043a \u043f\u043e\u043d\u0435\u0441\u043b\u043e\u0441\u044c."
           },
           "startMs": 9570,
           "endMs": 10390
@@ -1093,7 +4187,8 @@
         {
           "id": "s12.10",
           "text": {
-            "en": "We started with one sphere."
+            "en": "We started with one sphere.",
+            "uk": "\u0414\u0430\u0432\u0430\u0439\u0442\u0435 \u0434\u043e \u043d\u0430\u0441 -"
           },
           "startMs": 10890,
           "endMs": 12330
@@ -1101,7 +4196,8 @@
         {
           "id": "s12.11",
           "text": {
-            "en": "Things may have got slightly out of hand."
+            "en": "Things may have got slightly out of hand.",
+            "uk": "\u043c\u0456\u0441\u0446\u044f \u0432\u0441\u0456\u043c \u0432\u0438\u0441\u0442\u0430\u0447\u0438\u0442\u044c."
           },
           "startMs": 12630,
           "endMs": 14510
@@ -1109,7 +4205,8 @@
         {
           "id": "s12.12",
           "text": {
-            "en": "Come join us."
+            "en": "Come join us.",
+            "uk": "\u0410\u043b\u0435 \u043f\u0430\u0440\u043a\u0443\u0432\u0430\u0442\u0438\u0441\u044f \u043a\u0440\u0430\u0449\u0435 \u0441\u0430\u043c\u0438\u043c."
           },
           "startMs": 14790,
           "endMs": 15490
@@ -1117,7 +4214,8 @@
         {
           "id": "s12.13",
           "text": {
-            "en": "There\u2019s room for everyone."
+            "en": "There\u2019s room for everyone.",
+            "uk": "\u042f \u0432\u0430\u0441 \u0437\u0443\u0441\u0442\u0440\u0456\u043d\u0443."
           },
           "startMs": 15610,
           "endMs": 16690
@@ -1125,7 +4223,8 @@
         {
           "id": "s12.14",
           "text": {
-            "en": "I\u2019ll be there to meet you."
+            "en": "I\u2019ll be there to meet you.",
+            "uk": "\u041e\u0442\u0436\u0435, \u043d\u0430\u0440\u043e\u0434, \u0432\u043e\u0434\u0430 - \u043f\u0456\u0434\u043e\u0437\u0440\u0456\u043b\u0430,"
           },
           "startMs": 16830,
           "endMs": 17950
@@ -1133,7 +4232,8 @@
         {
           "id": "s12.15",
           "text": {
-            "en": "Pinky promise."
+            "en": "Pinky promise.",
+            "uk": "\u0422\u0417 - \u0441\u0432\u044f\u0442\u0435."
           },
           "startMs": 18090,
           "endMs": 18650
@@ -1141,7 +4241,8 @@
         {
           "id": "s12.16",
           "text": {
-            "en": "Metaphorically."
+            "en": "Metaphorically.",
+            "uk": "\u041a\u043b\u044f\u043d\u0435\u043c\u043e\u0441\u044c."
           },
           "startMs": 18770,
           "endMs": 19450
@@ -1157,6 +4258,23 @@
           "startMs": 0,
           "endMs": 19860,
           "fit": "cover"
+        },
+        {
+          "z": 0,
+          "opacity": 1,
+          "startMs": 0,
+          "endMs": 19860,
+          "id": "city",
+          "kind": "procedural",
+          "generator": "city",
+          "params": {
+            "seed": 1,
+            "flightS": 19.86,
+            "holdS": 3.5,
+            "gronoS": 1,
+            "nodeS": 1,
+            "finalS": 4
+          }
         }
       ],
       "camera": {
@@ -1180,7 +4298,308 @@
         "kind": "dip",
         "ms": 1200
       },
-      "shelf": []
+      "shelf": [],
+      "artifacts": [
+        {
+          "id": "city-engine",
+          "kind": "engine",
+          "title": "city: the seeded city of spheres flown by one camera (generator \"city\")",
+          "src": "../../city/src/world.ts",
+          "note": "The city as a layer of a film: built from the same buildStage and drawAt as the renderer; the flight knobs are the spec's city params."
+        },
+        {
+          "id": "city-flight",
+          "kind": "engine",
+          "title": "The flight: from one home out to the whole city, a pure function of time",
+          "src": "../../city/src/flight.ts"
+        },
+        {
+          "id": "home-sphere",
+          "kind": "image",
+          "title": "The first beat: one home sphere",
+          "src": "../../city/media/01-sphere.jpg",
+          "sha256": "19c97dac504b1eb093493df5efe276038a350c55d98ba1dc9c0975868ee41b4d",
+          "bytes": 122998
+        },
+        {
+          "id": "node",
+          "kind": "image",
+          "title": "The node: three discs and twelve cradles",
+          "src": "../../city/media/02-node.jpg",
+          "sha256": "9facee93c5f697b63d6455842875426095ea59eb3ba34cceda792ea0ffc0abd6",
+          "bytes": 119244
+        },
+        {
+          "id": "whole-city",
+          "kind": "image",
+          "title": "The whole city",
+          "src": "../../city/media/04-city.jpg",
+          "sha256": "0deb7f5dc0ebf8afd3454a722e9388a4a391d9cdcf2322c8790d1638d2e52b8f",
+          "bytes": 95050
+        },
+        {
+          "id": "control-pack",
+          "kind": "image",
+          "title": "Beauty, depth, normals and ids at four frames of the flight",
+          "src": "../../city/media/05-control-pack.jpg",
+          "sha256": "193f74397dcb8bdca4d81f45cea159d4979392fc3b90ae80e99a661bd9f9b15e",
+          "bytes": 262690
+        },
+        {
+          "id": "vo.s12.en.w1",
+          "kind": "audio",
+          "title": "The film's narrator, scene 12, English",
+          "src": "https://media.masia.to/landing-audio/en/s-deck.team.story.12.d8d2efc6.813f48.mp3",
+          "sha256": "54caa90f05a149d4c8970a0699f3477ca7c2937b0d500d10a464b9235c709a7b",
+          "bytes": 258092,
+          "note": "The published take, not stored in this repo (NOTICE).",
+          "peaks": "../../examples/lore-film/media/peaks/en-s12.json"
+        },
+        {
+          "id": "vo.s12.uk.w1",
+          "kind": "audio",
+          "title": "The film's narrator, scene 12, Ukrainian",
+          "src": "https://media.masia.to/landing-audio/ua/s-deck.team.story.12.d1acf15a.f11504.mp3",
+          "sha256": "e425f366a595895c2861419d0b496f4cc8078ae9951d4df838301456eb8c9575",
+          "bytes": 258092,
+          "note": "The published take, not stored in this repo (NOTICE).",
+          "peaks": "../../examples/lore-film/media/peaks/uk-s12.json"
+        }
+      ],
+      "voice": {
+        "en": {
+          "takes": [
+            {
+              "id": "w1",
+              "artifact": "vo.s12.en.w1",
+              "speechStartMs": 360,
+              "durMs": 19560,
+              "atMs": 150,
+              "marks": [
+                {
+                  "sentence": "s12.1",
+                  "startMs": 360,
+                  "endMs": 2178,
+                  "text": "What was I saying\u2026"
+                },
+                {
+                  "sentence": "s12.2",
+                  "startMs": 2178,
+                  "endMs": 2400,
+                  "text": "Oh!"
+                },
+                {
+                  "sentence": "s12.3",
+                  "startMs": 2400,
+                  "endMs": 2760,
+                  "text": "I haven\u2019t shown you where I live."
+                },
+                {
+                  "sentence": "s12.4",
+                  "startMs": 2960,
+                  "endMs": 3720,
+                  "text": "See that sphere?"
+                },
+                {
+                  "sentence": "s12.5",
+                  "startMs": 3960,
+                  "endMs": 4780,
+                  "text": "That one\u2019s mine."
+                },
+                {
+                  "sentence": "s12.6",
+                  "startMs": 5040,
+                  "endMs": 6740,
+                  "text": "Other families live next door."
+                },
+                {
+                  "sentence": "s12.7",
+                  "startMs": 7260,
+                  "endMs": 8900,
+                  "text": "Further out, whole clusters."
+                },
+                {
+                  "sentence": "s12.8",
+                  "startMs": 9200,
+                  "endMs": 9780,
+                  "text": "And over there?"
+                },
+                {
+                  "sentence": "s12.9",
+                  "startMs": 9780,
+                  "endMs": 10600,
+                  "text": "Masia City."
+                },
+                {
+                  "sentence": "s12.10",
+                  "startMs": 11100,
+                  "endMs": 12540,
+                  "text": "We started with one sphere."
+                },
+                {
+                  "sentence": "s12.11",
+                  "startMs": 12840,
+                  "endMs": 14720,
+                  "text": "Things may have got slightly out of hand."
+                },
+                {
+                  "sentence": "s12.12",
+                  "startMs": 15000,
+                  "endMs": 15700,
+                  "text": "Come join us."
+                },
+                {
+                  "sentence": "s12.13",
+                  "startMs": 15820,
+                  "endMs": 16900,
+                  "text": "There\u2019s room for everyone."
+                },
+                {
+                  "sentence": "s12.14",
+                  "startMs": 17040,
+                  "endMs": 18160,
+                  "text": "I\u2019ll be there to meet you."
+                },
+                {
+                  "sentence": "s12.15",
+                  "startMs": 18300,
+                  "endMs": 18860,
+                  "text": "Pinky promise."
+                },
+                {
+                  "sentence": "s12.16",
+                  "startMs": 18980,
+                  "endMs": 19660,
+                  "text": "Metaphorically."
+                }
+              ],
+              "sha256": "54caa90f05a149d4c8970a0699f3477ca7c2937b0d500d10a464b9235c709a7b",
+              "made": {
+                "adapter": "published",
+                "voice": "narrator",
+                "textHash": "035bc6ce8749aa7a22320d3b0a2d6b71501d06790865fa8993d71979a8902665",
+                "at": "2026-10-21T15:45:42Z"
+              }
+            }
+          ]
+        },
+        "uk": {
+          "takes": [
+            {
+              "id": "w1",
+              "artifact": "vo.s12.uk.w1",
+              "speechStartMs": 380,
+              "durMs": 19580,
+              "atMs": 150,
+              "marks": [
+                {
+                  "sentence": "s12.1",
+                  "startMs": 380,
+                  "endMs": 1780,
+                  "text": "\u0429\u043e \u0436 \u044f \u0449\u0435 \u0445\u043e\u0442\u0456\u043b\u0430 \u0441\u043a\u0430\u0437\u0430\u0442\u0438\u2026"
+                },
+                {
+                  "sentence": "s12.2",
+                  "startMs": 2000,
+                  "endMs": 2200,
+                  "text": "\u0410,"
+                },
+                {
+                  "sentence": "s12.3",
+                  "startMs": 2280,
+                  "endMs": 3200,
+                  "text": "\u043f\u043e\u043a\u0430\u0437\u0430\u0442\u0438 \u0434\u0435 \u0436\u0438\u0432\u0443."
+                },
+                {
+                  "sentence": "s12.4",
+                  "startMs": 3320,
+                  "endMs": 3740,
+                  "text": "\u0411\u0430\u0447\u0438\u0442\u0435?"
+                },
+                {
+                  "sentence": "s12.5",
+                  "startMs": 3860,
+                  "endMs": 4760,
+                  "text": "\u041e\u0442\u0430 \u0441\u0444\u0435\u0440\u0430 - \u043c\u043e\u044f."
+                },
+                {
+                  "sentence": "s12.6",
+                  "startMs": 5120,
+                  "endMs": 7280,
+                  "text": "\u041f\u043e\u0440\u0443\u0447 \u0456\u043d\u0448\u0456 \u0440\u043e\u0434\u0438\u043d\u0438, \u0434\u0430\u043b\u0456 \u0446\u0456\u043b\u0456 \u0433\u0440\u043e\u043d\u0430,"
+                },
+                {
+                  "sentence": "s12.7",
+                  "startMs": 7400,
+                  "endMs": 8080,
+                  "text": "\u0430 \u043e\u043d \u0443\u0436\u0435 \u041c\u0430\u0441\u044f-\u0421\u0456\u0442\u0456."
+                },
+                {
+                  "sentence": "s12.8",
+                  "startMs": 8760,
+                  "endMs": 10140,
+                  "text": "\u041f\u043e\u0447\u0438\u043d\u0430\u043b\u0438 \u0437 \u043e\u0434\u043d\u0456\u0454\u0457 \u0441\u0444\u0435\u0440\u0438."
+                },
+                {
+                  "sentence": "s12.9",
+                  "startMs": 10380,
+                  "endMs": 11780,
+                  "text": "\u041f\u043e\u0442\u0456\u043c \u044f\u043a \u043f\u043e\u043d\u0435\u0441\u043b\u043e\u0441\u044c."
+                },
+                {
+                  "sentence": "s12.10",
+                  "startMs": 11780,
+                  "endMs": 12600,
+                  "text": "\u0414\u0430\u0432\u0430\u0439\u0442\u0435 \u0434\u043e \u043d\u0430\u0441 -"
+                },
+                {
+                  "sentence": "s12.11",
+                  "startMs": 12600,
+                  "endMs": 13720,
+                  "text": "\u043c\u0456\u0441\u0446\u044f \u0432\u0441\u0456\u043c \u0432\u0438\u0441\u0442\u0430\u0447\u0438\u0442\u044c."
+                },
+                {
+                  "sentence": "s12.12",
+                  "startMs": 13800,
+                  "endMs": 15300,
+                  "text": "\u0410\u043b\u0435 \u043f\u0430\u0440\u043a\u0443\u0432\u0430\u0442\u0438\u0441\u044f \u043a\u0440\u0430\u0449\u0435 \u0441\u0430\u043c\u0438\u043c."
+                },
+                {
+                  "sentence": "s12.13",
+                  "startMs": 15500,
+                  "endMs": 16600,
+                  "text": "\u042f \u0432\u0430\u0441 \u0437\u0443\u0441\u0442\u0440\u0456\u043d\u0443."
+                },
+                {
+                  "sentence": "s12.14",
+                  "startMs": 16820,
+                  "endMs": 18280,
+                  "text": "\u041e\u0442\u0436\u0435, \u043d\u0430\u0440\u043e\u0434, \u0432\u043e\u0434\u0430 - \u043f\u0456\u0434\u043e\u0437\u0440\u0456\u043b\u0430,"
+                },
+                {
+                  "sentence": "s12.15",
+                  "startMs": 18280,
+                  "endMs": 19060,
+                  "text": "\u0422\u0417 - \u0441\u0432\u044f\u0442\u0435."
+                },
+                {
+                  "sentence": "s12.16",
+                  "startMs": 19240,
+                  "endMs": 19760,
+                  "text": "\u041a\u043b\u044f\u043d\u0435\u043c\u043e\u0441\u044c."
+                }
+              ],
+              "sha256": "e425f366a595895c2861419d0b496f4cc8078ae9951d4df838301456eb8c9575",
+              "made": {
+                "adapter": "published",
+                "voice": "narrator",
+                "textHash": "7cb75c41618134286bd853cc2f8e1d5669a88b2d1c143ce88065ba7a8133c93f",
+                "at": "2026-10-20T17:22:29Z"
+              }
+            }
+          ]
+        }
+      }
     }
   ],
   "draft": {

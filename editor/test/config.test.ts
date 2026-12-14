@@ -1,9 +1,10 @@
-import { mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { validate, type FilmSpec } from '@masia-media-lab/spec';
-import { DEMOS, DEMO_PROMPTS, PACKAGE_DIR, demoSpec, isDemoWorkingCopy, openStore, resolveDemo, resolveSpecPath, seedDemo } from '../src/config';
+import { DEMOS, DEMO_PROMPTS, NoFilmFileError, PACKAGE_DIR, demoSpec, isDemoWorkingCopy, mediaName, openStore, resolveDemo, resolveSpecPath, seedDemo } from '../src/config';
 import { cutUrl } from '../src/footage';
 import { createEditorServer, type EditorServer } from '../src/server';
 import { syntheticCue } from './helpers';
@@ -41,6 +42,40 @@ describe('which film a process opens', () => {
     expect(isDemoWorkingCopy(['--demo', 'lore-12', '--spec', join(dir, 'mine.json')], {})).toBe(false);
   });
 
+  it('reads a relative --spec or MML_FILM_SPEC from the folder the command was run in (pnpm\'s INIT_CWD), not from editor/', () => {
+    expect(resolveSpecPath(['--spec', 'films/a.json'], { INIT_CWD: dir })).toBe(join(dir, 'films', 'a.json'));
+    expect(resolveSpecPath([], { MML_FILM_SPEC: 'b.json', INIT_CWD: dir })).toBe(join(dir, 'b.json'));
+    expect(resolveSpecPath(['--spec', 'c.json'], {})).toBe(join(process.cwd(), 'c.json'));
+    expect(resolveSpecPath(['--spec', join(dir, 'd.json')], { INIT_CWD: tmpdir() })).toBe(join(dir, 'd.json'));
+  });
+
+  it('opens a film file the person chose only when it is there: a missing one is refused and nothing is made in its place', async () => {
+    const missing = join(dir, 'nested', 'mine.json');
+    await expect(openStore(missing, 'hello-film', null, { seed: false })).rejects.toThrow(NoFilmFileError);
+    await expect(openStore(missing, 'hello-film', null, { seed: false })).rejects.toThrow(`No film file at ${missing}.`);
+    expect(await readdir(dir)).toEqual([]);
+    const there = join(dir, 'there.json');
+    await writeFile(there, '{"version":1,"scenes":[]}\n');
+    expect((await openStore(there, 'hello-film', null, { seed: false })).path).toBe(there);
+    expect(await readFile(there, 'utf8')).toBe('{"version":1,"scenes":[]}\n');
+  });
+
+  it('`pnpm dev --spec <relative path>` of a file that is not there stops with the reason, and makes no demo copy', async () => {
+    const run = await new Promise<{ code: number | null; stderr: string }>((done) => {
+      const child = execFile(
+        process.execPath,
+        ['--import', 'tsx', join(PACKAGE_DIR, 'src', 'main.ts'), '--demo', 'hello-film', '--spec', 'nope/film.json'],
+        { cwd: PACKAGE_DIR, env: { ...process.env, INIT_CWD: dir, MML_NO_OPEN: '1', PORT: '0', MML_FILM_SPEC: '' }, timeout: 60_000 },
+        (_err, _stdout, stderr) => done({ code: child.exitCode, stderr }),
+      );
+    });
+    expect(run.code).toBe(1);
+    expect(run.stderr).toContain(`No film file at ${join(dir, 'nope', 'film.json')}.`);
+    expect(run.stderr).toContain('read from the folder the command was run in');
+    expect(await readdir(dir)).toEqual([]);
+    await expect(stat(join(PACKAGE_DIR, 'nope'))).rejects.toThrow(/ENOENT/);
+  }, 90_000);
+
   it('refuses an unknown demo name and says which exist', () => {
     expect(() => resolveDemo(['--demo', 'nope'], {})).toThrow(/lore-short, lore-12, hello-film/);
   });
@@ -54,14 +89,38 @@ describe('seeding a working copy', () => {
     expect((JSON.parse(await readFile(target, 'utf8')) as FilmSpec).scenes.length).toBeGreaterThan(0);
   });
 
-  it('copies the twelve stills next to the 12-scene film and points the film at the copies', async () => {
+  it('copies the twelve stills and every artifact file next to the 12-scene film and points the film at the copies', async () => {
     const target = join(dir, 'film.json');
     await seedDemo('lore-12', target);
     const spec = JSON.parse(await readFile(target, 'utf8')) as FilmSpec;
     expect(spec.scenes).toHaveLength(12);
-    const sources = spec.scenes.flatMap((s) => s.layers.map((l) => l.src ?? ''));
+    const sources = spec.scenes.flatMap((s) => s.layers.filter((l) => l.src).map((l) => l.src!));
     expect(sources).toEqual(Array.from({ length: 12 }, (_, i) => `media/scene-${String(i + 1).padStart(2, '0')}.jpg`));
     for (const src of sources) expect((await stat(join(dir, src))).size).toBeGreaterThan(10_000);
+    const artifacts = spec.scenes.flatMap((s) => s.artifacts ?? []).filter((a) => !/^https:/.test(a.src));
+    expect(artifacts.length).toBeGreaterThan(50);
+    for (const a of artifacts) {
+      expect(a.src, a.id).toMatch(/^media\/[^/]+$/);
+      const size = (await stat(join(dir, a.src))).size;
+      if (a.bytes !== undefined) expect(size, a.id).toBe(a.bytes);
+    }
+    // the voice takes stay at their URLs; the waveform peaks drawn for them are copied like any other file
+    const audio = spec.scenes.flatMap((s) => s.artifacts ?? []).filter((a) => a.kind === 'audio');
+    expect(audio.length).toBe(27);
+    for (const a of audio) {
+      expect(a.src, a.id).toMatch(/^https:\/\//);
+      expect(a.peaks, a.id).toMatch(/^media\/[^/]+\.json$/);
+      expect(JSON.parse(await readFile(join(dir, a.peaks!), 'utf8')), a.id).toMatchObject({ format: 'mml-peaks/1', sha256: a.sha256 });
+    }
+    // two packages ship a words-en.json and an index.ts: each keeps its own copy
+    const wordsEn = new Set(spec.scenes.flatMap((s) => s.artifacts ?? []).filter((a) => a.id === 'words-en').map((a) => a.src));
+    expect(wordsEn.size).toBe(2);
+  });
+
+  it('names a copied file by its own name, and by its path when another file took the name', () => {
+    expect(mediaName('../../examples/lore-film/media/scene-01.jpg', new Set())).toBe('scene-01.jpg');
+    expect(mediaName('../../papyrus/media/words-en.json', new Set(['words-en.json']))).toBe('papyrus-media-words-en.json');
+    expect(mediaName('../../papyrus/media/words-en.json', new Set(['words-en.json', 'papyrus-media-words-en.json']))).toBe('2-papyrus-media-words-en.json');
   });
 
   it('never touches a film that is already there', async () => {
@@ -95,7 +154,7 @@ describe('seeding a working copy', () => {
 });
 
 describe('the three films', () => {
-  it('has the full film with its footage as the default, the short film, and the procedural one that needs no media', () => {
+  it('has the full film with its footage as the default, the short film, and the procedural one', () => {
     expect(Object.keys(DEMOS)).toEqual(['lore-short', 'lore-12', 'hello-film']);
     expect(resolveDemo([], {})).toBe('lore-12');
     expect(resolveDemo(['--demo', 'hello-film'], {})).toBe('hello-film');
@@ -108,13 +167,17 @@ describe('the three films', () => {
     }
   });
 
-  it('seeds hello-film as it is: a valid film that points at no files, so no media folder appears', async () => {
+  it('seeds hello-film with its sound: a valid film whose voice takes and effects are copied into media/ beside it', async () => {
     const target = join(dir, 'film.json');
     await seedDemo('hello-film', target);
-    expect(await readdir(dir)).toEqual(['film.json']);
+    expect((await readdir(dir)).sort()).toEqual(['film.json', 'media']);
     const spec = JSON.parse(await readFile(target, 'utf8')) as FilmSpec;
     expect(spec.scenes).toHaveLength(3);
     expect(validate(spec).filter((p) => p.severity === 'error')).toEqual([]);
+    const srcs = spec.scenes.flatMap((s) => (s.artifacts ?? []).map((a) => a.src));
+    expect(srcs).toHaveLength(9);
+    for (const src of srcs) expect((await stat(join(dir, src!))).size, src).toBeGreaterThan(10_000);
+    expect(await readdir(join(dir, 'media'))).toHaveLength(9);
   });
 
   it('puts the published footage under the 12-scene film when the cut is given, and keeps the stills on the shelf', async () => {

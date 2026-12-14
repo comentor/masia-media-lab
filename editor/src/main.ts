@@ -6,25 +6,30 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEMO_PROMPTS, PACKAGE_DIR, demoSpec, isDemoWorkingCopy, openStore, resolveDemo, resolveSpecPath } from './config';
+import { DEMO_PROMPTS, NoFilmFileError, PACKAGE_DIR, demoSource, demoSpec, isDemoWorkingCopy, openStore, resolveDemo, resolveSpecPath } from './config';
+import { attachDevPage, lateMiddleware } from './dev';
 import { resolveFootage } from './footage-source';
 import { ClaudeSession, cliRunner } from './llm/claude-cli';
 import { DEFAULT_MODEL } from './llm/loop';
 import { selectMode } from './llm/modes';
 import { apiRunner, type PromptRunner } from './llm/runner';
 import { openBrowser, shouldOpen } from './open-browser';
+import { registerSceneEngines } from './engines';
 import { createEditorServer } from './server';
 import { REGISTRY } from '@masia-media-lab/studio-tools';
 
 async function main(): Promise<void> {
+  registerSceneEngines();
   const envFile = join(PACKAGE_DIR, '.env');
   if (existsSync(envFile)) process.loadEnvFile(envFile);
 
   const dev = process.argv.includes('--dev');
   const args = process.argv.slice(2);
   const demo = resolveDemo(args, process.env);
-  const footage = await resolveFootage(demo, process.env, { cacheDir: join(PACKAGE_DIR, '.work', 'footage'), log: console.log });
-  const store = await openStore(resolveSpecPath(args, process.env), demo, footage);
+  // the published cut's timings dress the demo's own copy only; a film file the person chose is opened as it is, or refused
+  const ours = isDemoWorkingCopy(args, process.env);
+  const footage = ours ? await resolveFootage(demo, process.env, { cacheDir: join(PACKAGE_DIR, '.work', 'footage'), log: console.log }) : null;
+  const store = await openStore(resolveSpecPath(args, process.env), demo, footage, { seed: ours });
 
   const choice = selectMode(process.env);
   const model = process.env['MML_EDITOR_MODEL'];
@@ -43,12 +48,8 @@ async function main(): Promise<void> {
 
   const explicitPort = process.env['PORT'] !== undefined;
   const port = Number(process.env['PORT'] ?? 4310);
-  let fallback;
-  if (dev) {
-    const { createServer: createVite } = await import('vite');
-    const vite = await createVite({ root: join(PACKAGE_DIR, 'app'), configFile: join(PACKAGE_DIR, 'vite.config.ts'), server: { middlewareMode: true }, appType: 'spa' });
-    fallback = vite.middlewares;
-  }
+  // the dev page is handed in once the server listens: Vite's hot-reload socket goes on that server, on whatever port was free
+  const late = dev ? lateMiddleware() : null;
   const server = await createEditorServer({
     store,
     agent: null,
@@ -58,9 +59,12 @@ async function main(): Promise<void> {
     port,
     portTries: explicitPort ? 1 : 10,
     // "reset demo" is offered on the demo's own working copy only, never over a film file the person chose
-    ...(isDemoWorkingCopy(args, process.env) ? { reseed: () => demoSpec(demo, store.path, footage) } : {}),
-    ...(dev ? { fallback } : { staticDir: join(PACKAGE_DIR, 'dist') }),
+    ...(ours ? { reseed: () => demoSpec(demo, store.path, footage) } : {}),
+    // a param reset puts back the demo's own value, whatever its working copy went through; a person's film: as it was at start
+    ...(ours ? { base: await demoSource(demo) } : {}),
+    ...(late ? { fallback: late.handle } : { staticDir: join(PACKAGE_DIR, 'dist') }),
   });
+  if (late) late.set((await attachDevPage(server.server)).middlewares);
   console.log(`Media editor (experimental) at ${server.url}`);
   console.log(`Film file: ${store.path}`);
   console.log(
@@ -74,6 +78,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((err) => {
-  console.error(err);
+  console.error(err instanceof NoFilmFileError ? err.message : err);
   process.exit(1);
 });

@@ -1,0 +1,28 @@
+{
+  "id": "scene-add-end",
+  "film": "hello-film",
+  "kind": "edit",
+  "prompt": "Add a 3-second scene called \"Black\" at the end of the film.",
+  "expect": [
+    {
+      "check": "length",
+      "path": "scenes",
+      "value": 4
+    },
+    {
+      "check": "equals",
+      "path": "scenes[-1].title",
+      "value": "Black"
+    },
+    {
+      "check": "equals",
+      "path": "scenes[-1].durMs",
+      "value": 3000
+    },
+    {
+      "check": "only",
+      "paths": [],
+      "newScenes": 1
+    }
+  ]
+}

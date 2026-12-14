@@ -1,0 +1,438 @@
+{
+ "lang": "de",
+ "source": "https://media.masia.to/landing-video/story/cut-de.2026-11-21c.json",
+ "page": "s-deck.team.story.11",
+ "durMs": 25001,
+ "words": [
+  {
+   "text": "Aber",
+   "startMs": 0,
+   "endMs": 240
+  },
+  {
+   "text": "es",
+   "startMs": 240,
+   "endMs": 360
+  },
+  {
+   "text": "gibt",
+   "startMs": 360,
+   "endMs": 520
+  },
+  {
+   "text": "ein",
+   "startMs": 520,
+   "endMs": 640
+  },
+  {
+   "text": "kleines",
+   "startMs": 640,
+   "endMs": 940
+  },
+  {
+   "text": "Detail.",
+   "startMs": 940,
+   "endMs": 1320
+  },
+  {
+   "text": "Ich",
+   "startMs": 1400,
+   "endMs": 1520
+  },
+  {
+   "text": "brauche",
+   "startMs": 1520,
+   "endMs": 1740
+  },
+  {
+   "text": "ein",
+   "startMs": 1740,
+   "endMs": 1880
+  },
+  {
+   "text": "klares",
+   "startMs": 1880,
+   "endMs": 2140
+  },
+  {
+   "text": "Briefing.",
+   "startMs": 2140,
+   "endMs": 2680
+  },
+  {
+   "text": "Denn",
+   "startMs": 2920,
+   "endMs": 3340
+  },
+  {
+   "text": "ja,",
+   "startMs": 3340,
+   "endMs": 3520
+  },
+  {
+   "text": "ich",
+   "startMs": 3680,
+   "endMs": 3740
+  },
+  {
+   "text": "bin",
+   "startMs": 3740,
+   "endMs": 3860
+  },
+  {
+   "text": "ein",
+   "startMs": 3860,
+   "endMs": 4020
+  },
+  {
+   "text": "kosmischer",
+   "startMs": 4020,
+   "endMs": 4480
+  },
+  {
+   "text": "Flausch.",
+   "startMs": 4480,
+   "endMs": 4920
+  },
+  {
+   "text": "Aber",
+   "startMs": 5040,
+   "endMs": 5360
+  },
+  {
+   "text": "ich",
+   "startMs": 5360,
+   "endMs": 5460
+  },
+  {
+   "text": "kann",
+   "startMs": 5460,
+   "endMs": 5620
+  },
+  {
+   "text": "nicht",
+   "startMs": 5620,
+   "endMs": 5760
+  },
+  {
+   "text": "Gedanken",
+   "startMs": 5760,
+   "endMs": 6160
+  },
+  {
+   "text": "lesen.",
+   "startMs": 6160,
+   "endMs": 6560
+  },
+  {
+   "text": "Zumindest",
+   "startMs": 6620,
+   "endMs": 6880
+  },
+  {
+   "text": "nicht",
+   "startMs": 6880,
+   "endMs": 7140
+  },
+  {
+   "text": "seit",
+   "startMs": 7140,
+   "endMs": 7280
+  },
+  {
+   "text": "dem",
+   "startMs": 7280,
+   "endMs": 7420
+  },
+  {
+   "text": "Crash.",
+   "startMs": 7420,
+   "endMs": 7780
+  },
+  {
+   "text": "Also",
+   "startMs": 7980,
+   "endMs": 8320
+  },
+  {
+   "text": "sei",
+   "startMs": 8320,
+   "endMs": 8460
+  },
+  {
+   "text": "spezifisch",
+   "startMs": 8460,
+   "endMs": 9040
+  },
+  {
+   "text": "darüber,",
+   "startMs": 9040,
+   "endMs": 9220
+  },
+  {
+   "text": "was",
+   "startMs": 9320,
+   "endMs": 9500
+  },
+  {
+   "text": "du",
+   "startMs": 9500,
+   "endMs": 9640
+  },
+  {
+   "text": "willst.",
+   "startMs": 9640,
+   "endMs": 9940
+  },
+  {
+   "text": "Sag",
+   "startMs": 10120,
+   "endMs": 10460
+  },
+  {
+   "text": "mir",
+   "startMs": 10460,
+   "endMs": 10600
+  },
+  {
+   "text": "\"mach",
+   "startMs": 10660,
+   "endMs": 10820
+  },
+  {
+   "text": "es",
+   "startMs": 10820,
+   "endMs": 10960
+  },
+  {
+   "text": "hübsch\",",
+   "startMs": 10960,
+   "endMs": 11280
+  },
+  {
+   "text": "und",
+   "startMs": 11280,
+   "endMs": 11380
+  },
+  {
+   "text": "ich",
+   "startMs": 11380,
+   "endMs": 11520
+  },
+  {
+   "text": "könnte",
+   "startMs": 11520,
+   "endMs": 11720
+  },
+  {
+   "text": "genau",
+   "startMs": 11720,
+   "endMs": 11960
+  },
+  {
+   "text": "das",
+   "startMs": 11960,
+   "endMs": 12280
+  },
+  {
+   "text": "tun.",
+   "startMs": 12280,
+   "endMs": 12560
+  },
+  {
+   "text": "Oder",
+   "startMs": 12560,
+   "endMs": 13020
+  },
+  {
+   "text": "ich",
+   "startMs": 13020,
+   "endMs": 13160
+  },
+  {
+   "text": "könnte",
+   "startMs": 13160,
+   "endMs": 13380
+  },
+  {
+   "text": "versehentlich",
+   "startMs": 13380,
+   "endMs": 13760
+  },
+  {
+   "text": "ein",
+   "startMs": 13760,
+   "endMs": 13980
+  },
+  {
+   "text": "Portal",
+   "startMs": 13980,
+   "endMs": 14280
+  },
+  {
+   "text": "öffnen,",
+   "startMs": 14280,
+   "endMs": 14740
+  },
+  {
+   "text": "einen",
+   "startMs": 14740,
+   "endMs": 15180
+  },
+  {
+   "text": "Waschbären",
+   "startMs": 15180,
+   "endMs": 15640
+  },
+  {
+   "text": "herbeirufen",
+   "startMs": 15640,
+   "endMs": 16180
+  },
+  {
+   "text": "und",
+   "startMs": 16180,
+   "endMs": 16380
+  },
+  {
+   "text": "den",
+   "startMs": 16380,
+   "endMs": 16500
+  },
+  {
+   "text": "Knopf",
+   "startMs": 16500,
+   "endMs": 16780
+  },
+  {
+   "text": "drücken,",
+   "startMs": 16780,
+   "endMs": 17120
+  },
+  {
+   "text": "den",
+   "startMs": 17180,
+   "endMs": 17280
+  },
+  {
+   "text": "niemand",
+   "startMs": 17280,
+   "endMs": 17580
+  },
+  {
+   "text": "berühren",
+   "startMs": 17580,
+   "endMs": 17980
+  },
+  {
+   "text": "sollte.",
+   "startMs": 17980,
+   "endMs": 18340
+  },
+  {
+   "text": "Ehe",
+   "startMs": 18720,
+   "endMs": 18920
+  },
+  {
+   "text": "ich",
+   "startMs": 18920,
+   "endMs": 19000
+  },
+  {
+   "text": "mich",
+   "startMs": 19000,
+   "endMs": 19120
+  },
+  {
+   "text": "versehe,",
+   "startMs": 19120,
+   "endMs": 19540
+  },
+  {
+   "text": "fliege",
+   "startMs": 19840,
+   "endMs": 20060
+  },
+  {
+   "text": "ich",
+   "startMs": 20060,
+   "endMs": 20220
+  },
+  {
+   "text": "ohne",
+   "startMs": 20220,
+   "endMs": 20520
+  },
+  {
+   "text": "Raumschiff.",
+   "startMs": 20520,
+   "endMs": 21000
+  },
+  {
+   "text": "In",
+   "startMs": 21140,
+   "endMs": 21320
+  },
+  {
+   "text": "dem",
+   "startMs": 21320,
+   "endMs": 21440
+  },
+  {
+   "text": "Briefing",
+   "startMs": 21440,
+   "endMs": 21860
+  },
+  {
+   "text": "wurde",
+   "startMs": 21860,
+   "endMs": 22060
+  },
+  {
+   "text": "kein",
+   "startMs": 22060,
+   "endMs": 22320
+  },
+  {
+   "text": "Waschbär",
+   "startMs": 22320,
+   "endMs": 22720
+  },
+  {
+   "text": "erwähnt.",
+   "startMs": 22720,
+   "endMs": 23120
+  },
+  {
+   "text": "Aber",
+   "startMs": 23260,
+   "endMs": 23520
+  },
+  {
+   "text": "ausgeschlossen",
+   "startMs": 23520,
+   "endMs": 24160
+  },
+  {
+   "text": "wurde",
+   "startMs": 24160,
+   "endMs": 24380
+  },
+  {
+   "text": "er",
+   "startMs": 24380,
+   "endMs": 24600
+  },
+  {
+   "text": "auch",
+   "startMs": 24600,
+   "endMs": 24780
+  },
+  {
+   "text": "nicht!",
+   "startMs": 24780,
+   "endMs": 24920
+  }
+ ]
+}

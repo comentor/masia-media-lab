@@ -436,6 +436,9 @@ export async function driftOf(framesDir: string, packDir: string, stepFrames: nu
   const shape = await checkShape(framesDir, view, { thresholds: DEFAULTS, own: true, sky: false });
   const per = ((shape.data as { perFrame?: { correlation: number; bar?: number }[] }).perFrame ?? []);
   if (per.length !== files.length) throw new Error(`the shape gate read ${per.length} frames of ${files.length}: ${shape.measured}`);
+  // a frame the gate gave no correlation for is not measured, and is not read as 0 (the record's numbers are plain numbers)
+  const unread = per.flatMap((f, i) => (typeof f?.correlation === 'number' && Number.isFinite(f.correlation) ? [] : [i]));
+  if (unread.length > 0) throw new Error(`the shape gate gave no correlation for frame${unread.length === 1 ? '' : 's'} ${unread.slice(0, 8).join(', ')}${unread.length > 8 ? ', …' : ''}: not measured (${shape.measured})`);
   const bytes = await Promise.all(files.map(async (f) => new Uint8Array(await readFile(f))));
   const diff = (a: number, b: number): number => seamOf(bytes[a]!, bytes[b]!, `${a} -> ${b}`).numbers.meanAbs;
   const steps = stepPlaces(files.length, stepFrames).map(([a, b], k): StepDrift => {

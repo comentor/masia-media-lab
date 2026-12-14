@@ -1,0 +1,688 @@
+{
+ "source": "https://media.masia.to/landing-video/story/cut-en.2026-11-21c.json",
+ "note": "Word timings of pages 8 and 9 of the English cut, ms from the start of each page. The scene clock of the pickup runs page 8 then page 9: page 9 starts at the pageMs of page 8.",
+ "pages": {
+  "8": {
+   "startMs": 148240,
+   "pageMs": 28200,
+   "words": [
+    {
+     "text": "But",
+     "startMs": 150,
+     "endMs": 290
+    },
+    {
+     "text": "what",
+     "startMs": 290,
+     "endMs": 430
+    },
+    {
+     "text": "can",
+     "startMs": 430,
+     "endMs": 590
+    },
+    {
+     "text": "I",
+     "startMs": 590,
+     "endMs": 710
+    },
+    {
+     "text": "say?",
+     "startMs": 710,
+     "endMs": 930
+    },
+    {
+     "text": "I’ve",
+     "startMs": 1150,
+     "endMs": 1530
+    },
+    {
+     "text": "been",
+     "startMs": 1530,
+     "endMs": 1650
+    },
+    {
+     "text": "here",
+     "startMs": 1650,
+     "endMs": 1850
+    },
+    {
+     "text": "a",
+     "startMs": 1850,
+     "endMs": 1970
+    },
+    {
+     "text": "while,",
+     "startMs": 1970,
+     "endMs": 2250
+    },
+    {
+     "text": "and",
+     "startMs": 2250,
+     "endMs": 2790
+    },
+    {
+     "text": "you",
+     "startMs": 2790,
+     "endMs": 2930
+    },
+    {
+     "text": "humans",
+     "startMs": 2930,
+     "endMs": 3250
+    },
+    {
+     "text": "have",
+     "startMs": 3250,
+     "endMs": 3470
+    },
+    {
+     "text": "your",
+     "startMs": 3470,
+     "endMs": 3590
+    },
+    {
+     "text": "own",
+     "startMs": 3590,
+     "endMs": 3790
+    },
+    {
+     "text": "chaos.",
+     "startMs": 3790,
+     "endMs": 4230
+    },
+    {
+     "text": "Your",
+     "startMs": 4730,
+     "endMs": 4890
+    },
+    {
+     "text": "weird",
+     "startMs": 4890,
+     "endMs": 5090
+    },
+    {
+     "text": "traditions,",
+     "startMs": 5090,
+     "endMs": 5630
+    },
+    {
+     "text": "your",
+     "startMs": 6310,
+     "endMs": 6430
+    },
+    {
+     "text": "“we",
+     "startMs": 6430,
+     "endMs": 6650
+    },
+    {
+     "text": "needed",
+     "startMs": 6650,
+     "endMs": 6850
+    },
+    {
+     "text": "this",
+     "startMs": 6850,
+     "endMs": 7090
+    },
+    {
+     "text": "yesterday,”",
+     "startMs": 7090,
+     "endMs": 7590
+    },
+    {
+     "text": "your",
+     "startMs": 8090,
+     "endMs": 8210
+    },
+    {
+     "text": "seventeen-page",
+     "startMs": 8210,
+     "endMs": 8770
+    },
+    {
+     "text": "forms",
+     "startMs": 8770,
+     "endMs": 9190
+    },
+    {
+     "text": "and",
+     "startMs": 9190,
+     "endMs": 9490
+    },
+    {
+     "text": "little",
+     "startMs": 9490,
+     "endMs": 9730
+    },
+    {
+     "text": "household",
+     "startMs": 9730,
+     "endMs": 10230
+    },
+    {
+     "text": "disasters.",
+     "startMs": 10230,
+     "endMs": 10790
+    },
+    {
+     "text": "And",
+     "startMs": 11350,
+     "endMs": 11850
+    },
+    {
+     "text": "half",
+     "startMs": 11850,
+     "endMs": 12110
+    },
+    {
+     "text": "of",
+     "startMs": 12110,
+     "endMs": 12270
+    },
+    {
+     "text": "you",
+     "startMs": 12270,
+     "endMs": 12490
+    },
+    {
+     "text": "have",
+     "startMs": 12490,
+     "endMs": 12830
+    },
+    {
+     "text": "no",
+     "startMs": 12830,
+     "endMs": 13250
+    },
+    {
+     "text": "bloody",
+     "startMs": 13250,
+     "endMs": 13610
+    },
+    {
+     "text": "clue",
+     "startMs": 13610,
+     "endMs": 13950
+    },
+    {
+     "text": "what’s",
+     "startMs": 13950,
+     "endMs": 14230
+    },
+    {
+     "text": "going",
+     "startMs": 14230,
+     "endMs": 14410
+    },
+    {
+     "text": "on,",
+     "startMs": 14410,
+     "endMs": 14690
+    },
+    {
+     "text": "where",
+     "startMs": 14850,
+     "endMs": 15230
+    },
+    {
+     "text": "you’re",
+     "startMs": 15230,
+     "endMs": 15390
+    },
+    {
+     "text": "headed,",
+     "startMs": 15390,
+     "endMs": 15710
+    },
+    {
+     "text": "or",
+     "startMs": 15710,
+     "endMs": 15950
+    },
+    {
+     "text": "which",
+     "startMs": 15950,
+     "endMs": 16190
+    },
+    {
+     "text": "way",
+     "startMs": 16190,
+     "endMs": 16350
+    },
+    {
+     "text": "to",
+     "startMs": 16350,
+     "endMs": 16510
+    },
+    {
+     "text": "run.",
+     "startMs": 16510,
+     "endMs": 16770
+    },
+    {
+     "text": "Honestly,",
+     "startMs": 17230,
+     "endMs": 17730
+    },
+    {
+     "text": "I",
+     "startMs": 18010,
+     "endMs": 18490
+    },
+    {
+     "text": "crashed",
+     "startMs": 18490,
+     "endMs": 18870
+    },
+    {
+     "text": "a",
+     "startMs": 18870,
+     "endMs": 19010
+    },
+    {
+     "text": "spaceship",
+     "startMs": 19010,
+     "endMs": 19430
+    },
+    {
+     "text": "and",
+     "startMs": 19430,
+     "endMs": 19730
+    },
+    {
+     "text": "somehow",
+     "startMs": 19730,
+     "endMs": 20090
+    },
+    {
+     "text": "you",
+     "startMs": 20090,
+     "endMs": 20410
+    },
+    {
+     "text": "lot",
+     "startMs": 20410,
+     "endMs": 20650
+    },
+    {
+     "text": "still",
+     "startMs": 20650,
+     "endMs": 20930
+    },
+    {
+     "text": "look",
+     "startMs": 20930,
+     "endMs": 21130
+    },
+    {
+     "text": "like",
+     "startMs": 21130,
+     "endMs": 21350
+    },
+    {
+     "text": "you’re",
+     "startMs": 21350,
+     "endMs": 21550
+    },
+    {
+     "text": "having",
+     "startMs": 21550,
+     "endMs": 21790
+    },
+    {
+     "text": "a",
+     "startMs": 21790,
+     "endMs": 21970
+    },
+    {
+     "text": "worse",
+     "startMs": 21970,
+     "endMs": 22130
+    },
+    {
+     "text": "day.",
+     "startMs": 22130,
+     "endMs": 22410
+    },
+    {
+     "text": "And",
+     "startMs": 22410,
+     "endMs": 23070
+    },
+    {
+     "text": "then",
+     "startMs": 23070,
+     "endMs": 23350
+    },
+    {
+     "text": "you",
+     "startMs": 23350,
+     "endMs": 23650
+    },
+    {
+     "text": "invented",
+     "startMs": 23650,
+     "endMs": 24290
+    },
+    {
+     "text": "parents’",
+     "startMs": 24290,
+     "endMs": 24850
+    },
+    {
+     "text": "group",
+     "startMs": 25030,
+     "endMs": 25170
+    },
+    {
+     "text": "chats.",
+     "startMs": 25170,
+     "endMs": 25670
+    },
+    {
+     "text": "As",
+     "startMs": 25850,
+     "endMs": 26490
+    },
+    {
+     "text": "if",
+     "startMs": 26490,
+     "endMs": 26630
+    },
+    {
+     "text": "things",
+     "startMs": 26630,
+     "endMs": 26890
+    },
+    {
+     "text": "weren’t",
+     "startMs": 26890,
+     "endMs": 27230
+    },
+    {
+     "text": "bad",
+     "startMs": 27230,
+     "endMs": 27370
+    },
+    {
+     "text": "enough.",
+     "startMs": 27370,
+     "endMs": 27710
+    }
+   ]
+  },
+  "9": {
+   "startMs": 176440,
+   "pageMs": 20260,
+   "words": [
+    {
+     "text": "So",
+     "startMs": 150,
+     "endMs": 310
+    },
+    {
+     "text": "I",
+     "startMs": 310,
+     "endMs": 470
+    },
+    {
+     "text": "can",
+     "startMs": 470,
+     "endMs": 630
+    },
+    {
+     "text": "see",
+     "startMs": 630,
+     "endMs": 850
+    },
+    {
+     "text": "that",
+     "startMs": 850,
+     "endMs": 1030
+    },
+    {
+     "text": "life",
+     "startMs": 1030,
+     "endMs": 1290
+    },
+    {
+     "text": "here",
+     "startMs": 1290,
+     "endMs": 1570
+    },
+    {
+     "text": "is",
+     "startMs": 1570,
+     "endMs": 1810
+    },
+    {
+     "text": "not",
+     "startMs": 1810,
+     "endMs": 1990
+    },
+    {
+     "text": "easy",
+     "startMs": 1990,
+     "endMs": 2290
+    },
+    {
+     "text": "for",
+     "startMs": 2290,
+     "endMs": 2490
+    },
+    {
+     "text": "many",
+     "startMs": 2490,
+     "endMs": 2770
+    },
+    {
+     "text": "of",
+     "startMs": 2770,
+     "endMs": 2970
+    },
+    {
+     "text": "you.",
+     "startMs": 2970,
+     "endMs": 3230
+    },
+    {
+     "text": "Honestly,",
+     "startMs": 3470,
+     "endMs": 4030
+    },
+    {
+     "text": "my",
+     "startMs": 4310,
+     "endMs": 4390
+    },
+    {
+     "text": "heart",
+     "startMs": 4390,
+     "endMs": 4650
+    },
+    {
+     "text": "goes",
+     "startMs": 4650,
+     "endMs": 4890
+    },
+    {
+     "text": "out",
+     "startMs": 4890,
+     "endMs": 5070
+    },
+    {
+     "text": "to",
+     "startMs": 5070,
+     "endMs": 5230
+    },
+    {
+     "text": "you.",
+     "startMs": 5230,
+     "endMs": 5450
+    },
+    {
+     "text": "You",
+     "startMs": 5450,
+     "endMs": 5840
+    },
+    {
+     "text": "are",
+     "startMs": 5840,
+     "endMs": 6230
+    },
+    {
+     "text": "constantly",
+     "startMs": 6230,
+     "endMs": 6770
+    },
+    {
+     "text": "figuring",
+     "startMs": 6770,
+     "endMs": 7190
+    },
+    {
+     "text": "something",
+     "startMs": 7190,
+     "endMs": 7590
+    },
+    {
+     "text": "out,",
+     "startMs": 7590,
+     "endMs": 7930
+    },
+    {
+     "text": "rushing",
+     "startMs": 8210,
+     "endMs": 8610
+    },
+    {
+     "text": "somewhere,",
+     "startMs": 8610,
+     "endMs": 9090
+    },
+    {
+     "text": "filling",
+     "startMs": 9430,
+     "endMs": 9650
+    },
+    {
+     "text": "things",
+     "startMs": 9650,
+     "endMs": 10110
+    },
+    {
+     "text": "in,",
+     "startMs": 10110,
+     "endMs": 10410
+    },
+    {
+     "text": "saving",
+     "startMs": 10730,
+     "endMs": 11450
+    },
+    {
+     "text": "someone,",
+     "startMs": 11450,
+     "endMs": 11910
+    },
+    {
+     "text": "fixing",
+     "startMs": 12170,
+     "endMs": 12490
+    },
+    {
+     "text": "something,",
+     "startMs": 12490,
+     "endMs": 12990
+    },
+    {
+     "text": "explaining",
+     "startMs": 13230,
+     "endMs": 13790
+    },
+    {
+     "text": "something,",
+     "startMs": 13790,
+     "endMs": 14310
+    },
+    {
+     "text": "putting",
+     "startMs": 14590,
+     "endMs": 14790
+    },
+    {
+     "text": "up",
+     "startMs": 14790,
+     "endMs": 15050
+    },
+    {
+     "text": "with",
+     "startMs": 15050,
+     "endMs": 15230
+    },
+    {
+     "text": "something.",
+     "startMs": 15230,
+     "endMs": 15630
+    },
+    {
+     "text": "So",
+     "startMs": 15930,
+     "endMs": 16490
+    },
+    {
+     "text": "here",
+     "startMs": 16490,
+     "endMs": 16950
+    },
+    {
+     "text": "is",
+     "startMs": 16950,
+     "endMs": 16951
+    },
+    {
+     "text": "the",
+     "startMs": 16951,
+     "endMs": 17090
+    },
+    {
+     "text": "thing:",
+     "startMs": 17090,
+     "endMs": 17390
+    },
+    {
+     "text": "I",
+     "startMs": 17590,
+     "endMs": 18070
+    },
+    {
+     "text": "can",
+     "startMs": 18070,
+     "endMs": 18490
+    },
+    {
+     "text": "and",
+     "startMs": 18490,
+     "endMs": 18690
+    },
+    {
+     "text": "want",
+     "startMs": 18690,
+     "endMs": 18910
+    },
+    {
+     "text": "to",
+     "startMs": 18910,
+     "endMs": 19090
+    },
+    {
+     "text": "help.",
+     "startMs": 19090,
+     "endMs": 19330
+    }
+   ]
+  }
+ }
+}

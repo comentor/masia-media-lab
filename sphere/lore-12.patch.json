@@ -1,0 +1,28 @@
+{
+  "target": "spec/examples/lore-12.json",
+  "layer": "sphere",
+  "generator": "sphere",
+  "note": "Replace the params of the layer with this id in each scene with the object below (sphere/src/lore-patch.ts --apply).",
+  "scenes": {
+    "s03": {
+      "openAtS": -1,
+      "ejectAtS": -1,
+      "slowmo": 1,
+      "camTarget": "subject",
+      "camDist": 160,
+      "camDistFrom": 5000,
+      "camMoveS": 25.84,
+      "camMoveEase": "linear",
+      "camAz": -40,
+      "camAzRate": 1.2,
+      "camEl": 10
+    },
+    "s04": {
+      "openS": 0.3,
+      "ejectAtS": 0.25,
+      "releaseM": 45,
+      "camAz": -28,
+      "camDist": 52
+    }
+  }
+}

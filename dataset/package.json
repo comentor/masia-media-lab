@@ -1,0 +1,32 @@
+{
+  "name": "@masia-media-lab/dataset",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "description": "Paired data from the lab's procedural worlds: a seeded camera path, and per frame the clean frame with its depth, normals, object mask and camera, checked by reprojection.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "gen": "tsx src/gen.ts",
+    "verify": "tsx src/verify-cli.ts",
+    "sheet": "tsx src/sheet.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@masia-media-lab/city": "workspace:*",
+    "@masia-media-lab/island": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/three": "^0.185.0",
+    "esbuild": "catalog:",
+    "playwright": "catalog:",
+    "three": "^0.185.1",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

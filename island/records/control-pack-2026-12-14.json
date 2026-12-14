@@ -1,0 +1,301 @@
+{
+  "what": "The island's control pack for six frames of the flight written twice into fresh directories, the seam frame once at 1280x720, and the figures of the pack's checks over the six frames.",
+  "date": "2026-12-14",
+  "code": "0482669d010a953b8117c4b85ecdf8bf23cb0911",
+  "machine": "Apple M4 Max, macOS 15.7.9 (arm64), Node 22.23.1",
+  "browser": "Chromium 148.0.7778.96, the one Playwright 1.60 installs",
+  "gl": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+  "commands": [
+    "pnpm --filter @masia-media-lab/island control -- --out <a fresh directory> --only 18,101,216,346,490,702 --width 640 --height 360   (run twice)",
+    "pnpm --filter @masia-media-lab/island control -- --out <a fresh directory> --only 346 --width 1280 --height 720"
+  ],
+  "heightsHash": "221ee80de59d0e12",
+  "runs640": [
+    {
+      "contentHash": "35999626e13c5ecd7fab2646563471e6db9d404a2ddacb602ed518592b7d10fa"
+    },
+    {
+      "contentHash": "35999626e13c5ecd7fab2646563471e6db9d404a2ddacb602ed518592b7d10fa"
+    }
+  ],
+  "filesEqual": true,
+  "files640": [
+    {
+      "path": "beauty/f0018.png",
+      "bytes": 103090,
+      "sha256": "da2294feec26e65a5e89082dc92721d40e5d0c197abf4e724db42e933b1ec7b0"
+    },
+    {
+      "path": "beauty/f0101.png",
+      "bytes": 134945,
+      "sha256": "4c59a956b8abf9b9c96579ea179ee957f74b6f1a9156df93a4f7e73141db96bb"
+    },
+    {
+      "path": "beauty/f0216.png",
+      "bytes": 172412,
+      "sha256": "601404a4fb2cfaad7569b20332dcbea555b27d27eb44ffb269950d62af79da34"
+    },
+    {
+      "path": "beauty/f0346.png",
+      "bytes": 167319,
+      "sha256": "4930d78c497afc7cfa36b1e7f0bd61a3f59df4818abe77fd35d9e0b4af4b722d"
+    },
+    {
+      "path": "beauty/f0490.png",
+      "bytes": 96221,
+      "sha256": "5da81805b762d3e5779aa2db3248658ed823e22f70373f9c8832c544550d7604"
+    },
+    {
+      "path": "beauty/f0702.png",
+      "bytes": 223334,
+      "sha256": "05445f747f7841df299a8cfac3fb408dee63e25a9fe34a3d0c3d6a45d9359780"
+    },
+    {
+      "path": "camera.json",
+      "bytes": 5863,
+      "sha256": "38481e83c9507f465afc5fc5a8012773fdface2342a73f5ed27d196fa1193637"
+    },
+    {
+      "path": "depth/f0018.png",
+      "bytes": 48898,
+      "sha256": "a64eebe831e47932cff161c6cddb8d9f434b4b99a57eaa6c6eab2dac6dc43c53"
+    },
+    {
+      "path": "depth/f0101.png",
+      "bytes": 62224,
+      "sha256": "9cbea1833733a768ff4fbd7e99a760dc227276fb47c6c33463ffad49cd15fb5e"
+    },
+    {
+      "path": "depth/f0216.png",
+      "bytes": 102885,
+      "sha256": "99a951b4929092225fa2ea3e22e6401db57a999e4824aff4e52e22472ae348e1"
+    },
+    {
+      "path": "depth/f0346.png",
+      "bytes": 79613,
+      "sha256": "ffdffbf0845638f7b8ad988c1546362561ea2fcd49f24a52f706b01c1c358a05"
+    },
+    {
+      "path": "depth/f0490.png",
+      "bytes": 49127,
+      "sha256": "1d2c5fd40b55e9616f57147e3e7eec885fd86d7dadb046cac3561ad69340646f"
+    },
+    {
+      "path": "depth/f0702.png",
+      "bytes": 112597,
+      "sha256": "fbaa108ac2d0acfbc7d890148ff4d12dac5b277146166532ad01b5f0e54d0075"
+    },
+    {
+      "path": "ids/f0018.png",
+      "bytes": 2083,
+      "sha256": "d77708f97af1a85b269b29321112569c2ab9bf01b0c76363b268061289baf04c"
+    },
+    {
+      "path": "ids/f0101.png",
+      "bytes": 2016,
+      "sha256": "f16d3efbe71704d13c7f1a37476ef16220aecb169cc88e7efc96cac884b3d2a7"
+    },
+    {
+      "path": "ids/f0216.png",
+      "bytes": 2487,
+      "sha256": "179719f9b198c32cf91c62303c616db8819e72719100184864fb82ddfddfefa0"
+    },
+    {
+      "path": "ids/f0346.png",
+      "bytes": 2091,
+      "sha256": "a2f3b205ed835c05aab605be3a87f50a0828ef6f974527610a848ab81ec30ec5"
+    },
+    {
+      "path": "ids/f0490.png",
+      "bytes": 1474,
+      "sha256": "6477f49865d6cb6dad8874d89afd2c4092cdc88416fd85578c93178ac5efd483"
+    },
+    {
+      "path": "ids/f0702.png",
+      "bytes": 5131,
+      "sha256": "4c8995ca6d1fa693046397e2104b9760729b74e62122495f58529026b7cd51ab"
+    },
+    {
+      "path": "normals/f0018.png",
+      "bytes": 320382,
+      "sha256": "47d413d341af843d543e8b3f401f8d98d527b8fe929b8b29e249cd8f3e438121"
+    },
+    {
+      "path": "normals/f0101.png",
+      "bytes": 528194,
+      "sha256": "30ba4202764509ffd1f5e216964f071209021467849ebccd18e3030af747d073"
+    },
+    {
+      "path": "normals/f0216.png",
+      "bytes": 614556,
+      "sha256": "01d62c1a78d8ad0e0f561a7b68fed7e1d5714e9e8c7dd39b9c0a6246084553bb"
+    },
+    {
+      "path": "normals/f0346.png",
+      "bytes": 571078,
+      "sha256": "ac0e66beb45780c3a2438ccee920ed40521ce481479df3614ef4fd26ced3d951"
+    },
+    {
+      "path": "normals/f0490.png",
+      "bytes": 340407,
+      "sha256": "d571bd65ad20ff69d6056820640a9c1aeeb553e15bb38bd4ac90d74555515e77"
+    },
+    {
+      "path": "normals/f0702.png",
+      "bytes": 588269,
+      "sha256": "34eff60caacc8cd2a187cc2b6c9f218ab47e2d0c52d4ed89b649aa2974cb2387"
+    }
+  ],
+  "meanBytesPerFrame640": {
+    "beauty": 149554,
+    "depth": 75891,
+    "ids": 2547,
+    "normals": 493814
+  },
+  "meanBytesPerFrameTotal640": 721806,
+  "seamFrame1280": {
+    "contentHash": "097e80a827d3df57dd9b17309d3013cd3419bfb0327377c0d503c31285fc7b40",
+    "files": [
+      {
+        "path": "beauty/f0346.png",
+        "bytes": 504330,
+        "sha256": "c72c2541e2a6bc8ecd0bd00c35698d9e58eb832b70fb506defbe48e4121c6385"
+      },
+      {
+        "path": "camera.json",
+        "bytes": 1714,
+        "sha256": "bb54285fd18661b6962f85d84849dc1eb6a3fa3f635af5c0983c12ed9487918b"
+      },
+      {
+        "path": "depth/f0346.png",
+        "bytes": 193256,
+        "sha256": "dc10daabf226aebecebdd67244115264363e2358e5651a33b7a30c1d1e424393"
+      },
+      {
+        "path": "ids/f0346.png",
+        "bytes": 4692,
+        "sha256": "0bdbb614c2f3b2215d12ae302c5a7a3fa1173e9af401eb455ab536e34bddae0a"
+      },
+      {
+        "path": "normals/f0346.png",
+        "bytes": 1767128,
+        "sha256": "5442f160e8b7b6d6509b0abf9584f8fa0998d423a70a29dc847a5eb2dc974abe"
+      }
+    ],
+    "bytes": 2469406
+  },
+  "figures": {
+    "how": "test/control-pack.test.ts with its FRAMES set to the six frames above and each measured figure written out (a copy of the test, not kept); the test as committed draws four of them (18, 216, 346, 490) and asserts bounds, not these figures. Frame 702 looks down from the pull-out and has no sky, so that copy's sky check failed on it.",
+    "landNormalDegrees": {
+      "18": {
+        "pixels": 68757,
+        "median": 0.0146,
+        "p99": 0.106,
+        "worst": 0.255
+      },
+      "101": {
+        "pixels": 156746,
+        "median": 0.00461,
+        "p99": 0.0345,
+        "worst": 0.0699
+      },
+      "216": {
+        "pixels": 139713,
+        "median": 0.00966,
+        "p99": 0.108,
+        "worst": 0.446
+      },
+      "346": {
+        "pixels": 135656,
+        "median": 0.00906,
+        "p99": 0.0801,
+        "worst": 0.645
+      },
+      "490": {
+        "pixels": 100823,
+        "median": 0.00441,
+        "p99": 0.0224,
+        "worst": 0.0819
+      },
+      "702": {
+        "pixels": 107674,
+        "median": 0.068,
+        "p99": 0.407,
+        "worst": 1.43
+      }
+    },
+    "seaNormalDegrees": {
+      "18": {
+        "pixels": 70415,
+        "median": 0.000233,
+        "p99": 0.000233,
+        "worst": 0.000233
+      },
+      "346": {
+        "pixels": 3898,
+        "median": 7.78e-05,
+        "p99": 7.78e-05,
+        "worst": 7.78e-05
+      },
+      "490": {
+        "pixels": 16326,
+        "median": 0.000637,
+        "p99": 0.000637,
+        "worst": 0.000637
+      },
+      "702": {
+        "pixels": 122726,
+        "median": 0.000125,
+        "p99": 0.000125,
+        "worst": 0.000125
+      }
+    },
+    "landIdsNotTheTriangleUnder": {
+      "18": {
+        "landPixels": 68757,
+        "wrong": 6,
+        "fraction": 8.73e-05
+      },
+      "101": {
+        "landPixels": 156746,
+        "wrong": 3,
+        "fraction": 1.91e-05
+      },
+      "216": {
+        "landPixels": 139713,
+        "wrong": 7,
+        "fraction": 5.01e-05
+      },
+      "346": {
+        "landPixels": 135656,
+        "wrong": 2,
+        "fraction": 1.47e-05
+      },
+      "490": {
+        "landPixels": 100823,
+        "wrong": 0,
+        "fraction": 0.0
+      },
+      "702": {
+        "landPixels": 107674,
+        "wrong": 46,
+        "fraction": 0.000427
+      }
+    }
+  },
+  "meanBytesPerFrameNote": "beauty, depth, normals and ids averaged over the six frames; camera.json and manifest.json are one file a pack",
+  "msPerFrameInPage": {
+    "run640a": {
+      "18": 460,
+      "101": 190,
+      "216": 158,
+      "346": 150,
+      "490": 129,
+      "702": 182
+    },
+    "seamFrame1280": {
+      "346": 699
+    },
+    "note": "as the command prints them; the first frame of a run carries the page's warm-up"
+  }
+}

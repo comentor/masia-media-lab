@@ -14,7 +14,7 @@ Rendered by `pnpm --filter @masia-media-lab/export film still spec/examples/lore
 ```
 pnpm install
 pnpm --filter @masia-media-lab/player dev        # dev page with a scrubber: plays spec/examples/lore-short.json
-pnpm --filter @masia-media-lab/player test       # 148 tests, no browser, no network
+pnpm --filter @masia-media-lab/player test       # 161 tests (one runs on Windows only and skips elsewhere), no network
 pnpm --filter @masia-media-lab/player typecheck
 ```
 
@@ -91,6 +91,8 @@ without such a layer must not have to load three.js, so the library entries (`.`
   `missing` with its reason (and the capture page's `info.cityWorld` names it apart from the missing files), and the layer draws the placeholder card, `city: nothing to draw it with`. A preview can live with that card; the export cannot, and refuses to render or to take a still of such a film ([`export/`](../export/README.md#pipeline)).
 - `renderAt(t)` draws the shot at flight second `(layer time + timeOffsetMs) / 1000` and builds nothing. The layer fills the frame exactly: there is no
   overscan, so a film camera that zooms out or pans shows the edge of the layer. The flight was framed for landscape; a portrait film was not tried.
+- The scene engines `sphere`, `island`, `pickup`, `comic-flip` and `papyrus` (`ENGINE_SLOTS`) are generator ids the player does not mount yet: their
+  drawer answers false and the layer draws the same placeholder card, `<engine>: nothing to draw it with`. Mounting an engine replaces its entry in `DRAWERS`.
 - `src/city.ts` (`@masia-media-lab/player/city`) is the one file that names the city package, as `import('@masia-media-lab/city/world')`. The hosts that draw
   films pass its `loadCityWorld`: `src/capture.ts` (so the export), `src/dev/main.ts` and the editor's stage. A bundler cuts the dynamic import into a chunk of its
   own, so the 3D code is fetched only by a film that has a city layer. What shows it: `test/city.test.ts` counts the calls of a fake loader (none for a film without a city layer, one for a film with one), and a real browser fetched, from the export's capture page, two scripts for a film with no city layer (`capture-*.js`, `player-*.js`) and those two plus a third (`world-*.js`, 547,192 bytes in that build) for a one-scene film with a city layer (one build, one run, counted from the page's responses).
@@ -144,3 +146,16 @@ layer is irregular when the picture jolts at least once a second and a jolt chan
 `src/time` (clocks, camera, transitions, retime, cadence) and `src/gen` are DOM-free and run in Node
 (`@masia-media-lab/player/engine`); `src/render` draws; `src/player.ts` owns the canvas and assets; `src/capture.ts` is the page
 API the export drives; `src/dev` is the dev page.
+
+## Not done / known gaps
+
+- Text is rasterized by the browser: the same film on another machine or another Chromium build may lay a caption out
+  differently. Pixel identity is claimed for the pinned Playwright Chromium on a software canvas.
+- `renderAt` is synchronous, so a video frame that has not been decoded yet is not waited for: `prepare(t)` has to be
+  called first. A film driven by a clock the player does not own can therefore draw a stale video frame.
+- The character is a placeholder glyph, not the product's animated one.
+- A scene-engine layer whose engine is not loaded draws nothing (the layers under it, such as the scene's still, stay
+  visible); any other generator with nothing to draw it gets a placeholder card, and so does a picture that did not load. The
+  export stops only for a `city` layer whose 3D world could not be made; a missing picture is a warning.
+- The dev page serves the repository read-only for a spec's relative paths. It is a development server on 127.0.0.1,
+  not a thing to run anywhere else.

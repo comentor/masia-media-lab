@@ -7,8 +7,9 @@
  *             early with nothing under it, a retime faster than the studio allows, ...).
  * Ops refuse inputs that would add errors; they never silently clamp what a person typed.
  */
-import { GENERATORS, LIMITS, FilmSpecSchema, type FilmSpec, type Scene } from './schema.ts';
-import { isGeneratorId, paramProblem, crossParamProblems } from './generators.ts';
+import { GENERATORS, LIMITS, FilmSpecSchema, type FilmSpec, type NeuralRun, type Scene } from './schema.ts';
+import { isGeneratorId } from './generators.ts';
+import { artifactParamNames, engineCrossProblems, engineParamProblem } from './engines.ts';
 import { videoMaxRate, videoSegmentsPlayMs } from './video.ts';
 
 export type ProblemKind =
@@ -36,7 +37,22 @@ export type ProblemKind =
   | 'video-ends-early'
   | 'no-picture'
   | 'value-range'
-  | 'empty-film';
+  | 'empty-film'
+  | 'artifact-duplicate-id'
+  | 'artifact-unknown'
+  | 'artifact-kind'
+  | 'neural-control-pack-unknown'
+  | 'neural-pick-unknown'
+  | 'neural-run-numbers'
+  | 'keyframes-control-pack-unknown'
+  | 'keyframe-approval'
+  | 'voice-take-artifact'
+  | 'voice-pick-unknown'
+  | 'sfx-outside-scene'
+  | 'sfx-artifact'
+  | 'sfx-anchor-unknown'
+  | 'layer-audio'
+  | 'scene-take-marks';
 
 export interface Problem {
   kind: ProblemKind;
@@ -82,6 +98,13 @@ export function validate(input: unknown): Problem[] {
     const { gainDb } = LIMITS;
     if (spec.bed.gainDb < gainDb.min || spec.bed.gainDb > gainDb.max) {
       add({ kind: 'value-range', severity: 'error', path: 'bed.gainDb', message: `bed gain ${spec.bed.gainDb} dB is outside ${gainDb.min}..${gainDb.max}` });
+    }
+    const d = spec.bed.duck;
+    if (d) {
+      const { duckDb, duckAttackMs, duckReleaseMs } = LIMITS;
+      if (d.depthDb < duckDb.min || d.depthDb > duckDb.max) add({ kind: 'value-range', severity: 'error', path: 'bed.duck.depthDb', message: `the bed ducks ${d.depthDb} dB under the voice; the range is ${duckDb.min}..${duckDb.max}` });
+      if (d.attackMs > duckAttackMs.max) add({ kind: 'value-range', severity: 'error', path: 'bed.duck.attackMs', message: `a duck attack of ${d.attackMs} ms is over ${duckAttackMs.max}` });
+      if (d.releaseMs > duckReleaseMs.max) add({ kind: 'value-range', severity: 'error', path: 'bed.duck.releaseMs', message: `a duck release of ${d.releaseMs} ms is over ${duckReleaseMs.max}` });
     }
   }
   return out;
@@ -144,10 +167,10 @@ function validateScene(spec: FilmSpec, scene: Scene, si: number, add: (p: Proble
         add({ kind: 'unknown-generator', severity: 'error', path: `${p}.generator`, ...lb, message: `unknown generator "${l.generator}" (known: ${GENERATORS.join(', ')})` });
       } else {
         for (const [name, value] of Object.entries(l.params ?? {})) {
-          const pp = paramProblem(l.generator, name, value);
+          const pp = engineParamProblem(l.generator, name, value);
           if (pp) add({ kind: 'generator-param', severity: pp.severity, path: `${p}.params.${name}`, ...lb, message: pp.message });
         }
-        for (const pp of crossParamProblems(l.generator, l.params, l.endMs - l.startMs)) {
+        for (const pp of engineCrossProblems(l.generator, l.params, l.endMs - l.startMs)) {
           add({ kind: 'generator-param', severity: pp.severity, path: `${p}.params`, ...lb, message: pp.message });
         }
       }
@@ -166,6 +189,9 @@ function validateScene(spec: FilmSpec, scene: Scene, si: number, add: (p: Proble
       add({ kind: 'duplicate-id', severity: 'error', path: `${at}.shelf[${i}].id`, ...base, message: `shelved picture id "${r.id}" collides with another layer or shelf entry of scene ${scene.id}; restoring it would fail` });
     }
   });
+  validateArtifacts(scene, at, add);
+  validateSound(spec, scene, at, add);
+
   const picture = scene.layers.some((l) => l.kind === 'image' || l.kind === 'video' || l.kind === 'procedural');
   if (!scene.parked && !picture) add({ kind: 'no-picture', severity: 'warning', path: `${at}.layers`, ...base, message: `scene ${scene.id} has no picture: it will play as a blank frame` });
 
@@ -196,6 +222,136 @@ function validateScene(spec: FilmSpec, scene: Scene, si: number, add: (p: Proble
       add({ kind: 'masia-seat-range', severity: 'warning', path: `${at}.masia.seat`, ...base, message: `masia seat is outside the usual range (x,y 0..1, scale ${s.scale[0]}..${s.scale[1]}, tilt +-${s.tiltDeg[1]} deg)` });
     }
   }
+}
+
+/** Artifact ids, the params that name them, the neural passes that point at them and at their own runs, and the keyframes' pack and approvals. */
+function validateArtifacts(scene: Scene, at: string, add: (p: Problem) => void): void {
+  const base = { sceneId: scene.id } as const;
+  const byId = new Map<string, NonNullable<Scene['artifacts']>[number]>();
+  (scene.artifacts ?? []).forEach((a, i) => {
+    if (byId.has(a.id)) add({ kind: 'artifact-duplicate-id', severity: 'error', path: `${at}.artifacts[${i}].id`, ...base, message: `artifact id "${a.id}" is used twice in scene ${scene.id}` });
+    else byId.set(a.id, a);
+  });
+  scene.layers.forEach((l, i) => {
+    if (l.kind !== 'procedural' || !l.generator || !isGeneratorId(l.generator)) return;
+    for (const [param, accepts] of artifactParamNames(l.generator)) {
+      const value = l.params?.[param];
+      if (typeof value !== 'string' || value === '') continue;
+      const p = `${at}.layers[${i}].params.${param}`;
+      const lb = { ...base, layerId: l.id } as const;
+      const art = byId.get(value);
+      if (!art) {
+        add({ kind: 'artifact-unknown', severity: 'error', path: p, ...lb, message: `layer ${l.id} names artifact "${value}" in params.${param}, but scene ${scene.id} has no such artifact (it has: ${[...byId.keys()].join(', ') || 'none'})` });
+      } else if (accepts !== true && !accepts.includes(art.kind)) {
+        add({ kind: 'artifact-kind', severity: 'error', path: p, ...lb, message: `params.${param} of layer ${l.id} takes a ${accepts.join(' or ')} artifact, but "${value}" is a ${art.kind}` });
+      }
+    }
+  });
+  const passIds = new Set<string>();
+  (scene.neural ?? []).forEach((n, i) => {
+    const p = `${at}.neural[${i}]`;
+    if (passIds.has(n.id)) add({ kind: 'duplicate-id', severity: 'error', path: `${p}.id`, ...base, message: `neural pass id "${n.id}" is used twice in scene ${scene.id}` });
+    passIds.add(n.id);
+    if (!byId.has(n.controlPack)) add({ kind: 'neural-control-pack-unknown', severity: 'error', path: `${p}.controlPack`, ...base, message: `neural pass ${n.id} was made from control pack "${n.controlPack}", which is not an artifact of scene ${scene.id}` });
+    const runIds = new Set<string>();
+    n.runs.forEach((r, k) => {
+      if (runIds.has(r.id)) add({ kind: 'duplicate-id', severity: 'error', path: `${p}.runs[${k}].id`, ...base, message: `run id "${r.id}" is used twice in neural pass ${n.id}` });
+      runIds.add(r.id);
+      for (const m of neuralRunProblems(r)) add({ kind: 'neural-run-numbers', severity: 'error', path: `${p}.runs[${k}].gates.shape`, ...base, message: `run ${r.id} of neural pass ${n.id}: ${m}` });
+    });
+    if (n.pick !== undefined && !runIds.has(n.pick)) add({ kind: 'neural-pick-unknown', severity: 'error', path: `${p}.pick`, ...base, message: `neural pass ${n.id} picks run "${n.pick}", which it does not have (runs: ${[...runIds].join(', ') || 'none'})` });
+  });
+  const track = scene.keyframes;
+  if (!track) return;
+  if (!byId.has(track.controlPack)) add({ kind: 'keyframes-control-pack-unknown', severity: 'error', path: `${at}.keyframes.controlPack`, ...base, message: `the keyframes of scene ${scene.id} stand on control pack "${track.controlPack}", which is not an artifact of the scene` });
+  track.keyframes.forEach((k, i) => {
+    if (k.approved === undefined) return;
+    const c = k.candidates.find((x) => x.id === k.approved);
+    if (!c || c.sha256 !== k.approvedSha256) add({ kind: 'keyframe-approval', severity: 'error', path: `${at}.keyframes.keyframes[${i}].approved`, ...base, message: `keyframe ${k.id} approves "${k.approved}", ${c ? 'but approvedSha256 is not that picture\'s sha256' : 'which is not one of its candidates'}` });
+  });
+}
+
+/** Voice takes, sound effects and the sound of video layers: what they name must be there, and be audio. */
+function validateSound(spec: FilmSpec, scene: Scene, at: string, add: (p: Problem) => void): void {
+  const base = { sceneId: scene.id } as const;
+  const known = new Set(spec.languages);
+  const audio = (id: string): 'ok' | 'missing' | string => {
+    const a = (scene.artifacts ?? []).find((x) => x.id === id);
+    return !a ? 'missing' : a.kind === 'audio' ? 'ok' : a.kind;
+  };
+  const { gainDb } = LIMITS;
+  const gainOut = (g: number): boolean => g < gainDb.min || g > gainDb.max;
+  scene.sentences.forEach((s, i) => {
+    for (const [lang, v] of Object.entries(s.voice ?? {})) {
+      const p = `${at}.sentences[${i}].voice.${lang}`;
+      if (!known.has(lang)) add({ kind: 'language-unknown', severity: 'error', path: p, ...base, message: `sentence ${s.id} has voice takes in "${lang}", which is not in spec.languages` });
+      const ids = new Set<string>();
+      v.takes.forEach((t, k) => {
+        const tp = `${p}.takes[${k}]`;
+        if (ids.has(t.id)) add({ kind: 'duplicate-id', severity: 'error', path: `${tp}.id`, ...base, message: `take id "${t.id}" is used twice for sentence ${s.id} in "${lang}"` });
+        ids.add(t.id);
+        const a = audio(t.artifact);
+        if (a !== 'ok') {
+          add({ kind: 'voice-take-artifact', severity: 'error', path: `${tp}.artifact`, ...base, message: a === 'missing' ? `take ${t.id} of sentence ${s.id} ("${lang}") names artifact "${t.artifact}", which scene ${scene.id} does not have` : `take ${t.id} of sentence ${s.id} ("${lang}") names artifact "${t.artifact}", a ${a}, not audio` });
+        }
+        if (t.gainDb !== undefined && gainOut(t.gainDb)) add({ kind: 'value-range', severity: 'error', path: `${tp}.gainDb`, ...base, message: `take ${t.id} of sentence ${s.id}: gain ${t.gainDb} dB is outside ${gainDb.min}..${gainDb.max}` });
+      });
+      if (v.pick !== undefined && !ids.has(v.pick)) add({ kind: 'voice-pick-unknown', severity: 'error', path: `${p}.pick`, ...base, message: `sentence ${s.id} picks take "${v.pick}" in "${lang}", which it does not have (takes: ${[...ids].join(', ') || 'none'})` });
+    }
+  });
+  for (const [lang, v] of Object.entries(scene.voice ?? {})) {
+    const p = `${at}.voice.${lang}`;
+    if (!known.has(lang)) add({ kind: 'language-unknown', severity: 'error', path: p, ...base, message: `scene ${scene.id} has scene takes in "${lang}", which is not in spec.languages` });
+    const ids = new Set<string>();
+    v.takes.forEach((t, k) => {
+      const tp = `${p}.takes[${k}]`;
+      if (ids.has(t.id)) add({ kind: 'duplicate-id', severity: 'error', path: `${tp}.id`, ...base, message: `scene take id "${t.id}" is used twice in scene ${scene.id} in "${lang}"` });
+      ids.add(t.id);
+      const a = audio(t.artifact);
+      if (a !== 'ok') add({ kind: 'voice-take-artifact', severity: 'error', path: `${tp}.artifact`, ...base, message: a === 'missing' ? `scene take ${t.id} of ${scene.id} ("${lang}") names artifact "${t.artifact}", which the scene does not have` : `scene take ${t.id} of ${scene.id} ("${lang}") names artifact "${t.artifact}", a ${a}, not audio` });
+      if (t.gainDb !== undefined && gainOut(t.gainDb)) add({ kind: 'value-range', severity: 'error', path: `${tp}.gainDb`, ...base, message: `scene take ${t.id} of ${scene.id}: gain ${t.gainDb} dB is outside ${gainDb.min}..${gainDb.max}` });
+      if (t.atMs !== undefined && t.atMs >= scene.durMs) add({ kind: 'value-range', severity: 'error', path: `${tp}.atMs`, ...base, message: `scene take ${t.id} starts at ${t.atMs} ms but scene ${scene.id} is ${scene.durMs} ms long` });
+      const sentenceIds = new Set(scene.sentences.map((x) => x.id));
+      (t.marks ?? []).forEach((m, j) => {
+        const mp = `${tp}.marks[${j}]`;
+        if (m.endMs <= m.startMs) add({ kind: 'scene-take-marks', severity: 'error', path: mp, ...base, message: `mark ${j} of scene take ${t.id} ends (${m.endMs} ms) before it starts (${m.startMs} ms)` });
+        if (m.sentence !== undefined && !sentenceIds.has(m.sentence)) add({ kind: 'scene-take-marks', severity: 'error', path: `${mp}.sentence`, ...base, message: `mark ${j} of scene take ${t.id} names sentence "${m.sentence}", which scene ${scene.id} does not have` });
+      });
+    });
+    if (v.pick !== undefined && !ids.has(v.pick)) add({ kind: 'voice-pick-unknown', severity: 'error', path: `${p}.pick`, ...base, message: `scene ${scene.id} picks scene take "${v.pick}" in "${lang}", which it does not have (takes: ${[...ids].join(', ') || 'none'})` });
+  }
+  const fxIds = new Set<string>();
+  (scene.sfx ?? []).forEach((fx, i) => {
+    const p = `${at}.sfx[${i}]`;
+    if (fxIds.has(fx.id)) add({ kind: 'duplicate-id', severity: 'error', path: `${p}.id`, ...base, message: `sound effect id "${fx.id}" is used twice in scene ${scene.id}` });
+    fxIds.add(fx.id);
+    const a = audio(fx.artifact);
+    if (a !== 'ok') add({ kind: 'sfx-artifact', severity: 'error', path: `${p}.artifact`, ...base, message: a === 'missing' ? `sound effect ${fx.id} names artifact "${fx.artifact}", which scene ${scene.id} does not have` : `sound effect ${fx.id} names artifact "${fx.artifact}", a ${a}, not audio` });
+    if (fx.startMs >= scene.durMs) add({ kind: 'sfx-outside-scene', severity: 'error', path: `${p}.startMs`, ...base, message: `sound effect ${fx.id} starts at ${fx.startMs} ms but scene ${scene.id} is ${scene.durMs} ms long` });
+    if (gainOut(fx.gainDb)) add({ kind: 'value-range', severity: 'error', path: `${p}.gainDb`, ...base, message: `sound effect ${fx.id}: gain ${fx.gainDb} dB is outside ${gainDb.min}..${gainDb.max}` });
+    if (fx.anchor && !scene.layers.some((l) => l.id === fx.anchor!.layerId)) add({ kind: 'sfx-anchor-unknown', severity: 'error', path: `${p}.anchor.layerId`, ...base, message: `sound effect ${fx.id} is anchored on layer "${fx.anchor.layerId}", which scene ${scene.id} does not have` });
+  });
+  scene.layers.forEach((l, i) => {
+    if (!l.audio) return;
+    const p = `${at}.layers[${i}].audio`;
+    if (l.kind !== 'video') add({ kind: 'layer-audio', severity: 'error', path: p, sceneId: scene.id, layerId: l.id, message: `layer ${l.id} is a ${l.kind} layer: only a video layer has a sound of its own` });
+    if (gainOut(l.audio.gainDb)) add({ kind: 'value-range', severity: 'error', path: `${p}.gainDb`, sceneId: scene.id, layerId: l.id, message: `layer ${l.id}: sound gain ${l.audio.gainDb} dB is outside ${gainDb.min}..${gainDb.max}` });
+  });
+}
+
+/**
+ * How the shape numbers of one neural run must agree with each other: no more frames under a bar than frames read, `ownMargin` and
+ * `failedFramesRelative` both set or both null, and the status PASS exactly when no frame is under its bar. One home for the rule:
+ * `validate`, the studio tools that take a run's record and the neural package all ask it.
+ */
+export function neuralRunProblems(run: Pick<NeuralRun, 'gates'>): string[] {
+  const s = run.gates.shape;
+  const out: string[] = [];
+  if (s.failedFrames > s.frames || (s.failedFramesRelative ?? 0) > s.frames) out.push('more frames under the bar than frames read');
+  if ((s.ownMargin === null) !== (s.failedFramesRelative === null)) out.push('ownMargin and failedFramesRelative are both set or both null');
+  const failing = s.failedFramesRelative ?? s.failedFrames;
+  if ((s.status === 'PASS') !== (failing === 0)) out.push(`the status says ${s.status} but ${failing} frames are under their bar`);
+  return out;
 }
 
 function validateVideo(

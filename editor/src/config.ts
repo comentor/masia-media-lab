@@ -16,7 +16,7 @@ export const DEMOS = {
   'lore-short': '@masia-media-lab/spec/examples/lore-short.json',
   /** Twelve scenes, 4:28: the full lore film. With the published cut reachable each scene plays its real picture and voice, otherwise one still each. */
   'lore-12': '@masia-media-lab/spec/examples/lore-12.json',
-  /** Three scenes, 20.5 s, drawn entirely by the engine: no media at all, so it starts instantly and works offline. */
+  /** Three scenes, 20.5 s, drawn entirely by the engine; its only media are a voiceover and two effects (840 KB) beside it, so it starts instantly and works offline. */
   'hello-film': '../../examples/hello-film/hello-film.json',
 } as const;
 export type DemoName = keyof typeof DEMOS;
@@ -59,11 +59,12 @@ export function resolveDemo(argv: readonly string[], env: NodeJS.ProcessEnv): De
 
 /**
  * `--spec <file>` wins, then MML_FILM_SPEC, then the working copy of the chosen demo, `.work/<name>/film.json`
- * (so two demos never share a file).
+ * (so two demos never share a file). A relative path is read from the folder the command was run in: pnpm's INIT_CWD, since
+ * `pnpm dev` runs the editor inside `editor/`, else the process's own.
  */
 export function resolveSpecPath(argv: readonly string[], env: NodeJS.ProcessEnv): string {
   const chosen = chosenSpec(argv, env);
-  if (chosen) return resolve(chosen);
+  if (chosen) return resolve(env['INIT_CWD'] || process.cwd(), chosen);
   return resolve(PACKAGE_DIR, '.work', resolveDemo(argv, env), 'film.json');
 }
 
@@ -84,22 +85,25 @@ export function isDemoWorkingCopy(argv: readonly string[], env: NodeJS.ProcessEn
 
 /**
  * The film a demo starts as, ready to be written at `target`. The page serves media only from the film file's own folder,
- * so the stills an example points at (relative paths that climb out of the examples folder) are copied to
+ * so the stills and the files an example points at (relative paths that climb out of the examples folder: `src`, and the
+ * waveform `peaks` of an audio artifact) are copied to
  * `<target folder>/media/` and the returned film refers to them there. A film without relative media comes back untouched.
  * With `footage` each scene plays its segment of the published cut instead of the still (see footage.ts); a film that does
  * not line up with the cut stays as stills.
  */
 export async function demoSpec(demo: DemoName, target: string, footage: FootageChoice | null = null): Promise<FilmSpec> {
   const source = requireFromHere.resolve(DEMOS[demo]);
-  const film = JSON.parse(await readFile(source, 'utf8')) as FilmSpec;
+  const film = await demoSource(demo);
   const wanted = new Set<string>();
   collectRelativeSources(film, wanted);
   if (wanted.size === 0) return film;
   const mediaDir = join(dirname(target), 'media');
   await mkdir(mediaDir, { recursive: true });
   const moved = new Map<string, string>();
+  const taken = new Set<string>();
   for (const original of wanted) {
-    const name = basename(original);
+    const name = mediaName(original, taken);
+    taken.add(name);
     await copyFile(resolve(dirname(source), original), join(mediaDir, name));
     moved.set(original, `media/${name}`);
   }
@@ -111,12 +115,32 @@ export async function demoSpec(demo: DemoName, target: string, footage: FootageC
   return film;
 }
 
+/** A demo film as its example file has it: the film its working copy is opened from, and what a param reset puts back. */
+export async function demoSource(demo: DemoName): Promise<FilmSpec> {
+  return JSON.parse(await readFile(requireFromHere.resolve(DEMOS[demo]), 'utf8')) as FilmSpec;
+}
+
 /** Write the working copy of a demo film at `target` (see {@link demoSpec}). */
 export async function seedDemo(demo: DemoName, target: string, footage: FootageChoice | null = null): Promise<void> {
   const film = await demoSpec(demo, target, footage);
   await mkdir(dirname(target), { recursive: true });
   await writeFile(target, `${JSON.stringify(film, null, 2)}\n`);
 }
+
+/**
+ * The file name a copied source gets in `media/`: its own name, or, when another source already has that name (two engines'
+ * `words-en.json`), its path without the climb, joined with dashes (`comic-flip-media-words-en.json`).
+ */
+export function mediaName(original: string, taken: ReadonlySet<string>): string {
+  const name = basename(original);
+  if (!taken.has(name)) return name;
+  const long = original.replace(/^(\.\.?\/)+/, '').replace(/[\\/]+/g, '-');
+  if (!taken.has(long)) return long;
+  for (let k = 2; ; k += 1) if (!taken.has(`${k}-${long}`)) return `${k}-${long}`;
+}
+
+/** The keys whose string value names a file of the film: a layer's or an artifact's `src`, an audio artifact's `peaks`. */
+const MEDIA_KEYS: ReadonlySet<string> = new Set(['src', 'peaks']);
 
 function isRelativeMedia(src: string): boolean {
   return !isAbsolute(src) && !/^[a-z][a-z0-9+.-]*:/i.test(src);
@@ -127,7 +151,7 @@ function collectRelativeSources(node: unknown, into: Set<string>): void {
     for (const item of node) collectRelativeSources(item, into);
   } else if (node && typeof node === 'object') {
     for (const [key, value] of Object.entries(node)) {
-      if (key === 'src' && typeof value === 'string') {
+      if (MEDIA_KEYS.has(key) && typeof value === 'string') {
         if (isRelativeMedia(value)) into.add(value);
       } else collectRelativeSources(value, into);
     }
@@ -140,15 +164,38 @@ function localizeSources(node: unknown, map: ReadonlyMap<string, string>): void 
   } else if (node && typeof node === 'object') {
     const record = node as Record<string, unknown>;
     for (const [key, value] of Object.entries(record)) {
-      if (key === 'src' && typeof value === 'string') record[key] = map.get(value) ?? value;
+      if (MEDIA_KEYS.has(key) && typeof value === 'string') record[key] = map.get(value) ?? value;
       else localizeSources(value, map);
     }
   }
 }
 
-/** Open the store; a missing film is seeded from the chosen demo (an existing one is never touched). */
-export async function openStore(path: string, demo: DemoName = DEFAULT_DEMO, footage: FootageChoice | null = null): Promise<JsonFileStore> {
+/** Why a film file the person chose cannot be opened: it is not there. The editor makes no film in its place. */
+export class NoFilmFileError extends Error {
+  constructor(readonly path: string) {
+    super(
+      `No film file at ${path}. --spec (or MML_FILM_SPEC) opens a film that exists, and a relative path is read from the folder ` +
+        'the command was run in. Give the path of a film file, write one first (see docs/making-a-film.md), or leave --spec out ' +
+        "to work on the demo's own copy.",
+    );
+    this.name = 'NoFilmFileError';
+  }
+}
+
+/**
+ * Open the store. On the demo's own working copy (`seed`, the default) a missing film is seeded from the demo; an existing one is
+ * never touched. A film file the person chose (`seed: false`) has to exist: a missing one is refused with {@link NoFilmFileError}.
+ */
+export async function openStore(
+  path: string,
+  demo: DemoName = DEFAULT_DEMO,
+  footage: FootageChoice | null = null,
+  opts: { seed?: boolean } = {},
+): Promise<JsonFileStore> {
   const store = new JsonFileStore(path);
-  if (!(await store.exists())) await seedDemo(demo, path, footage);
+  if (!(await store.exists())) {
+    if (opts.seed === false) throw new NoFilmFileError(path);
+    await seedDemo(demo, path, footage);
+  }
   return store;
 }

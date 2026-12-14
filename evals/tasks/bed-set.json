@@ -1,0 +1,29 @@
+{
+  "id": "bed-set",
+  "film": "hello-film",
+  "kind": "edit",
+  "prompt": "Use media/bed.mp3 as the music bed at -18 dB, fading in over 2 seconds.",
+  "expect": [
+    {
+      "check": "equals",
+      "path": "bed.src",
+      "value": "media/bed.mp3"
+    },
+    {
+      "check": "equals",
+      "path": "bed.gainDb",
+      "value": -18
+    },
+    {
+      "check": "equals",
+      "path": "bed.fadeInMs",
+      "value": 2000
+    },
+    {
+      "check": "only",
+      "paths": [
+        "bed"
+      ]
+    }
+  ]
+}

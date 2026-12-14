@@ -87,12 +87,70 @@ function sideOf(j: PassJournal): BenchSide {
   return { model: j.model, what: withoutPaths(j.adapter.what), pass: j.pass, gates: j.record.gates, cost: j.cost, wallTimeS: j.wallTimeS.total, notes: j.notes.map(withoutPaths) };
 }
 
-async function readJson<T>(file: string): Promise<T | null> {
-  try {
-    return JSON.parse(await readFile(file, 'utf8')) as T;
-  } catch {
-    return null;
+// what a record's reader checks a field for (the steer records are read with the same three)
+export const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+export const isText = (v: unknown): v is string => typeof v === 'string' && v !== '';
+export const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** What is wrong with the shape of one side of a record, as sentences (none: nothing). */
+function sideProblems(side: unknown, arm: string): string[] {
+  if (!isObject(side)) return [`sides.${arm} is not an object`];
+  const out: string[] = [];
+  if (!isText(side['model'])) out.push(`sides.${arm}.model is not a name`);
+  if (typeof side['pass'] !== 'boolean') out.push(`sides.${arm}.pass is not true or false`);
+  const gates = side['gates'];
+  const shape = isObject(gates) ? gates['shape'] : undefined;
+  if (!isObject(shape)) out.push(`sides.${arm}.gates.shape is not an object`);
+  else {
+    for (const key of ['frames', 'failedFrames', 'worstCorrelation', 'medianCorrelation'] as const) if (!isNum(shape[key])) out.push(`sides.${arm}.gates.shape.${key} is not a number`);
+    if (shape['status'] !== 'PASS' && shape['status'] !== 'FAIL') out.push(`sides.${arm}.gates.shape.status is not PASS or FAIL`);
   }
+  if (side['cost'] !== null && !isObject(side['cost'])) out.push(`sides.${arm}.cost is neither null nor an object`);
+  return out;
+}
+
+/** What is wrong with the shape of a `bench.json` that says it is a control bench, as sentences (none: nothing). Only what the table reads. */
+export function recordProblems(r: unknown): string[] {
+  if (!isObject(r)) return ['it is not an object'];
+  const out: string[] = [];
+  if (r['kind'] !== 'control-bench') out.push(`kind is not "control-bench"`);
+  if (r['version'] !== 1) out.push('version is not 1');
+  for (const key of ['scene', 'clip', 'label', 'adapter'] as const) if (!isText(r[key])) out.push(`${key} is not a name`);
+  if (r['where'] !== 'this machine' && r['where'] !== 'provider') out.push('where is neither "this machine" nor "provider"');
+  if (!isNum(r['seed'])) out.push('seed is not a number');
+  const pack = r['pack'];
+  if (!isObject(pack) || !isText(pack['contentHash'])) out.push('pack.contentHash is missing');
+  const sides = r['sides'];
+  if (!isObject(sides)) out.push('sides is not an object');
+  else {
+    const present = ARMS.filter((arm) => sides[arm] !== undefined);
+    if (present.length === 0) out.push('sides has neither with nor without');
+    for (const arm of present) out.push(...sideProblems(sides[arm], arm));
+  }
+  return out;
+}
+
+/**
+ * The JSON of a file, or null when there is no such file. A file that is there and cannot be read as JSON, or is not a record of a
+ * control bench, is an error naming it: a record that is skipped or written over without a word is a table that is wrong without a word.
+ */
+async function readRecord(file: string): Promise<BenchRecord | null> {
+  let text: string;
+  try {
+    text = await readFile(file, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch (error) {
+    throw new Error(`${file} is not JSON (${(error as Error).message}): mend or remove it`);
+  }
+  const problems = recordProblems(parsed);
+  if (problems.length > 0) throw new Error(`${file} is not a record of a control bench: ${problems.join('; ')}`);
+  return parsed as BenchRecord;
 }
 
 /** An 8-bit PNG (grey or colour) as RGBA, for a sheet. */
@@ -152,8 +210,8 @@ export async function runBench(opts: BenchOptions): Promise<BenchRecord> {
   const out = resolve(opts.out);
   const keep = resolve(opts.record ?? opts.out);
   await mkdir(keep, { recursive: true });
-  const before = await readJson<BenchRecord>(join(keep, 'bench.json'));
-  const kept = before && before.kind === 'control-bench' && before.adapter === opts.adapter && before.seed === opts.seed && before.clip === clip ? before.sides : {};
+  const before = await readRecord(join(keep, 'bench.json'));
+  const kept = before && before.adapter === opts.adapter && before.seed === opts.seed && before.clip === clip ? before.sides : {};
   const sides: { with?: BenchSide; without?: BenchSide } = { ...kept };
   for (const arm of arms) {
     say(`bench: ${arm} control, ${opts.adapter}, ${clip}, seed ${opts.seed}`);
@@ -206,13 +264,20 @@ export async function runBench(opts: BenchOptions): Promise<BenchRecord> {
 export async function benchRecords(dir: string): Promise<{ path: string; record: BenchRecord }[]> {
   const root = resolve(dir);
   const found: { path: string; record: BenchRecord }[] = [];
+  const seen = new Map<string, string>();
   const walk = async (at: string): Promise<void> => {
     for (const e of (await readdir(at, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name))) {
       const p = join(at, e.name);
       if (e.isDirectory()) await walk(p);
       else if (e.name === 'bench.json') {
-        const r = await readJson<BenchRecord>(p);
-        if (r?.kind === 'control-bench') found.push({ path: relative(root, p).replace(/\\/g, '/'), record: r });
+        const record = await readRecord(p);
+        const rel = relative(root, p).replace(/\\/g, '/');
+        // one run recorded twice (the same clip, seed, adapter and model name in two folders) is counted twice by the table
+        const key = [record!.scene, record!.clip, record!.label, record!.adapter, record!.seed].join('\u0000');
+        const twin = seen.get(key);
+        if (twin !== undefined) throw new Error(`${p} records the same run as ${join(root, twin)} (scene ${record!.scene}, clip ${record!.clip}, ${record!.label}, seed ${record!.seed}): one of the two is to go`);
+        seen.set(key, rel);
+        found.push({ path: rel, record: record! });
       }
     }
   };
@@ -263,6 +328,17 @@ export function priceCell(sides: readonly BenchSide[], where: BenchRecord['where
   return [usd > 0 ? `$${usd.toFixed(3)}` : '', credits > 0 ? `${Math.round(credits * 100) / 100} credits` : ''].filter(Boolean).join(' + ') || '0';
 }
 
+/**
+ * Packs that records were read from and that no command writes any more, by `pack.contentHash`. A row with such a record says
+ * "old pack" in its scene cell, and the caption says what that means. Recording the pairs again from a fresh pack drops the mark by
+ * itself, since the new records carry the new hash.
+ */
+export const RETIRED_PACKS: ReadonlySet<string> = new Set([
+  // the island's 832x480 and 1248x704 packs, drawn while its scene stood in a dark room, before it was flown under a sky
+  'd498f7e758969ba1f451c72ac4738864dc0db2de81c4dda51ee1ed16e2447f1c',
+  '968ed6e369cc4e8b42bd6eec34ba9323ca4641bac26e4f2e57712bf09147f787',
+]);
+
 export const TABLE_START = '<!-- bench-table -->';
 export const TABLE_END = '<!-- /bench-table -->';
 
@@ -270,27 +346,29 @@ export const TABLE_END = '<!-- /bench-table -->';
  * The Markdown table of the records: one row per scene, model and side, every clip of that scene in it (N), in the order scene, model,
  * with before without. The caption says what N is and that each clip was run once.
  */
-export function benchTable(records: readonly BenchRecord[]): string {
-  const rows = new Map<string, { scene: string; label: string; arm: Arm; where: BenchRecord['where']; sides: BenchSide[]; clips: Set<string> }>();
+export function benchTable(records: readonly BenchRecord[], retired: ReadonlySet<string> = RETIRED_PACKS): string {
+  const rows = new Map<string, { scene: string; label: string; arm: Arm; where: BenchRecord['where']; sides: BenchSide[]; clips: Set<string>; old: boolean }>();
   for (const r of records) {
     for (const arm of ARMS) {
       const side = r.sides[arm];
       if (!side) continue;
       const key = `${r.scene}\u0000${r.label}\u0000${arm}`;
-      const row = rows.get(key) ?? { scene: r.scene, label: r.label, arm, where: r.where, sides: [], clips: new Set<string>() };
+      const row = rows.get(key) ?? { scene: r.scene, label: r.label, arm, where: r.where, sides: [], clips: new Set<string>(), old: false };
       row.sides.push(side);
       row.clips.add(r.clip);
+      row.old ||= retired.has(r.pack.contentHash);
       rows.set(key, row);
     }
   }
   const sorted = [...rows.values()].sort((a, b) => a.scene.localeCompare(b.scene) || a.label.localeCompare(b.label) || ARMS.indexOf(a.arm) - ARMS.indexOf(b.arm));
   const runs = [...rows.values()].reduce((n, r) => n + r.sides.length, 0);
+  const anyOld = sorted.some((r) => r.old);
   const lines = [
-    `${runs} runs from ${records.length} records. **N is the number of runs in the row; each is one run of one clip with one seed, on one machine for the local model and on the provider's for the hosted ones.** One run a clip is not a measure of a model: it says what these runs did, not what the model does.`,
+    `${runs} runs from ${records.length} records. **N is the number of runs in the row; each is one run of one clip with one seed, on one machine for the local model and on the provider's for the hosted ones.** One run a clip is not a measure of a model: it says what these runs did, not what the model does.${anyOld ? ' A scene marked *old pack* was read from a pack no command writes any more: its rows are not to be read against the others until its pairs are run again from a fresh pack.' : ''}`,
     '',
     '| scene | model | control | shape gate (pass/N · frames under their bar · worst · median) | sky lit share (not judged) | flicker | N | price |',
     '|---|---|---|---|---|---|---|---|',
-    ...sorted.map((r) => `| ${r.scene} | ${r.label} | ${r.arm} | ${shapeCell(r.sides)} | ${skyCell(r.sides)} | ${flickerCell(r.sides)} | ${r.sides.length} | ${priceCell(r.sides, r.where)} |`),
+    ...sorted.map((r) => `| ${r.old ? `${r.scene}, *old pack*` : r.scene} | ${r.label} | ${r.arm} | ${shapeCell(r.sides)} | ${skyCell(r.sides)} | ${flickerCell(r.sides)} | ${r.sides.length} | ${priceCell(r.sides, r.where)} |`),
   ];
   return lines.join('\n');
 }

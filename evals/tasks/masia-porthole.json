@@ -1,0 +1,19 @@
+{
+  "id": "masia-porthole",
+  "film": "lore-short",
+  "kind": "edit",
+  "prompt": "Frame Masia in the round porthole on the Island scene.",
+  "expect": [
+    {
+      "check": "equals",
+      "path": "scenes[s04].masia.porthole",
+      "value": true
+    },
+    {
+      "check": "only",
+      "paths": [
+        "scenes[s04].masia.porthole"
+      ]
+    }
+  ]
+}

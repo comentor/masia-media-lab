@@ -2,10 +2,11 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { frameAtMs, framesBefore, readSpec } from '@masia-media-lab/player/engine';
-import { totalDurationMs, type FilmSpec } from '@masia-media-lab/spec';
+import { audioTimeline, timelineClips, totalDurationMs, type FilmSpec } from '@masia-media-lab/spec';
 import { openCapture, type CaptureOptions, type CaptureSession, type LoadInfo } from './browser.ts';
 import { buildCues, type CueSidecar } from './cues.ts';
-import { bedFilter, masterArgs, type FrameFormat } from './encode.ts';
+import { masterArgs, type FrameFormat } from './encode.ts';
+import { renderMix } from './mix.ts';
 import { run, startFrameSink, type FrameSink } from './ffmpeg.ts';
 import { probe, type Probe } from './probe.ts';
 
@@ -20,8 +21,10 @@ export interface RenderOptions extends Omit<CaptureOptions, 'specFile'> {
   /** How frames cross from the page to ffmpeg: PNG (default; lossless, about 5x faster at 1080p) or raw RGBA. */
   format?: FrameFormat;
   crf?: number;
-  /** Mix the spec's bed into the master (default true; skipped with a warning if the file is missing). */
+  /** Mix the film's sound into the master (default true): voice takes, effects, the video layers' own sound and the bed (mix.ts). */
   audio?: boolean;
+  /** Bring the mix to this integrated loudness, LUFS (one static gain, as far as the true-peak ceiling allows). Default: as mixed. */
+  loudness?: number;
   onProgress?: (p: Progress) => void;
 }
 
@@ -108,11 +111,15 @@ export async function renderFilm(opts: RenderOptions): Promise<RenderResult> {
   const out = resolve(opts.out);
   mkdirSync(dirname(out), { recursive: true });
 
+  // the sound is mixed to a WAV first (every clip of audioTimeline in the language of the render), then encoded with the picture
   let audio: { file: string; filter: string } | undefined;
-  if (spec.bed && opts.audio !== false) {
-    const file = resolve(dirname(opts.specFile), spec.bed.src);
-    if (existsSync(file)) audio = { file, filter: bedFilter(spec.bed, range.fromMs, range.toMs, totalMs) };
-    else warnings.push(`the bed "${spec.bed.src}" is not on disk; the master is silent`);
+  const mixFile = `${out}.mix.wav`;
+  const lang = opts.lang ?? spec.languages[0]!;
+  if (opts.audio !== false && timelineClips(audioTimeline(spec, lang)).some((c) => !c.muted)) {
+    const m = await renderMix({ specFile: opts.specFile, lang, fromMs: range.fromMs, toMs: range.toMs, out: mixFile, ...(opts.loudness !== undefined ? { loudness: opts.loudness } : {}) });
+    warnings.push(...m.warnings);
+    if (m.plan.filter !== null) audio = { file: mixFile, filter: 'apad' };
+    else warnings.push('no clip of the sound is on disk; the master is silent');
   }
 
   const started = Date.now();
@@ -150,6 +157,7 @@ export async function renderFilm(opts: RenderOptions): Promise<RenderResult> {
     }
   } finally {
     await session.close();
+    rmSync(mixFile, { force: true });
   }
 
   const t0 = frameAtMs(range.first, fps);

@@ -30,7 +30,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./json-file-store": "./src/json-file-store.ts",
-    "./diff": "./src/diff.ts"
+    "./diff": "./src/diff.ts",
+    "./keyframe-state": "./src/keyframe-state.ts"
   },
   "files": [
     "dist"
@@ -51,6 +52,10 @@
       "./diff": {
         "types": "./dist/diff.d.ts",
         "default": "./dist/diff.js"
+      },
+      "./keyframe-state": {
+        "types": "./dist/keyframe-state.d.ts",
+        "default": "./dist/keyframe-state.js"
       }
     }
   },

@@ -182,8 +182,8 @@ export async function propose(dir: string, keyframeId: string, o: ProposeOptions
     const seed = (o.seed ?? 1) + i;
     const id = unique(`${runner.id}-s${seed}`, [...taken, ...candidates.map((c) => c.id)]);
     const made = await runner.run(pack, kf.control.frame, { out: join(dir, 'candidates', kf.id, `${id}.job`), seed, fps: board.pack.fps, prompt, ...(o.progress ? { progress: o.progress } : {}) });
-    // a record's path, the same on every machine: forward slashes
-    const image = ['candidates', kf.id, `${id}.png`].join('/');
+    // the record names the picture with forward slashes on every system, as it names a run's video
+    const image = `candidates/${kf.id}/${id}.png`;
     await writeFile(join(dir, image), made.image);
     const shape = await keyframeShape(pack, kf.control.frame, made.image, join(dir, 'gate-pack'));
     candidates.push({ id, image, sha256: sha(made.image), model: made.model, seed, prompt, gates: { shape } });

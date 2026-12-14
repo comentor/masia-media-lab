@@ -1,0 +1,104 @@
+[
+ {
+  "id": "papyrus",
+  "kind": "engine",
+  "title": "Papyrus engine",
+  "src": "../../papyrus/src/index.ts",
+  "note": "generator \"papyrus\"; knobs: papyrus/src/params.ts"
+ },
+ {
+  "id": "start-frame",
+  "kind": "image",
+  "title": "Frame 0: the last frame of scene 10",
+  "src": "../../papyrus/media/start-frame.png",
+  "sha256": "d72dae83917e99978803abeb5de6fcad1f25dab452a1453eb5f35a8d1eed1872",
+  "bytes": 2649401,
+  "note": "comic-flip with the film knobs at t = durMs - 1 ms"
+ },
+ {
+  "id": "background",
+  "kind": "image",
+  "title": "Night background: stars, Earth, dandelion",
+  "src": "../../papyrus/media/background.png",
+  "sha256": "e8b5f3a79cdebceff993b483d67e4147a25ab9ca30f1ec20e5cb41cd1c644ad7",
+  "bytes": 465764,
+  "note": "https://media.masia.to/universe/l1/manifest.json (home20, night), centre 1920x1080"
+ },
+ {
+  "id": "sheet",
+  "kind": "texture",
+  "title": "The open cosmic sheet with its torn glowing edges",
+  "src": "../../papyrus/media/sheet.png",
+  "sha256": "3d9de7778c28d33bf42490feff7b84a584700ac934449ebebe8ac15af5533e62",
+  "bytes": 754264,
+  "note": "cut-en at 232.540 s, the open sheet ±20 px"
+ },
+ {
+  "id": "glyph-atlas",
+  "kind": "texture",
+  "title": "Stone letters, one per cell",
+  "src": "../../papyrus/media/glyph-atlas.png",
+  "sha256": "c4f138142b82b33558bf39ba2cf99f341b0209878f0c5a6f7dbd04759e4e8557",
+  "bytes": 46202,
+  "note": "Shantell Sans, SIL Open Font License 1.1"
+ },
+ {
+  "id": "glyphs",
+  "kind": "data",
+  "title": "Glyph atlas map: cell size, columns, characters",
+  "src": "../../papyrus/media/glyphs.json",
+  "sha256": "37f223621a37221a7352e8ae8972705affc30d1ae70893371f2401cc44e29ee2",
+  "bytes": 259
+ },
+ {
+  "id": "stone-geometry",
+  "kind": "model",
+  "title": "The twelve-faced letter stone",
+  "src": "../../papyrus/media/teyahedron12-lo.glb",
+  "sha256": "41e7d2259af586e9ed44a368f075dccbc4c24db480c02931915754037b18b683",
+  "bytes": 442928,
+  "note": "https://media.masia.to/universe/gosper/2026-10-19/teyahedron12-lo.glb"
+ },
+ {
+  "id": "texts",
+  "kind": "data",
+  "title": "Scene 11 narration and the stone phrase per language",
+  "src": "../../papyrus/media/texts.json",
+  "sha256": "4f3316938e978f902254caed0a781b516ed5e1d6b374fe2638214e3ab71e9636",
+  "bytes": 1817
+ },
+ {
+  "id": "words-en",
+  "kind": "data",
+  "title": "Narration words of scene 11 (en)",
+  "src": "../../papyrus/media/words-en.json",
+  "sha256": "9b9f5ba836a298818f11aa14adc329e9dfa8c569354c361542c3bd19e1dd7112",
+  "bytes": 5900,
+  "note": "https://media.masia.to/landing-video/story/cut-en.2026-11-21c.json"
+ },
+ {
+  "id": "words-uk",
+  "kind": "data",
+  "title": "Narration words of scene 11 (uk)",
+  "src": "../../papyrus/media/words-uk.json",
+  "sha256": "43815987240086fcd68e6044b0b2e098ba39cb2810578d1e25cb9255eddcc3e4",
+  "bytes": 4068,
+  "note": "https://media.masia.to/landing-video/story/cut-ua.2026-11-21c.json"
+ },
+ {
+  "id": "words-de",
+  "kind": "data",
+  "title": "Narration words of scene 11 (de)",
+  "src": "../../papyrus/media/words-de.json",
+  "sha256": "a738bb7ad21833c09a5ebab8668fe2985bf7eb89be97c84a39d6f04c47ba4a56",
+  "bytes": 5964,
+  "note": "https://media.masia.to/landing-video/story/cut-de.2026-11-21c.json"
+ },
+ {
+  "id": "source-video",
+  "kind": "video",
+  "title": "The published English cut the sheet comes from",
+  "src": "https://media.masia.to/landing-video/story/cut-en.2026-11-21c.1080p.mp4",
+  "note": "scene 11 = 221.560 s .. 248.620 s"
+ }
+]

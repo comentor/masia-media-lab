@@ -2,6 +2,7 @@ import { frameAtMs, frameIndexAt } from '../time/frame-grid.ts';
 import { PlaybackClock } from '../time/virtual-clock.ts';
 import { sceneSpans } from '../time/timeline.ts';
 import { loadCityWorld } from '../city.ts';
+import { ENGINE_LOADERS } from '../engines.ts';
 import { loadSpec } from '../load.ts';
 import { FilmPlayer } from '../player.ts';
 import type { FilmSpec } from '../types.ts';
@@ -32,7 +33,7 @@ async function main(): Promise<void> {
   const status = $('status');
   const { spec, url } = await pickSpec();
   const canvas = $<HTMLCanvasElement>('film');
-  const player = await FilmPlayer.create({ spec, specUrl: url, canvas, scale: Number(params.get('scale') ?? 1), captions: 'karaoke', city: loadCityWorld });
+  const player = await FilmPlayer.create({ spec, specUrl: url, canvas, scale: Number(params.get('scale') ?? 1), captions: 'karaoke', city: loadCityWorld, engines: ENGINE_LOADERS });
   const clock = new PlaybackClock(player.totalMs);
   const scrub = $<HTMLInputElement>('scrub');
   scrub.max = String(player.totalMs);

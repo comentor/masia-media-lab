@@ -1,0 +1,15 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {}
+        }
+      ]
+    },
+    {
+      "text": "About 4:00 (240.3 s): Human chaos is 28.2 s. Nothing was changed."
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_audio_get",
+          "input": {}
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_sfx_add",
+          "input": {
+            "scene": "s03",
+            "src": "media/sfx/tick.wav",
+            "startMs": 2500,
+            "durMs": 300,
+            "gainDb": -10,
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_sfx_add",
+          "input": {
+            "scene": "s03",
+            "src": "media/sfx/tick.wav",
+            "startMs": 2500,
+            "durMs": 300,
+            "gainDb": -10,
+            "apply": true,
+            "planHash": "$planHash",
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Added the tick to s03 at 2.5 s, 300 ms, -10 dB."
+    }
+  ]
+}

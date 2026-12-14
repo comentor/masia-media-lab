@@ -16,13 +16,19 @@ import { SceneSplitArgs, SceneSplitApplyArgs, planSceneSplit, sceneSplit } from 
 import { ScenesRenumberArgs, ScenesRenumberApplyArgs, planScenesRenumber, scenesRenumber } from './renumber.ts';
 import { ScenesRelayArgs, ScenesRelayApplyArgs, planScenesRelay, scenesRelay } from './relay.ts';
 import {
-  FramePlaceArgs, FrameShelveArgs, FrameRestoreArgs, FrameRetimeArgs, LayerAddArgs, LayerSetArgs, LayerRemoveArgs, SentencesSetArgs,
-  framePlace, frameShelve, frameRestore, frameRetime, layerAdd, layerSet, layerRemove, sentencesSet,
+  FramePlaceArgs, FrameShelveArgs, FrameRestoreArgs, FrameRetimeArgs, LayerAddArgs, LayerSetArgs, LayerRemoveArgs, SentencesSetArgs, SentenceSetArgs,
+  framePlace, frameShelve, frameRestore, frameRetime, layerAdd, layerSet, layerRemove, sentencesSet, sentenceSet,
 } from './layers.ts';
-import { CameraReadArgs, CameraSetArgs, cameraRead, cameraSet } from './camera.ts';
+import { CameraReadArgs, CameraSetArgs, CameraKeysSetArgs, cameraRead, cameraSet, cameraKeysSet } from './camera.ts';
+import { ArtifactAttachArgs, ArtifactDetachArgs, ArtifactsReadArgs, artifactAttach, artifactDetach, artifactsRead } from './artifacts.ts';
+import { EngineParamsSetArgs, engineParamsSet } from './engine.ts';
 import { MasiaAttachArgs, MasiaSpanArgs, MasiaSeatArgs, MasiaDetachArgs, masiaAttach, masiaSpan, masiaSeat, masiaDetach } from './masia.ts';
 import { BedSetArgs, bedSet } from './bed.ts';
 import { CityFlightSetArgs, cityFlightSet } from './city.ts';
+import {
+  AudioReadArgs, LayerAudioSetArgs, SfxAddArgs, SfxRemoveArgs, SfxSetArgs, VoiceTakeAddArgs, VoiceTakePickArgs, VoiceTakeRemoveArgs,
+  audioRead, layerAudioSet, sfxAdd, sfxRemove, sfxSet, voiceTakeAdd, voiceTakePick, voiceTakeRemove,
+} from './sound.ts';
 
 export type OpKind = 'read' | 'plan' | 'write';
 
@@ -66,12 +72,26 @@ export const OPS: Record<string, OpDef> = Object.fromEntries(
     def('masiaSpan', 'write', 'Change when the character is on screen.', MasiaSpanArgs, masiaSpan),
     def('masiaSeat', 'write', 'Move, scale or tilt the character, or toggle the porthole frame.', MasiaSeatArgs, masiaSeat),
     def('masiaDetach', 'write', 'Remove the character from a scene.', MasiaDetachArgs, masiaDetach),
-    def('bedSet', 'write', 'Set (or, with src null, remove) the film-wide music bed and its gain and fades.', BedSetArgs, bedSet),
+    def('bedSet', 'write', 'Set (or, with src null, remove) the film-wide music bed: its gain, fades and how far it ducks under the voice.', BedSetArgs, bedSet),
     def('cityFlightSet', 'write', 'Change the flight of a city layer: its seed, where in the flight it starts (fromS) and the timing of the fly-out.', CityFlightSetArgs, cityFlightSet),
     def('layerAdd', 'write', 'Add a text, procedural, image or video layer to a scene.', LayerAddArgs, layerAdd),
     def('layerSet', 'write', 'Patch fields of one layer (window, depth, opacity, params, text).', LayerSetArgs, layerSet),
     def('layerRemove', 'write', 'Delete a layer from a scene (frameShelve keeps a picture instead).', LayerRemoveArgs, layerRemove),
     def('sentencesSet', 'write', 'Replace a scene\'s narration sentences (inside the scene, ordered, not overlapping).', SentencesSetArgs, sentencesSet),
+    def('sentenceSet', 'write', 'Change one narration sentence: its text in the languages given, its start or end; the rest stays.', SentenceSetArgs, sentenceSet),
+    def('cameraKeysSet', 'write', 'Change, add or remove camera keys one by one (named by their time); the other keys stay.', CameraKeysSetArgs, cameraKeysSet),
+    def('engineParamsSet', 'write', 'Patch the params of a procedural layer, checked by its engine\'s own schema (null = back to the default).', EngineParamsSetArgs, engineParamsSet),
+    def('artifactAttach', 'write', 'Attach a file (model, texture, sprite pack, image, video, audio, data, engine) to a scene; layers name it by id.', ArtifactAttachArgs, artifactAttach),
+    def('artifactDetach', 'write', 'Detach an artifact no layer or neural pass of its scene uses any more.', ArtifactDetachArgs, artifactDetach),
+    def('audioRead', 'read', 'Read the film\'s sound in one language: every clip on the voice, sfx, footage and bed tracks, and the state of each sentence\'s takes.', AudioReadArgs, audioRead),
+    def('voiceTakeAdd', 'write', 'Add a voice take (an audio file) to a sentence in one language; by default it becomes the picked take.', VoiceTakeAddArgs, voiceTakeAdd),
+    def('voiceTakePick', 'write', 'Pick which take of a sentence plays in a language.', VoiceTakePickArgs, voiceTakePick),
+    def('voiceTakeRemove', 'write', 'Remove a voice take; if it was picked, the newest remaining take is picked.', VoiceTakeRemoveArgs, voiceTakeRemove),
+    def('sfxAdd', 'write', 'Add a sound effect to a scene at a time, or on a named event of an engine layer.', SfxAddArgs, sfxAdd),
+    def('sfxSet', 'write', 'Move, re-gain, re-anchor or swap the file of a scene\'s sound effect.', SfxSetArgs, sfxSet),
+    def('sfxRemove', 'write', 'Remove a sound effect from a scene.', SfxRemoveArgs, sfxRemove),
+    def('layerAudioSet', 'write', 'Set the gain of a video layer\'s own sound, or mute it.', LayerAudioSetArgs, layerAudioSet),
+    def('artifactsRead', 'read', 'Read a scene\'s artifacts, which layer uses which, and the params schema of its engines.', ArtifactsReadArgs, artifactsRead),
   ].map((d) => [d.name, d]),
 );
 

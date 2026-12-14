@@ -12,15 +12,17 @@ pnpm i && pnpm dev
 The page opens on the film and plays it. The first call downloads a 35 KB word-timing file; the video itself streams from its
 host as it plays. Three suggested prompts sit under the preview, and clicking one runs it.
 
-![The first screen: the lore film playing its real footage, the scenes, the timeline, the three suggested prompts](docs/first-screen.jpg)
+![The first screen at 1440x900: the scene list, scene s04 drawn by its sphere engine, the scene's timeline, the inspector with its layers and the engine's param groups, and the three suggested prompts](../docs/media/studio/1440-dark-first-screen.jpg)
 
 ## What you see in the first minute
 
-1. The film starts playing by itself: twelve scenes of the published English cut, picture and voice, with the clock, a timeline with
-   sentence ticks and a scene list. The browser lets a page play sound only after a click or a key press; until then a pill says so,
-   and the first click anywhere turns the sound on. Space plays and pauses. "Sound off" mutes it and is remembered.
-2. Under the preview, three prompts that work on this film. Click one: Claude Code answers in 3 to 10 s, the change log fills with
-   the tool calls it made, and the scene list, timeline and preview change. They work in any order. Measured through the page,
+1. The film starts playing by itself: twelve scenes of the published English cut, picture and voice, on one screen with the scene
+   list on the left, the preview, its transport and the timeline of the selected scene in the middle, and the inspector of that
+   scene on the right. The browser lets a page play sound only after a click or a key press; until then a pill says so, and the
+   first click anywhere turns the sound on. Space plays and pauses, ← → step one frame (Shift: one second), M mutes (remembered),
+   `?` lists the keys. The bar on top switches between a dark and a light theme.
+2. Under the timeline, three prompts that work on this film. Click one: Claude Code answers in 3 to 10 s, the run shows each tool
+   call it makes, the Activity tab fills with them, and the scene list, timeline and preview change. They work in any order. Measured through the page,
    on the 12-scene film, clicked one after another in one conversation (the later ones reuse its cached context, so they cost less):
 
    | Prompt | Turns | Time | Cost |
@@ -37,9 +39,56 @@ Other films: `pnpm dev --demo lore-short` (4 scenes, 29 s, procedural) and `pnpm
 media at all, three suggested prompts of its own). The page is at http://localhost:4310 (`PORT` changes it; when the port is taken
 and `PORT` is not set, the next free one is used) and opens by itself when started from a terminal (`MML_NO_OPEN=1` stops that).
 
+## The inspector
+
+`pnpm --filter @masia-media-lab/editor dev`, then http://localhost:4310.
+
+<table><tr>
+<td><img src="../docs/media/studio/1440-light-engine-params.jpg" width="560" alt="At 1440x900, light theme: scene s04 with its sphere layer open in the inspector, the layer's time, opacity, blend and depth, then the engine's params under their groups, the changed ones marked"></td>
+<td><img src="../docs/media/studio/1024-dark-artifacts.jpg" width="400" alt="At 1024x768, dark theme: the scene list folded to thumbnails, and the Artifacts tab with one card per artifact: kind, size, short hash, the layer that uses it, and the files that did not load"></td>
+</tr></table>
+
+Scene s04 with its `sphere` layer open: its params are typed fields (the `model` and `skin` selects offer only the scene's
+artifacts of the right kind). The Artifacts tab lists the scene's artifacts as cards: kind, size, short hash with a copy button,
+the layer that uses each, and a file that did not load says so under its card. At 1024 px the scene list folds to thumbnails.
+A field shows the param's `title`, `unit` and `group` when its schema carries them (the key stays the field's accessible name):
+the fields sit under their groups, a group with a changed param opens by itself and counts its changes, and ↺ next to a changed
+param puts back the film's value, named in its tooltip. Change a field and press Enter: the page calls the tool a model would (`studio_engine_params_set`
+here), first as a preview, then for real with the preview's planHash, and the Activity tab shows both calls. A param whose schema
+carries `alsoSet` writes that too: the sphere's `open`, `eject` and `hatch` also write their start (`openAtS`, `ejectAtS`,
+`hatchAtS`) as -1, so the knob holds where the field put it instead of ramping to 1; ↺ resets the param alone. An engine that
+registers a params schema (`registerEngineParams`) gets these fields; an engine with no schema gets plain name/value fields
+marked unchecked.
+
+## Neural passes and keyframes
+
+![At 1440x900, dark theme: the Neural tab of s04 with a stale control pack, the run with edges beside the run without control, the runs table with its gate readings, and the keyframes lane under the timeline](../docs/media/studio/1440-dark-neural-stale.jpg)
+
+The Neural tab shows what the scene's `neural` field records and nothing else: per pass its adapter, control pack and runs.
+When a pass has a run made with control and one made without it, the two sit side by side (the same model and seed when such
+a pair exists) with the frames under the shape bar out of all frames read. The table lists every run with its shape reading (the
+worst frame against its bar), its flicker (the strongest swing, in levels) and the share of lit sky (reported, never judged). The
+radio picks a run: the page calls `studio_neural_pick`, and a run that failed the shape gate is refused with the tool's own
+sentence and a "Show it anyway" that repeats the call with `acceptFailed: true`.
+
+A pass whose `packRendered.paramsHash` differs from the scene's current `sceneParamsHash` is stale: the scene row, the tab and a
+banner say so, the banner lists the params changed since that draft version (read from the change log) and offers the current
+hash to copy for the next `studio_neural_attach`. The page renders no pack and runs no model; that is the neural package's
+command, and the tab of a scene with no pass shows it.
+
+The keyframes lane under the timeline draws the scene's `keyframes` track: approved keyframes with a lock, candidates as a stack
+with their count, and each segment between two keyframes as current (with its seam), stale (its inputs changed since its run),
+waiting for a keyframe, ready to run, unpicked or failed. A scene with no track shows "None", and its tooltip gives the command
+that plans one.
+
+![At 1024x768, light theme: picking run r2, which failed the shape gate, is refused under the runs table with the tool's sentence and a Show it anyway link](../docs/media/studio/1024-light-neural-refused.jpg)
+
+The s04 pass and track in these frames were fed to the page for the screenshots. The films shipped here carry no neural pass and
+no keyframes, and their Neural tab says so.
+
 ## Who answers the prompt box
 
-The page header shows which of these is active.
+The line at the right of the prompt dock shows which of these is active.
 
 | You have | The box uses | Cost |
 |---|---|---|
@@ -50,9 +99,14 @@ The page header shows which of these is active.
 To turn it on without a key: `npm install -g @anthropic-ai/claude-code`, run `claude` once to sign in, restart `pnpm dev`.
 A key wins when both exist; `MML_PROMPT_MODE=cli`, `api` or `off` forces one, `MML_CLAUDE_BIN=<path>` points at a `claude` that
 is not on PATH. The Claude Code session keeps one conversation going between prompts (in the demo, "the two button scenes" refers to the
-split made one prompt earlier) and the page shows each prompt's turns and cost when it finishes. "reset demo" starts that
+split made one prompt earlier) and the page shows each prompt's turns and cost when it finishes. "Reset the demo film" (the ⋯ menu in the bar) starts that
 conversation over together with the film, so the model never answers from turns about a film that is gone. With a key, each
 prompt starts a fresh conversation: the model reads the current film through its tools but does not see earlier prompts.
+
+![At 1440x900, light theme: a run that stopped shows under the prompt as "The run stopped" with the reason, Retry and Edit prompt; a refused field edit shows its reason under the field in the inspector](../docs/media/studio/1440-light-prompt-error.jpg)
+
+A run that stops says so where it was asked, under the prompt, with the reason and Retry; a field edit the tool refuses keeps
+the typed value, marks the field and says why under it, with Revert.
 
 ## Real footage
 
@@ -65,8 +119,7 @@ the cut, at rate 1. The spec's own ops then do the editing:
 - a scene made shorter stops sooner; a scene made longer plays on into the footage that follows it in the cut.
 
 The page streams the 540p rung (62 MB for the whole cut; the player reads only the byte ranges the playhead needs, and the host
-answers range requests with CORS open). The sound comes from the same layer through an audio element that follows the page clock
-(re-synced when it drifts 0.25 s); it is preview-side only, so the player stays a pure function of `t` and an export is unchanged.
+answers range requests with CORS open). The footage's own sound is one track of the film's sound (next section).
 
 | Setting | Effect |
 |---|---|
@@ -76,6 +129,56 @@ answers range requests with CORS open). The sound comes from the same layer thro
 
 The sidecar is cached in `editor/.work/footage/` after the first start, so later starts need no network until the video streams.
 The editor's code names the footage in one place (`cutUrl` in `src/footage.ts`); the film's layers carry the URL.
+
+## Sound in the preview
+
+The preview plays the film's whole sound as `audioTimeline(spec, lang)` lays it out: the voice takes, the effects, the footage's
+own sound and the bed with its fades and duck. `app/audio-mix.ts` gives every clip an audio element that follows the page's
+clock: the clock is the master, an element is moved only when it drifts more than 0.25 s, a clip about to sound is loaded 2 s
+early, and the bed's envelope sets its element's volume. The sound button in the bar (and `M`) turns all of it on and off. It is
+preview-side only: the player stays a pure function of `t`, and the export mixes the same timeline itself (`export/README.md`).
+A browser that keeps sound off until the first click gets a notice under the picture.
+
+The timeline draws that same timeline for the selected scene, under the Narration lane, one row per track in its order: Voice
+(the take's waveform, read from its peaks file by `app/peaks.ts`, or from the decoded file when it has none; a take whose text
+changed since it was made is hatched), SFX, Footage (the video layers' own sound) and Bed (its gain drawn as an envelope, the
+duck dips included). The Sound row folds the four into one row of marks, and the page remembers which. Each track has a level in
+dB (-60 to +6), M and S: this is the monitor, how the page listens. Solo silences every track without it, the browser keeps the
+monitor, and it never reaches the film, so the export does not hear it. An empty track says what fills it and with which tool
+(`studio_voice_take_add`, `studio_sfx_add`, `studio_layer_add`, `studio_bed_set`). The language select in the timeline's head picks
+the voice the preview plays, the language of the narration text and of the stage's captions, and the words a comic-flip layer
+without its own `lang` flips on.
+
+![At 1440x900, dark theme: scene s04 of lore-12 at 6.02 s with the Sound group open under the Narration lane: the waveform of the English take for the whole scene, an empty SFX track naming studio_sfx_add, the muted footage, and an empty Bed track naming studio_bed_set](../docs/media/studio/1440-dark-sound-tracks.jpg)
+
+Scene s04 of `lore-12` mid-play: one English take for the whole scene, no effects, the footage muted (the cut's own sound is
+the English narration) and no bed. The playhead runs through every track.
+
+![At 1440x900, dark theme: scene s03 of hello-film at 1.29 s, two line takes on the Voice track, the chime on the SFX track, and a Footage track naming studio_layer_add](../docs/media/studio/1440-dark-hello-sfx.jpg)
+
+`hello-film` has a take for each sentence and two effects: here are the two lines of s03 and its chime. The film has no video
+layer, so the Footage track names `studio_layer_add`.
+
+## Editing the voice
+
+Click a Voice clip and the Narration tab opens on what was under the pointer: the sentence, its text in each language, and the
+takes, the one clicked marked. A take row says who made it (adapter and voice), when (the take's `made.at`, else the change log's
+entry for the call that added it), its length, whether it is the one that plays and whether it is stale. Listen plays it from its
+file, Pick calls `studio_voice_take_pick`, Remove asks once and calls `studio_voice_take_remove`. A take of the whole scene sits in
+its own block above the sentences, and a sentence under it says it is silent while that take plays. The text fields, the start and
+end fields and dragging a sentence's edge on the Narration lane (10 ms steps) all call `studio_sentence_set`. Every change is the
+call a model would make, a preview and then the write; a refusal shows the tool's sentence under the field, and for a drag, which
+has no field, in a notice. The eye beside a layer in the Layers tab hides it from the preview only; the film keeps it, and its bar
+on the timeline fades.
+
+<table><tr>
+<td><img src="../docs/media/studio/1440-light-voice-takes.jpg" width="560" alt="At 1440x900, light theme: scene s10 with the Narration tab open: the narrator's takes for the whole scene in English, Ukrainian and German, each with its date, length, Listen, Pick and Remove, and sentence s10.1 open with no line takes yet"></td>
+<td><img src="../docs/media/studio/1024-dark-stale-take.jpg" width="400" alt="At 1024x768, dark theme: the English take of s04 hatched and marked stale after its text changed, and an end typed before the start refused under the time fields with the tool's sentence"></td>
+</tr></table>
+
+Left: s10 has the narrator's take for the whole scene in English, Ukrainian and German, and its first sentence is open with no
+line takes yet. Right: the English text of s04.4 changed, so the scene's English take is hatched and marked stale, and an end
+typed before the start is refused under the field. That edit was made for the frame; the takes in the shipped film are current.
 
 ## The loop
 
@@ -102,8 +205,8 @@ read through the same object. This repository ships `JsonFileStore` (a JSON file
 against both. A database adapter plugs in at this seam. Masia's own studio keeps its films in Postgres tables and is planned to run
 this core through such an adapter; it does not today.
 
-The working film is `editor/.work/<demo>/film.json` (git-ignored; `--spec <file>` or `MML_FILM_SPEC` picks another). "reset demo"
-restores the seed, but only on that working copy: on a film file you chose with `--spec` or `MML_FILM_SPEC` the button is not shown
+The working film is `editor/.work/<demo>/film.json` (git-ignored; `--spec <file>` or `MML_FILM_SPEC` picks another: a film file that exists, a relative path read from the folder the command was run in; a missing one is refused). "Reset the demo film"
+restores the seed, but only on that working copy: on a film file you chose with `--spec` or `MML_FILM_SPEC` the menu item is not shown
 and `POST /api/reset` answers 409, so the editor never replaces a film that is yours.
 
 The file is the only state, so you can also edit it by hand. If it stops parsing (a half-finished edit), the page keeps showing the last good
@@ -124,16 +227,17 @@ mode starts it for you.
 
 ## The tools
 
-The names are the production studio tools' names, except `studio_city_flight_set`: the `city` layer, its op and this tool are new in this repository and have no production counterpart. Input names follow the spec package's op arguments (`sceneId` is `scene`, `layerId` is `layer`).
+The names are the production studio tools' names, except `studio_city_flight_set` and the scene edits (layers, engine params, camera keys, sentences, artifacts): they are new in this repository and have no production counterpart. Input names follow the spec package's op arguments (`sceneId` is `scene`, `layerId` is `layer`).
 
 | Group | Tools |
 |---|---|
-| read | `studio_scenes_get`, `studio_frame_scene_read` |
+| read | `studio_scenes_get`, `studio_frame_scene_read` (camera, layers, sentences, artifacts and engine params schemas of one scene), `studio_artifacts_get` |
 | scenes | `studio_scene_add`, `studio_scene_set`, `studio_scene_park`, `studio_scenes_order` |
 | dry run, then apply with `planHash` | `studio_scene_split`, `studio_scenes_renumber`, `studio_scenes_relay` |
 | pictures | `studio_frame_place`, `studio_frame_shelve`, `studio_frame_restore` |
 | preview, then `apply: true` + `planHash` | `studio_frame_retime`, `studio_frame_scene_set` (camera), `studio_bed_set`, `studio_city_flight_set` (the flight of a 3D city layer) |
 | character | `studio_masia_attach`, `studio_masia_span`, `studio_masia_porthole` |
+| scene edits, preview then `apply: true` + `planHash` | `studio_layer_set`, `studio_layer_add`, `studio_layer_remove`, `studio_engine_params_set` (checked by the engine's params schema), `studio_camera_keys_set`, `studio_sentence_set`, `studio_artifact_attach`, `studio_artifact_detach` |
 
 Every write takes an optional `expectedDraftVersion` and is refused if the film moved on. A `planHash` covers the tool, its
 arguments, the plan and the whole film, so a preview is valid for exactly the film it was made on. A refused op is an answer
@@ -162,22 +266,27 @@ Claude Code's own.
 
 ## Tests
 
-`pnpm --filter @masia-media-lab/studio-tools --filter @masia-media-lab/editor test` runs 287 tests in 27 files (148 in the tools
-package, 139 in the editor) with no key, no network and no GPU: every tool (happy path, dry run
+`pnpm --filter @masia-media-lab/studio-tools --filter @masia-media-lab/editor test` runs 363 tests in 34 files (193 in the tools
+package, 170 in the editor) with no key, no network and no GPU: every tool (happy path, dry run
 then apply, stale `expectedDraftVersion`, stale `planHash`), the same tools on the 12-scene film (268.484 s), the `FilmStore`
 contract against both stores plus the file store's lock and two-writer race, the footage mapping (scene to segment, split on a
 word boundary, audio source at a time, against a synthetic sidecar and against the real one when it is cached), the audio
-follower, the prompt-box mode selection, the Claude Code runner against a fake `claude` that speaks stream-json, the MCP server over
+follower, the sound lanes and the monitor (mute, solo, levels, what the browser kept), the prompt-box mode selection, the Claude Code runner against a fake `claude` that speaks stream-json, the MCP server over
 an in-memory transport, the model loop against a scripted client, the HTTP server (SSE, media route, loopback guard, port fallback),
-the `--demo` seeding, and the retiming plan of the demo video. `scripts/smoke-page.ts` drives the built page in a real browser
+the `--demo` seeding, the retiming plan of the demo video, a snapshot of the tool list the model is given
+(`test/__snapshots__/model-tools.json`), and one inspector edit in a real browser (a layer's opacity typed on the page reaches
+`film.json` as a preview and a write; it skips when no Chromium or Edge starts). `scripts/smoke-page.ts` drives the built page in a real browser
 (manual check); `scripts/record-demo.ts` and `scripts/encode-demo.ts` make the video (see Demo).
 
-## Limits
+## Not done / known gaps
 
-- The UI is experimental. The page edits titles, durations, pauses, order, parking, the character's span and shelving; layers,
-  camera keys and the bed are edited by tools only. There is no undo button: the change log records, it does not revert.
-- Only `lore-12` has footage; `lore-short` and `hello-film` are procedural and silent. The footage lives at a public URL this
-  repository does not control: if it moves, `MML_FOOTAGE=off` gives the stills.
+- The UI is experimental. The page edits titles, durations, pauses, order, parking, the character's span, shelving, every layer
+  (window, depth, opacity, blend, fit, engine params, text, video rate), camera keys, sentences and artifacts; the bed is edited by tools only. There is no undo button: the Activity tab records, it does not revert.
+- Only `lore-12` has footage; `lore-short` and `hello-film` are procedural. `hello-film` carries an English voiceover and two
+  effects; `lore-12` carries the narrator's published takes, one a scene in English and Ukrainian and in German for three scenes
+  (spec/README.md), and its footage is muted in every scene that has them, since the cut's own sound is its English narration. The
+  footage and the takes live at public URLs this repository does not control: if they move, `MML_FOOTAGE=off` gives the stills and
+  the page plays no voice.
 - Sound is preview-side and needs a click in browsers that block autoplay. The demo video below has no audio.
 - Making a scene longer plays on into the footage after it, which the next scene then plays again. In the recorded demo the model
   noticed this and added the second as a pause instead of lengthening the clip; both are valid edits of different things.
@@ -200,8 +309,9 @@ after the two button scenes", "Give scene 3 one more second and keep the film un
 preview, 3 writes), 5 + 4 + 3 turns, 23.6 s of waiting in total (8.1 s, 6.0 s, 9.6 s), $0.124 on `claude-sonnet-5-5`. The split
 cut at 11 290 ms inside a 400 ms silence, the Masia City scene moved with its footage, and the film went from 4:28.484 to 4:29.484.
 
-The video is edited, not live: the 55.7 s recording is shown as 60.8 s. Waiting for the model is sped up 3x (the "waiting, sped up
+The video is edited, not live: 55.7 s of recording (the log of that run; its timeline is not kept) is shown in a 61.28 s file. Waiting for the model is sped up 3x (the "waiting, sped up
 3x" badge), each tool call is held 2.4 to 5 s so it can be read, typing, the first four seconds and the final playback run at real
-speed. The full file is `docs/demo.mp4` (4.9 MB, 1440x900, no audio); the loop above is a 10 s cut of it (0.5 MB). After
+speed. The full file is `docs/demo.mp4` (5,144,017 bytes, 1440x900, no audio); the loop above, `docs/demo.webp`, is a 10.0 s cut of it
+(468,942 bytes). After
 `pnpm --filter @masia-media-lab/editor build`, `pnpm --filter @masia-media-lab/editor demo` records and encodes it again (needs the `claude` CLI, Edge or
 another Chromium browser via `MML_BROWSER`, ffmpeg and the network for the footage; spends about fifteen cents).

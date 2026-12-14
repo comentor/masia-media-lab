@@ -131,9 +131,14 @@ export function gateCadence(series: VideoSeries, fps: number, spans?: readonly S
   for (const p of pts.slice(0, 5)) detail.push(`frame ${p.index} at ${clock(p.atS)}: ${round(p.frames, 2)} frames after the one before`);
   if (pts.length > 5) detail.push(`... and ${pts.length - 5} more timestamp irregularities`);
 
+  // a picture with no frame to judge (all still, or too short for a reference) has not shown that it moves evenly: it is not a pass.
+  // SKIP, as for the other gates that have nothing to judge (printed, never counted as a pass; --strict fails it). A broken clock still fails.
+  const nothingJudged = judged === 0;
+  if (nothingJudged && irregular.length === 0 && pts.length === 0) detail.push(`no frame was judged: all ${frames} frames are still (under YDIF ${th.stillYdif}) or too few to compare, so the cadence is not vouched for`);
+
   return {
     id: 'cadence',
-    status: irregular.length === 0 && pts.length === 0 ? 'PASS' : 'FAIL',
+    status: irregular.length > 0 || pts.length > 0 ? 'FAIL' : nothingJudged ? 'SKIP' : 'PASS',
     measured:
       `${dups} repeated + ${spikes} double-step frames; worst ${worst.label} ${round(worst.hitchesPerSec, 2)}/s; ` +
       `${judged}/${frames} frames judged; ${pts.length} timestamp irregularities`,

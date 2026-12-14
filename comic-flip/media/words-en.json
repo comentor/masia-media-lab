@@ -1,0 +1,403 @@
+{
+ "lang": "en",
+ "source": "https://media.masia.to/landing-video/story/cut-en.2026-11-21c.json",
+ "page": "s-deck.team.story.10",
+ "durMs": 24860,
+ "words": [
+  {
+   "text": "Until",
+   "startMs": 150,
+   "endMs": 390
+  },
+  {
+   "text": "I",
+   "startMs": 390,
+   "endMs": 530
+  },
+  {
+   "text": "remember",
+   "startMs": 530,
+   "endMs": 930
+  },
+  {
+   "text": "where",
+   "startMs": 930,
+   "endMs": 1190
+  },
+  {
+   "text": "my",
+   "startMs": 1190,
+   "endMs": 1350
+  },
+  {
+   "text": "little",
+   "startMs": 1350,
+   "endMs": 1550
+  },
+  {
+   "text": "spaceship",
+   "startMs": 1550,
+   "endMs": 1970
+  },
+  {
+   "text": "is,",
+   "startMs": 1970,
+   "endMs": 2330
+  },
+  {
+   "text": "who",
+   "startMs": 2510,
+   "endMs": 2830
+  },
+  {
+   "text": "I",
+   "startMs": 2830,
+   "endMs": 2950
+  },
+  {
+   "text": "am",
+   "startMs": 2950,
+   "endMs": 3110
+  },
+  {
+   "text": "according",
+   "startMs": 3110,
+   "endMs": 3450
+  },
+  {
+   "text": "to",
+   "startMs": 3450,
+   "endMs": 3690
+  },
+  {
+   "text": "my",
+   "startMs": 3690,
+   "endMs": 3830
+  },
+  {
+   "text": "galactic",
+   "startMs": 3830,
+   "endMs": 4270
+  },
+  {
+   "text": "passport,",
+   "startMs": 4270,
+   "endMs": 4730
+  },
+  {
+   "text": "and",
+   "startMs": 4730,
+   "endMs": 5230
+  },
+  {
+   "text": "why",
+   "startMs": 5230,
+   "endMs": 5450
+  },
+  {
+   "text": "I",
+   "startMs": 5450,
+   "endMs": 5570
+  },
+  {
+   "text": "was",
+   "startMs": 5570,
+   "endMs": 5710
+  },
+  {
+   "text": "travelling",
+   "startMs": 5710,
+   "endMs": 5990
+  },
+  {
+   "text": "across",
+   "startMs": 5990,
+   "endMs": 6370
+  },
+  {
+   "text": "half",
+   "startMs": 6370,
+   "endMs": 6670
+  },
+  {
+   "text": "the",
+   "startMs": 6670,
+   "endMs": 6830
+  },
+  {
+   "text": "universe",
+   "startMs": 6830,
+   "endMs": 7170
+  },
+  {
+   "text": "in",
+   "startMs": 7170,
+   "endMs": 7370
+  },
+  {
+   "text": "the",
+   "startMs": 7370,
+   "endMs": 7470
+  },
+  {
+   "text": "first",
+   "startMs": 7470,
+   "endMs": 7670
+  },
+  {
+   "text": "place,",
+   "startMs": 7670,
+   "endMs": 7990
+  },
+  {
+   "text": "I",
+   "startMs": 8110,
+   "endMs": 8390
+  },
+  {
+   "text": "can",
+   "startMs": 8390,
+   "endMs": 8550
+  },
+  {
+   "text": "stay",
+   "startMs": 8550,
+   "endMs": 8750
+  },
+  {
+   "text": "close.",
+   "startMs": 8750,
+   "endMs": 9070
+  },
+  {
+   "text": "I",
+   "startMs": 9310,
+   "endMs": 9670
+  },
+  {
+   "text": "can",
+   "startMs": 9670,
+   "endMs": 10010
+  },
+  {
+   "text": "untangle",
+   "startMs": 10010,
+   "endMs": 10590
+  },
+  {
+   "text": "chaos.",
+   "startMs": 10590,
+   "endMs": 11070
+  },
+  {
+   "text": "Come",
+   "startMs": 11290,
+   "endMs": 11690
+  },
+  {
+   "text": "up",
+   "startMs": 11690,
+   "endMs": 11830
+  },
+  {
+   "text": "with",
+   "startMs": 11830,
+   "endMs": 11970
+  },
+  {
+   "text": "plans,",
+   "startMs": 11970,
+   "endMs": 12330
+  },
+  {
+   "text": "texts,",
+   "startMs": 12530,
+   "endMs": 12850
+  },
+  {
+   "text": "stories,",
+   "startMs": 13110,
+   "endMs": 13450
+  },
+  {
+   "text": "and",
+   "startMs": 13450,
+   "endMs": 13710
+  },
+  {
+   "text": "solutions.",
+   "startMs": 13710,
+   "endMs": 14170
+  },
+  {
+   "text": "Point",
+   "startMs": 14610,
+   "endMs": 14910
+  },
+  {
+   "text": "out",
+   "startMs": 14910,
+   "endMs": 15150
+  },
+  {
+   "text": "what",
+   "startMs": 15150,
+   "endMs": 15410
+  },
+  {
+   "text": "is",
+   "startMs": 15410,
+   "endMs": 15530
+  },
+  {
+   "text": "a",
+   "startMs": 15530,
+   "endMs": 15531
+  },
+  {
+   "text": "complete",
+   "startMs": 15531,
+   "endMs": 15870
+  },
+  {
+   "text": "disaster,",
+   "startMs": 15870,
+   "endMs": 16470
+  },
+  {
+   "text": "what",
+   "startMs": 16730,
+   "endMs": 17050
+  },
+  {
+   "text": "is",
+   "startMs": 17050,
+   "endMs": 17150
+  },
+  {
+   "text": "actually",
+   "startMs": 17150,
+   "endMs": 17450
+  },
+  {
+   "text": "fine,",
+   "startMs": 17450,
+   "endMs": 17850
+  },
+  {
+   "text": "and",
+   "startMs": 17850,
+   "endMs": 18250
+  },
+  {
+   "text": "what",
+   "startMs": 18250,
+   "endMs": 18470
+  },
+  {
+   "text": "needs",
+   "startMs": 18470,
+   "endMs": 18750
+  },
+  {
+   "text": "us",
+   "startMs": 18750,
+   "endMs": 18970
+  },
+  {
+   "text": "to",
+   "startMs": 18970,
+   "endMs": 19150
+  },
+  {
+   "text": "move",
+   "startMs": 19150,
+   "endMs": 19350
+  },
+  {
+   "text": "fast",
+   "startMs": 19350,
+   "endMs": 19790
+  },
+  {
+   "text": "while",
+   "startMs": 19790,
+   "endMs": 20050
+  },
+  {
+   "text": "pretending",
+   "startMs": 20050,
+   "endMs": 20510
+  },
+  {
+   "text": "it",
+   "startMs": 20510,
+   "endMs": 20850
+  },
+  {
+   "text": "was",
+   "startMs": 20850,
+   "endMs": 21050
+  },
+  {
+   "text": "the",
+   "startMs": 21050,
+   "endMs": 21170
+  },
+  {
+   "text": "plan",
+   "startMs": 21170,
+   "endMs": 21430
+  },
+  {
+   "text": "all",
+   "startMs": 21430,
+   "endMs": 21710
+  },
+  {
+   "text": "along.",
+   "startMs": 21710,
+   "endMs": 22190
+  },
+  {
+   "text": "Whatever",
+   "startMs": 22370,
+   "endMs": 22670
+  },
+  {
+   "text": "you",
+   "startMs": 22670,
+   "endMs": 22850
+  },
+  {
+   "text": "need,",
+   "startMs": 22850,
+   "endMs": 23090
+  },
+  {
+   "text": "I",
+   "startMs": 23210,
+   "endMs": 23530
+  },
+  {
+   "text": "can",
+   "startMs": 23530,
+   "endMs": 23670
+  },
+  {
+   "text": "probably",
+   "startMs": 23670,
+   "endMs": 23990
+  },
+  {
+   "text": "do",
+   "startMs": 23990,
+   "endMs": 24250
+  },
+  {
+   "text": "it.",
+   "startMs": 24250,
+   "endMs": 24510
+  }
+ ]
+}

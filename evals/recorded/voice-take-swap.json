@@ -1,0 +1,75 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_audio_get",
+          "input": {}
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_voice_take_pick",
+          "input": {
+            "scene": "s01",
+            "sentence": "s01.1",
+            "lang": "en",
+            "take": "t2",
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_voice_take_pick",
+          "input": {
+            "scene": "s01",
+            "sentence": "s01.1",
+            "lang": "en",
+            "take": "t2",
+            "apply": true,
+            "planHash": "$planHash",
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_voice_take_remove",
+          "input": {
+            "scene": "s01",
+            "sentence": "s01.1",
+            "lang": "en",
+            "take": "t1",
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_voice_take_remove",
+          "input": {
+            "scene": "s01",
+            "sentence": "s01.1",
+            "lang": "en",
+            "take": "t1",
+            "apply": true,
+            "planHash": "$planHash",
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "text": "s01.1 now plays the slower take t2 (1.2 s); t1 and its file entry are gone."
+    }
+  ]
+}

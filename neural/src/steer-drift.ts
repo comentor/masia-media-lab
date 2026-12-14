@@ -15,7 +15,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { pngFilesOf } from '@masia-media-lab/gates';
 import type { Rgba } from '@masia-media-lab/gen';
 import type { Cost } from './adapter.ts';
-import { jpegOf, pngFrame, withoutPaths } from './bench.ts';
+import { isNum, isObject, isText, jpegOf, pngFrame, withoutPaths } from './bench.ts';
 import { contactSheet, sheetPng } from './contact.ts';
 import type { FlickerNumbers, ShapeNumbers } from './contract.ts';
 import { framePath, readControlPack } from './pack.ts';
@@ -139,17 +139,79 @@ export async function writeRecord(dir: string, record: SteerRecord): Promise<str
   return file;
 }
 
-/** Every steer.json under a folder, in path order. */
+/** What is wrong with one step of a record, as sentences (none: nothing). */
+function stepProblems(s: unknown, at: string): string[] {
+  if (!isObject(s)) return [`${at} is not an object`];
+  const out: string[] = [];
+  for (const key of ['shapeMedian', 'under', 'frames', 'motion'] as const) if (!isNum(s[key])) out.push(`${at}.${key} is not a number`);
+  if (s['seam'] !== null && !isNum(s['seam'])) out.push(`${at}.seam is neither null nor a number`);
+  const t = s['trial'];
+  if (t !== undefined && (!isObject(t) || !isText(t['id']) || (t['by'] !== 'gate' && t['by'] !== 'human') || !isNum(t['of']))) out.push(`${at}.trial is not a trial's id, who chose it and of how many`);
+  return out;
+}
+
+/** What is wrong with the shape of a `steer.json`, as sentences (none: nothing). Only what the table reads, and what names the clip. */
+export function steerRecordProblems(r: unknown): string[] {
+  if (!isObject(r)) return ['it is not an object'];
+  const out: string[] = [];
+  if (r['kind'] !== 'steer-drift') out.push('kind is not "steer-drift"');
+  if (r['version'] !== 1) out.push('version is not 1');
+  for (const key of ['scene', 'label', 'adapter'] as const) if (!isText(r[key])) out.push(`${key} is not a name`);
+  if (typeof r['mode'] !== 'string' || !isMode(r['mode'])) out.push(`mode is not one of ${MODES.join(', ')}`);
+  if (r['where'] !== 'this machine' && r['where'] !== 'provider') out.push('where is neither "this machine" nor "provider"');
+  for (const key of ['fps', 'stepFrames', 'jobs', 'wallTimeS'] as const) if (!isNum(r[key])) out.push(`${key} is not a number`);
+  if (r['trials'] !== null && !isNum(r['trials'])) out.push('trials is neither null nor a number');
+  const cost = r['cost'];
+  if (cost !== null && (!isObject(cost) || !isNum(cost['amount']))) out.push('cost is neither null nor an amount');
+  const pack = r['pack'];
+  if (!isObject(pack) || !isText(pack['contentHash']) || !isNum(pack['frames'])) out.push('pack has no contentHash and frames');
+  const steps = r['steps'];
+  if (!Array.isArray(steps) || steps.length === 0) out.push('steps is not a list of steps');
+  else steps.forEach((s, k) => out.push(...stepProblems(s, `steps[${k}]`)));
+  const thirds = r['thirds'];
+  if (!Array.isArray(thirds) || thirds.length !== 3 || thirds.some((t) => !isObject(t) || !isNum(t['shapeMedian']) || !isNum(t['under']))) out.push('thirds is not three parts, each a shape median and its frames under');
+  const clip = r['clip'];
+  const shape = isObject(clip) ? clip['shape'] : undefined;
+  const flicker = isObject(clip) ? clip['flicker'] : undefined;
+  if (!isObject(shape)) out.push('clip.shape is not an object');
+  else {
+    for (const key of ['frames', 'failedFrames', 'medianCorrelation'] as const) if (!isNum(shape[key])) out.push(`clip.shape.${key} is not a number`);
+    if (shape['failedFramesRelative'] !== null && !isNum(shape['failedFramesRelative'])) out.push('clip.shape.failedFramesRelative is neither null nor a number');
+  }
+  if (!isObject(flicker) || !['PASS', 'FAIL', 'SKIP'].includes(flicker['status'] as string)) out.push('clip.flicker.status is not PASS, FAIL or SKIP');
+  return out;
+}
+
+/** A steer.json read: a file that is not JSON, or not a steer record, is an error naming it, never a row left out of the table. */
+async function readRecord(file: string): Promise<SteerRecord> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(await readFile(file, 'utf8'));
+  } catch (error) {
+    throw new Error(`${file} is not JSON (${(error as Error).message}): mend or remove it`);
+  }
+  const problems = steerRecordProblems(parsed);
+  if (problems.length > 0) throw new Error(`${file} is not a steer record: ${problems.join('; ')}`);
+  return parsed as SteerRecord;
+}
+
+/** Every steer.json under a folder, in path order. The same clip recorded in two folders is an error: the table would show it twice. */
 export async function steerRecords(dir: string): Promise<{ path: string; record: SteerRecord }[]> {
   const root = resolve(dir);
   const found: { path: string; record: SteerRecord }[] = [];
+  const seen = new Map<string, string>();
   const walk = async (at: string): Promise<void> => {
     for (const e of (await readdir(at, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name))) {
       const p = join(at, e.name);
       if (e.isDirectory()) await walk(p);
       else if (e.name === 'steer.json') {
-        const r = JSON.parse(await readFile(p, 'utf8')) as SteerRecord;
-        if (r?.kind === 'steer-drift') found.push({ path: relative(root, p).replace(/\\/g, '/'), record: r });
+        const record = await readRecord(p);
+        const rel = relative(root, p).replace(/\\/g, '/');
+        const key = [record.scene, record.pack.contentHash, record.label, record.adapter, record.mode, record.stepFrames].join('\u0000');
+        const twin = seen.get(key);
+        if (twin !== undefined) throw new Error(`${p} records the same clip as ${join(root, twin)} (scene ${record.scene}, ${record.label}, ${modeText(record)}): one of the two is to go`);
+        seen.set(key, rel);
+        found.push({ path: rel, record });
       }
     }
   };
@@ -175,7 +237,7 @@ const median = (xs: readonly number[]): number => {
   return s.length % 2 === 1 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
 };
 
-const thirdsCell = (r: SteerRecord): string => (r.thirds?.length === 3 ? r.thirds.map((t) => `${f2(t.shapeMedian)} (${t.under})`).join(' · ') : '-');
+const thirdsCell = (r: SteerRecord): string => r.thirds.map((t) => `${f2(t.shapeMedian)} (${t.under})`).join(' · ');
 
 const seedOf = (s: DriftStep): string => (s.trial ? (s.trial.by === 'human' ? 'by hand' : s.trial.id.replace(/^.*-s/, 's')) : '');
 

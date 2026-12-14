@@ -1,0 +1,43 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {}
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_bed_set",
+          "input": {
+            "src": "media/bed.mp3",
+            "gainDb": -18,
+            "fadeInMs": 2000,
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_bed_set",
+          "input": {
+            "src": "media/bed.mp3",
+            "gainDb": -18,
+            "fadeInMs": 2000,
+            "apply": true,
+            "planHash": "$planHash",
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "text": "The bed is media/bed.mp3 at -18 dB with a 2 s fade-in."
+    }
+  ]
+}

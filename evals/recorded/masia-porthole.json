@@ -1,0 +1,27 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {}
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_masia_porthole",
+          "input": {
+            "scene": "s04",
+            "porthole": true,
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Masia sits in the porthole on Island."
+    }
+  ]
+}

@@ -23,16 +23,17 @@ Run from the repository root. Relative paths resolve against the directory you r
 
 ```
 pnpm --filter @masia-media-lab/export film render spec/examples/lore-short.json --out export/out/x.mp4 [--fps 30] [--from 2 --to 5]
+pnpm --filter @masia-media-lab/export film mix examples/hello-film/hello-film.json --out out/hello.wav [--lang en] [--loudness=-14] [--plan]
 pnpm --filter @masia-media-lab/export film cut export/out/x.mp4 [--out DIR] [--rungs 540p30,720p60,1080p60]
 pnpm --filter @masia-media-lab/export film still spec/examples/lore-short.json --at 26.6 --out out/frame.png
 pnpm --filter @masia-media-lab/export film hash spec/examples/lore-short.json --at 1.5 --at 1.5
 pnpm --filter @masia-media-lab/export film cadence --clip-fps 24 --film-fps 30
-pnpm --filter @masia-media-lab/export test                                  # 64 tests, about 46 s, needs the browser and ffmpeg
+pnpm --filter @masia-media-lab/export test                                  # 72 tests, needs the browser and ffmpeg
 ```
 
 `render` also takes `--scale K` (canvas size as a multiple of the spec's, so `--scale 1.5` turns 720p into 1080p),
 `--lang`, `--captions off|sentence|karaoke` (off by default), `--capture png|raw`, `--crf`, `--no-masia`, `--no-audio`,
-`--channel chrome` (installed Chrome, not the bundled Chromium) and `--root DIR` (what `/repo/` serves).
+`--loudness=LUFS` (bring the mix to a loudness, see Sound), `--channel chrome` (installed Chrome, not the bundled Chromium) and `--root DIR` (what `/repo/` serves).
 
 ## Pipeline
 
@@ -52,13 +53,37 @@ pnpm --filter @masia-media-lab/export test                                  # 64
    (sync, pure) and returns the pixels. The next frame is requested while the current one is written to ffmpeg's
    stdin, which applies backpressure. If a frame read a wall clock or `Math.random`, the capture throws.
 7. Master: libx264 CRF 16, preset medium, yuv420p, BT.709 tagged, a keyframe every 2 s, `+faststart`,
-   `-fflags +bitexact -map_metadata -1` (no encode date in the file). A spec `bed` is mixed in with its gain and fades.
+   `-fflags +bitexact -map_metadata -1` (no encode date in the file). The film's sound in `--lang` is mixed first
+   (next section) and muxed as AAC; a film with nothing to hear gets no audio stream.
    ffmpeg writes `<out>.part`, and the master takes its name only when ffmpeg has finished, so a render that fails
    leaves the previous master as it was.
 8. The master is read back with ffprobe (size, rate, frame count, audio); a mismatch is printed as a warning.
 
 PNG is the default capture format: lossless, so the mp4 equals the raw one, and 5x faster at 1080p. Measured on 3 s of
 1080p60: raw 7.8 frames/s, PNG 38.4 frames/s, identical mp4 SHA-256. `--capture raw` stays for the byte-equality test.
+
+## Sound
+
+`film mix` (and `render`, before it encodes) mixes every clip of `audioTimeline(spec, lang)` from `@masia-media-lab/spec`:
+the picked voice take of each sentence (or the scene's own take, played from its speech start in the file), the scenes'
+effects, the video layers' own sound and the bed. The plan
+(`mixPlan` in `src/mix.ts`) is pure: the same spec, language and excerpt give the same inputs and the same filter graph,
+string for string (`test/mix.test.ts` asserts it), and `--plan` prints it. Per clip: `atrim` from its source offset,
+`atempo` for a retimed video (a chain inside 0.5..2), `atrim` to its film length, `volume` for its gain, then the bed's
+fades and its duck as one straight-line gain envelope evaluated on 256-sample frames, and `adelay` to its film time.
+`amix` sums the clips without normalising them. The duck is computed from the voiced sentences' windows in the spec,
+not by a compressor that listens to the voice, so a mix is the same bytes every run (the test renders it twice).
+The master is 48 kHz stereo, 24-bit WAV.
+
+- A clip whose file is not on disk is a warning and silence on that clip; the rest plays. A muted layer and a video
+  without a sound stream are left out without a warning.
+- `--loudness=LUFS` (with `=`: the value starts with a dash) measures the mix with the gates' meter and applies one static
+  gain towards that integrated loudness. When the gain would take the true peak past the gates' ceiling (-1 dBTP), a
+  lookahead limiter (`alimiter`, 5 ms attack, 50 ms release, no auto level, its delay compensated) holds the sample peaks
+  1 dB under it, and the gain is corrected once for what the limiter took. `examples/hello-film` measured -22.5 LUFS mixed,
+  got +8.5 dB with the limiter, and came out at -14.1 LUFS and -1.8 dBTP; the mix of its 20.5 s took 0.93 s and gave the same
+  SHA-256 on a second run (Apple M4 Max).
+- One master per language: `--lang` picks the takes; the effects, the footage and the bed are the same in every one.
 
 ## The ladder
 
@@ -118,7 +143,7 @@ published frames: the clips and harness layers are not here, and the spec carrie
 silent. As an extrapolation, not a measurement: at the 7.5 frames/s of the excerpt above, 16,110 frames take about
 36 minutes of capture on this machine.
 
-## Limits
+## Not done / known gaps
 
 - Text is rasterized by the browser, so frames follow the installed fonts and the Chromium build. Identical on one
   machine; not promised across machines. Playwright is pinned to 1.60.0 for that reason.

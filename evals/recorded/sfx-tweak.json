@@ -1,0 +1,69 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_audio_get",
+          "input": {}
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_sfx_set",
+          "input": {
+            "scene": "s03",
+            "sfx": "chime",
+            "gainDb": -12,
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_sfx_set",
+          "input": {
+            "scene": "s03",
+            "sfx": "chime",
+            "gainDb": -12,
+            "apply": true,
+            "planHash": "$planHash",
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_sfx_remove",
+          "input": {
+            "scene": "s02",
+            "sfx": "whoosh",
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_sfx_remove",
+          "input": {
+            "scene": "s02",
+            "sfx": "whoosh",
+            "apply": true,
+            "planHash": "$planHash",
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "text": "The chime is at -12 dB now (was -8), and the whoosh in s02 is removed."
+    }
+  ]
+}

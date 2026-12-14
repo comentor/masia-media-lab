@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
   <title>3D viewers · masia-media-lab</title>
-  <meta name="description" content="Two procedural miniatures from masia-media-lab in 3D, in the browser: a seeded sphere city flown by a camera path, and an island terrain with a welded seam and a meter for it.">
+  <meta name="description" content="Two procedural miniatures from masia-media-lab in 3D, in the browser: a seeded sphere city flown by a camera path, and an island terrain with a welded seam and a meter for it, with a scripted flight over it.">
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./site.css">
 </head>
@@ -42,8 +42,9 @@
         <div class="body">
           <h2>island <span class="muted">procedural terrain with a welded seam</span></h2>
           <p>A seam meter drawn on the terrain: slope break across the join is p99 31.9 degrees per 100 m for a hard paste, 10.0
-            for a crossfade and 10.9 for the weld, which keeps the texture the crossfade blurs.</p>
-          <p class="facts"><span>512 x 384 cells at 60 m</span><span>205,034 triangles</span><span>built in a web worker</span></p>
+            for a crossfade and 10.9 for the weld, which keeps the texture the crossfade blurs. The Flight camera plays a scripted route over
+            the miniature: low over the forest, along the seam and over the summit.</p>
+          <p class="facts"><span>512 x 384 cells at 60 m</span><span>205,034 triangles</span><span>720 frames of flight at 24 fps</span><span>built in a web worker</span></p>
           <p class="actions">
             <a class="open" href="./island/">Open the island viewer</a>
             <a href="https://github.com/comentor/masia-media-lab/tree/main/island#readme">README</a>

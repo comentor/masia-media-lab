@@ -1,0 +1,34 @@
+{
+  "id": "scene-split",
+  "film": "lore-12",
+  "kind": "edit",
+  "prompt": "Split the button scene before the sentence \"I just needed to hit it\".",
+  "expect": [
+    {
+      "check": "length",
+      "path": "scenes",
+      "value": 13
+    },
+    {
+      "check": "equals",
+      "path": "scenes[3].id",
+      "value": "s04"
+    },
+    {
+      "check": "match",
+      "path": "scenes[4].sentences[0].text.en",
+      "regex": "^I just needed to hit it"
+    },
+    {
+      "check": "totalMs",
+      "delta": 0
+    },
+    {
+      "check": "only",
+      "paths": [
+        "scenes[s04]"
+      ],
+      "newScenes": 1
+    }
+  ]
+}

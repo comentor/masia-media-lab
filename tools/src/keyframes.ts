@@ -3,198 +3,55 @@
  * tools: add a keyframe, add the candidates an image model made for it, approve one (the approval is the picture's sha256), add a segment's
  * run, read. The tools keep the record; the pictures and the clips are made by the `keyframes` command, whose JSON these take.
  *
- * The record's shape is the keyframes contract (`neural/src/keyframes.ts`); the schemas below are its argument-side copy, held to it by a
- * type test, and so are the pure functions that plan the segments and say what went stale (a test runs both on the same track:
- * test/tools.keyframes.test.ts). The scene keeps the track as `keyframes`, beside the fields the schema knows, until the schema has it.
- *
- * Not in the registry yet: `KEYFRAME_TOOLS` is the list to add to it (зводить лід).
+ * The record's shape is the film's schema (`Scene.keyframes` in `@masia-media-lab/spec`), the same types the keyframes command reads
+ * (`neural/src/keyframes.ts` re-exports them). The pure functions that plan the segments and say what went stale (keyframe-state.ts,
+ * re-exported here) are a copy of the command's, held to it by a test that runs both on the same track (test/tools.keyframes.test.ts).
  */
 import { z } from 'zod';
-import { clone, commit, refuse, sha256Hex, type Change, type FilmSpec, type OpResult, type Refusal, type Scene } from '@masia-media-lab/spec';
+import {
+  CandidateSchema,
+  KeyframeControlSchema,
+  KeyframeSchema,
+  SegmentRunSchema,
+  clone,
+  commit,
+  refuse,
+  type Change,
+  type FilmSpec,
+  type OpResult,
+  type Refusal,
+  type Scene,
+} from '@masia-media-lab/spec';
 import { refuseWith, runPreviewed } from './common.ts';
 import { defineTool, expectedDraftVersionArg } from './define.ts';
-import { FlickerNumbersSchema, ShapeNumbersSchema, type ArtifactRecord } from './neural.ts';
+import {
+  canRun,
+  inTime,
+  inputsChanged,
+  inputsHashOf,
+  planSegments,
+  runPassed,
+  segmentState,
+  staleSegments,
+  whyNotRun,
+  type CandidateRecord,
+  type KeyframeTrackView,
+  type KeyframeView,
+  type SegmentRunRecord,
+  type SegmentView,
+} from './keyframe-state.ts';
 
-const shortId = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/, 'a short lower-case id: letters, digits, - and _, up to 64');
-const hex64 = z.string().regex(/^[0-9a-f]{64}$/, '64 lower-case hex digits');
-const count = z.number().int().min(0);
-const unit = z.number().min(-1).max(1);
-const share = z.number().min(0).max(1);
-const levels = z.number().min(0).max(255);
+// The contract's pure functions and the record types live in keyframe-state.ts (no node module, so a browser reads them too).
+export * from './keyframe-state.ts';
 
-export const KeyframeControlSchema = z.object({
-  pack: hex64.describe('The control pack\'s contentHash'),
-  frame: count.describe('The pack frame the keyframe stands on'),
-  sha256: hex64.describe('Of that frame\'s own picture'),
-});
-
-export const KeyframeShapeSchema = z
-  .object({ status: z.enum(['PASS', 'FAIL']), correlation: unit, bar: unit, own: unit.nullable(), reads: z.enum(['depth+masks', 'masks']) })
-  .refine((s) => (s.status === 'PASS') === (s.correlation >= s.bar), { message: 'the status says the other thing than the correlation against the bar' });
-
-export const CandidateSchema = z.object({
-  id: shortId,
-  image: z.string().min(1).describe('A path relative to the keyframes file or an https URL'),
-  sha256: hex64,
-  model: z.string().min(1),
-  seed: count,
-  prompt: z.string(),
-  gates: z.object({ shape: KeyframeShapeSchema }),
-});
-
-export const KeyframeSchema = z.object({
-  id: shortId,
-  tMs: count,
-  control: KeyframeControlSchema,
-  candidates: z.array(CandidateSchema),
-  approved: shortId.optional(),
-  approvedSha256: hex64.optional(),
-});
-
-export const SegmentInputsSchema = z.object({
-  from: hex64.nullable(),
-  to: hex64.nullable(),
-  pack: hex64.nullable(),
-  frames: z.tuple([count, count]),
-  model: z.string(),
-  prompt: z.string(),
-});
-
-export const SeamNumbersSchema = z.object({ status: z.enum(['PASS', 'FAIL']), meanAbs: levels, bigShare: share, maxAbs: levels });
-
-export const SegmentRunSchema = z.object({
-  id: shortId,
-  model: z.string().min(1),
-  seed: count,
-  video: z.string().min(1).describe('Its frames or its mp4, relative to the keyframes file, or an https URL'),
-  frames: count.min(2),
-  inputs: SegmentInputsSchema,
-  inputsHash: hex64,
-  gates: z.object({ shape: ShapeNumbersSchema, seam: z.object({ first: SeamNumbersSchema, last: SeamNumbersSchema }), flicker: FlickerNumbersSchema.optional() }),
-});
-
-export const SegmentSchema = z.object({
-  id: z.string().min(1),
-  from: shortId,
-  to: shortId,
-  inputs: SegmentInputsSchema,
-  inputsHash: hex64,
-  runs: z.array(SegmentRunSchema),
-  pick: shortId.optional(),
-});
-
-export const KeyframeTrackSchema = z.object({
-  controlPack: shortId,
-  model: z.string(),
-  prompt: z.string(),
-  keyframes: z.array(KeyframeSchema),
-  segments: z.array(SegmentSchema),
-});
-
-export type KeyframeRecord = z.infer<typeof KeyframeSchema>;
-export type CandidateRecord = z.infer<typeof CandidateSchema>;
-export type SegmentInputsRecord = z.infer<typeof SegmentInputsSchema>;
-export type SegmentRunRecord = z.infer<typeof SegmentRunSchema>;
-export type SegmentRecord = z.infer<typeof SegmentSchema>;
-export type KeyframeTrackRecord = z.infer<typeof KeyframeTrackSchema>;
-
-/** A record as the pure functions read it: deeply read-only (tuples stay tuples), so the contract's own values go in as they are. */
-type Frozen<T> = T extends object ? { readonly [K in keyof T]: Frozen<T[K]> } : T;
-export type KeyframeView = Frozen<KeyframeRecord>;
-export type SegmentInputsView = Frozen<SegmentInputsRecord>;
-export type SegmentRunView = Frozen<SegmentRunRecord>;
-export type SegmentView = Frozen<SegmentRecord>;
-export type KeyframeTrackView = Frozen<KeyframeTrackRecord>;
-
-// -- the contract's pure functions, the copy the tools run (held to neural/src/keyframes.ts by test/tools.keyframes.test.ts) ----------
-
-export const segmentId = (from: string, to: string): string => `${from}_${to}`;
-
-export const inputsHashOf = (i: SegmentInputsView): string => sha256Hex(JSON.stringify([i.from, i.to, i.pack, i.frames[0], i.frames[1], i.model, i.prompt]));
-
-export function segmentInputs(from: KeyframeView, to: KeyframeView, model: string, prompt: string): SegmentInputsView {
-  return {
-    from: from.approved !== undefined ? (from.approvedSha256 ?? null) : null,
-    to: to.approved !== undefined ? (to.approvedSha256 ?? null) : null,
-    pack: from.control.pack === to.control.pack ? from.control.pack : null,
-    frames: [from.control.frame, to.control.frame],
-    model,
-    prompt,
-  };
-}
-
-export const inTime = (keyframes: readonly KeyframeView[]): KeyframeView[] => [...keyframes].sort((a, b) => a.tMs - b.tMs);
-
-export function planSegments(keyframes: readonly KeyframeView[], settings: { readonly model: string; readonly prompt: string }, kept: readonly SegmentView[] = []): SegmentView[] {
-  const sorted = inTime(keyframes);
-  const out: SegmentView[] = [];
-  for (let k = 0; k + 1 < sorted.length; k += 1) {
-    const from = sorted[k]!;
-    const to = sorted[k + 1]!;
-    const id = segmentId(from.id, to.id);
-    const had = kept.find((s) => s.id === id);
-    const inputs = segmentInputs(from, to, had?.inputs.model ?? settings.model, had?.inputs.prompt ?? settings.prompt);
-    out.push({ id, from: from.id, to: to.id, inputs, inputsHash: inputsHashOf(inputs), runs: had?.runs ?? [], ...(had?.pick !== undefined ? { pick: had.pick } : {}) });
-  }
-  return out;
-}
-
-export function whyNotRun(segment: SegmentView): string[] {
-  const out: string[] = [];
-  if (segment.inputs.from === null) out.push(`${segment.from} is not approved`);
-  if (segment.inputs.to === null) out.push(`${segment.to} is not approved`);
-  if (segment.inputs.pack === null) out.push(`${segment.from} and ${segment.to} are frames of two different packs`);
-  if (!(segment.inputs.frames[1] > segment.inputs.frames[0])) out.push(`${segment.to} is not after ${segment.from} in the pack (frames ${segment.inputs.frames[0]} and ${segment.inputs.frames[1]})`);
-  return out;
-}
-
-export const canRun = (segment: SegmentView): boolean => whyNotRun(segment).length === 0;
-
-const short = (h: string | null): string => (h === null ? 'none' : h.slice(0, 8));
-
-export function inputsChanged(was: SegmentInputsView, now: SegmentInputsView, ends: { readonly from: string; readonly to: string }): string[] {
-  const out: string[] = [];
-  if (was.from !== now.from) out.push(`${ends.from}: the approved image changed (${short(was.from)} -> ${short(now.from)})`);
-  if (was.to !== now.to) out.push(`${ends.to}: the approved image changed (${short(was.to)} -> ${short(now.to)})`);
-  if (was.pack !== now.pack) out.push(`the pack changed (${short(was.pack)} -> ${short(now.pack)})`);
-  if (was.frames[0] !== now.frames[0] || was.frames[1] !== now.frames[1]) out.push(`the frames moved (${was.frames[0]}-${was.frames[1]} -> ${now.frames[0]}-${now.frames[1]})`);
-  if (was.model !== now.model) out.push(`the model changed (${was.model || 'none'} -> ${now.model || 'none'})`);
-  if (was.prompt !== now.prompt) out.push('the prompt changed');
-  return out;
-}
-
-export const runStale = (segment: SegmentView, run: SegmentRunView): string[] => (run.inputsHash === segment.inputsHash ? [] : inputsChanged(run.inputs, segment.inputs, segment));
-
-export function staleSegments(before: readonly SegmentView[], after: readonly SegmentView[]): { readonly id: string; readonly reasons: readonly string[] }[] {
-  const out: { id: string; reasons: string[] }[] = [];
-  for (const s of after) {
-    const was = before.find((b) => b.id === s.id);
-    if (!was) out.push({ id: s.id, reasons: ['a new segment'] });
-    else if (was.inputsHash !== s.inputsHash) out.push({ id: s.id, reasons: inputsChanged(was.inputs, s.inputs, s) });
-  }
-  return out;
-}
-
-export const runPassed = (run: SegmentRunView): boolean =>
-  run.gates.shape.status === 'PASS' && run.gates.seam.first.status === 'PASS' && run.gates.seam.last.status === 'PASS' && run.gates.flicker?.status !== 'FAIL';
-
-export type SegmentStateName = 'waiting' | 'ready' | 'unpicked' | 'current' | 'failed' | 'stale';
-
-export function segmentState(segment: SegmentView): { readonly state: SegmentStateName; readonly reasons: readonly string[] } {
-  const why = whyNotRun(segment);
-  if (why.length > 0) return { state: 'waiting', reasons: why };
-  if (segment.runs.length === 0) return { state: 'ready', reasons: [] };
-  const pick = segment.runs.find((r) => r.id === segment.pick);
-  if (!pick) return { state: 'unpicked', reasons: [`${segment.runs.length} run${segment.runs.length === 1 ? '' : 's'}, none picked`] };
-  const stale = runStale(segment, pick);
-  if (stale.length > 0) return { state: 'stale', reasons: stale };
-  return runPassed(pick) ? { state: 'current', reasons: [] } : { state: 'failed', reasons: [`${pick.id} failed a check`] };
-}
+/** The id rule of a keyframe, a candidate and a run, and the count rule of a time: the schema's. */
+const shortId = KeyframeSchema.shape.id;
+const count = KeyframeSchema.shape.tMs;
 
 // -- the ops ----------------------------------------------------------------------------------------------------------------------
 
-/** A scene with the fields the film's schema does not have yet. */
-type SceneWithKeyframes = Scene & { artifacts?: ArtifactRecord[]; keyframes?: KeyframeTrackView };
+/** A scene as the ops read it: its track deeply read-only, as the pure functions take it. */
+type SceneWithKeyframes = Omit<Scene, 'keyframes'> & { keyframes?: KeyframeTrackView };
 
 const isRefusal = (v: unknown): v is Refusal => typeof v === 'object' && v !== null && (v as { ok?: unknown }).ok === false;
 const ids = (xs: readonly { id: string }[] | undefined): string[] => (xs ?? []).map((x) => x.id);
@@ -524,5 +381,5 @@ export const studioKeyframesGet = defineTool({
   },
 });
 
-/** The five tools, for the registry (зводить лід). */
+/** The five tools, for the registry. */
 export const KEYFRAME_TOOLS = [studioKeyframeAdd, studioKeyframePropose, studioKeyframeApprove, studioSegmentRun, studioKeyframesGet] as const;

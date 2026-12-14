@@ -1,0 +1,51 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_audio_get",
+          "input": {}
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_voice_take_add",
+          "input": {
+            "scene": "s02",
+            "sentence": "s02.2",
+            "lang": "en",
+            "src": "media/vo/s02.2-slow.wav",
+            "durMs": 1900,
+            "adapter": "kokoro",
+            "voice": "af_heart",
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_voice_take_add",
+          "input": {
+            "scene": "s02",
+            "sentence": "s02.2",
+            "lang": "en",
+            "src": "media/vo/s02.2-slow.wav",
+            "durMs": 1900,
+            "adapter": "kokoro",
+            "voice": "af_heart",
+            "apply": true,
+            "planHash": "$planHash",
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Added take t2 (1.9 s, kokoro af_heart) to s02.2; it is the one that plays."
+    }
+  ]
+}

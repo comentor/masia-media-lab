@@ -73,4 +73,40 @@ describe('sound that was not measured', () => {
     expect(r.status).toBe('FAIL');
     expect(r.detail.join(' ')).toContain('no EBU R128 summary');
   });
+
+  it('fails a true peak or a loudness range that was not read, with its own reason', () => {
+    const noPeak = gateLoudness({ integrated: -16, range: 4, truePeak: Number.NaN });
+    expect(noPeak.status).toBe('FAIL');
+    expect(noPeak.detail.join(' ')).toContain('true peak was not measured');
+    const noRange = gateLoudness({ integrated: -16, range: Number.NaN, truePeak: -2 });
+    expect(noRange.status).toBe('FAIL');
+    expect(noRange.detail.join(' ')).toContain('loudness range was not measured');
+    const infRange = gateLoudness({ integrated: -16, range: Number.POSITIVE_INFINITY, truePeak: -2 });
+    expect(infRange.status).toBe('FAIL');
+    expect(infRange.detail.join(' ')).toContain('loudness range was not measured');
+  });
+
+  it('reads a +Infinity true peak as over the ceiling, and keeps -Infinity integrated as silence', () => {
+    const over = gateLoudness({ integrated: -16, range: 4, truePeak: Number.POSITIVE_INFINITY });
+    expect(over.status).toBe('FAIL');
+    expect(over.detail.join(' ')).toContain('over the');
+    const silence = gateLoudness({ integrated: Number.NEGATIVE_INFINITY, range: 0, truePeak: Number.NEGATIVE_INFINITY });
+    expect(silence.status).toBe('FAIL');
+    expect(silence.detail.join(' ')).toContain('silence');
+    expect(silence.detail.join(' ')).not.toContain('not measured');
+  });
+});
+
+describe('a picture with nothing to judge', () => {
+  it('does not pass the cadence gate when every frame is still', () => {
+    const r = gateCadence(makeSeries({ frames: 300, fps: FPS, ydif: () => 0.05 }), FPS);
+    expect(r.status).toBe('SKIP');
+    expect(r.detail.join(' ')).toContain('no frame was judged');
+  });
+
+  it('still fails on a timestamp irregularity of a film with nothing to judge', () => {
+    const s = makeSeries({ frames: 300, fps: FPS, ydif: () => 0.05 });
+    const t = s.t.map((v, i) => (i >= 100 ? v + 1 / FPS : v));
+    expect(gateCadence({ ...s, t }, FPS).status).toBe('FAIL');
+  });
 });

@@ -1,0 +1,39 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {}
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_scenes_order",
+          "input": {
+            "order": [
+              "s01",
+              "s02",
+              "s03",
+              "s04",
+              "s12",
+              "s05",
+              "s06",
+              "s07",
+              "s08",
+              "s09",
+              "s10",
+              "s11"
+            ],
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Masia City now plays right before Missing pieces."
+    }
+  ]
+}

@@ -1,7 +1,8 @@
 import type { CityWorldLoader } from './gen/city.ts';
+import type { EngineLoaders } from './gen/engine.ts';
 import { countWallReads, type WallReads } from './guard.ts';
 import { Assets } from './render/assets.ts';
-import { FilmRenderer, type FrameInfo } from './render/renderer.ts';
+import { FilmRenderer, playingLang, type FrameInfo } from './render/renderer.ts';
 import { domSurface, surfaceOf, type Surface } from './render/surface.ts';
 import type { FilmSpec, Lang } from './types.ts';
 
@@ -13,6 +14,7 @@ export interface FilmPlayerOptions {
   canvas?: HTMLCanvasElement;
   /** Pixels per design pixel (1 = spec.size). 0.5 renders a half-size preview of the same layout. */
   scale?: number;
+  /** The language the film plays in: captions, text layers and the words an engine layer flips on (comic-flip). Default the spec's first. */
   lang?: Lang;
   captions?: 'off' | 'sentence' | 'karaoke';
   masia?: boolean;
@@ -21,6 +23,11 @@ export interface FilmPlayerOptions {
    * once and only for a film that has such a layer; without it, or where WebGL is missing, the layer draws the placeholder card.
    */
   city?: CityWorldLoader;
+  /**
+   * Where the scene engines come from (`ENGINE_LOADERS` in `./engines.ts` loads the five packages). Each is called once and only
+   * for a film that has its layer; without one, or where it cannot draw, its layers draw nothing and are reported missing.
+   */
+  engines?: EngineLoaders;
 }
 
 /**
@@ -50,7 +57,7 @@ export class FilmPlayer {
     } else {
       surface = domSurface(w, h);
     }
-    const assets = new Assets(opts.specUrl, { city: opts.city, pixels: { w, h } });
+    const assets = new Assets(opts.specUrl, { city: opts.city, engines: opts.engines, pixels: { w, h }, lang: playingLang(opts.spec, opts.lang) });
     await assets.load(opts.spec);
     const renderer = new FilmRenderer(opts.spec, {
       surface,

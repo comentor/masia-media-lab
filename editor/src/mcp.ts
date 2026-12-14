@@ -7,7 +7,8 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { pathToFileURL } from 'node:url';
-import { PACKAGE_DIR, openStore, resolveDemo, resolveSpecPath } from './config';
+import { NoFilmFileError, PACKAGE_DIR, isDemoWorkingCopy, openStore, resolveDemo, resolveSpecPath } from './config';
+import { registerSceneEngines } from './engines';
 import { resolveFootage } from './footage-source';
 import { join } from 'node:path';
 import { REGISTRY, callTool, resultText, type FilmStore, type Registry } from '@masia-media-lab/studio-tools';
@@ -33,12 +34,14 @@ export function buildMcpServer(store: FilmStore, registry: Registry = REGISTRY):
 }
 
 export async function main(): Promise<void> {
+  registerSceneEngines();
   const args = process.argv.slice(2);
   const specPath = resolveSpecPath(args, process.env);
   const demo = resolveDemo(args, process.env);
-  // stdout is the protocol channel: progress lines go to stderr
-  const footage = await resolveFootage(demo, process.env, { cacheDir: join(PACKAGE_DIR, '.work', 'footage'), log: (line) => console.error(line) });
-  const store = await openStore(specPath, demo, footage);
+  // stdout is the protocol channel: progress lines go to stderr. The cut's timings dress the demo's own copy only.
+  const ours = isDemoWorkingCopy(args, process.env);
+  const footage = ours ? await resolveFootage(demo, process.env, { cacheDir: join(PACKAGE_DIR, '.work', 'footage'), log: (line) => console.error(line) }) : null;
+  const store = await openStore(specPath, demo, footage, { seed: ours });
   const server = buildMcpServer(store);
   await server.connect(new StdioServerTransport());
   console.error(`mml-editor MCP server ready, editing ${specPath}`);
@@ -46,7 +49,7 @@ export async function main(): Promise<void> {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((err) => {
-    console.error(err);
+    console.error(err instanceof NoFilmFileError ? err.message : err);
     process.exit(1);
   });
 }

@@ -1,0 +1,249 @@
+[
+  {
+    "id": "pickup-engine",
+    "kind": "engine",
+    "title": "pickup: scenes 8 and 9, the family pickup driving through town (generator \"pickup\")",
+    "src": "../../pickup/src/scene.ts",
+    "note": "pickupFrame(params, tMs) is the pure state of a frame; drawPickup draws it. The knobs are PickupParamsSchema in ../../pickup/src/params.ts."
+  },
+  {
+    "id": "wheel",
+    "kind": "engine",
+    "title": "The code-drawn comic wheel: tyre, tread crescent, rim, five spokes, hub",
+    "src": "../../pickup/src/wheel.ts",
+    "note": "No image: drawn on a canvas from the wheel* params."
+  },
+  {
+    "id": "words",
+    "kind": "data",
+    "title": "Word timings of pages 8 and 9 (English cut)",
+    "src": "../../pickup/data/words.json",
+    "sha256": "8a2af4425fb497cc5b8be6cf2bdda7f3aa4dbe0b21cca28dd823a16b740afb13",
+    "bytes": 10722,
+    "note": "Taken from the public https://media.masia.to/landing-video/story/cut-en.2026-11-21c.json"
+  },
+  {
+    "id": "gags",
+    "kind": "data",
+    "title": "Gag schedule: 132 actions bound to words",
+    "src": "../../pickup/data/gags.json",
+    "sha256": "a77e6f1128d3202f50965921531faa647488539c53ab3d6015a3d4f4fa4f6109",
+    "bytes": 31916
+  },
+  {
+    "id": "strips",
+    "kind": "data",
+    "title": "Comic strip layout of page 9 and the word each strip lands on",
+    "src": "../../pickup/data/strips.json",
+    "sha256": "d12fc56d67f89f4f576fc0d9f752ef6f0222e205995cb171471e1ae23d8f90a8",
+    "bytes": 2316
+  },
+  {
+    "id": "sprites",
+    "kind": "data",
+    "title": "Frame table of the sprite packs",
+    "src": "../../pickup/data/sprites.json",
+    "sha256": "8d3e03568527d20971d0bff3e2e2b2a5312860e9b6dfe32cd3c6e32ba93a3016",
+    "bytes": 27688
+  },
+  {
+    "id": "bg-far",
+    "kind": "image",
+    "title": "Far street layer: sky, mountains, townhouses",
+    "src": "../../pickup/media/bg-far.webp",
+    "sha256": "8984a05dab30f79e4217e1f5e5e4ea51ded3d4903b7624015102f7e5989ae18f",
+    "bytes": 66094
+  },
+  {
+    "id": "bg-mid",
+    "kind": "image",
+    "title": "Middle street layer: wall, lamps, trees",
+    "src": "../../pickup/media/bg-mid.webp",
+    "sha256": "acedc04ec75aec16fd63ea9cf5ca516dfc290cfa23114445cce661265c12cf1f",
+    "bytes": 227178
+  },
+  {
+    "id": "bg-near",
+    "kind": "image",
+    "title": "Near street layer: pavement and road",
+    "src": "../../pickup/media/bg-near.webp",
+    "sha256": "c22d97b6f7dc3150d5fd5df53eac7b0549fd6716146a8142e2b7acf0909df27d",
+    "bytes": 115772
+  },
+  {
+    "id": "car",
+    "kind": "image",
+    "title": "The pickup body, windows cut out, no wheels",
+    "src": "../../pickup/media/car.webp",
+    "sha256": "1e7c1ecb73c95bbd01c17eb65789409caaf211c142d09fe7d142bc3c22f0d300",
+    "bytes": 39668
+  },
+  {
+    "id": "interior-rear",
+    "kind": "image",
+    "title": "Empty cabin behind the rear window",
+    "src": "../../pickup/media/interior-rear.webp",
+    "sha256": "bd540d8f89f0e7d9a5bd7a0eebf0489e8f3bdc35bce94f7c7a5df6eaac0d474f",
+    "bytes": 6832
+  },
+  {
+    "id": "interior-front",
+    "kind": "image",
+    "title": "Empty cabin behind the front window",
+    "src": "../../pickup/media/interior-front.webp",
+    "sha256": "96272c2836ada226f3ec4d555334e9e9566c1de2cd9d8cda7cd29e3ec96eab33",
+    "bytes": 6820
+  },
+  {
+    "id": "window-masks",
+    "kind": "image",
+    "title": "Masks of the rear and front window panes",
+    "src": "../../pickup/media/window-masks.webp",
+    "sha256": "05f6e2ad1c3ef4f3d1658f48da74d1a31b1d1001387aed6848f8f025338cfed5",
+    "bytes": 310
+  },
+  {
+    "id": "paper",
+    "kind": "texture",
+    "title": "Paper grain over the frame",
+    "src": "../../pickup/media/paper.webp",
+    "sha256": "1a2033f4775762e3af08dee28e59be826a5fee5aea3078971df871e56409f37f",
+    "bytes": 9824
+  },
+  {
+    "id": "pack-dad",
+    "kind": "sprite-pack",
+    "title": "The dad: seat doll, faces and poses (10 images)",
+    "src": "../../pickup/media/packs/pack-dad.webp",
+    "sha256": "bed3d9e0b6cb667ea1ab1bd79146659dc1285d97dbe36f314a5cdd2ad4512057",
+    "bytes": 97612,
+    "note": "Frames: data/sprites.json"
+  },
+  {
+    "id": "pack-mom",
+    "kind": "sprite-pack",
+    "title": "The mom: seat doll, faces and poses (16 images)",
+    "src": "../../pickup/media/packs/pack-mom.webp",
+    "sha256": "7b8f474144fe79e2a520d717e873d6f54d4369958f1dfa3bf7d4ab2f91c7c23d",
+    "bytes": 165382,
+    "note": "Frames: data/sprites.json"
+  },
+  {
+    "id": "pack-elder",
+    "kind": "sprite-pack",
+    "title": "The elder girl: seat doll, faces and poses (13 images)",
+    "src": "../../pickup/media/packs/pack-elder.webp",
+    "sha256": "f12817bbf9e3af48615d7578ac6fac2c712d43852164bf37a4100d56566b3a19",
+    "bytes": 137576,
+    "note": "Frames: data/sprites.json"
+  },
+  {
+    "id": "pack-little",
+    "kind": "sprite-pack",
+    "title": "The little girl: seat doll, faces and poses (15 images)",
+    "src": "../../pickup/media/packs/pack-little.webp",
+    "sha256": "afeefd90db51fe9f308c21347717643695dc5ab09310163978ae88b1700fa209",
+    "bytes": 148512,
+    "note": "Frames: data/sprites.json"
+  },
+  {
+    "id": "pack-dog",
+    "kind": "sprite-pack",
+    "title": "The dog: seat doll, faces and poses (6 images)",
+    "src": "../../pickup/media/packs/pack-dog.webp",
+    "sha256": "47c7e0f200e9fded4923ff92fcf80636dd337e6416e4c21f52381b5f0c7f7f36",
+    "bytes": 77142,
+    "note": "Frames: data/sprites.json"
+  },
+  {
+    "id": "pack-props",
+    "kind": "sprite-pack",
+    "title": "Props (10 images)",
+    "src": "../../pickup/media/packs/pack-props.webp",
+    "sha256": "0181b95e630e4bd7db748a5b8b6c8aae402b9a9d46e71c27f8275856edb84e89",
+    "bytes": 86274,
+    "note": "Frames: data/sprites.json"
+  },
+  {
+    "id": "pack-street",
+    "kind": "sprite-pack",
+    "title": "Street sprites (7 images)",
+    "src": "../../pickup/media/packs/pack-street.webp",
+    "sha256": "f9991148ad6d407c3489b6525dace706635eb6e6c3c0e08b93c1750069747c6c",
+    "bytes": 277398,
+    "note": "Frames: data/sprites.json"
+  },
+  {
+    "id": "pack-bubble",
+    "kind": "sprite-pack",
+    "title": "Thought bubble pictures (12 images)",
+    "src": "../../pickup/media/packs/pack-bubble.webp",
+    "sha256": "65e2056ce624f517b43d342a94bc0083693f1113e197a9908e041a0f8341d7ce",
+    "bytes": 262818,
+    "note": "Frames: data/sprites.json"
+  },
+  {
+    "id": "strip-1",
+    "kind": "image",
+    "title": "Comic panel 1, lands on \"figuring\"",
+    "src": "../../pickup/media/strips/strip-1.webp",
+    "sha256": "5602e8621e6888f9fdca32c30a99cadd51da1e299a0419ee054584b8eb3ad26d",
+    "bytes": 227292
+  },
+  {
+    "id": "strip-2",
+    "kind": "image",
+    "title": "Comic panel 2, lands on \"rushing\"",
+    "src": "../../pickup/media/strips/strip-2.webp",
+    "sha256": "4e1c7fd5b785d51825bf7c11d428330e7559b36b7734f736beba039c1c21672a",
+    "bytes": 292982
+  },
+  {
+    "id": "strip-3",
+    "kind": "image",
+    "title": "Comic panel 3, lands on \"filling\"",
+    "src": "../../pickup/media/strips/strip-3.webp",
+    "sha256": "521be79b366d260236e94a396b8aee7ad452ae2a5f81e87bf0993b8cca995cc0",
+    "bytes": 108822
+  },
+  {
+    "id": "strip-4",
+    "kind": "image",
+    "title": "Comic panel 4, lands on \"saving\"",
+    "src": "../../pickup/media/strips/strip-4.webp",
+    "sha256": "27258bdee3223c27d40db2fb68f1c89e2a9928c7b389ec4adffd5c6d47ce68bc",
+    "bytes": 109880
+  },
+  {
+    "id": "strip-5",
+    "kind": "image",
+    "title": "Comic panel 5, lands on \"fixing\"",
+    "src": "../../pickup/media/strips/strip-5.webp",
+    "sha256": "0c4edc18dec6abb790882206dd8d80832939679683f9052877ddc5473fffcf78",
+    "bytes": 111968
+  },
+  {
+    "id": "strip-6",
+    "kind": "image",
+    "title": "Comic panel 6, lands on \"explaining\"",
+    "src": "../../pickup/media/strips/strip-6.webp",
+    "sha256": "1d55bf7c60a5dc408529c1cd7d81750a6787d7761fa186f10065b3cece0e0533",
+    "bytes": 66646
+  },
+  {
+    "id": "strip-7",
+    "kind": "image",
+    "title": "Comic panel 7, lands on \"putting\"",
+    "src": "../../pickup/media/strips/strip-7.webp",
+    "sha256": "434305c0e69ddec5b6acd1e0e83feef42401e96f67e8c5ba1a7e72828aaac234",
+    "bytes": 169660
+  },
+  {
+    "id": "masia-panel",
+    "kind": "image",
+    "title": "The picture that fills the hole in the middle of the strips",
+    "src": "../../pickup/media/masia-panel.webp",
+    "sha256": "b389c8ea0c9b71d44040edb88980d81afa89f648c975c6dec97c679fabfa2405",
+    "bytes": 84834
+  }
+]

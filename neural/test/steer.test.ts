@@ -2,11 +2,12 @@
  * Steering a clip step by step (STEER.md), with no model and no GPU: the pure contract on a track built here (a change at step k makes k and
  * every step after it stale and keeps the steps before; the gates pick the best trial that clears the floor, or none, with why), then a
  * board on three drawn discs end to end with the fake model (N trials a step, one of them drawn off its shapes; each step starts on the
- * locked frame; a person's pick over the gates; stitch), the drift read step by step, its record and table, the graph that starts the
- * 14B WAN on a frame, and the `steer` command.
+ * locked frame; a person's pick over the gates; stitch), the drift read step by step, its record and table, a record the table cannot
+ * read (named, never skipped), the README's table against the published records, the graph that starts the 14B WAN on a frame, and the
+ * `steer` command.
  */
 import { createHash } from 'node:crypto';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -18,7 +19,7 @@ import { readControlPack, writeControlPack } from '../src/pack.ts';
 import { runPass } from '../src/pass.ts';
 import { driftOf, pickSteer, planSteer, readSteer, runSteerStep, steerStatusOf, stitchSteer, stretchHash } from '../src/steer-board.ts';
 import { steerMain } from '../src/steer-cli.ts';
-import { steerRecordOf, steerTable } from '../src/steer-drift.ts';
+import { STEER_TABLE_END, STEER_TABLE_START, steerRecordOf, steerRecordProblems, steerRecords, steerTable, type SteerRecord } from '../src/steer-drift.ts';
 import {
   DEFAULT_FLOOR, gatePick, lockOf, nextStep, planSteps, scoreOf, staleSteps, steerProblems, stepPlaces, stepState, withSettings,
   type Step, type StepCandidate, type SteerTrack,
@@ -240,6 +241,77 @@ describe('a steered clip on three discs', () => {
     expect(both.filter((l) => l.startsWith('**Clips of '))).toEqual(['**Clips of 17 frames.**', '**Clips of 41 frames.**']);
     expect(both).toContain('| scene | model | mode | shape by step | seams: median · worst (motion) | thirds: shape (frames under) | clip: frames under their bar · median | flicker | jobs | price |');
     expect(both.at(-1)).toMatch(/^\| discs \| fake \| steps of 4, the gates pick \| (\d\.\d\d ){7}\d\.\d\d \((s1 ){7}s1 of 3\) \| \d+\.\d · \d+\.\d \(\d+\.\d\) \| /);
+  });
+});
+
+describe('a steer record that is not what the table reads', () => {
+  const published = join(import.meta.dirname, '..', 'steer');
+  const good = async (): Promise<SteerRecord> => (await steerRecords(published))[0]!.record;
+  const put = async (name: string, body: string): Promise<string> => {
+    const dir = join(root, 'corrupt', name);
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, 'steer.json'), body);
+    return dir;
+  };
+
+  it('is named by the table, whatever is wrong with it: no JSON, a file of another kind, a shape the table cannot read', async () => {
+    const r = await good();
+    const cases: Array<[string, string, RegExp]> = [
+      ['truncated', '{"kind": "steer-drift", "ver', /steer\.json is not JSON/],
+      ['empty', '', /steer\.json is not JSON/],
+      ['other-kind', JSON.stringify({ ...r, kind: 'control-bench' }), /not a steer record: kind is not "steer-drift"/],
+      ['array', '[]', /not a steer record: it is not an object/],
+      ['no-thirds', JSON.stringify({ ...r, thirds: undefined }), /thirds is not three parts/],
+      ['no-median', JSON.stringify({ ...r, steps: [{ ...r.steps[0]!, shapeMedian: null }, ...r.steps.slice(1)] }), /steps\[0\]\.shapeMedian is not a number/],
+      ['no-mode', JSON.stringify({ ...r, mode: 'sideways' }), /mode is not one of one-shot, steps, picked/],
+    ];
+    for (const [name, body, message] of cases) {
+      const dir = await put(name, body);
+      await expect(steerRecords(dir), name).rejects.toThrow(message);
+      await expect(steerRecords(dir), name).rejects.toThrow(join(dir, 'steer.json'));
+    }
+  });
+
+  it('is named when one corrupt record sits among good ones, and when the same clip is recorded twice', async () => {
+    const r = await good();
+    const among = join(root, 'steer-among');
+    await mkdir(join(among, 'a'), { recursive: true });
+    await mkdir(join(among, 'b'), { recursive: true });
+    await writeFile(join(among, 'a', 'steer.json'), JSON.stringify(r));
+    await writeFile(join(among, 'b', 'steer.json'), '{nope');
+    await expect(steerRecords(among)).rejects.toThrow(join(among, 'b', 'steer.json'));
+    await writeFile(join(among, 'b', 'steer.json'), JSON.stringify(r));
+    await expect(steerRecords(among)).rejects.toThrow(`${join(among, 'b', 'steer.json')} records the same clip as ${join(among, 'a', 'steer.json')}`);
+    await writeFile(join(among, 'b', 'steer.json'), JSON.stringify({ ...r, stepFrames: r.stepFrames * 2 }));
+    expect((await steerRecords(among)).map((f) => f.path)).toEqual(['a/steer.json', 'b/steer.json']);
+  });
+
+  it('is reported by the table command with the file in its message, and exit code 2', async () => {
+    const dir = await put('cmd', '{nope');
+    const errs: string[] = [];
+    expect(await steerMain(['table', '--records', dir], () => undefined, (l) => void errs.push(l))).toBe(2);
+    expect(errs.join('\n')).toContain(join(dir, 'steer.json'));
+  });
+
+  it('says what it finds wrong, and nothing of a published record', async () => {
+    for (const f of await steerRecords(published)) expect(steerRecordProblems(f.record), f.path).toEqual([]);
+    expect(steerRecordProblems({ ...(await good()), jobs: 'three', where: 'moon' })).toEqual(['where is neither "this machine" nor "provider"', 'jobs is not a number']);
+  });
+});
+
+describe('the published steer table', () => {
+  it('is the output of `steer table` over the published records: README.md holds nothing the records do not say', async () => {
+    const neural = join(import.meta.dirname, '..');
+    const text = await readFile(join(neural, 'README.md'), 'utf8');
+    const a = text.indexOf(STEER_TABLE_START);
+    const b = text.indexOf(STEER_TABLE_END);
+    expect(a, `README.md has ${STEER_TABLE_START}`).toBeGreaterThanOrEqual(0);
+    expect(b, `README.md has ${STEER_TABLE_END} after it`).toBeGreaterThan(a);
+    const lines: string[] = [];
+    expect(await steerMain(['table', '--records', join(neural, 'steer')], (l) => void lines.push(l), () => undefined)).toBe(0);
+    const readme = text.slice(a + STEER_TABLE_START.length, b).trim();
+    expect(readme.split('\n')).toEqual(lines.join('\n').trim().split('\n'));
+    expect(readme).toBe(steerTable((await steerRecords(join(neural, 'steer'))).map((f) => f.record)));
   });
 });
 

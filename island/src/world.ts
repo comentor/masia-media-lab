@@ -31,6 +31,12 @@ export const DEFAULT_WORLD: WorldOptions = {
   fit: { aniso: 1.1, rotDeg: 10 },
 };
 
+/** The coast ramp: land within this many metres of the sea falls to the waterline, and the seam meter stays this far from the shore. */
+export const COAST_RAMP_M = 1500;
+
+/** The water plane's height above the datum, metres: ground below it is under water. */
+export const WATER_M = 5;
+
 export type VariantName = "paste" | "crossfade" | "weld";
 
 export interface World {
@@ -75,7 +81,7 @@ function shapeIsland(hgt: Grid, mask: Grid, coastDist: Grid, cellM: number): Gri
   const out = makeGrid(hgt.w, hgt.h);
   for (let i = 0; i < out.data.length; i++) {
     if (mask.data[i]! < 0.5) continue;
-    const ramp = 0.04 + 0.96 * smoothstep(0, 1500, coastDist.data[i]! * cellM);
+    const ramp = 0.04 + 0.96 * smoothstep(0, COAST_RAMP_M, coastDist.data[i]! * cellM);
     out.data[i] = Math.max(hgt.data[i]!, 20) * ramp;
   }
   return out;
@@ -105,7 +111,7 @@ export function buildWorld(opts: WorldOptions = DEFAULT_WORLD): World {
   
   // The meter looks at the wide feather band, on land, away from the shore ramp and the grid edge.
   const zone = makeGrid(w, h);
-  const margin = 1500 / cellM;
+  const margin = COAST_RAMP_M / cellM;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = y * w + x;

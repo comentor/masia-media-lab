@@ -1,0 +1,45 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_audio_get",
+          "input": {}
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_mix_set",
+          "input": {
+            "duck": {
+              "depthDb": 12,
+              "attackMs": 300
+            },
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_mix_set",
+          "input": {
+            "duck": {
+              "depthDb": 12,
+              "attackMs": 300
+            },
+            "apply": true,
+            "planHash": "$planHash",
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "text": "The bed now ducks 12 dB under the voice with a 300 ms attack (release stays 500 ms)."
+    }
+  ]
+}

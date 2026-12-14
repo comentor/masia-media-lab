@@ -152,11 +152,12 @@ async function main(): Promise<void> {
       const wallSeconds = now() - sentAt;
       mark({ kind: 'done', prompt: promptNumber });
       const note = await page.locator('.run-note').innerText();
-      const parsed = /done in (\d+) turns, \$([\d.]+)/.exec(note);
+      const parsed = /done in (\d+) turns, \$([\d.]+)/i.exec(note);
       if (!parsed) throw new Error(`The run note has no turns and cost: "${note}"`);
       await page.waitForTimeout(800);
-      const answers = await page.locator('.answer-entry').allInnerTexts();
-      prompts.push({ text, turns: Number(parsed[1]), wallSeconds, costUsd: Number(parsed[2]), answer: (answers[answers.length - 1] ?? '').replace(/^model\s*/, '').replace(/\s+/g, ' ').trim() });
+      // the activity list is newest first: the first answer is this prompt's
+      const answers = await page.locator('.answer-entry .msg').allTextContents();
+      prompts.push({ text, turns: Number(parsed[1]), wallSeconds, costUsd: Number(parsed[2]), answer: (answers[0] ?? '').replace(/\s+/g, ' ').trim() });
       await page.waitForTimeout(3000); // the viewer looks at the result
     }
 

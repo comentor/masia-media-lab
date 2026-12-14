@@ -156,14 +156,16 @@ of which previews first and then writes with the preview's `planHash`:
 | `studio_segment_run` | Adds a run, as `keyframes run --json` prints it. Refused unless both ends are approved and the run was made from them. |
 | `studio_keyframes_get` | Reads every keyframe and every segment, with its state and the reason. |
 
-The tools do not make pictures or video: the command does, and the tools keep the record. The schemas and the pure functions are a
-copy of `src/keyframes.ts` on the tools' side. A type test holds the schemas to the contract, and a test runs both copies of the
-functions on the same tracks. `KEYFRAME_TOOLS` is not in the registry yet.
+The tools do not make pictures or video: the command does, and the tools keep the record. The track is part of the film schema:
+`Scene.keyframes` (`KeyframeTrackSchema` in the spec package, which `src/keyframes.ts` and the tools both take their types from),
+and `validate` checks its control pack and its approvals. The pure functions (hashes, the segment state) are a copy on the tools'
+side, and a test runs both copies on the same tracks. `KEYFRAME_TOOLS` is in the studio `REGISTRY`, and `studio_frame_scene_read`
+returns a scene's keyframes with the rest of it.
 
 ## Tests
 
 `pnpm --filter @masia-media-lab/neural test` runs them with the rest of the package: 17 in `test/keyframes.test.ts`. The tools
-add 9 in `tools/test/tools.keyframes.test.ts`. They cover:
+add 12 in `tools/test/tools.keyframes.test.ts`. They cover:
 - an approval is its picture's hash, and a changed file is refused;
 - approving another picture for keyframe k makes exactly k−1 → k and k → k+1 stale, and every other hash stays the same;
 - `run` refuses a segment whose end is not approved;

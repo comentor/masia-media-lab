@@ -20,6 +20,35 @@ export interface Hello {
   /** Whether "reset demo" is offered: only when the editor runs on its own demo film, never on a film file the person chose. */
   canReset: boolean;
   tools: ToolInfo[];
+  /** Every generator id the spec knows. */
+  generators?: string[];
+  /** The params schema (JSON Schema) of each generator that has one; a generator not listed takes any number, string or boolean. */
+  engines?: Record<string, EngineSchema>;
+  /** The engine params of the film the draft was opened from, per scene and layer: what resetting a param puts back. */
+  filmParams?: Record<string, Record<string, Record<string, number | string | boolean>>>;
+}
+
+/** The part of a JSON Schema the inspector reads to draw one field per param. */
+export interface ParamSchema {
+  type?: string | string[];
+  enum?: unknown[];
+  minimum?: number;
+  maximum?: number;
+  default?: unknown;
+  description?: string;
+  /** Set on a param that names an artifact of the scene: true, or the artifact kinds it takes. */
+  artifact?: true | string[];
+  /** What the engine says to show besides the doc (its zod metadata): a human label, the unit of the value, the group. */
+  title?: string;
+  unit?: string;
+  group?: string;
+  /** What a hand edit of the param also writes (zod metadata of the engine): the sphere's `open` stops its ramp, `openAtS: -1`. */
+  alsoSet?: Record<string, number | string | boolean>;
+}
+
+export interface EngineSchema {
+  type?: string;
+  properties?: Record<string, ParamSchema>;
 }
 
 export interface ToolAnswer {

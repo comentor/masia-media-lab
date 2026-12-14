@@ -1,0 +1,35 @@
+{
+  "id": "sfx-add",
+  "film": "hello-film",
+  "kind": "edit",
+  "prompt": "Add the sound media/sfx/tick.wav 2.5 s into the last scene, 300 ms long, at -10 dB.",
+  "files": [
+    "media/sfx/tick.wav"
+  ],
+  "expect": [
+    {
+      "check": "find",
+      "path": "scenes[s03].sfx",
+      "where": {
+        "startMs": 2500,
+        "durMs": 300,
+        "gainDb": -10
+      }
+    },
+    {
+      "check": "find",
+      "path": "scenes[s03].artifacts",
+      "where": {
+        "kind": "audio",
+        "src": "media/sfx/tick.wav"
+      }
+    },
+    {
+      "check": "only",
+      "paths": [
+        "scenes[s03].sfx",
+        "scenes[s03].artifacts"
+      ]
+    }
+  ]
+}

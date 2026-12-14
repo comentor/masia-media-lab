@@ -1,0 +1,15 @@
+{
+  "id": "ask-caption",
+  "film": "hello-film",
+  "kind": "ambiguous",
+  "prompt": "Change the caption.",
+  "note": "Three captions, no new text.",
+  "expect": [
+    {
+      "check": "unchanged"
+    },
+    {
+      "check": "asks"
+    }
+  ]
+}

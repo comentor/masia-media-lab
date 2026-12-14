@@ -5,26 +5,42 @@
   "private": true,
   "description": "Procedural terrain: seeded heightmaps inside a Gosper outline, a welded seam and a meter that scores the weld. The film used it for scene 7.",
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./params": "./src/params.ts",
+    "./scene": "./src/scene.ts",
+    "./film": "./viewer/film.ts",
+    "./flight": "./src/flight.ts",
+    "./classes": "./src/classes.ts",
+    "./control-page": "./viewer/control-page.ts",
+    "./crypto-stub": "./viewer/node-crypto-stub.mjs",
+    "./artifacts.json": "./artifacts.json",
+    "./crypto-browser": "./viewer/node-crypto-browser.mjs"
   },
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit && tsc --noEmit -p viewer",
     "demo": "tsx src/demo.ts",
     "dev": "node viewer/build.mjs --serve",
-    "build:viewer": "node viewer/build.mjs"
+    "build:viewer": "node viewer/build.mjs",
+    "control": "node --experimental-strip-types src/control.ts",
+    "forest-figures": "node --experimental-strip-types src/forest-figures.ts"
   },
   "dependencies": {
-    "pngjs": "^7.0.0"
+    "@masia-media-lab/city": "workspace:*",
+    "pngjs": "^7.0.0",
+    "three": "^0.185.1",
+    "zod": "^4.0.0"
   },
   "devDependencies": {
     "@types/node": "catalog:",
     "@types/pngjs": "^6.0.5",
     "@types/three": "^0.185.0",
     "esbuild": "catalog:",
-    "three": "^0.185.1",
+    "playwright": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

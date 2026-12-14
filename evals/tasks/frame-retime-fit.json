@@ -1,0 +1,31 @@
+{
+  "id": "frame-retime-fit",
+  "film": "lore-12",
+  "kind": "edit",
+  "setup": [
+    {
+      "tool": "studio_frame_place",
+      "args": {
+        "scene": "s05",
+        "src": "media/clip.mp4",
+        "kind": "video",
+        "layer": "clip"
+      }
+    }
+  ],
+  "prompt": "The clip on the Missing pieces scene is 24 seconds long. Speed it up so it ends exactly when the narration ends.",
+  "expect": [
+    {
+      "check": "approx",
+      "path": "scenes[s05].layers[clip].video.rate",
+      "value": 1.363,
+      "tol": 0.01
+    },
+    {
+      "check": "only",
+      "paths": [
+        "scenes[s05].layers[clip]"
+      ]
+    }
+  ]
+}

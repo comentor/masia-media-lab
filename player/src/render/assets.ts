@@ -1,5 +1,6 @@
 import { resolveGeneratorParams } from '@masia-media-lab/spec';
 import { cityFlightOf, cityKey, type CityFlight, type CityShot, type CityWorld, type CityWorldLoader } from '../gen/city.ts';
+import { engineKey, engineParamsOf, isEngineId, type EngineId, type EngineInput, type EngineLoader, type EngineLoaders, type EngineShot, type EngineWorld } from '../gen/engine.ts';
 import type { FilmSpec, Layer } from '../types.ts';
 import { openVideo, type DrawableImage, type VideoSource } from './video.ts';
 
@@ -10,6 +11,8 @@ export interface AssetView {
   videoFrame(src: string, clipS: number): DrawableImage | null;
   /** The prepared flight of a `city` layer with these params, or null (no world was handed in, or it could not be prepared). */
   cityShot?(flight: CityFlight): CityShot | null;
+  /** The prepared shot of a scene-engine layer by its key (`engineKey`), or null (its engine was not handed in, or could not prepare it). */
+  engineShot?(key: string): EngineShot | null;
   /** Sources that failed to load (a placeholder is drawn for them). */
   readonly missing: ReadonlySet<string>;
 }
@@ -18,12 +21,50 @@ export interface AssetView {
 export interface AssetsOptions {
   /** Where the 3D world of a `city` layer comes from. Called once, and only for a film that has such a layer. */
   city?: CityWorldLoader;
-  /** The frame in surface pixels: a `city` flight is prepared at this size. */
+  /** Where each scene engine comes from (`ENGINE_LOADERS` in `../engines.ts` loads the five packages). Each is called once, and only for a film that has its layer. */
+  engines?: EngineLoaders;
+  /** The frame in surface pixels: a `city` flight and an engine layer are prepared at this size. */
   pixels?: { w: number; h: number };
+  /** The language the film plays in, handed to every engine layer (`EngineInput.lang`). */
+  lang?: string;
 }
 
 /** What `missing` names, followed by the reason in brackets, when the 3D world of a `city` layer is not available. */
 export const CITY_MISSING = 'the 3D world of a city layer';
+
+/** What `missing` names, followed by the engine id and the reason in brackets, when a scene engine could not draw a layer. */
+export const ENGINE_MISSING = 'the scene engine';
+
+/**
+ * Prepared engine shots, per loader (so a fresh loader in a test starts empty) and by layer key, frame size and spec URL. An editor
+ * makes a new player for every version of the film; a layer the edit did not touch keeps its shot instead of being built again.
+ * The oldest shots are let go once there are more than `SHOTS_KEPT` of one engine.
+ */
+const SHOTS_KEPT = 24;
+const shotCache = new WeakMap<EngineLoader, Map<string, Promise<EngineShot>>>();
+const worldCache = new WeakMap<EngineLoader, Promise<EngineWorld>>();
+
+function cachedShot(loader: EngineLoader, key: string, make: (world: EngineWorld) => Promise<EngineShot>): Promise<EngineShot> {
+  let shots = shotCache.get(loader);
+  if (!shots) shotCache.set(loader, (shots = new Map()));
+  const kept = shots.get(key);
+  if (kept) return kept;
+  let world = worldCache.get(loader);
+  if (!world) {
+    world = loader();
+    worldCache.set(loader, world);
+    world.catch(() => worldCache.delete(loader));
+  }
+  const made = world.then(make);
+  shots.set(key, made);
+  made.catch(() => shots.delete(key));
+  while (shots.size > SHOTS_KEPT) {
+    const [oldest, gone] = shots.entries().next().value as [string, Promise<EngineShot>];
+    shots.delete(oldest);
+    gone.then((s) => s.dispose?.(), () => undefined);
+  }
+  return made;
+}
 
 /** Loads a spec's pictures and clips. All network and decode work happens here, never inside `renderAt`. */
 export class Assets implements AssetView {
@@ -31,6 +72,7 @@ export class Assets implements AssetView {
   readonly #images = new Map<string, DrawableImage>();
   readonly #videos = new Map<string, VideoSource>();
   readonly #shots = new Map<string, CityShot>();
+  readonly #engineShots = new Map<string, EngineShot>();
 
   /** `baseUrl`: the URL a relative `src` resolves against (the spec's own URL). */
   constructor(
@@ -44,14 +86,51 @@ export class Assets implements AssetView {
 
   /** Load every picture and open every clip the playing scenes use. Failures are recorded, not thrown. */
   async load(spec: Pick<FilmSpec, 'scenes'>): Promise<void> {
-    const layers = spec.scenes.filter((s) => !s.parked).flatMap((s) => s.layers);
+    const played = spec.scenes.filter((s) => !s.parked);
+    const layers = played.flatMap((s) => s.layers);
     const imgs = new Set(layers.filter((l) => l.kind === 'image' && l.src).map((l) => l.src!));
     const vids = new Set(layers.filter((l) => l.kind === 'video' && l.src).map((l) => l.src!));
     await Promise.all([
       ...[...imgs].map((src) => this.#loadImage(src)),
       ...[...vids].map((src) => this.#openVideo(src)),
       this.#prepareCity(layers),
+      this.#prepareEngines(played),
     ]);
+  }
+
+  /**
+   * Prepare every scene-engine layer: fetch each engine (once), then build each distinct layer at the frame's size with its scene's
+   * artifacts. An engine that is not there, or that cannot draw the layer here, is recorded as missing; its layers draw nothing.
+   */
+  async #prepareEngines(scenes: Pick<FilmSpec, 'scenes'>['scenes']): Promise<void> {
+    const wanted = new Map<string, { id: EngineId; input: EngineInput }>();
+    const { engines, pixels, lang } = this.opts;
+    for (const scene of scenes) {
+      for (const l of scene.layers) {
+        if (l.kind !== 'procedural' || !isEngineId(l.generator)) continue;
+        const artifacts = scene.artifacts ?? [];
+        const params = engineParamsOf(l.params);
+        const key = engineKey(l.generator, params, artifacts);
+        if (wanted.has(key)) continue;
+        wanted.set(key, { id: l.generator, input: { params, artifacts, url: (src) => this.resolve(src), ...(lang !== undefined ? { lang } : {}), width: pixels?.w ?? 0, height: pixels?.h ?? 0 } });
+      }
+    }
+    const why = (id: string, e: unknown): string => `${ENGINE_MISSING} ${id} (${e instanceof Error ? e.message : String(e)})`;
+    await Promise.all(
+      [...wanted].map(async ([key, { id, input }]) => {
+        const loader = engines?.[id];
+        if (!loader || !pixels) {
+          this.missing.add(why(id, new Error('none was handed in')));
+          return;
+        }
+        try {
+          const shot = await cachedShot(loader, `${key}|${input.width}x${input.height}|${this.baseUrl}|${input.lang ?? ''}`, (world) => world.shot(input));
+          this.#engineShots.set(key, shot);
+        } catch (e) {
+          this.missing.add(why(id, e));
+        }
+      }),
+    );
   }
 
   /**
@@ -119,6 +198,10 @@ export class Assets implements AssetView {
     return this.#shots.get(cityKey(flight)) ?? null;
   }
 
+  engineShot(key: string): EngineShot | null {
+    return this.#engineShots.get(key) ?? null;
+  }
+
   /** Clip length in seconds, when the clip opened. */
   videoDurationS(src: string): number | undefined {
     return this.#videos.get(src)?.durationS;
@@ -134,6 +217,8 @@ export class Assets implements AssetView {
     this.#videos.clear();
     this.#images.clear();
     this.#shots.clear();
+    // the engine shots stay in the shared cache for the next player of the same film; this one only lets go of its references
+    this.#engineShots.clear();
   }
 }
 

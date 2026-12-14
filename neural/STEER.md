@@ -91,8 +91,10 @@ most 6 levels; a trial under it is never locked by the gates. Both are run param
 | `studio_steer_pick` | A person's pick over the gates. Its answer names the steps that went stale. |
 | `studio_steer_get` | Every step, with its state, the pick, who made it, and the reason. |
 
-The schemas and the pure functions are a copy of `src/steer.ts`: a type test holds the schemas to the contract, and a test runs both
-copies on the same tracks. `STEER_TOOLS` is not in the registry yet.
+A trial's gate numbers are the film schema's (`ShapeNumbersSchema`, `SeamNumbersSchema` and `FlickerNumbersSchema` in
+`@masia-media-lab/spec`), as a keyframe segment's run has them. The step and track schemas and the pure functions are a copy of
+`src/steer.ts`: a type test holds the schemas to the contract, and a test runs both copies on the same tracks. `STEER_TOOLS` is not in
+the registry yet.
 
 ## Tests
 
@@ -104,4 +106,7 @@ and the fake model:
 - stitch gives the sum of the steps less the shared frames;
 - the WAN graph with a start frame: which nodes feed the samplers, and what it refuses;
 - the drift record and table read a steered board and a one-shot clip the same way;
+- a record the table cannot read (not JSON, another kind, a number missing) is named with its file, never left out, and the same clip
+  recorded twice is refused;
+- the README's table is the output of `steer table` over the records in `steer/`;
 - the command's exit codes.

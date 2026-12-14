@@ -1,0 +1,33 @@
+{
+  "name": "@masia-media-lab/pickup",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "description": "Scenes 8 and 9 of the film as one deterministic 2D engine: a pickup drives through town, the family reacts on a word schedule, comic strips slide in.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./params": "./src/params.ts",
+    "./artifacts.json": "./artifacts.json"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "dev": "node src/viewer-build.mjs --serve",
+    "build:viewer": "node src/viewer-build.mjs",
+    "sheet": "node src/sheet.mjs"
+  },
+  "dependencies": {
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "esbuild": "catalog:",
+    "playwright": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

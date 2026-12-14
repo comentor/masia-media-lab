@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@masia-media-lab/gates": "workspace:*",
     "@masia-media-lab/player": "workspace:*",
     "@masia-media-lab/spec": "workspace:*",
     "playwright": "catalog:",

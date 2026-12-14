@@ -9,9 +9,24 @@
     "node": ">=22"
   },
   "exports": {
+    "./world": "./src/world.ts",
+    "./params": "./src/params.ts",
+    "./hash": "./src/hash.ts",
+    "./rng": "./src/rng.ts",
+    "./vec3": "./src/vec3.ts",
+    "./gl-flags": "./src/gl-flags.mjs",
     "./control": "./src/control.ts",
     "./pack": "./src/pack.ts",
-    "./world": "./src/world.ts"
+    "./flight": "./src/flight.ts",
+    "./passes": "./src/passes.ts",
+    "./png": "./src/png.ts",
+    "./control-run": "./src/control-run.ts",
+    "./control-quant": "./src/control-quant.ts",
+    "./frame": "./src/frame.ts",
+    "./city": "./src/city.ts",
+    "./clearance": "./src/clearance.ts",
+    "./scene": "./src/scene.ts",
+    "./artifacts.json": "./artifacts.json"
   },
   "scripts": {
     "test": "vitest run",

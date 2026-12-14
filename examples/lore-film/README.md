@@ -441,7 +441,7 @@ The shared pipeline turns "twelve harnesses" into one film. The picture of it is
 | Scene 11 gates | seam max abs diff 0, same t gives the same bytes |
 | This chapter's media | trailer 9.2 MB / loop 0.6 MB / 12 stills 85-149 KB |
 
-## Limits, and what is not here
+## Not done / known gaps
 
 - **The harnesses are not in this repository.** They sit in the private Masia monorepo with the player they feed and need its
   checkout, its package install and, for the model-driven ones, API keys. Their commands are quoted as they run there. What runs

@@ -72,6 +72,17 @@ describe('putting the footage under the film', () => {
     expect(validate(made.spec).filter((x) => x.severity === 'error')).toEqual([]);
   });
 
+  it('keeps the cut silent in a scene that has voice takes of its own (the cut\'s sound is its English narration)', () => {
+    const film = stills();
+    delete film.scenes[0]!.voice;
+    const made = footageFilm(film, syntheticCue(film));
+    expect(made.ok).toBe(true);
+    if (!made.ok) return;
+    const cut = (i: number) => made.spec.scenes[i]!.layers.find((l) => l.id === CUT_LAYER_ID)!;
+    expect(cut(0).audio).toBeUndefined();
+    for (let i = 1; i < 12; i += 1) expect(cut(i).audio, made.spec.scenes[i]!.id).toEqual({ gainDb: 0, muted: true });
+  });
+
   it('keeps the film as stills when it does not line up with the cut', () => {
     const film = stills();
     const cue = syntheticCue(film);

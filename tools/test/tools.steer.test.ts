@@ -7,7 +7,6 @@ import type { z } from 'zod';
 import * as contract from '../../neural/src/steer.ts';
 import type { Step, StepCandidate, StepInputs, SteerTrack } from '../../neural/src/steer.ts';
 import { JsonFileStore } from '../src/json-file-store.ts';
-import { NEURAL_TOOLS } from '../src/neural.ts';
 import * as copy from '../src/steer.ts';
 import { STEER_TOOLS, type StepCandidateSchema, type StepInputsSchema, type StepSchema, type SteerTrackSchema } from '../src/steer.ts';
 import { REGISTRY, callTool, makeRegistry, type ToolResult } from '../src/index.ts';
@@ -75,7 +74,8 @@ describe('the schemas and the contract', () => {
 
 // -- the tools ----------------------------------------------------------------------------------------------------------------------
 
-const registry = makeRegistry([...REGISTRY.tools, ...NEURAL_TOOLS, ...STEER_TOOLS]);
+// the registry has the neural tools (the control pack is attached with them); the steer tools are not in it yet
+const registry = makeRegistry([...REGISTRY.tools, ...STEER_TOOLS]);
 
 let dir: string;
 let store: JsonFileStore;

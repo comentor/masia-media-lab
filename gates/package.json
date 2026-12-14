@@ -19,6 +19,9 @@
   "engines": {
     "node": ">=22"
   },
+  "dependencies": {
+    "@masia-media-lab/spec": "workspace:*"
+  },
   "devDependencies": {
     "@types/node": "catalog:",
     "tsx": "catalog:",

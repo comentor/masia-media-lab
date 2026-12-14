@@ -1,5 +1,6 @@
 import { totalReads } from './guard.ts';
 import { loadCityWorld } from './city.ts';
+import { ENGINE_LOADERS } from './engines.ts';
 import { loadSpec } from './load.ts';
 import { FilmPlayer } from './player.ts';
 import { CITY_MISSING } from './render/assets.ts';
@@ -43,7 +44,7 @@ const api: CaptureApi = {
   async load(opts) {
     const { spec } = await loadSpec(opts.specUrl);
     player?.dispose();
-    player = await FilmPlayer.create({ spec, specUrl: new URL(opts.specUrl, location.href).href, scale: opts.scale, lang: opts.lang, captions: opts.captions ?? 'off', masia: opts.masia, city: loadCityWorld });
+    player = await FilmPlayer.create({ spec, specUrl: new URL(opts.specUrl, location.href).href, scale: opts.scale, lang: opts.lang, captions: opts.captions ?? 'off', masia: opts.masia, city: loadCityWorld, engines: ENGINE_LOADERS });
     return {
       totalMs: player.totalMs,
       width: player.surface.width,

@@ -10,106 +10,14 @@
  *   run        one take of a segment, with the inputs it was made on. A run whose inputs are no longer the segment's is stale: approving
  *              another candidate for keyframe k makes the runs of the two segments that touch k stale (k-1 -> k and k -> k+1), and no other.
  *
- * зводить лід: these types belong to the film's schema (a scene's `keyframes`, beside `artifacts` and `neural`). They live here until the
- * schema has them; the studio tools hold a copy (tools/src/keyframes.ts) to a test that runs both on the same track.
+ * The types are the film's schema (a scene's `keyframes`, beside `artifacts` and `neural`, in `@masia-media-lab/spec`), re-exported here so
+ * this chapter reads them from one place. The studio tools hold a copy of the pure functions (tools/src/keyframes.ts), to a test that runs
+ * both on the same track.
  */
 import { createHash } from 'node:crypto';
-import type { FlickerNumbers, ShapeNumbers } from './contract.ts';
+import type { Keyframe, KeyframeTrack, Segment, SegmentInputs, SegmentRun } from '@masia-media-lab/spec';
 
-/** The pack frame a keyframe stands on: the pack (its content hash), the frame's number in it, and the sha256 of that frame's own picture. */
-export interface KeyframeControl {
-  readonly pack: string;
-  readonly frame: number;
-  readonly sha256: string;
-}
-
-/** The shape gate on one picture: its correlation, the bar it was held to (the lower of 0.65 and the pack's own reading less 0.1), the pack's own reading. */
-export interface KeyframeShape {
-  readonly status: 'PASS' | 'FAIL';
-  readonly correlation: number;
-  readonly bar: number;
-  readonly own: number | null;
-  readonly reads: 'depth+masks' | 'masks';
-}
-
-/** One picture an image model made for a keyframe. `image` is a path relative to the keyframes file, or an https URL. */
-export interface Candidate {
-  readonly id: string;
-  readonly image: string;
-  readonly sha256: string;
-  readonly model: string;
-  readonly seed: number;
-  readonly prompt: string;
-  readonly gates: { readonly shape: KeyframeShape };
-}
-
-export interface Keyframe {
-  readonly id: string;
-  readonly tMs: number;
-  readonly control: KeyframeControl;
-  readonly candidates: readonly Candidate[];
-  /** The id of the approved candidate; none until one is approved. */
-  readonly approved?: string;
-  /** The approved image's sha256: the lock. A file that no longer has it is not the approved picture. */
-  readonly approvedSha256?: string;
-}
-
-/** What a segment is made from. `from` and `to` are the approved images' sha256 (null: not approved); `pack` is null when the ends are frames of two packs. */
-export interface SegmentInputs {
-  readonly from: string | null;
-  readonly to: string | null;
-  readonly pack: string | null;
-  /** The pack frames it spans, both ends included. */
-  readonly frames: readonly [number, number];
-  readonly model: string;
-  readonly prompt: string;
-}
-
-/** The seam check of one end of a run: how far its frame is from the approved image there (the gates' seam rule: mean, share of big differences, max). */
-export interface SeamNumbers {
-  readonly status: 'PASS' | 'FAIL';
-  readonly meanAbs: number;
-  readonly bigShare: number;
-  readonly maxAbs: number;
-}
-
-/** One take of a segment: the model, the seed, its frames (`video`: a folder of PNGs or an mp4, relative to the keyframes file), the inputs it was made on, the checks. */
-export interface SegmentRun {
-  readonly id: string;
-  readonly model: string;
-  readonly seed: number;
-  readonly video: string;
-  readonly frames: number;
-  readonly inputs: SegmentInputs;
-  readonly inputsHash: string;
-  readonly gates: {
-    readonly shape: ShapeNumbers;
-    readonly seam: { readonly first: SeamNumbers; readonly last: SeamNumbers };
-    readonly flicker?: FlickerNumbers;
-  };
-}
-
-export interface Segment {
-  /** `<from>_<to>`. */
-  readonly id: string;
-  readonly from: string;
-  readonly to: string;
-  /** What it is made from now; `inputsHash` is their hash. */
-  readonly inputs: SegmentInputs;
-  readonly inputsHash: string;
-  readonly runs: readonly SegmentRun[];
-  /** The run the scene shows; none until one is picked. */
-  readonly pick?: string;
-}
-
-/** A scene's keyframes: the control pack (the id of one of its artifacts), the model and prompt a new segment starts with, the keyframes, the segments. */
-export interface KeyframeTrack {
-  readonly controlPack: string;
-  readonly model: string;
-  readonly prompt: string;
-  readonly keyframes: readonly Keyframe[];
-  readonly segments: readonly Segment[];
-}
+export type { Candidate, Keyframe, KeyframeControl, KeyframeShape, KeyframeTrack, SeamNumbers, Segment, SegmentInputs, SegmentRun } from '@masia-media-lab/spec';
 
 export const segmentId = (from: string, to: string): string => `${from}_${to}`;
 

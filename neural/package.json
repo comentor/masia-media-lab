@@ -12,8 +12,8 @@
     "neural": "node --experimental-strip-types src/cli.ts",
     "controls": "node --experimental-strip-types src/controls.ts",
     "pass": "node --experimental-strip-types src/pass-cli.ts",
-    "bench": "node --experimental-strip-types src/bench-cli.ts",
     "keyframes": "node --experimental-strip-types src/keyframes-cli.ts",
+    "bench": "node --experimental-strip-types src/bench-cli.ts",
     "steer": "node --experimental-strip-types src/steer-cli.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
@@ -21,7 +21,8 @@
   "dependencies": {
     "@masia-media-lab/city": "workspace:*",
     "@masia-media-lab/gates": "workspace:*",
-    "@masia-media-lab/gen": "workspace:*"
+    "@masia-media-lab/gen": "workspace:*",
+    "@masia-media-lab/spec": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",

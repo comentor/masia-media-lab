@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="288" viewBox="0 0 960 288" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="11">
+<rect width="960" height="288" fill="#14161a"/>
+<text x="78" y="22" fill="#e6e8eb" font-size="13">Hello, film, sound in en: 20.5 s</text>
+<line x1="78" y1="36" x2="78" y2="268" stroke="#2b2f36" stroke-width="1"/>
+<text x="78" y="282" fill="#8a8f98" text-anchor="middle">0 s</text>
+<line x1="289.2" y1="36" x2="289.2" y2="268" stroke="#2b2f36" stroke-width="1"/>
+<line x1="500.4" y1="36" x2="500.4" y2="268" stroke="#2b2f36" stroke-width="1"/>
+<text x="500.4" y="282" fill="#8a8f98" text-anchor="middle">10 s</text>
+<line x1="711.7" y1="36" x2="711.7" y2="268" stroke="#2b2f36" stroke-width="1"/>
+<line x1="922.9" y1="36" x2="922.9" y2="268" stroke="#2b2f36" stroke-width="1"/>
+<text x="922.9" y="282" fill="#8a8f98" text-anchor="middle">20 s</text>
+<text x="10" y="67" fill="#c9ccd1">voice</text>
+<rect x="78" y="40" width="866" height="46" fill="#1d2026" opacity="0.8" rx="3"/>
+<rect x="111.8" y="46" width="43.3" height="34" rx="3" fill="#4f7cff" opacity="0.85"/>
+<text x="115.8" y="67" fill="#ffffff">s01.1 t1</text>
+<rect x="187.8" y="46" width="175.7" height="34" rx="3" fill="#4f7cff" opacity="0.85"/>
+<text x="191.8" y="67" fill="#ffffff">s01.2 t1</text>
+<rect x="437.1" y="46" width="90.1" height="34" rx="3" fill="#4f7cff" opacity="0.85"/>
+<text x="441.1" y="67" fill="#ffffff">s02.1 t1</text>
+<rect x="563.8" y="46" width="63.1" height="34" rx="3" fill="#4f7cff" opacity="0.85"/>
+<text x="567.8" y="67" fill="#ffffff">s02.2 t1</text>
+<rect x="720.1" y="46" width="72.1" height="34" rx="3" fill="#4f7cff" opacity="0.85"/>
+<text x="724.1" y="67" fill="#ffffff">s03.1 t1</text>
+<rect x="808.8" y="46" width="109.1" height="34" rx="3" fill="#4f7cff" opacity="0.85"/>
+<text x="812.8" y="67" fill="#ffffff">s03.2 t1</text>
+<text x="10" y="123" fill="#c9ccd1">sfx</text>
+<rect x="78" y="96" width="866" height="46" fill="#1d2026" opacity="0.8" rx="3"/>
+<rect x="373.7" y="102" width="50.7" height="34" rx="3" fill="#e8962e" opacity="0.85"/>
+<text x="377.7" y="123" fill="#ffffff">whoosh</text>
+<rect x="682.1" y="102" width="76" height="34" rx="3" fill="#e8962e" opacity="0.85"/>
+<text x="686.1" y="123" fill="#ffffff">chime</text>
+<text x="10" y="179" fill="#c9ccd1">footage</text>
+<rect x="78" y="152" width="866" height="46" fill="#1d2026" opacity="0.8" rx="3"/>
+<text x="10" y="235" fill="#c9ccd1">bed</text>
+<rect x="78" y="208" width="866" height="46" fill="#1d2026" opacity="0.8" rx="3"/>
+<rect x="111.8" y="208" width="59.1" height="46" fill="#4f7cff" opacity="0.12"/>
+<rect x="187.8" y="208" width="181.6" height="46" fill="#4f7cff" opacity="0.12"/>
+<rect x="437.1" y="208" width="114.1" height="46" fill="#4f7cff" opacity="0.12"/>
+<rect x="563.8" y="208" width="97.2" height="46" fill="#4f7cff" opacity="0.12"/>
+<rect x="720.1" y="208" width="76" height="46" fill="#4f7cff" opacity="0.12"/>
+<rect x="808.8" y="208" width="126.7" height="46" fill="#4f7cff" opacity="0.12"/>
+</svg>

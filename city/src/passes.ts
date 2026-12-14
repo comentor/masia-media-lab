@@ -93,27 +93,38 @@ export interface Classification {
   readonly ids: Readonly<Record<string, number>>;
 }
 
+/** The two tables that sort a scene's drawables, by `object.name`: the ids of the solid ones and the names that are not solid. */
+export interface IdTables {
+  readonly idOfObject: Readonly<Record<string, number>>;
+  readonly notSolid: readonly string[];
+  /** Where the tables live, named in the error for a drawable that is in neither. */
+  readonly home: string;
+}
+
+/** The city's tables (`pack.ts`); another scene brings its own and hands them to `classify`. */
+export const CITY_ID_TABLES: IdTables = { idOfObject: ID_OF_OBJECT, notSolid: NOT_SOLID, home: 'pack.ts' };
+
 /**
  * Sort everything the scene draws into "has an id" and "is not solid". Needs no GL, so a test can hold the whole scene to
  * it: a drawable in neither table is an error, not a default, and geometry added later cannot fall out of the pack quietly.
  */
-export function classify(scene: THREE.Scene): Classification {
+export function classify(scene: THREE.Scene, tables: IdTables = CITY_ID_TABLES): Classification {
   const solids: { object: THREE.Mesh; id: number }[] = [];
   const hidden: THREE.Object3D[] = [];
   const ids: Record<string, number> = {};
   scene.traverse((o) => {
     if (!(o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.Line)) return;
-    if (NOT_SOLID.includes(o.name)) { hidden.push(o); return; }
-    const id = ID_OF_OBJECT[o.name];
+    if (tables.notSolid.includes(o.name)) { hidden.push(o); return; }
+    const id = tables.idOfObject[o.name];
     if (id === undefined) {
-      throw new Error(`passes: the scene draws "${o.name || '(unnamed)'}", which is in neither ID_OF_OBJECT nor NOT_SOLID; classify it in pack.ts`);
+      throw new Error(`passes: the scene draws "${o.name || '(unnamed)'}", which is in neither the id table nor the not-solid list; classify it in ${tables.home}`);
     }
     if (!(o instanceof THREE.Mesh)) throw new Error(`passes: "${o.name}" carries an id but is not a mesh`);
     solids.push({ object: o, id });
     ids[o.name] = id;
   });
-  for (const name of NOT_SOLID) {
-    if (!hidden.some((o) => o.name === name)) throw new Error(`passes: the scene has no object named "${name}", which NOT_SOLID lists`);
+  for (const name of tables.notSolid) {
+    if (!hidden.some((o) => o.name === name)) throw new Error(`passes: the scene has no object named "${name}", which the not-solid list names`);
   }
   return { solids, hidden, ids };
 }
@@ -131,9 +142,12 @@ function matchRasterState(from: THREE.Material, to: THREE.Material): void {
 
 const firstMaterial = (m: THREE.Material | THREE.Material[]): THREE.Material => (Array.isArray(m) ? (m[0] as THREE.Material) : m);
 
-export function makePasses(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, width: number, height: number): Passes {
+export function makePasses(
+  renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, width: number, height: number,
+  classification: Classification = classify(scene),
+): Passes {
   if (!renderer.capabilities.isWebGL2) throw new Error('passes: the geometry pass needs WebGL2 (float render targets and three attachments)');
-  const { solids: classes, hidden, ids: classified } = classify(scene);
+  const { solids: classes, hidden, ids: classified } = classification;
   const solids = classes.map(({ object, id }) => {
     const beauty = object.material;
     const src = firstMaterial(beauty);
@@ -164,6 +178,9 @@ export function makePasses(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
     const clearColor = new THREE.Color();
     renderer.getClearColor(clearColor);
     const clearAlpha = renderer.getClearAlpha();
+    // A scene background overrides the clear colour, and with it the zero the attachments need: it would paint the sky as covered.
+    const background = scene.background;
+    scene.background = null;
     for (const o of hidden) o.visible = false;
     for (const s of solids) s.object.material = s.pass;
     // Cleared to zero: depth 0 means no geometry, id 0 means sky, and alpha stays 0 where nothing was drawn.
@@ -178,6 +195,7 @@ export function makePasses(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
       renderer.setRenderTarget(null);
       for (const s of solids) s.object.material = s.beauty;
       for (const o of hidden) o.visible = true;
+      scene.background = background;
       renderer.setClearColor(clearColor, clearAlpha);
     }
     return buffers;

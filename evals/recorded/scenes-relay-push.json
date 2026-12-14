@@ -1,0 +1,40 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {}
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_scenes_relay",
+          "input": {
+            "scene": "s03",
+            "deltaMs": 2000,
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_scenes_relay",
+          "input": {
+            "scene": "s03",
+            "deltaMs": 2000,
+            "planHash": "$planHash",
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Added 2 s of silence after Bam; everything after it starts 2 s later."
+    }
+  ]
+}

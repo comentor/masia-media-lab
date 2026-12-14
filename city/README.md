@@ -5,7 +5,7 @@ a camera path flies from a single home out to the whole city, and three.js draws
 it for scene 12, the last scene (4:09 to 4:28 of the 268.5 s cut): a camera that starts on one home, pulls back through
 a family, a node and the city floor, and lands on the whole city under an aurora. This folder explains how, with real numbers, and ships a
 miniature of the same idea that you can run: a seeded city, three flights (a 40 s zoom-out by default, 1,200 frames, and a 22.5 s one, both under
-the film's flight law, and the first 6 s miniature under its own first law), and a deterministic headless render (identical bytes on every run of the 6 s flight, whose 180 frames took about 80 s on software GL; see Determinism for what was checked on the others).
+the film's flight law, and the first 6 s miniature under its own first law), and a deterministic headless render (identical bytes in three runs of the 6 s flight, whose 180 frames took 77 to 79 s on software GL, [record](records/mini-render-3x-2026-12-14.json); see Determinism for what was checked on the others).
 
 ![The Masia sphere, first beat](media/01-sphere.jpg) ![The node: three discs and twelve cradles](media/02-node.jpg)
 ![The city floor](media/03-floor.jpg) ![The whole city](media/04-city.jpg)
@@ -86,7 +86,8 @@ The grono is framed from `gronoAir` times its distance: 1.35 in `zoomout` (423 m
 `dandelions` is the wide view: the whole city's spread in the frame with room round it; `max` is nine times the city's distance, the
 last view of the zoom-out.
 
-The film's law (`zoomout` and `short`), which `flight.ts` takes from the film's flight and does not change:
+The film's law (`zoomout` and `short`). The camera flight is the one part of this package ported from the film's own code, by
+the same author; the rest of the package was written here. `flight.ts` keeps the flight as it was ported:
 
 - **Time is laid out in ln D.** Each fly-out between two stops is a cubic Hermite in ln D with slow ends, and all fly-outs
   share one mean zoom speed (`cruise`); a beat keeps a quarter of it (`BEAT_PACE`). The distance through the rungs is a
@@ -163,11 +164,11 @@ claim about how it feels; the renders below are for that. Three things the table
   at both ends of it (slopes 1.26 and 1.60 against 1.00) and shallower in the middle (0.78), where the index therefore advances 1.28 times faster than a linear one. The peak turn is in that leg (2.05 s of 6 s),
   and it is 1.25, 1.28 and 1.30 times the first law's at the three lengths. The two indices never differ by more than 0.09 of a rung; it is their slope that differs.
   What was not found: whether the film's own six-rung ladder has the same bulge (its flight measures 18 degrees a second here, so it does no harm there), and a better index for a short ladder like
-  this one (none was tried). The index is the film's, read against its code line by line, so this is the film's law on a short four-rung ladder and not a porting difference.
+  this one (none was tried). The index is the film's (it came with the ported flight), so this is the film's law on a short four-rung ladder and not a porting difference.
   A film's `city` layer and the example fly the first law and are as smooth as they were: 12 s at 18.6 degrees a second, not 25.4.
-- `short` is a faithful port, and it is not offered in the viewer. The floor has the film's own "up", the radial of the eye, a quarter turn from the other rungs'. The
+- `short` is the film's flight as ported, and it is not offered in the viewer. The floor has the film's own "up", the radial of the eye, a quarter turn from the other rungs'. The
   frame rolls to it in under a second after the node: the twist is 183 degrees a second at the peak (the frame rolls 37 degrees in all over the flight), and the
-  turn is 87 degrees a second there (2.9 degrees a frame). The `up` handling was read against the film's line by line and does the same (one hemisphere, a blend of the stops'
+  turn is 87 degrees a second there (2.9 degrees a frame). The `up` handling came with the ported flight and does what the film's does (one hemisphere, a blend of the stops'
   "up", the orbit about it); the film's tests bound the look at 3 degrees a frame and the change of "up" in fixtures whose "up" never changes, so nothing there bounds this
   roll, and I found nothing in them that says how the film shows it. So this is how the film's law behaves on this city's floor, and a viewer
   that offers a named flight should not hand out 183 degrees a second: `FlightVariant.inViewer` is false for `short`, `?flight=short` is taken as an unknown name, and the bake,
@@ -196,7 +197,7 @@ That is me looking at stills from three previews: I did not play the videos back
 The bake runs at 30 fps and the clip baker (not in this repository) interpolates it to 60 fps with RIFE 4.25. This clip is the one that needed
 flow scale 2: it opens on a sub-pixel pull-back where scale 1 "snapped", and the 60 fps export alternated a duplicate and a
 jump for 48 to 51 frames. Scale 2 removed that (leave-one-out 35.0 to 35.4 dB; the fastest two seconds lost 0.5 dB, so the
-scale is set per clip, never globally). The slot is 19.5 s and the bake is 22.5 s: I did not trace how the clip is fitted
+scale is set per clip, never globally). The slot is 19.86 s (`durMs` of s12 in [`lore-12.json`](../spec/examples/lore-12.json)) and the bake is 22.5 s: I did not trace how the clip is fitted
 (trim or retime), so I do not claim it here.
 
 ## Determinism
@@ -241,8 +242,8 @@ pnpm --filter @masia-media-lab/city render:check      # the six beat frames of t
 ```
 
 Options: `--flight zoomout|short|mini`, `--gpu` (faster, pixels may differ), `--size 640x360`, `--only 0,60,120` (frames only), `--seed 7`.
-Measured here: the geometry hash of seed 1 is `8bb53039830db463` in node 22 and in the Chromium that Playwright 1.60 installs; three full renders of the first miniature gave the same
-render hash (`ce04a99c21d0...`) with 0 of 180 frames different, and `render:check` matched 4 of 4 on it; a fresh render of the miniature at 1280x720 after the first law was restored gave that hash again (one run);
+Measured here: the geometry hash of seed 1 is `8bb53039830db463` in node 22 and in the Chromium that Playwright 1.60 installs; three full renders of the first miniature on 2026-12-14 gave the same
+render hash (`2a01e5e4cf9f...`) with 0 of 180 frames different ([record](records/mini-render-3x-2026-12-14.json), one machine, software GL). An earlier set of three gave `ce04a99c21d0...`, `render:check` matched 4 of 4 on it, and a fresh render of the miniature at 1280x720 after the first law was restored gave that hash again (records not kept; today's renders give the hash of the record);
 the film's-law flights were not rendered in full three times: their frames are held to the bake by the viewer test and the control pack's
 reproducibility test (below); `render:check` matched the six beat frames of the zoom-out, 6 of 6, in two fresh browsers and two orders (one run, one machine). The tests pin the numbers of the
 world (846, 42, 2520, 10152, 9936, 99360), same seed same hash, different seed different hash, beats on `round(at x fps)`,
@@ -305,7 +306,10 @@ pnpm --filter @masia-media-lab/city control -- --out pack --frames 0..1199     #
 ```
 
 Options: `--out <dir>`, `--flight zoomout|short|mini`, `--frames a..b` (inclusive), `--only 9,48,75,159`, `--width`/`--height` (default 1280x720),
-`--seed`, `--gpu`, `--contact <file.jpg>`. `manifest.json` says which flight it is. It needs Chromium, nothing else - no ffmpeg, no network, no model.
+`--seed`, `--gpu`, `--contact <file.jpg>`. `manifest.json` says which flight it is. It needs Chromium, nothing else - no ffmpeg, no network, no model. The command line, the PNG and manifest
+writing and the contact sheet live in `src/control-run.ts`, which the [island's pack](../island/README.md#the-control-pack) uses too; the pack's files and
+encodings are the same for both. The city's own pack did not change by it, as far as one check showed: written before and after the change (three frames
+at 640x360), it had the same bytes and the same content hash, on one machine, once; no test pins that hash, since it depends on the GL stack as well as the code.
 
 ![beauty, depth, normals and ids at four frames of the flight](media/05-control-pack.jpg)
 
@@ -371,8 +375,8 @@ fails instead of skipping when `MML_REQUIRE_RENDER` is set, which is how CI runs
 The percentages, metres and pixels quoted in the table are one run's measurements, made on the first miniature; the tests assert bounds around them (the
 depth bound comes from the facet's sagitta, the normal bound from the facet's cone), not the figures themselves. The pack of the miniature is asked for by name (`--flight mini`), so frames 9 and 48 are the frames these figures were measured on: the miniature flies the path it always did.
 
-Measured once on a 12-core laptop, software GL, 1280x720: about 0.98 s per frame, and about 2.0 MB per frame on disk (beauty 0.55 MB,
-depth 0.23 MB, normals 0.95 MB, ids 0.03 MB at frame 9).
+Measured once on a 12-core laptop, software GL, 1280x720 (one run, its record not kept): about 0.98 s per frame, and about 1.76 MB
+per frame on disk at frame 9 (beauty 0.55 MB, depth 0.23 MB, normals 0.95 MB, ids 0.03 MB).
 
 One local model has consumed this pack: [`neural/`](../neural/README.md) turns a flight's depth (or its edges) into a control video for
 Wan 2.2 Fun Control in ComfyUI (the 5B, and in later runs the 14B pair), ships the workflow and one command for the pass, and scores the model's frames against this pack with
@@ -406,10 +410,10 @@ and `frame(flightS)` calls `drawAt`, the function `drawFrame` calls too.
 - **A film frame is the bake's frame.** One scene, a `city` layer with no params and a still camera, rendered by the export at 1280x720, gave PNG bytes identical to this package's bake for frames
   0, 30, 60, 90, 120, 150 and 179 (7 of 7, one run, one machine, on the first miniature); a fresh browser gave the same bytes again. `export/test/city-layer.test.ts` asserts it for frames 0, 90 and 150, against the bake of `--flight mini`, since a bare layer flies the miniature and the bake plays the zoom-out unless told. It ran, and passed, on both Ubuntu jobs of an earlier CI run of this branch (Node 22 and 24, with `MML_REQUIRE_RENDER` set, so it could not skip), before the film's law was added; it passed again here on the Windows machine after the first law was restored (one run), and the branch has not been through CI since. The Windows CI job does not run the export tests. A caption, another layer or a moving scene camera changes the pixels of course; only the city's own part is the bake's.
 
-## Limits
+## Not done / known gaps
 
 - The miniature is not the engine: no flora, no light orchestra, no focus dimming, one fixed detail level. It shares the
-  rule and the numbers, not the code or the look. The flights are the film's law and the film's timings, not its frames: nobody laid a render of the zoom-out beside a render of the film's.
+  rule and the numbers, not the look; of the engine's code only the camera flight is here, ported by the same author. The flights are the film's law and the film's timings, not its frames: nobody laid a render of the zoom-out beside a render of the film's.
 - Pixel identity is claimed for software GL (SwiftShader) with the Chromium that Playwright 1.60 installs; `--gpu` is for speed.
   The same holds for the viewer's exact-frame hash: on a GPU it is that GPU's bytes, not the bake's.
 - The geometry hash is pinned for that Chromium and for node, not for every browser: a system Edge 159 gave
@@ -417,5 +421,5 @@ and `frame(flightS)` calls `drawAt`, the function `drawFrame` calls too.
   geometry hash and other frame hashes than this page quotes; within one browser build they repeat.
 - As a film layer the flight is drawn at the film's aspect and was framed for landscape (the lens is fixed vertically, so a portrait frame sees a narrower slice of the same view); a portrait
   film was not tried. The planner aims at `MIN_CLEARANCE_M` = 10 m between the eye and every surface, and the spec does not promise it: the tests assert it for the three flights on seed 1 and for the zoom-out on seeds 2, 6 and 7, and only more than 5 m for the zoom-out on seed 3, where the planner's best of 25 sides is 8.3 m (the other seeds of the one run of eight reached 10.5 m or more). In the sweep that set the spec's rule (seeds 1 to 3, flights of 2 to 60 s, one run) the closest the eye came to a surface was 10.6 m on seed 1, 12.4 m on seed 2 and 6.6 m on seed 3.
-- The stills are today's engine with flora off, not cut frames; the 22.5 s to 19.5 s fit is not traced; the cut's in-between
+- The stills are today's engine with flora off, not cut frames; the 22.5 s to 19.86 s fit is not traced; the cut's in-between
   frames come from RIFE (interpolated, not rendered).

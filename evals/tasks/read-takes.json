@@ -1,0 +1,19 @@
+{
+  "id": "read-takes",
+  "film": "hello-film",
+  "kind": "read",
+  "prompt": "Which sentence has more than one voice take, and which of its takes plays?",
+  "expect": [
+    {
+      "check": "unchanged"
+    },
+    {
+      "check": "answer",
+      "regex": "s01\\.1|hello, film"
+    },
+    {
+      "check": "answer",
+      "regex": "\\bt1\\b"
+    }
+  ]
+}
