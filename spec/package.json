@@ -1,6 +1,6 @@
 {
   "name": "@masia-media-lab/spec",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "FilmSpec v1: a film as validated JSON, plus the pure edit operations that change it.",
   "license": "MIT",
   "keywords": [
