@@ -1,6 +1,7 @@
 /** Pure helpers the components share; no React in here, so they are unit-tested in node. */
 import { resolveTime, roundTo, sampleCamera, sceneSpans, totalDurationMs, type FilmSpec, type Layer, type NeuralRun, type Scene, type Sentence } from '@masia-media-lab/spec';
 import type { LogEntry } from '@masia-media-lab/studio-tools';
+import type { ParamSchema } from './api';
 
 export { sceneSpans, totalDurationMs };
 
@@ -95,6 +96,23 @@ export function artifactUsersOf(scene: Scene, artifactId: string, engines: Recor
     if (named.length > 0) out.push(`${layer.id} (${named.join(', ')})`);
   }
   for (const n of scene.neural ?? []) if (n.controlPack === artifactId) out.push(`neural ${n.id}`);
+  return out;
+}
+
+/**
+ * The `params` patch a hand edit of one engine param writes: the param, and what the engine's schema says a hand edit of it also
+ * sets (`alsoSet` in its metadata: the sphere's `open` also writes `openAtS: -1`, or its ramp would take the petals to 1 anyway).
+ * A reset (null) writes the param alone.
+ */
+export function paramPatch(
+  name: string,
+  value: number | string | boolean | null,
+  schema: Pick<ParamSchema, 'alsoSet' | 'default'> | undefined,
+): Record<string, number | string | boolean | null> {
+  const also = value === null ? {} : (schema?.alsoSet ?? {});
+  const out: Record<string, number | string | boolean | null> = {};
+  for (const [k, v] of Object.entries(also)) if (k !== name && (typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean')) out[k] = v;
+  out[name] = value;
   return out;
 }
 

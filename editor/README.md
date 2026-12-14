@@ -54,7 +54,9 @@ the layer that uses each, and a file that did not load says so under its card. A
 A field shows the param's `title`, `unit` and `group` when its schema carries them (the key stays the field's accessible name):
 the fields sit under their groups, a group with a changed param opens by itself and counts its changes, and ↺ next to a changed
 param puts back the film's value, named in its tooltip. Change a field and press Enter: the page calls the tool a model would (`studio_engine_params_set`
-here), first as a preview, then for real with the preview's planHash, and the Activity tab shows both calls. An engine that
+here), first as a preview, then for real with the preview's planHash, and the Activity tab shows both calls. A param whose schema
+carries `alsoSet` writes that too: the sphere's `open`, `eject` and `hatch` also write their start (`openAtS`, `ejectAtS`,
+`hatchAtS`) as -1, so the knob holds where the field put it instead of ramping to 1; ↺ resets the param alone. An engine that
 registers a params schema (`registerEngineParams`) gets these fields; an engine with no schema gets plain name/value fields
 marked unchecked.
 

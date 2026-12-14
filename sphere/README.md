@@ -163,8 +163,9 @@ move from `camDistFrom` over `camMoveS` that eases in log distance or, with `cam
 Every knob also carries an editor title, a group and, where it has one, a unit, as zod metadata, so the JSON Schema an editor
 reads has them (`SPHERE_GROUPS`, in the order the schema lists them: What is drawn, Nest and capsule, Capsule, Skin, Second
 sphere, Camera, Time); a test holds the groups to the schema. The group **Nest and capsule** is Petals open, Open at, Open over,
-Eject, Eject at, Eject over, Release distance, Hatch, Hatch at, Hatch over. A slider that sets `open`, `eject` or `hatch` itself
-should also write that knob's start as -1, as the viewer does; otherwise the ramp takes the knob to 1 anyway.
+Eject, Eject at, Eject over, Release distance, Hatch, Hatch at, Hatch over. A hand edit of `open`, `eject` or `hatch` also
+writes that knob's start as -1, otherwise the ramp takes the knob to 1 anyway: the knob's metadata says so (`alsoSet`, read by
+`alsoSetOf`), and the viewer's sliders and the editor's inspector both write it.
 
 ## Re-baking a skin
 
@@ -260,7 +261,7 @@ The other options are:
 
 ## Tests
 
-`pnpm --filter @masia-media-lab/sphere test`: 82 tests in 10 files, all passing in one run on that Mac (the control pack's claims are listed above). They check that the
+`pnpm --filter @masia-media-lab/sphere test`: 83 tests in 10 files, all passing in one run on that Mac (the control pack's claims are listed above). They check that the
 schema refuses `open: 2` and names the knob; that at `open = 0` every petal lies on the skin and touches both neighbours, and at
 `open = 1` neighbouring petals stand more than a metre apart and nothing blocks the capsule's way out; that `poseAt` reads no
 clock and no `Math.random`; that the same second gives the same PNG bytes in one browser and in a fresh one; that a skin swap

@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LORE_PATCH_FILE, applyLorePatch, jsonLike, lorePatch, lorePatchText } from '../src/lore-patch';
 import {
-  FILM_SCENE_IDS, FILM_SCENES, SPHERE_DEFAULTS, SPHERE_GENERATOR, SPHERE_GROUPS, filmParams, knobDefs, patchProblems, sphereParams, sphereParamsJsonSchema,
+  FILM_SCENE_IDS, FILM_SCENES, SPHERE_DEFAULTS, SPHERE_GENERATOR, SPHERE_GROUPS, alsoSetOf, filmParams, knobDefs, patchProblems, sphereParams, sphereParamsJsonSchema,
   sphereParamsSchema,
 } from '../src/params';
+import { poseAt } from '../src/pose';
 
 describe('params: one zod schema for every knob', () => {
   it('rejects open = 2 and names the knob', () => {
@@ -68,6 +69,21 @@ describe('params: one zod schema for every knob', () => {
     expect(filmParams('s05').heat).toBe(1);
     expect(filmParams('s03').slowmo).toBe(1);
     expect(FILM_SCENES.s04.title).toBe('The button');
+  });
+
+  it('a hand edit of open, eject or hatch also stops its ramp, in the metadata an editor reads; no other knob writes more than itself', () => {
+    expect(alsoSetOf('open')).toEqual({ openAtS: -1 });
+    expect(alsoSetOf('eject')).toEqual({ ejectAtS: -1 });
+    expect(alsoSetOf('hatch')).toEqual({ hatchAtS: -1 });
+    const props = (sphereParamsJsonSchema as { properties: Record<string, { alsoSet?: Record<string, number> }> }).properties;
+    expect(Object.entries(props).filter(([, p]) => p.alsoSet).map(([k, p]) => [k, p.alsoSet])).toEqual([
+      ['open', { openAtS: -1 }],
+      ['eject', { ejectAtS: -1 }],
+      ['hatch', { hatchAtS: -1 }],
+    ]);
+    // held at the hand's value: the ramp does not take it to 1
+    const held = filmParams('s04', { open: 0.3, ...alsoSetOf('open'), eject: 0.2, ...alsoSetOf('eject'), hatch: 0.6, ...alsoSetOf('hatch') });
+    for (const t of [0, 5, 190]) expect(poseAt(held, t).mech, `t ${t}`).toMatchObject({ open: 0.3, eject: 0.2, hatch: 0.6 });
   });
 
   it("an editor's groups are listed in the schema's order, each has a knob, and the nest's and the second sphere's knobs keep their titles", () => {

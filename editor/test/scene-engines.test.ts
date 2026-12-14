@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { engineParamsSource, validate, type FilmSpec, type NeuralPass } from '@masia-media-lab/spec';
 import lore12 from '@masia-media-lab/spec/examples/lore-12.json';
 import { FILM_SCENES, FILM_SCENE_IDS } from '@masia-media-lab/sphere/params';
+import { paramPatch } from '../app/model';
 import { registerSceneEngines, sceneEngineSchemas } from '../src/engines';
 import { bench, type Bench } from './helpers';
 
@@ -78,6 +79,32 @@ describe('the scene engines in the editor', () => {
       if (scene.id === 's07') expect(r['neural']).toEqual([pass]);
       else expect(r).not.toHaveProperty('neural');
     }
+  });
+
+  it("moves the sphere's petals, capsule and hatch by hand the way the inspector writes them: the knob, and its ramp stopped", async () => {
+    b = await bench(film());
+    const read = await b.call('studio_frame_scene_read', { scene: 's04' });
+    const props = (read['engines'] as Record<string, { params: { properties: Record<string, { alsoSet?: Record<string, number> }> } }>).sphere!.params.properties;
+    expect(props.open?.alsoSet).toEqual({ openAtS: -1 });
+    expect(props.eject?.alsoSet).toEqual({ ejectAtS: -1 });
+    expect(props.hatch?.alsoSet).toEqual({ hatchAtS: -1 });
+    expect(props.camAz?.alsoSet).toBeUndefined();
+    const set = async (name: string, value: number | null) => {
+      const args = { scene: 's04', layer: 'sphere', params: paramPatch(name, value, props[name]) };
+      const preview = await b!.call('studio_engine_params_set', args);
+      expect(preview, name).toMatchObject({ success: true, preview: true });
+      expect(await b!.call('studio_engine_params_set', { ...args, apply: true, planHash: preview['planHash'] }), name).toMatchObject({ success: true });
+      return (await b!.spec()).scenes.find((s) => s.id === 's04')!.layers.find((l) => l.id === 'sphere')!.params;
+    };
+    expect(await set('open', 0.4)).toMatchObject({ open: 0.4, openAtS: -1, ejectAtS: 0.25, openS: 0.3 });
+    expect(await set('eject', 0.5)).toMatchObject({ eject: 0.5, ejectAtS: -1 });
+    expect(await set('hatch', 1)).toMatchObject({ hatch: 1, hatchAtS: -1 });
+    const after = await set('camAz', 10);
+    expect(after).toMatchObject({ camAz: 10, openAtS: -1, ejectAtS: -1, hatchAtS: -1 });
+    // a reset takes the knob back to the film value and leaves its start as it was
+    const reset = await set('open', null);
+    expect(reset).not.toHaveProperty('open');
+    expect(reset).toMatchObject({ openAtS: -1 });
   });
 
   it('shows which artifacts the engine layers use', async () => {

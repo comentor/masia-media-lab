@@ -17,6 +17,7 @@ import {
   neuralRunPassed,
   newCameraKey,
   paramChangesSince,
+  paramPatch,
   paramValueOf,
   pickLang,
   sceneThumb,
@@ -155,6 +156,17 @@ describe('inspector helpers', () => {
     expect(isPictureSrc({ kind: 'model', src: 'globe.glb' })).toBe(false);
     expect(paramValueOf(undefined, { default: 4 })).toBe(4);
     expect(paramValueOf(false, { default: true })).toBe(false);
+  });
+
+  it("writes a param by hand with what its engine says a hand edit also sets, and a reset alone", () => {
+    const open = { default: 0, alsoSet: { openAtS: -1 } };
+    expect(paramPatch('open', 0.4, open)).toEqual({ openAtS: -1, open: 0.4 });
+    expect(paramPatch('open', null, open)).toEqual({ open: null });
+    const camAz = { default: 28, unit: '°' };
+    expect(paramPatch('camAz', 12, camAz)).toEqual({ camAz: 12 });
+    expect(paramPatch('camAz', 12, undefined)).toEqual({ camAz: 12 });
+    // the param itself always wins, and only flat values ride along
+    expect(paramPatch('open', 1, { alsoSet: { open: 0, openAtS: -1, bad: { x: 1 } } as unknown as Record<string, number> })).toEqual({ openAtS: -1, open: 1 });
   });
 });
 

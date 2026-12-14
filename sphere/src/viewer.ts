@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { applyTone, frameTarget, glRendererName, renderAt, skinTexture, type FrameTarget } from './frame';
-import { FILM_SCENE_IDS, FILM_SCENES, SKIN_IDS, filmParams, sphereParams, type FilmSceneId, type SphereParams, type SphereParamsInput } from './params';
+import { FILM_SCENE_IDS, FILM_SCENES, SKIN_IDS, alsoSetOf, filmParams, sphereParams, type FilmSceneId, type SphereParams, type SphereParamsInput } from './params';
 import { poseAt } from './pose';
 import { buildSphere, clearOf, sameBuild, type SphereRig } from './scene';
 import filmSkinUrl from '../skins/film.jpg';
@@ -22,11 +22,11 @@ const SIZES: Readonly<Record<string, readonly [number, number]>> = { '1280x720':
 /** The skins that ship with the package, by artifact id; '' draws the bare colour. */
 const SKIN_URLS: Readonly<Record<string, string>> = { [SKIN_IDS.film]: filmSkinUrl, [SKIN_IDS.contrast]: contrastSkinUrl };
 
-/** The knobs a slider moves. A slider of a timed knob also stops its ramp (`openAtS` / `ejectAtS` / `hatchAtS` = -1), so it holds. */
-const SLIDERS: readonly { knob: keyof SphereParams; min: number; max: number; step: number; stops?: keyof SphereParams }[] = [
-  { knob: 'open', min: 0, max: 1, step: 0.01, stops: 'openAtS' },
-  { knob: 'eject', min: 0, max: 1, step: 0.01, stops: 'ejectAtS' },
-  { knob: 'hatch', min: 0, max: 1, step: 0.01, stops: 'hatchAtS' },
+/** The knobs a slider moves. A slider of a timed knob also stops its ramp (`alsoSetOf`: `openAtS` / `ejectAtS` / `hatchAtS` = -1), so it holds. */
+const SLIDERS: readonly { knob: keyof SphereParams; min: number; max: number; step: number }[] = [
+  { knob: 'open', min: 0, max: 1, step: 0.01 },
+  { knob: 'eject', min: 0, max: 1, step: 0.01 },
+  { knob: 'hatch', min: 0, max: 1, step: 0.01 },
   { knob: 'roll', min: -Math.PI * 2, max: Math.PI * 2, step: 0.01 },
   { knob: 'rollAxis', min: -Math.PI, max: Math.PI, step: 0.01 },
   { knob: 'heat', min: 0, max: 1, step: 0.01 },
@@ -241,7 +241,7 @@ function buildDock(): void {
     box.append(label);
     (label.querySelector('input') as HTMLInputElement).addEventListener('input', (e) => {
       const v = Number((e.target as HTMLInputElement).value);
-      knob({ [s.knob]: v, ...(s.stops ? { [s.stops]: -1 } : {}) });
+      knob({ [s.knob]: v, ...alsoSetOf(s.knob) });
     });
   }
   sceneSelect.addEventListener('change', () => {

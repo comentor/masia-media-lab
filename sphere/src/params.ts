@@ -43,17 +43,23 @@ export const SPHERE_GROUPS = ['What is drawn', 'Nest and capsule', 'Capsule', 'S
  */
 const knob = (title: string, group: (typeof SPHERE_GROUPS)[number], unit?: string) => ({ title, group, ...(unit ? { unit } : {}) });
 
+/**
+ * A timed knob set by hand (a slider, an editor's field) also stops its ramp: `alsoSet` in its metadata writes its start as -1,
+ * or the ramp would take the knob to 1 anyway. An editor adds `alsoSet` to the patch of a hand edit (`alsoSetOf` reads it here).
+ */
+const stopsRamp = (start: 'openAtS' | 'ejectAtS' | 'hatchAtS') => ({ alsoSet: { [start]: -1 } });
+
 export const sphereParamsSchema = z
   .object({
     subject: z.enum(SUBJECTS).default('both').describe("'city': the home sphere and its nest, no capsule. 'capsule': the capsule alone, centred. 'both': the capsule in its nest on the home sphere.").meta(knob('Subject', 'What is drawn')),
-    open: unit(0, 'Nest petals at the start: 0 closed (flush with the skin), 1 open (110 degrees out). One function opens all four.').meta(knob('Petals open', 'Nest and capsule')),
+    open: unit(0, 'Nest petals at the start: 0 closed (flush with the skin), 1 open (110 degrees out). One function opens all four.').meta({ ...knob('Petals open', 'Nest and capsule'), ...stopsRamp('openAtS') }),
     openAtS: startAt(0.1, 'World second the petals start to open toward 1; -1 keeps `open` as it is.').meta(knob('Open at', 'Nest and capsule', 's')),
     openS: duration(0.5, 'World seconds the petals take from `open` to 1 (smootherstep).').meta(knob('Open over', 'Nest and capsule', 's')),
-    eject: unit(0, 'Capsule travel at the start: 0 docked in the cradle, 0.5 at the end of the rails, 1 released and one release distance along the rim.').meta(knob('Eject', 'Nest and capsule')),
+    eject: unit(0, 'Capsule travel at the start: 0 docked in the cradle, 0.5 at the end of the rails, 1 released and one release distance along the rim.').meta({ ...knob('Eject', 'Nest and capsule'), ...stopsRamp('ejectAtS') }),
     ejectAtS: startAt(0.65, 'World second the capsule starts to travel toward 1; -1 keeps `eject` as it is.').meta(knob('Eject at', 'Nest and capsule', 's')),
     ejectS: duration(1.2, 'World seconds the capsule takes from `eject` to 1 (smootherstep).').meta(knob('Eject over', 'Nest and capsule', 's')),
     releaseM: z.number().min(0).max(1000).default(33.8).describe('How far the released capsule flies along the rim at eject = 1, metres (release speed x a quarter turn of the home sphere: 16.6 m/s x 2.03 s).').meta(knob('Release distance', 'Nest and capsule', 'm')),
-    hatch: unit(0, "Capsule's top hatch at the start: 0 closed, 1 open (110 degrees).").meta(knob('Hatch', 'Nest and capsule')),
+    hatch: unit(0, "Capsule's top hatch at the start: 0 closed, 1 open (110 degrees).").meta({ ...knob('Hatch', 'Nest and capsule'), ...stopsRamp('hatchAtS') }),
     hatchAtS: startAt(-1, 'World second the top hatch starts to open toward 1; -1 (the film) keeps `hatch` as it is.').meta(knob('Hatch at', 'Nest and capsule', 's')),
     hatchS: duration(0.5, 'World seconds the top hatch takes from `hatch` to 1 (smootherstep).').meta(knob('Hatch over', 'Nest and capsule', 's')),
     roll: z.number().min(-10_000).max(10_000).default(0).describe('Capsule roll angle at the start, radians, about `rollAxis`.').meta(knob('Roll', 'Capsule', 'rad')),
@@ -92,6 +98,11 @@ export type SphereParams = z.output<typeof sphereParamsSchema>;
 /** What a film layer may write: any subset. */
 export type SphereParamsInput = z.input<typeof sphereParamsSchema>;
 export type SphereKnob = keyof SphereParams;
+
+/** What a hand edit of a knob writes besides the knob (its `alsoSet` metadata): `{ openAtS: -1 }` for `open`; {} for most. */
+export function alsoSetOf(knob: SphereKnob): Readonly<Record<string, number>> {
+  return (sphereParamsSchema.shape[knob].meta() as { alsoSet?: Record<string, number> } | undefined)?.alsoSet ?? {};
+}
 
 /** Every knob at its default: the timings the package first drew scene 4 with (a layer with no params gets these). */
 export const SPHERE_DEFAULTS: SphereParams = Object.freeze(sphereParamsSchema.parse({}));

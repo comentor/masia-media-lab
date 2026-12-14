@@ -40,6 +40,8 @@ export interface ParamSchema {
   title?: string;
   unit?: string;
   group?: string;
+  /** What a hand edit of the param also writes (zod metadata of the engine): the sphere's `open` stops its ramp, `openAtS: -1`. */
+  alsoSet?: Record<string, number | string | boolean>;
 }
 
 export interface EngineSchema {

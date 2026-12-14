@@ -40,6 +40,7 @@ import {
   neuralRunPassed,
   newCameraKey,
   paramChangesSince,
+  paramPatch,
   paramValueOf,
   secText,
   shortHash,
@@ -171,8 +172,8 @@ function ParamDoc({ name, schema }: { name: string; schema: ParamSchema }): Reac
 }
 
 function EngineParams({ scene, layer, engine, onTool, onDoc }: { scene: Scene; layer: Layer; engine: EngineSchema | undefined; onTool: RunTool; onDoc: (name: string) => void }): React.ReactElement {
-  const set = (name: string) => (v: ParamValue) => onTool('studio_engine_params_set', { scene: scene.id, layer: layer.id, params: { [name]: v } }, { quiet: true });
   const props = engine?.properties;
+  const set = (name: string) => (v: ParamValue) => onTool('studio_engine_params_set', { scene: scene.id, layer: layer.id, params: paramPatch(name, v, props?.[name]) }, { quiet: true });
   const names = props ? Object.keys(props) : Object.keys(layer.params ?? {});
   const groups = paramGroups(names, props);
   const changed = (list: readonly string[]): number => list.filter((n) => changedParam(layer, n, props?.[n] ?? {})).length;
