@@ -1,4 +1,4 @@
-import type { Artifact } from '@masia-media-lab/spec';
+import { flightKeysFromJson, flightKeysFromSrc, type Artifact, type FlightKeys } from '@masia-media-lab/spec';
 import type { EngineInput } from '../gen/engine.ts';
 
 /** What the engine adapters share: finding a scene's artifact, fetching it, decoding a picture, a canvas to draw into. */
@@ -24,6 +24,21 @@ async function fetchOk(engine: string, url: string): Promise<Response> {
 }
 
 export const fetchJson = async (engine: string, url: string): Promise<unknown> => (await fetchOk(engine, url)).json();
+
+/**
+ * The camera path an artifact holds: the keys in its `data:` URL, or its file fetched (the keys form, or frames that are
+ * simplified into keys). `url` resolves a relative src.
+ */
+export async function flightKeysOfArtifact(engine: string, artifact: Pick<Artifact, 'src'>, url: (src: string) => string): Promise<FlightKeys> {
+  return flightKeysFromSrc(artifact.src) ?? flightKeysFromJson(await fetchJson(engine, url(artifact.src)));
+}
+
+/** The camera path a 3D engine layer's `path` param names, or undefined when the param is empty (the engine's own flight). */
+export async function pathKeysOf(engine: string, input: EngineInput): Promise<FlightKeys | undefined> {
+  const id = input.params.path;
+  if (typeof id !== 'string' || id === '') return undefined;
+  return flightKeysOfArtifact(engine, artifactOf(engine, input, id), input.url);
+}
 export const fetchBytes = async (engine: string, url: string): Promise<Uint8Array> => new Uint8Array(await (await fetchOk(engine, url)).arrayBuffer());
 export const fetchBitmap = async (engine: string, url: string): Promise<ImageBitmap> => createImageBitmap(await (await fetchOk(engine, url)).blob());
 

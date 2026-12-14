@@ -1,3 +1,4 @@
+import type { Artifact, FlightKeys } from '@masia-media-lab/spec';
 import { num } from './params.ts';
 import type { GenInput, Resolved } from './types.ts';
 
@@ -17,6 +18,8 @@ export interface CityFlight {
   readonly gronoS: number;
   readonly nodeS: number;
   readonly finalS: number;
+  /** The `src` of the camera path artifact the layer's `path` param names, flown in place of the zoom-out; absent: the zoom-out. */
+  readonly pathSrc?: string;
 }
 
 /** One flight prepared at a pixel size. */
@@ -30,25 +33,30 @@ export interface CityShot {
 
 /** The 3D side. `shot` throws when it cannot draw here (no WebGL): the player then reports the layer as missing. */
 export interface CityWorld {
-  shot(flight: CityFlight, width: number, height: number): CityShot;
+  /** `flight.path`: the keys of the layer's camera path, read by the player from `pathSrc`. */
+  shot(flight: CityFlight & { readonly path?: FlightKeys }, width: number, height: number): CityShot;
 }
 
 /** How a host hands the world in: a function, so the 3D code is fetched only for a film that has a city layer. */
 export type CityWorldLoader = () => Promise<CityWorld>;
 
-export function cityFlightOf(p: Resolved): CityFlight {
-  return { seed: num(p, 'seed'), flightS: num(p, 'flightS'), holdS: num(p, 'holdS'), gronoS: num(p, 'gronoS'), nodeS: num(p, 'nodeS'), finalS: num(p, 'finalS') };
+/** The flight of a city layer; `artifacts`: its scene's, where the `path` param finds its camera path (none given: no path). */
+export function cityFlightOf(p: Resolved, artifacts?: readonly Artifact[]): CityFlight {
+  const flight = { seed: num(p, 'seed'), flightS: num(p, 'flightS'), holdS: num(p, 'holdS'), gronoS: num(p, 'gronoS'), nodeS: num(p, 'nodeS'), finalS: num(p, 'finalS') };
+  const id = typeof p.path === 'string' ? p.path : '';
+  const art = id === '' ? undefined : artifacts?.find((a) => a.id === id);
+  return art ? { ...flight, pathSrc: art.src } : flight;
 }
 
 /** Two layers with the same key share one prepared flight. */
-export const cityKey = (f: CityFlight): string => [f.seed, f.flightS, f.holdS, f.gronoS, f.nodeS, f.finalS].join('/');
+export const cityKey = (f: CityFlight): string => [f.seed, f.flightS, f.holdS, f.gronoS, f.nodeS, f.finalS].join('/') + (f.pathSrc !== undefined ? `|${f.pathSrc}` : '');
 
 /**
  * Layer-local time (plus `timeOffsetMs`) is the flight second. The image fills the frame exactly: no overscan, because the
  * flight is framed for the frame, so a film camera that pans or zooms out shows the edge of the layer.
  */
-export function drawCity({ ctx, area, p, tMs, env }: GenInput): false | void {
-  const shot = env?.cityShot?.(cityFlightOf(p));
+export function drawCity({ ctx, area, p, tMs, env, artifacts }: GenInput): false | void {
+  const shot = env?.cityShot?.(cityFlightOf(p, artifacts));
   if (!shot) return false;
   ctx.drawImage(shot.frame(tMs / 1000), 0, 0, area.w, area.h);
 }

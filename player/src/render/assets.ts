@@ -1,6 +1,7 @@
 import { resolveGeneratorParams } from '@masia-media-lab/spec';
 import { cityFlightOf, cityKey, type CityFlight, type CityShot, type CityWorld, type CityWorldLoader } from '../gen/city.ts';
 import { engineKey, engineParamsOf, isEngineId, type EngineId, type EngineInput, type EngineLoader, type EngineLoaders, type EngineShot, type EngineWorld } from '../gen/engine.ts';
+import { flightKeysOfArtifact } from '../engines/load.ts';
 import type { FilmSpec, Layer } from '../types.ts';
 import { openVideo, type DrawableImage, type VideoSource } from './video.ts';
 
@@ -93,7 +94,7 @@ export class Assets implements AssetView {
     await Promise.all([
       ...[...imgs].map((src) => this.#loadImage(src)),
       ...[...vids].map((src) => this.#openVideo(src)),
-      this.#prepareCity(layers),
+      this.#prepareCity(played),
       this.#prepareEngines(played),
     ]);
   }
@@ -137,12 +138,17 @@ export class Assets implements AssetView {
    * Prepare the flight of every `city` layer: fetch the 3D world (once), then build each distinct flight at the frame's size.
    * A world that is not there, or that cannot start here (no WebGL), is recorded as missing and the layers draw the placeholder.
    */
-  async #prepareCity(layers: readonly Layer[]): Promise<void> {
+  async #prepareCity(scenes: Pick<FilmSpec, 'scenes'>['scenes']): Promise<void> {
     const flights = new Map<string, CityFlight>();
-    for (const l of layers) {
-      if (l.kind !== 'procedural' || l.generator !== 'city') continue;
-      const flight = cityFlightOf(resolveGeneratorParams('city', l.params));
-      flights.set(cityKey(flight), flight);
+    for (const scene of scenes) {
+      for (const l of scene.layers) {
+        if (l.kind !== 'procedural' || l.generator !== 'city') continue;
+        const p = resolveGeneratorParams('city', l.params);
+        const flight = cityFlightOf(p, scene.artifacts);
+        // a path the scene does not have: the layer flies the zoom-out, and the missing artifact is named
+        if (typeof p.path === 'string' && p.path !== '' && flight.pathSrc === undefined) this.missing.add(`${CITY_MISSING} (scene ${scene.id} has no camera path "${p.path}")`);
+        flights.set(cityKey(flight), flight);
+      }
     }
     if (flights.size === 0) return;
     const { city, pixels } = this.opts;
@@ -158,13 +164,16 @@ export class Assets implements AssetView {
       this.missing.add(why(e));
       return;
     }
-    for (const [key, flight] of flights) {
-      try {
-        this.#shots.set(key, world.shot(flight, pixels.w, pixels.h));
-      } catch (e) {
-        this.missing.add(why(e));
-      }
-    }
+    await Promise.all(
+      [...flights].map(async ([key, flight]) => {
+        try {
+          const path = flight.pathSrc === undefined ? undefined : await flightKeysOfArtifact('city', { src: flight.pathSrc }, (src) => this.resolve(src));
+          this.#shots.set(key, world.shot(path ? { ...flight, path } : flight, pixels.w, pixels.h));
+        } catch (e) {
+          this.missing.add(why(e));
+        }
+      }),
+    );
   }
 
   async #loadImage(src: string): Promise<void> {
