@@ -10,7 +10,8 @@ Every command below was run once, in this order, on 2026-12-14 on an Apple M4 Ma
 ffmpeg 8.0.1). The output under each command is what it printed. For a tool call it is the `message` of the answer, unless
 the whole answer is shown. A command that needs a GPU, an API key or the network was not run, and its block says why. The
 film was exported twice (step 9: the first export failed a gate), in 85.4 s and 86.6 s, 172 s together; the time of the whole
-run was not recorded.
+run was not recorded. This is the author's run, record not kept: the blocks below are all there is of it, and the repository
+holds no file of the run.
 
 | Step | Needs |
 |---|---|

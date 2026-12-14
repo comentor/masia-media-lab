@@ -118,7 +118,9 @@ characters inside the sentence's span, not forced alignment of a narration; the 
 
 ## Measured
 
-On the machine that wrote this (software canvas, one Chromium, one ffmpeg), PNG capture:
+On the machine that wrote this (software canvas, one Chromium, one ffmpeg), PNG capture. The timings, the sizes and the mp4
+comparison are the author's runs, record not kept. The frame-hash row is asserted by the test suite, and `test/determinism.test.ts`
+renders a 2 s excerpt twice and compares its raw frame bytes:
 
 | job | result |
 |---|---|

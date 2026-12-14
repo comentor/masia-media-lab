@@ -2,8 +2,9 @@
 
 A prompt edits a film. You say "Split the button scene before the sentence 'I just needed to hit it'", a model calls the same studio
 tools that edited the real film, each tool is one pure spec op, and the preview, which is playing the real footage with its
-voice, redraws. In one recorded session (3 prompts, one Claude Code session, the 4:28 film) the model made 6 tool calls in 23.6 s
-for $0.124, and the film went from 4:28.484 to 4:29.484 under a 4:30 limit.
+voice, redraws. In one session (3 prompts, one Claude Code session, the 4:28 film) the model made 6 tool calls in 23.6 s
+for $0.124, and the film went from 4:28.484 to 4:29.484 under a 4:30 limit (the author's run, record not kept: the
+[screen recording](docs/demo.mp4) is its only trace).
 
 ```
 pnpm i && pnpm dev
@@ -326,7 +327,8 @@ the `--demo` seeding, the retiming plan of the demo video, a snapshot of the too
 
 The page itself, started with `pnpm start` on the 12-scene film, with three prompts typed into its prompt box and sent to one
 Claude Code session: "Split the button scene before the sentence "I just needed to hit it"", "Move the Masia City scene to right
-after the two button scenes", "Give scene 3 one more second and keep the film under 4:30". Real cost: 6 tool calls (2 reads, 1
+after the two button scenes", "Give scene 3 one more second and keep the film under 4:30". Real cost (author's run, record
+not kept; read off the run's log, which is not in the repository): 6 tool calls (2 reads, 1
 preview, 3 writes), 5 + 4 + 3 turns, 23.6 s of waiting in total (8.1 s, 6.0 s, 9.6 s), $0.124 on `claude-sonnet-5-5`. The split
 cut at 11 290 ms inside a 400 ms silence, the Masia City scene moved with its footage, and the film went from 4:28.484 to 4:29.484.
 

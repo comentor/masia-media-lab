@@ -1,6 +1,6 @@
 # gates
 
-Evaluation chapter of masia-media-lab. `gates check film.mp4` measures a finished video with ffmpeg and judges it by eight gates. On the published 4:28 cut (1080p60, 16 109 frames) it takes about 95 s on a shared dev machine and passes 8 of 8. Each gate is a pure function over a measured series; the tests cover them (the eight, the shape gate and the voice gates below) on ffmpeg-generated fixtures and need nothing but ffmpeg (no keys, no GPU, no network).
+Evaluation chapter of masia-media-lab. `gates check film.mp4` measures a finished video with ffmpeg and judges it by eight gates. On the published 4:28 cut (1080p60, 16 109 frames) it takes about 95 s on a shared dev machine and passes 8 of 8 (the author's run, record not kept: its output is quoted [below](#run-it-on-the-published-film), and the command there runs it again on the same public files). Each gate is a pure function over a measured series; the tests cover them (the eight, the shape gate and the voice gates below) on ffmpeg-generated fixtures and need nothing but ffmpeg (no keys, no GPU, no network).
 
 **ffmpeg 5 or newer.** The loudness pass runs `ebur128=peak=true`. An ffmpeg 4.4 build on macOS was seen printing that filter's summary and then ending with `Error reinitializing filters!` and exit 1, which every caller reads as a failure, so the loudness tests, `gates check` and `gates sound --master` fail there; the gates that do not measure sound are unaffected. The tests pass with ffmpeg 8.0.1 and with 6.0.
 
@@ -39,7 +39,7 @@ sidecar       PASS    12 pages, 741 word cues, spans 268484 ms (file 268483.3 ms
 PASS  (8 pass, 0 fail, 0 skipped)
 ```
 
-The output is from one run on the published files and is kept only as this block. The file is 268,483.3 ms long and holds
+The output is from one run on the published files, the author's run, record not kept: this block is all there is of it. The file is 268,483.3 ms long and holds
 16,109 frames; the sidecar's pages span 268,484 ms, the length the spec and [`export/`](../export/README.md#how-the-268-second-film-was-exported)
 count in, where `framesBefore(268484, 60)` is 16,110. The two lengths differ by 0.7 ms, and the frame counts by the one frame
 that the spec's length starts but the file does not hold.

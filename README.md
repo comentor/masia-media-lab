@@ -29,8 +29,8 @@ What each of these leaves out is under [Limits](#limits). Not every number in th
 control bench in [`neural/bench/`](neural/bench/), the four eval runs in [`evals/runs/`](evals/runs/), the live model runs 1 to 21
 in [`neural/media/`](neural/media/) (`live-run-report.json` for run 1, `live-run-<n>-report.json` for the others,
 `live-runs-sky.json`, `live-runs-own-rule.json`), and the city render, the island's control pack and the dataset sample measured
-again in [`city/records/`](city/records/), [`island/records/`](island/records/) and [`dataset/records/`](dataset/records/). The
-other figures in the READMEs (timings, sizes, one-off measurements) are from the author's runs, whose output was not kept; many
+again in [`city/records/`](city/records/), [`island/records/`](island/records/) and [`dataset/records/`](dataset/records/), where
+the island's seam demo is recorded too. The other figures in the READMEs (timings, sizes, one-off measurements) are from the author's runs, whose output was not kept; many
 are marked so, not all. Where a number is a bound a test asserts rather than something measured, the package README says so.
 
 ![The editor at 1440x900: twelve scenes on the left, scene s04 drawn by its sphere engine in the preview, the scene's layers and timeline, the inspector with the engine's param groups, and a prompt box under the timeline](docs/media/studio/1440-dark-first-screen.jpg)
@@ -170,6 +170,8 @@ cd gates && pnpm gates check /tmp/hello/out/hello.mp4 && pnpm gates sound /tmp/h
 
 The 20 s film rendered in 85.4 s on an Apple M4 Max. Its first render failed one gate: the sphere scene held still for 5.6 s. One
 param later, it rendered again in 86.6 s and passed (6 of the 8 gates, seam and sidecar skipped for want of inputs; the six sound gates).
+These three figures are the author's run, record not kept: the walk-through quotes what each command printed, and no file of
+the run is in the repository.
 
 ## Where it comes from
 
@@ -288,7 +290,8 @@ through a `FilmStore` port; this repository ships a JSON-file store and an in-me
 were made the same way, by Claude Code calling the production studio tools over MCP while a person watched the preview.
 
 The prompt box uses `ANTHROPIC_API_KEY` if it is set, or a signed-in `claude` CLI on `PATH`; the page header says which. Every
-measured run went through the CLI. One recorded session of 3 prompts made 6 tool calls in 23.6 s and cost $0.124. The key path
+measured run went through the CLI. One session of 3 prompts made 6 tool calls in 23.6 s and cost $0.124 (the author's run, record not kept: its screen recording
+is [`editor/docs/demo.mp4`](editor/docs/demo.mp4), and its log is not in the repository). The key path
 has been tested only against a scripted client, never against the live API. More in [`editor/README.md`](editor/README.md).
 
 The page is one screen in a dark and a light theme: the scenes, the preview over the timeline of the selected scene with its
@@ -301,13 +304,14 @@ first release waits on a one-time npm setup ([`docs/releasing.md`](docs/releasin
 
 ## Numbers
 
-Measured by the code in this repository:
+Measured by the code in this repository. Only the city's three renders have a record file; the other figures are the author's
+runs, record not kept:
 
 | | |
 |---|---|
-| Export | lore-short at 720p30, 882 frames in 15.5 s; a 5 s excerpt of the 12-scene spec at 1080p60 in 39.8 s (one machine, software canvas) |
-| City | on the first 6 s miniature: three full renders, 0 of 180 frames different ([record](city/records/mini-render-3x-2026-12-14.json)), and the four beat frames matched in two fresh browsers (one earlier run, record not kept); on the 40 s flight: the six beat frames matched in two fresh browsers and two orders (6 of 6, one run), and the exact frames of the viewer matched the PNG hashes of the bake, 7 of 7 |
-| Gates | the published cut passes all 8 in about 95 s |
+| Export | lore-short at 720p30, 882 frames in 15.5 s; a 5 s excerpt of the 12-scene spec at 1080p60 in 39.8 s (one machine, software canvas; author's run, record not kept) |
+| City | on the first 6 s miniature: three full renders, 0 of 180 frames different ([record](city/records/mini-render-3x-2026-12-14.json)), and the four beat frames matched in two fresh browsers (one earlier run, record not kept); on the 40 s flight: the six beat frames matched in two fresh browsers and two orders (6 of 6, one run, record not kept), and the exact frames of the viewer matched the PNG hashes of the bake, 7 of 7 (one run, record not kept) |
+| Gates | the published cut passes all 8 in about 95 s (author's run, record not kept; its output is quoted in [`gates/README.md`](gates/README.md#run-it-on-the-published-film)) |
 
 Quoted from the production logs and harnesses of the published film (the code that made them is private):
 
