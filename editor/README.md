@@ -202,7 +202,7 @@ read through the same object. This repository ships `JsonFileStore` (a JSON file
 against both. A database adapter plugs in at this seam. Masia's own studio keeps its films in Postgres tables and is planned to run
 this core through such an adapter; it does not today.
 
-The working film is `editor/.work/<demo>/film.json` (git-ignored; `--spec <file>` or `MML_FILM_SPEC` picks another). "Reset the demo film"
+The working film is `editor/.work/<demo>/film.json` (git-ignored; `--spec <file>` or `MML_FILM_SPEC` picks another, as an absolute path: `pnpm dev` runs inside `editor/`). "Reset the demo film"
 restores the seed, but only on that working copy: on a film file you chose with `--spec` or `MML_FILM_SPEC` the menu item is not shown
 and `POST /api/reset` answers 409, so the editor never replaces a film that is yours.
 

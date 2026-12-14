@@ -21,5 +21,5 @@ pnpm film still examples/city-flight/city-flight.json --at 10 --out examples/cit
 
 [`city-flight.json`](city-flight.json) is the whole film. To change the flight, ask the `studio_city_flight_set` tool
 ([`tools/`](../../tools/README.md)); to look at it live, open a copy in the editor (it edits the file it is given, in place):
-`pnpm dev --demo hello-film --spec <copy>`. `pnpm --filter @masia-media-lab/example-city-flight test` checks that it validates,
+`pnpm dev --demo hello-film --spec <absolute path of the copy>`. `pnpm --filter @masia-media-lab/example-city-flight test` checks that it validates,
 needs no media and that the second scene picks the flight up where the first stops.

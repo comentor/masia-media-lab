@@ -15,12 +15,14 @@ From the repository root, after `pnpm install`. The page is at http://localhost:
 ```bash
 pnpm dev                        # lore-film, the default: the 12-scene spec, playing the published cut
 pnpm dev --demo hello-film      # hello-film, with three suggested prompts of its own
-pnpm dev --demo hello-film --spec my-flight.json   # a film file of your own; copy city-flight.json first
+cp examples/city-flight/city-flight.json my-flight.json
+pnpm dev --demo hello-film --spec "$PWD/my-flight.json"   # a film file of your own: the path must be absolute
 ```
 
 The editor works on a copy in `editor/.work/<demo>/film.json`, with a change log beside it, so the committed files stay as
-they are. A film given with `--spec` is the exception: the editor edits that file itself, which is why the line above says to
-copy `city-flight.json` first. city-flight has no demo of its own, so the three suggested prompts under the stage are
+they are. A film given with `--spec` is the exception: the editor edits that file itself, which is why the lines above
+copy `city-flight.json` first. `pnpm dev` runs inside `editor/`, so a relative path would name a file there, which the editor
+would create as a copy of the demo film. city-flight has no demo of its own, so the three suggested prompts under the stage are
 hello-film's and do not fit it. Its city layers draw in the preview, loaded from a separate chunk the first time a film needs it;
 this was checked on the dev server in the bundled Chromium, not on the built editor page.
 
