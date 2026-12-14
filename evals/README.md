@@ -50,7 +50,7 @@ costs taught the most; the fourth run's own tables, task by task, are in its
 ```sh
 pnpm install
 pnpm --filter @masia-media-lab/evals eval -- --runner claude-cli    # the live run: Claude Code on your own sign-in
-pnpm --filter @masia-media-lab/evals eval -- --runner api           # the same loop on the API: ANTHROPIC_API_KEY or `ant auth login`
+pnpm --filter @masia-media-lab/evals eval -- --runner api           # the same loop on the API: ANTHROPIC_API_KEY, the key saved in the editor's Keys panel, or `ant auth login`
 pnpm --filter @masia-media-lab/evals eval -- --runner fake          # recorded answers, no network: what CI runs
 ```
 
