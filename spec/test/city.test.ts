@@ -8,7 +8,7 @@ describe('the city generator in the spec', () => {
   it('is a generator with a documented table whose defaults are the miniature flight', () => {
     expect(GENERATORS).toContain('city');
     const defaults = Object.fromEntries(Object.entries(GENERATOR_DEFS.city.params).map(([k, d]) => [k, d.default]));
-    expect(defaults).toEqual({ seed: 1, flightS: 6, holdS: 0.6, gronoS: 0.5, nodeS: 0.5, finalS: 1.2 });
+    expect(defaults).toEqual({ seed: 1, flightS: 6, holdS: 0.6, gronoS: 0.5, nodeS: 0.5, finalS: 1.2, path: '' });
     for (const def of Object.values(GENERATOR_DEFS.city.params)) expect(def.doc.length).toBeGreaterThan(10);
     expect(resolveGeneratorParams('city', { seed: 7 })).toMatchObject({ seed: 7, flightS: 6, timeOffsetMs: 0 });
   });

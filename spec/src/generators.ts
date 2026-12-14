@@ -6,7 +6,7 @@
  * Every generator also honours the reserved param `timeOffsetMs` (added to the layer-local time), which is
  * how a split scene keeps traffic and twinkle continuous across the seam.
  */
-import type { GeneratorId } from './schema.ts';
+import type { ArtifactKind, GeneratorId } from './schema.ts';
 import { GENERATORS } from './schema.ts';
 
 export type ParamValue = number | string | boolean;
@@ -24,6 +24,8 @@ export interface ParamDef {
   unit?: string;
   /** The heading an editor puts the field under; fields without one go under "Other". */
   group?: string;
+  /** Of a string param: it names one of the scene's artifacts by id, of these kinds (an empty string names none). */
+  artifact?: readonly ArtifactKind[];
 }
 
 export const RESERVED_PARAMS: Record<string, ParamDef> = {
@@ -97,6 +99,7 @@ export const GENERATOR_DEFS: Record<GeneratorId, { doc: string; params: Record<s
       gronoS: { type: 'number', default: 0.5, min: 0, max: CITY_MAX_FLIGHT_S / 2, doc: 'The camera nearly parks this long at the second stop of the flight, a grono: the city\'s word for a family, one heart sphere with nine homes around it, seconds.', title: 'Stop at the grono', unit: 's', group: 'Flight' },
       nodeS: { type: 'number', default: 0.5, min: 0, max: CITY_MAX_FLIGHT_S / 2, doc: 'The camera nearly parks this long at the third stop, a node: the cluster of twelve families (gronos) the home belongs to, seconds.', title: 'Stop at the node', unit: 's', group: 'Flight' },
       finalS: { type: 'number', default: 1.2, min: 0.1, max: CITY_MAX_FLIGHT_S / 2, doc: 'From arrival on the whole city to the end of the flight, a slow drift back, seconds.', title: 'Final drift', unit: 's', group: 'Flight' },
+      path: { type: 'string', default: '', artifact: ['data'], doc: 'A camera path of the scene to fly instead of the zoom-out: the id of a data artifact holding flight keys (spec flight-keys.ts). Empty: the zoom-out. The timings above do not move a path.', title: 'Camera path', group: 'Flight' },
     },
   },
   // The scene engines. Their params are not listed here: each engine's package has a zod schema of all of them and registers it
@@ -125,6 +128,16 @@ export const CITY_MIN_FLY_SHARE = 0.5;
 export function isGeneratorId(v: unknown): v is GeneratorId {
   return typeof v === 'string' && (GENERATORS as readonly string[]).includes(v);
 }
+
+/**
+ * The generators a package of the lab draws (the five scene engines and the city), as against the built-in 2D generators. A
+ * single-scene render of the engine layers (`film render --scene <id> --layers engine`) shows these and parks the rest.
+ */
+export const ENGINE_GENERATORS = ['sphere', 'island', 'pickup', 'comic-flip', 'papyrus', 'city'] as const satisfies readonly GeneratorId[];
+
+/** Whether a layer is drawn by one of the lab's engines (`ENGINE_GENERATORS`). */
+export const isEngineLayer = (l: { kind: string; generator?: string | undefined }): boolean =>
+  l.kind === 'procedural' && (ENGINE_GENERATORS as readonly string[]).includes(l.generator ?? '');
 
 /** Params with defaults filled in (and the reserved timeOffsetMs). Unknown keys are dropped. */
 export function resolveGeneratorParams(

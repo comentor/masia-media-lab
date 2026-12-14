@@ -58,7 +58,7 @@ function paramDefSchema(def: ParamDef): z.ZodType {
     if (def.type === 'boolean') return z.boolean().default(def.default as boolean).describe(def.doc);
     return z.string().default(def.default as string).describe(def.doc);
   })();
-  const labels = paramLabels(def);
+  const labels = { ...paramLabels(def), ...(def.artifact ? { artifact: def.artifact } : {}) };
   return Object.keys(labels).length > 0 ? field.meta(labels) : field;
 }
 
