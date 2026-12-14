@@ -21,9 +21,13 @@ Run it yourself (Node 22 or newer, from the repo root):
 ```
 pnpm --filter @masia-media-lab/gen test        # 177 tests, fake provider, no network
 pnpm --filter @masia-media-lab/gen typecheck
-pnpm --filter @masia-media-lab/gen demo        # writes gen-demo/: generation-log.json, state.json, evidence sheets
+pnpm --filter @masia-media-lab/gen demo        # writes gen/gen-demo/: generation-log.json, state.json, evidence sheets
 pnpm --filter @masia-media-lab/gen cli plan --source-fps 24 --frames 25 --target-fps 24 --duration 10 --rate 0.1
 ```
+
+The demo writes `gen-demo/` in the folder it runs in: `pnpm --filter` runs it in `gen/`, so `gen/gen-demo/`; `node
+--experimental-strip-types gen/src/cli.ts demo` from the repo root makes `./gen-demo/`; `--dir <path>` puts it elsewhere. Both
+`gen-demo/` folders are git-ignored (`gen/.gitignore` and the root `.gitignore`), so a demo run leaves the tree clean.
 
 The demo prices jobs with the real price table and fakes only the output (frames are synthetic landscapes). The
 hosted-model adapter (`replicate`) has never been run live from this repo; it is tested against a fake `fetch`. The local
