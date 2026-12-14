@@ -1,0 +1,146 @@
+{
+  "kind": "steer-drift",
+  "version": 1,
+  "scene": "city",
+  "mode": "steps",
+  "label": "LTX-Video 13B 0.9.7 depth IC-LoRA",
+  "adapter": "replicate",
+  "where": "provider",
+  "fps": 16,
+  "stepFrames": 16,
+  "trials": 1,
+  "floor": null,
+  "pack": {
+    "engine": "city-control-pack",
+    "contentHash": "592eadac8e88bb4697150c02d739b134d2b9f5c9a3f9558eced2b8ea64d77104",
+    "frames": 81,
+    "width": 1248,
+    "height": 704
+  },
+  "steps": [
+    {
+      "id": "step-1",
+      "places": [
+        0,
+        16
+      ],
+      "shapeMedian": 0.2327,
+      "under": 17,
+      "frames": 17,
+      "seam": null,
+      "motion": 13.6343,
+      "trial": {
+        "id": "replicate-s1",
+        "by": "gate",
+        "of": 1,
+        "start": "first step"
+      }
+    },
+    {
+      "id": "step-2",
+      "places": [
+        16,
+        32
+      ],
+      "shapeMedian": 0.2168,
+      "under": 16,
+      "frames": 16,
+      "seam": 73.646,
+      "motion": 17.6065,
+      "trial": {
+        "id": "replicate-s1",
+        "by": "gate",
+        "of": 1,
+        "start": "not given"
+      }
+    },
+    {
+      "id": "step-3",
+      "places": [
+        32,
+        48
+      ],
+      "shapeMedian": 0.2327,
+      "under": 16,
+      "frames": 16,
+      "seam": 64.3092,
+      "motion": 26.2769,
+      "trial": {
+        "id": "replicate-s1",
+        "by": "gate",
+        "of": 1,
+        "start": "not given"
+      }
+    },
+    {
+      "id": "step-4",
+      "places": [
+        48,
+        64
+      ],
+      "shapeMedian": 0.0286,
+      "under": 16,
+      "frames": 16,
+      "seam": 66.4885,
+      "motion": 53.0916,
+      "trial": {
+        "id": "replicate-s1",
+        "by": "gate",
+        "of": 1,
+        "start": "not given"
+      }
+    },
+    {
+      "id": "step-5",
+      "places": [
+        64,
+        80
+      ],
+      "shapeMedian": -0.4368,
+      "under": 16,
+      "frames": 16,
+      "seam": 47.0948,
+      "motion": 0.5181,
+      "trial": {
+        "id": "replicate-s1",
+        "by": "gate",
+        "of": 1,
+        "start": "not given"
+      }
+    }
+  ],
+  "clip": {
+    "shape": {
+      "status": "FAIL",
+      "frames": 81,
+      "bar": 0.65,
+      "ownMargin": 0.1,
+      "failedFrames": 81,
+      "failedFramesRelative": 81,
+      "worstCorrelation": -0.4443,
+      "worstFrame": 145,
+      "medianCorrelation": 0.1937,
+      "reads": "depth+masks"
+    },
+    "flicker": {
+      "status": "FAIL",
+      "windows": 4,
+      "flickeringWindows": 0,
+      "strongestLevels": 0,
+      "pops": 1
+    }
+  },
+  "jobs": 5,
+  "cost": {
+    "amount": 0.1783,
+    "unit": "usd",
+    "basis": "5 jobs, each as its provider reported it"
+  },
+  "wallTimeS": 791,
+  "source": "a steered clip: 5 steps of 16 new frames, 5 trials run",
+  "notes": [
+    "replicate prediction … (lucataco/ltx-video-iclora, version 4cb7ff7f0a3c)",
+    "the clip came back 1664x896 at 24 fps; scaled to cover and cut from the middle to 1248x704 and sampled at 16 fps"
+  ],
+  "ranAt": "2026-12-14T05:06:01.413Z"
+}
