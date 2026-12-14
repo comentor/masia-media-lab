@@ -133,7 +133,7 @@ pnpm film still /tmp/hello/film.json --at 3 --out /tmp/hello/out/s01-3s.png
 Added procedural layer ridge to s01 (top).
 Added text layer caption to s01 (top).
 Camera of s01: 2 key edits, 2 keys now.
-/tmp/hello/out/s01-3s.png: 1280x720 PNG, frame at 3000 ms, 50 KB
+/tmp/hello/out/s01-3s.png: 1280x720 PNG, frame at 3000 ms, 50 KiB
 ```
 
 ![Scene 1 at 3 s: a violet gradient sky with stars, one Gosper ridge at the bottom, the caption "A film is one JSON file."](media/making-a-film/s01-3s.jpg)
@@ -169,7 +169,7 @@ pnpm film still /tmp/hello/film.json --at 10 --out /tmp/hello/out/s02-10s.png
 ```
 ```
 Params of s02/home (sphere) changed: subject "both" -> "city", openAtS 0.1 -> -1, camAz 28 -> 30, camDist 42 -> 60.
-/tmp/hello/out/s02-10s.png: 1280x720 PNG, frame at 10000 ms, 415 KB
+/tmp/hello/out/s02-10s.png: 1280x720 PNG, frame at 10000 ms, 415 KiB
 ```
 
 ![Scene 2 at 10 s: the tiled home sphere on black, its 2 x 2 nest outlined](media/making-a-film/s02-10s.jpg)
@@ -185,7 +185,7 @@ It was run after step 6, so it also lists the voice take and the effect:
 tool studio_artifacts_get '{"scene": "s02"}'
 ```
 ```
-s02 has 3 artifacts: skin-film (texture, used by layer home (params.skin, by default)); vo.s02.1.en.t1 (audio 100 KB, used by take t1 of sentence s02.1 (en)); sfx.whoosh (audio, used by sound effect whoosh).
+s02 has 3 artifacts: skin-film (texture, used by layer home (params.skin, by default)); vo.s02.1.en.t1 (audio 100 KiB, used by take t1 of sentence s02.1 (en)); sfx.whoosh (audio, used by sound effect whoosh).
 ```
 
 ## 4. The city
@@ -198,7 +198,7 @@ pnpm film still /tmp/hello/film.json --at 17 --out /tmp/hello/out/s03-17s.png
 ```
 Added procedural layer city to s03 (top).
 The city flight already looks like that.
-/tmp/hello/out/s03-17s.png: 1280x720 PNG, frame at 17000 ms, 849 KB
+/tmp/hello/out/s03-17s.png: 1280x720 PNG, frame at 17000 ms, 849 KiB
 ```
 
 ![Scene 3 at 17 s: inside the city of spheres, a lattice of struts, a cluster of small spheres and one large teal sphere](media/making-a-film/s03-17s.jpg)
