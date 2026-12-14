@@ -264,6 +264,36 @@ In the viewer: Camera, Flight (key 4) turns the orbit controls off and shows a p
 looks along the seam, but with the weld the seam is not something the eye can pick out of the picture, which is what the weld is for: over the paste
 it is a cliff with a saw-tooth edge, and the heat overlay and the pack's ids show where it is.
 
+## Fly it yourself
+
+`pnpm --filter @masia-media-lab/island dev` serves the viewer at http://localhost:5180/; `pnpm dev` at the root serves it inside the
+editor at http://localhost:4310/viewers/island/.
+
+1. Open the viewer from the editor: scene s07, "Open island viewer". The page then carries `?scene=s07&layer=island`, the layer a
+   saved path goes to. Opened on its own, the same steps end in a download instead.
+2. Press Fly (key 5). The camera starts where the current view left it. W, A, S and D move along the view at 300 m/s, E and Q go
+   straight up and down, Shift is five times faster, and a drag with the primary button turns the camera (one finger on a trackpad is
+   enough). The panel shows the eye's height and how clear it is of the ground around it, and warns under the 60 m a saved path keeps.
+3. Record (R) starts a recording; pressing it again stops it and simplifies the frames to camera keys, and the panel says how many.
+   Save to scene sends them through `studio_flight_keys_set` (preview, then apply); off the editor, Save downloads
+   the keys as `island-path-<seconds>s.json`.
+
+**The keys and the tolerance.** The page records the camera as it drew it, puts it on a 30 fps grid and keeps the fewest keys whose
+curve stays within 1% of the aim distance of every recorded eye (at least 5 cm), 0.5 degrees of aim and 0.25 degrees of lens
+(`FLIGHT_TOLERANCE` and `simplifyFlight` in [`spec/`](../spec/README.md)). The aim point is 3 km ahead of the eye, so the eye's
+budget is 30 m; a steady pass costs a few keys, a turn a few more. The path is flown as written: nothing lifts it over a hill. The
+tool refuses a path that comes closer than 60 m to the highest ground within 60 m of the eye (`pathClearance` in `src/path.ts`),
+the floor the package's own flight keeps, and names the second and the clearance where it does.
+
+[`editor/test/fly.page.test.ts`](../editor/test/fly.page.test.ts) flies the viewer in Chromium: Fly, Record, two seconds of E and D held,
+Stop, Save, and the scene's layer has a path that climbs more than 300 m and moves more than 300 m. A stale
+`island/dist/viewer/` (built before this change) has no Fly button: `pnpm --filter @masia-media-lab/island build:viewer` again.
+
+![Scene s07 before and after a tool raised one key of its path by 300 m: the middle frame looks down on the summit from higher up; the first and last frames are the same](../docs/media/flight/island-before-after.jpg)
+
+Scene s07 of the lore film at 480x270, scene seconds 19.3 to 21.8, rendered by `studio_scene_render` with `layers: engine`. After:
+`studio_flight_keys_set` raised key 23 (path second 19.54, the key nearest the summit) by 300 m; only the frames near it change.
+
 ## In a film
 
 A film spec plays the flight as an `island` layer: `{ "kind": "procedural", "generator": "island", "params": { ... } }`. The knobs are one zod
@@ -275,6 +305,7 @@ schema in `src/params.ts` (`IslandParamsSchema`), every one with the value the f
 | `weld` | `weld` | the ground that is flown: `paste`, `crossfade` or `weld` |
 | `startS` | 0 | the flight second the layer starts at (0 to 30) |
 | `speed` | 0.95 | flight seconds per layer second; scene 7 runs 31.52 s, so at 0.95 the flight ends with the scene |
+| `path` | `''` | a camera path to fly instead of the island's own flight: the id of a `data` artifact of the scene holding flight keys; `startS` and `speed` apply to it too |
 
 `src/scene.ts` turns a layer second into a flight second (`flightSecond`: `startS + t * speed`, held at both ends of the flight), a pure
 function the tests pin. `viewer/film.ts` (`islandWorld`, exported as `@masia-media-lab/island/film`) is the drawing side: it builds the
