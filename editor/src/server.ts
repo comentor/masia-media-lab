@@ -23,6 +23,7 @@ import { extname, join, normalize, relative, sep } from 'node:path';
 import type { AgentClient, RunEvent } from './llm/loop';
 import { OFF_HELP } from './llm/modes';
 import { apiRunner, type PromptRunner } from './llm/runner';
+import { VIEWERS_PATH, VIEWER_SOURCES, serveViewer, viewerLinks } from './viewers';
 import { escapesOrIsPrivate, isLocalHost, isPrivatePath, pipeFile } from '@masia-media-lab/player/node';
 import { GENERATORS, engineIds, engineParamsJsonSchema, type FilmSpec, type ParamValue } from '@masia-media-lab/spec';
 import { REGISTRY, callTool, type FilmStore, type LogEntry, type Registry } from '@masia-media-lab/studio-tools';
@@ -172,6 +173,8 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
     engines: Object.fromEntries(engineIds().map((id) => [id, engineParamsJsonSchema(id)])),
     /** The engine params of the film the draft was opened from (see {@link EditorServerOptions.base}). */
     filmParams,
+    /** The engine packages' own viewers, by generator id: the one this server builds and serves, and the published copy. */
+    viewers: Object.fromEntries(Object.keys(VIEWER_SOURCES).map((id) => [id, viewerLinks(id)])),
   });
 
   async function snapshot(): Promise<{ spec: FilmSpec; log: LogEntry[] } & Record<string, unknown>> {
@@ -498,6 +501,10 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
         const path = new URL(req.url ?? '/', 'http://localhost').pathname;
         if (req.method === 'GET' && path.startsWith('/media/')) {
           await serveMedia(req, res, path.slice('/media/'.length));
+          return;
+        }
+        if (req.method === 'GET' && path.startsWith(VIEWERS_PATH)) {
+          await serveViewer(res, path.slice(VIEWERS_PATH.length));
           return;
         }
         if (path.startsWith('/api/')) {

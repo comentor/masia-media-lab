@@ -26,6 +26,13 @@ export interface Hello {
   engines?: Record<string, EngineSchema>;
   /** The engine params of the film the draft was opened from, per scene and layer: what resetting a param puts back. */
   filmParams?: Record<string, Record<string, Record<string, number | string | boolean>>>;
+  /** The engine packages' own viewers, by generator id: `local` is served by the editor (`/viewers/<id>/`), `pages` is the published copy. */
+  viewers?: Record<string, ViewerLinks>;
+}
+
+export interface ViewerLinks {
+  local: string;
+  pages?: string;
 }
 
 /** The part of a JSON Schema the inspector reads to draw one field per param. */

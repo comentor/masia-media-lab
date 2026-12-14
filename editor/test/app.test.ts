@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   activeLayers,
   activeSentence,
+  artifactGeneratorsOf,
+  artifactLayersOf,
   artifactUsersOf,
   basenameOf,
   bytesText,
@@ -167,6 +169,22 @@ describe('inspector helpers', () => {
     spec.bed = { src: s12.artifacts!.find((a) => a.id === 'vo.s12.uk.w1')!.src, gainDb: -12, fadeInMs: 0, fadeOutMs: 0 };
     expect(artifactUsersOf(s12, 'control-pack', {}, spec)).toEqual(['keyframes (control pack)']);
     expect(artifactUsersOf(s12, 'vo.s12.uk.w1', {}, spec)).toEqual(['Ukrainian take w1 (whole scene)', "the film's music bed"]);
+  });
+
+  it('names the layer that draws a published file, and the layers a click on an artifact selects: the playing ones first', () => {
+    const spec = structuredClone(lore12) as FilmSpec;
+    const s07 = spec.scenes.find((s) => s.id === 's07')!;
+    const clip = s07.layers.find((l) => l.kind === 'video' && !l.parked)!;
+    const art = s07.artifacts!.find((a) => a.src === clip.src)!;
+    expect(artifactUsersOf(s07, art.id, {}, spec)).toEqual([`${clip.id} (draws it)`]);
+    expect(artifactLayersOf(s07, art.id, {})).toEqual([clip.id]);
+    // the still is drawn by a parked layer: still selectable
+    expect(artifactLayersOf(s07, 'film-still', {})).toEqual(['still']);
+    // an engine file selects the parked engine layer, and opens that engine's viewer
+    expect(artifactLayersOf(s07, 'island-engine', {})).toEqual(['island']);
+    expect(artifactGeneratorsOf(s07, 'island-engine', {})).toEqual(['island']);
+    expect(artifactGeneratorsOf(s07, art.id, {})).toEqual([]);
+    expect(artifactLayersOf(s07, 'terrain-map', {})).toEqual([]);
   });
 
   it('lists the engine layer for a file its engine says it reads by itself, from the engine schema the server sent', () => {

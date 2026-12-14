@@ -270,9 +270,12 @@ export function App(): React.ReactElement {
     const at = startOf(spec, id);
     if (at !== null) setTMs(at);
   };
+  const selectLayer = (id: string): void => {
+    if (scene) setLayerOf((m) => ({ ...m, [scene.id]: id }));
+  };
   const pickLayer = (id: string): void => {
     if (!scene) return;
-    setLayerOf((m) => ({ ...m, [scene.id]: id }));
+    selectLayer(id);
     setTab('layers');
   };
   const toggleLayer = (id: string): void => {
@@ -468,6 +471,7 @@ export function App(): React.ReactElement {
         onTab={setTab}
         layerId={scene ? (layerOf[scene.id] ?? null) : null}
         onPickLayer={pickLayer}
+        onSelectLayer={selectLayer}
         localMs={localMs}
         missing={missing}
         log={log}
