@@ -2,86 +2,23 @@
  * Where a run came from: the commit, whether the tree was clean, and a hash of the task set. A number in a results file is
  * only worth quoting if someone can tell which code and which tasks produced it.
  */
-import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readdir, readFile, realpath } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gitState, runGit, type GitRunner, type GitState } from '@masia-media-lab/gates';
 import { DEMOS } from '@masia-media-lab/editor/src/config.ts';
 import type { Film } from './tasks.ts';
 
-export interface Provenance {
-  /** `git rev-parse HEAD`; null when git could not say (not a repository, no git): see `gitNote`. */
-  commit: string | null;
-  /**
-   * Whether `git status --porcelain` was empty. Untracked files under the folders a run itself writes to (its results folder,
-   * its film copies) do not count: the run's own output must not make it dirty. A tracked file changed there still does.
-   * null when git could not say.
-   */
-  clean: boolean | null;
-  /** The paths that made the tree dirty (at most 20), when it was. */
-  dirty?: string[];
-  /** Why `commit` and `clean` are null. */
-  gitNote?: string;
+/** The git state (see the gates' `gitState`) and the task set's hash. */
+export interface Provenance extends GitState {
   /** sha256 over the sorted paths and bytes of `tasks/*` and of every starting film the tasks use (see {@link hashTaskSet}). */
   taskSetHash: string;
 }
 
-/** Runs `git <args>` in `cwd` and returns its stdout; rejects when git fails or is missing. */
-export type GitRunner = (args: readonly string[], cwd: string) => Promise<string>;
-
-export const runGit: GitRunner = (args, cwd) =>
-  new Promise((done, fail) => {
-    execFile('git', [...args], { cwd, maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {
-      if (err) fail(new Error(stderr.trim() || err.message));
-      else done(stdout);
-    });
-  });
-
-/** The `[code, path]` pairs of `git status --porcelain=v1`. */
-function parsePorcelain(out: string): Array<[string, string]> {
-  const entries: Array<[string, string]> = [];
-  for (const line of out.split('\n')) {
-    if (line.length < 4) continue;
-    const code = line.slice(0, 2);
-    let path = line.slice(3);
-    const arrow = path.indexOf(' -> ');
-    if (arrow >= 0) path = path.slice(arrow + 4);
-    if (path.startsWith('"') && path.endsWith('"')) path = JSON.parse(path) as string;
-    entries.push([code, path]);
-  }
-  return entries;
-}
-
-/** The real path of `path`, or of its deepest existing folder with the rest put back (git reports real paths; a symlinked temp dir would not match). */
-async function real(path: string): Promise<string> {
-  const abs = resolve(path);
-  try {
-    return await realpath(abs);
-  } catch {
-    const up = dirname(abs);
-    return up === abs ? abs : join(await real(up), relative(up, abs));
-  }
-}
-
-const inside = (child: string, parent: string): boolean => child === parent || child.startsWith(parent.endsWith(sep) ? parent : parent + sep);
-
-/** Commit and tree state of the repository around `cwd`, never throwing: a missing git is a recorded fact. */
-export async function gitState(run: GitRunner, cwd: string, ignoreUntrackedIn: readonly string[] = []): Promise<Pick<Provenance, 'commit' | 'clean' | 'dirty' | 'gitNote'>> {
-  try {
-    const commit = (await run(['rev-parse', 'HEAD'], cwd)).trim();
-    const top = (await run(['rev-parse', '--show-toplevel'], cwd)).trim();
-    const status = await run(['status', '--porcelain=v1', '--untracked-files=all'], cwd);
-    const ignored = await Promise.all(ignoreUntrackedIn.map(real));
-    const dirty = parsePorcelain(status)
-      .filter(([code, path]) => !(code === '??' && ignored.some((dir) => inside(resolve(top, path), dir))))
-      .map(([, path]) => path);
-    return { commit, clean: dirty.length === 0, ...(dirty.length > 0 ? { dirty: dirty.slice(0, 20) } : {}) };
-  } catch (err) {
-    return { commit: null, clean: null, gitNote: `git unavailable: ${err instanceof Error ? err.message : String(err)}` };
-  }
-}
+/** The git part is the gates' measurement provenance, shared with every record that says where it came from. */
+export { gitState, runGit, type GitRunner } from '@masia-media-lab/gates';
 
 async function walk(dir: string): Promise<string[]> {
   const out: string[] = [];

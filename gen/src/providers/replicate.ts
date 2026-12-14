@@ -14,7 +14,7 @@ import {
 export interface ReplicateOptions {
   /** Nothing is sent unless this is true. The CLI sets it from `--live`. */
   live: boolean;
-  /** Defaults to env REPLICATE_API_TOKEN (read only when `live`). */
+  /** Defaults to env REPLICATE_API_TOKEN (read only when `live`); the CLI passes the saved one when the environment has none. */
   token?: string;
   baseUrl?: string;
   /** Injected in tests; defaults to global fetch. */
@@ -59,7 +59,7 @@ export function createReplicateProvider(opts: ReplicateOptions): Provider {
   const token = (): string => {
     if (!opts.live) throw new LiveDisabledError('replicate');
     const t = opts.token ?? process.env['REPLICATE_API_TOKEN'];
-    if (!t) throw new ProviderError('REPLICATE_API_TOKEN is not set', { retryable: false, code: 'NO_TOKEN' });
+    if (!t) throw new ProviderError("REPLICATE_API_TOKEN is not set: set it in the environment, or save it in the editor's Keys panel (keys/README.md)", { retryable: false, code: 'NO_TOKEN' });
     return t;
   };
 

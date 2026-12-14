@@ -168,6 +168,9 @@ importers:
       '@masia-media-lab/island':
         specifier: workspace:*
         version: link:../island
+      '@masia-media-lab/keys':
+        specifier: workspace:*
+        version: link:../keys
       '@masia-media-lab/papyrus':
         specifier: workspace:*
         version: link:../papyrus
@@ -238,6 +241,12 @@ importers:
       '@masia-media-lab/editor':
         specifier: workspace:*
         version: link:../editor
+      '@masia-media-lab/gates':
+        specifier: workspace:*
+        version: link:../gates
+      '@masia-media-lab/keys':
+        specifier: workspace:*
+        version: link:../keys
       '@masia-media-lab/spec':
         specifier: workspace:*
         version: link:../spec
@@ -357,6 +366,10 @@ importers:
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.8)(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
   gen:
+    dependencies:
+      '@masia-media-lab/keys':
+        specifier: workspace:*
+        version: link:../keys
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -408,6 +421,18 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.8)(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
+  keys:
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 22.20.8
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.8)(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+
   neural:
     dependencies:
       '@masia-media-lab/city':
@@ -419,6 +444,9 @@ importers:
       '@masia-media-lab/gen':
         specifier: workspace:*
         version: link:../gen
+      '@masia-media-lab/keys':
+        specifier: workspace:*
+        version: link:../keys
       '@masia-media-lab/spec':
         specifier: workspace:*
         version: link:../spec

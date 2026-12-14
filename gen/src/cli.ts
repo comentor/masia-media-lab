@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { resolveKey } from '@masia-media-lab/keys';
 import { constantSpeed, makeSlowmoClock, planInterpolation, uniformBakeError, type SpeedLaw } from './interp.ts';
 import { anchoredClipStages, readReport, type AnchorSpec, type AnchoredReport, type TakeSpec } from './pipeline.ts';
 import { decodePng, encodePng } from './png.ts';
@@ -71,9 +72,14 @@ function printScores(io: Io, r: AnchoredReport): void {
   io.out(`  best take: ${r.best ?? 'none'}   passing: ${r.passing.join(', ') || 'none'}`);
 }
 
+/** The Replicate key a live run sends: REPLICATE_API_TOKEN from the environment when it is set, else the one saved in the keys file. */
+export async function replicateToken(env: Readonly<Record<string, string | undefined>> = process.env): Promise<string | undefined> {
+  return (await resolveKey('REPLICATE_API_TOKEN', env))?.value;
+}
+
 /** Real providers with --live; with the same prices but fake output otherwise. */
-export function buildProviders(live: boolean, dialect: 'jobs' | 'comfy'): Record<string, Provider> {
-  const replicate = createReplicateProvider({ live });
+export function buildProviders(live: boolean, dialect: 'jobs' | 'comfy', token?: string): Record<string, Provider> {
+  const replicate = createReplicateProvider({ live, ...(token ? { token } : {}) });
   const local = createLocalGpuProvider({ live, dialect });
   return live ? { replicate, 'local-gpu': local } : { replicate: dryRunProvider(replicate), 'local-gpu': dryRunProvider(local) };
 }
@@ -93,7 +99,7 @@ async function runSpec(io: Io, specPath: string, flags: Flags): Promise<number> 
   for (const a of spec.anchors) anchors.push({ name: a.name, at: a.at, png: new Uint8Array(await readFile(resolve(dirname(specPath), a.file))) });
   const shown = typeof flags['dir'] === 'string' ? flags['dir'] : 'gen-run';
   const dir = resolve(shown);
-  const runner = await Runner.open({ dir, providers: buildProviders(live, dialect), capUsd: num(flags, 'max-usd', 8), ...(spec.about ? { about: spec.about } : {}) });
+  const runner = await Runner.open({ dir, providers: buildProviders(live, dialect, live ? await replicateToken() : undefined), capUsd: num(flags, 'max-usd', 8), ...(spec.about ? { about: spec.about } : {}) });
   io.out(`${live ? 'LIVE' : 'dry run (no --live): real prices, fake output'} - cap ${usd(runner.cap.capUsd)} - ${shown}`);
   try {
     printRun(io, await runner.run(anchoredClipStages({ anchors, takes: spec.takes, ...(spec.minScore !== undefined ? { minScore: spec.minScore } : {}) })));

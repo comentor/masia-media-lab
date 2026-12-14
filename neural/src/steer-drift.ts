@@ -12,13 +12,14 @@
  */
 import { readdir, readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
-import { pngFilesOf } from '@masia-media-lab/gates';
+import { pngFilesOf, type GitRunner, type MeasurementProvenance } from '@masia-media-lab/gates';
 import type { Rgba } from '@masia-media-lab/gen';
 import type { Cost } from './adapter.ts';
-import { isNum, isObject, isText, jpegOf, pngFrame, withoutPaths } from './bench.ts';
+import { isNum, isObject, isText, jpegOf, pngFrame, provenanceProblems, recordProvenance, withoutPaths } from './bench.ts';
 import { contactSheet, sheetPng } from './contact.ts';
 import type { FlickerNumbers, ShapeNumbers } from './contract.ts';
 import { framePath, readControlPack } from './pack.ts';
+import { underText } from './pass.ts';
 import { driftOf, readSteer, stitchSteer, type ClipPart, type StepDrift, type TrialNote } from './steer-board.ts';
 import { stepPlaces, type SteerFloor } from './steer.ts';
 
@@ -62,6 +63,11 @@ export interface SteerRecord {
   readonly source: string;
   readonly notes: readonly string[];
   readonly ranAt: string;
+  /**
+   * Where the record's numbers came from: the commit, whether the tree was clean, a hash of the gates' thresholds, the platform,
+   * taken when the clip was read. Records written before the field was added have none.
+   */
+  readonly provenance?: MeasurementProvenance;
 }
 
 const NAME = /^[a-z0-9][a-z0-9_-]{0,47}$/;
@@ -88,11 +94,16 @@ export interface RecordOptions {
   readonly oneShot?: { readonly frames: string; readonly cost: Cost | null; readonly wallTimeS: number; readonly source: string; readonly notes?: readonly string[] };
   /** A steered clip: its board (stitched here, every step must be locked). */
   readonly board?: string;
+  /** Other folders the record's run writes to (the record's own): untracked files there do not make the tree dirty. */
+  readonly outputDirs?: readonly string[];
+  /** Test seam: how git is asked for the commit and the tree's state. */
+  readonly git?: GitRunner;
 }
 
 /** Reads a clip step by step and makes its record (not written: `writeRecord`). */
 export async function steerRecordOf(o: RecordOptions): Promise<SteerRecord> {
   if (!NAME.test(o.scene)) throw new Error(`the scene is a short lower-case name, got "${o.scene}"`);
+  const provenance = await recordProvenance([o.work, ...(o.board !== undefined ? [o.board] : []), ...(o.outputDirs ?? [])], o.git);
   const read = await readControlPack(o.pack);
   const pack: SteerRecord['pack'] = { engine: read.engine, contentHash: read.contentHash, frames: read.written.length, width: read.width, height: read.height };
   if (o.mode === 'one-shot') {
@@ -101,7 +112,7 @@ export async function steerRecordOf(o: RecordOptions): Promise<SteerRecord> {
     return {
       kind: 'steer-drift', version: 1, scene: o.scene, mode: o.mode, label: o.label, adapter: o.adapter, where: o.where, fps: o.fps, stepFrames: o.stepFrames,
       trials: null, floor: null, pack, steps: d.steps, thirds: d.thirds, clip: d.clip, jobs: 1, cost: o.oneShot.cost, wallTimeS: o.oneShot.wallTimeS,
-      source: withoutPaths(o.oneShot.source), notes: (o.oneShot.notes ?? []).map(withoutPaths), ranAt: new Date().toISOString(),
+      source: withoutPaths(o.oneShot.source), notes: (o.oneShot.notes ?? []).map(withoutPaths), ranAt: new Date().toISOString(), provenance,
     };
   }
   if (!o.board) throw new Error('a steered record needs its board');
@@ -128,7 +139,7 @@ export async function steerRecordOf(o: RecordOptions): Promise<SteerRecord> {
     kind: 'steer-drift', version: 1, scene: o.scene, mode: o.mode, label: o.label, adapter: o.adapter, where: o.where, fps: o.fps, stepFrames: o.stepFrames,
     trials: board.track.trials, floor: board.track.floor, pack, steps, thirds: d.thirds, clip: d.clip, jobs: notes.length, cost: sumCost(notes.map((n) => n.cost)),
     wallTimeS: Math.round(notes.reduce((n, x) => n + x.wallTimeS, 0) * 10) / 10,
-    source: `a steered clip: ${board.track.steps.length} steps of ${board.track.stepFrames} new frames, ${notes.length} trials run`, notes: said, ranAt: new Date().toISOString(),
+    source: `a steered clip: ${board.track.steps.length} steps of ${board.track.stepFrames} new frames, ${notes.length} trials run`, notes: said, ranAt: new Date().toISOString(), provenance,
   };
 }
 
@@ -179,6 +190,7 @@ export function steerRecordProblems(r: unknown): string[] {
     if (shape['failedFramesRelative'] !== null && !isNum(shape['failedFramesRelative'])) out.push('clip.shape.failedFramesRelative is neither null nor a number');
   }
   if (!isObject(flicker) || !['PASS', 'FAIL', 'SKIP'].includes(flicker['status'] as string)) out.push('clip.flicker.status is not PASS, FAIL or SKIP');
+  out.push(...provenanceProblems(r['provenance'], 'provenance'));
   return out;
 }
 
@@ -237,6 +249,10 @@ const median = (xs: readonly number[]): number => {
   return s.length % 2 === 1 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
 };
 
+/** The thirds count against the relative bar only (the records keep no count of theirs under 0.65); the clip counts against both. */
+const THIRDS_HEAD = 'thirds: shape (frames under the relative bar)';
+const CLIP_HEAD = 'clip: frames under 0.65 · under the relative bar · median';
+
 const thirdsCell = (r: SteerRecord): string => r.thirds.map((t) => `${f2(t.shapeMedian)} (${t.under})`).join(' · ');
 
 const seedOf = (s: DriftStep): string => (s.trial ? (s.trial.by === 'human' ? 'by hand' : s.trial.id.replace(/^.*-s/, 's')) : '');
@@ -252,20 +268,20 @@ export function steerTable(records: readonly SteerRecord[]): string {
     (a, b) => a.pack.frames - b.pack.frames || a.scene.localeCompare(b.scene) || a.label.localeCompare(b.label) || MODES.indexOf(a.mode) - MODES.indexOf(b.mode) || b.stepFrames - a.stepFrames,
   );
   const lines = [
-    `${records.length} clips, each made once with one seed (a steered clip: one seed a trial). **The shape median is the gate's median correlation over a step's new frames against the whole pack (the bar is 0.65); the seam is the mean difference in levels from the frame a step starts on to its first new frame, beside it in brackets the median difference between neighbouring frames inside the step; the thirds are the shape median over the clip's first, middle and last third of its frames, whatever its steps, beside each in brackets its frames under their bar.** One clip a mode is not a measure of a model: it says what these clips did.`,
+    `${records.length} clips, each made once with one seed (a steered clip: one seed a trial). **The shape median is the gate's median correlation over a step's new frames against the whole pack (the bar is 0.65); the seam is the mean difference in levels from the frame a step starts on to its first new frame, beside it in brackets the median difference between neighbouring frames inside the step; the thirds are the shape median over the clip's first, middle and last third of its frames, whatever its steps, beside each in brackets its frames under the relative bar.** The gate holds every frame to 0.65; the relative bar holds each frame to the lower of 0.65 and the pack's own reading of it less 0.10, a looser count, given second. One clip a mode is not a measure of a model: it says what these clips did.`,
   ];
   for (const n of [...new Set(sorted.map((r) => r.pack.frames))]) {
     const group = sorted.filter((r) => r.pack.frames === n);
     const stepsOf = Math.max(0, ...group.map((r) => r.steps.length));
     const tail = (r: SteerRecord): string => {
       const sh = r.clip.shape;
-      return `${thirdsCell(r)} | ${sh.failedFramesRelative ?? sh.failedFrames}/${sh.frames} · ${f2(sh.medianCorrelation)} | ${r.clip.flicker.status} | ${r.jobs} | ${costCell(r)} |`;
+      return `${thirdsCell(r)} | ${underText([sh])} · median ${f2(sh.medianCorrelation)} | ${r.clip.flicker.status} | ${r.jobs} | ${costCell(r)} |`;
     };
     lines.push('', `**Clips of ${n} frames.**`, '');
     if (stepsOf <= STEP_COLUMNS) {
       const head = Array.from({ length: stepsOf }, (_, k) => `step ${k + 1}`);
       lines.push(
-        `| scene | model | mode | ${head.map((h) => `${h}: shape · seam (motion)`).join(' | ')} | thirds: shape (frames under) | clip: frames under their bar · median | flicker | jobs | price |`,
+        `| scene | model | mode | ${head.map((h) => `${h}: shape · seam (motion)`).join(' | ')} | ${THIRDS_HEAD} | ${CLIP_HEAD} | flicker | jobs | price |`,
         `|---|---|---|${head.map(() => '---|').join('')}---|---|---|---|---|`,
         ...group.map((r) => {
           const cells = head.map((_, k) => {
@@ -279,7 +295,7 @@ export function steerTable(records: readonly SteerRecord[]): string {
       );
     } else {
       lines.push(
-        '| scene | model | mode | shape by step | seams: median · worst (motion) | thirds: shape (frames under) | clip: frames under their bar · median | flicker | jobs | price |',
+        `| scene | model | mode | shape by step | seams: median · worst (motion) | ${THIRDS_HEAD} | ${CLIP_HEAD} | flicker | jobs | price |`,
         '|---|---|---|---|---|---|---|---|---|---|',
         ...group.map((r) => {
           const shapes = r.steps.map((s) => f2(s.shapeMedian)).join(' ');

@@ -6,6 +6,7 @@ import { defineTool, expectedDraftVersionArg } from './define.ts';
 
 export const studioBedSet = defineTool({
   name: 'studio_bed_set',
+  summary: 'Sets or removes the film\'s background music, its volume and its fades.',
   description:
     'Set the film\'s music bed: src (media path or URL; null removes it), gainDb (default -14, under the voice), fadeInMs and fadeOutMs. Fields you leave out keep their current value. The bed has its own length: it does not follow scene changes. Previews until you repeat it with apply: true and the preview\'s planHash.',
   write: true,

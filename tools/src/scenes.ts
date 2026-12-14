@@ -20,6 +20,7 @@ function detailOf(spec: FilmSpec, id: string): Record<string, unknown> {
 
 export const studioScenesGet = defineTool({
   name: 'studio_scenes_get',
+  summary: 'Lists the film\'s scenes in order with their timing and, when asked, each scene\'s sentences, layers and character.',
   description:
     'Read the film: draftVersion, total length and every scene with its place, film start/end (ms), duration, pause, transition, counts of sentences/layers/shelf, whether Masia is on it, and the end of what is recorded in it (a scene cannot be shorter). With detail: true (narrow with scenes first) each scene also lists its sentences (id, ms, text), layers, shelf and Masia span. Read before every edit; scenes are addressed by id.',
   write: false,
@@ -48,6 +49,7 @@ export const studioScenesGet = defineTool({
 
 export const studioSceneAdd = defineTool({
   name: 'studio_scene_add',
+  summary: 'Adds an empty scene of a given length at the start, at the end or after a named scene.',
   description:
     'Add an empty scene of durMs milliseconds. after: the scene id to insert behind, null for the very start, omitted for the end. The new id is the next free sNN unless you give one. Fill it afterwards with frames, narration and camera.',
   write: true,
@@ -113,6 +115,7 @@ export function sceneSetFollowing(spec: FilmSpec, args: { id: string; title?: st
 
 export const studioSceneSet = defineTool({
   name: 'studio_scene_set',
+  summary: 'Changes one scene\'s title, length, pause after it or transition into it.',
   description:
     'Change one scene: title, durMs (not below what is recorded in it), pauseMs (silence after it, the last frame is held), transitionIn {kind: cut|crossfade|dip, ms}. Only the fields you pass change. Later scenes shift by the difference. A picture or clip that ran to the end of the scene runs to its new end: a longer scene plays on into more of the footage, a shorter one stops sooner.',
   write: true,
@@ -139,6 +142,7 @@ export const studioSceneSet = defineTool({
 
 export const studioScenePark = defineTool({
   name: 'studio_scene_park',
+  summary: 'Hides a scene from playback without deleting it, or brings a hidden scene back.',
   description:
     'Park (parked: true) or unpark a scene. A parked scene keeps its id, layers and shelf but is skipped on playback; film time closes the gap. Reversible, unlike deleting.',
   write: true,
@@ -159,6 +163,7 @@ export const studioScenePark = defineTool({
 
 export const studioScenesOrder = defineTool({
   name: 'studio_scenes_order',
+  summary: 'Puts all the scenes in a new order, given as the full list of their ids.',
   description:
     'Put ALL scenes (parked ones too) in a new order: order is the complete list of scene ids, each exactly once. Partial lists are refused. Each scene keeps its own transition and pause; film times follow the new order.',
   write: true,

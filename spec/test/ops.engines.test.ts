@@ -190,6 +190,12 @@ describe('artifacts', () => {
     const read = artifactsRead(film, { sceneId: 's12' });
     if (!read.ok) throw new Error(read.message);
     expect(read.artifacts.filter((a) => a.usedBy.length === 0).map((a) => a.id)).toEqual(['home-sphere', 'node', 'whole-city', 'control-pack']);
+    // the published clips the scene plays are used by the layers that draw them, and the parked still by its layer
+    const drawn = read.artifacts.filter((a) => a.id.startsWith('pub.'));
+    expect(drawn.length).toBe(2);
+    for (const a of drawn) expect(a.usedBy.map((u) => u.draws), a.id).toEqual([true]);
+    expect(users('s12', 'film-still')).toEqual([{ layerId: 'still', draws: true }]);
+    expect(describeUser({ layerId: 'flight', draws: true })).toBe('layer flight (it draws the file)');
   });
 
   it('counts the engine layer for the artifacts its engine declares it reads by itself (registerEngineReads), and the page sees the declaration', () => {

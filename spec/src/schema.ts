@@ -161,6 +161,23 @@ export const VideoSegmentSchema = z.object({
   rate: z.number().positive(),
 });
 
+/**
+ * Where a picture sits when it does not fill the frame: its centre and its height as fractions of the frame (0..1 from the left and
+ * the top; a height over 1 is taller than the frame), its width from the picture's own aspect, turned by `rotDeg` (clockwise).
+ */
+export const LayerPlaceSchema = z.object({
+  cx: z.number(),
+  cy: z.number(),
+  h: z.number().positive(),
+  rotDeg: z.number().optional(),
+});
+
+/** One key of a layer's movement: its place at `tMs` on the layer's clock (ms from the layer's start), and its opacity there (x the layer's). */
+export const LayerPlaceKeySchema = LayerPlaceSchema.extend({
+  tMs: ms,
+  opacity: z.number().min(0).max(1).optional(),
+});
+
 export const LayerSchema = z.object({
   id,
   kind: LayerKindSchema,
@@ -198,6 +215,15 @@ export const LayerSchema = z.object({
       muted: z.boolean().optional(),
     })
     .optional(),
+  /** An image or video placed in the frame instead of filling it (`fit`): see `LayerPlaceSchema`. */
+  place: LayerPlaceSchema.optional(),
+  /** The place moving over time: keys in order of `tMs`, linear between two, the first held before it and the last after it. Wins over `place`. */
+  placeKeys: z.array(LayerPlaceKeySchema).optional(),
+  /** Fade from transparent over the first `fadeInMs` of the layer, and to transparent over its last `fadeOutMs`. */
+  fadeInMs: ms.optional(),
+  fadeOutMs: ms.optional(),
+  /** Parked layers stay in the scene (with their ids, params and artifacts) but are not drawn. */
+  parked: z.boolean().optional(),
 });
 
 /** A picture parked on the scene's shelf: off the timeline, kept with the scene. */
@@ -480,6 +506,10 @@ export const DuckSchema = z.object({
 
 export const BedSchema = z.object({
   src: z.string().min(1),
+  /** SHA-256 of the bed's file, when known: the key its peaks are measured under. */
+  sha256: z.string().regex(/^[0-9a-f]{64}$/, 'sha256 is 64 lowercase hex digits').optional(),
+  /** Its waveform peaks (an `mml-peaks/1` JSON), relative to the film file or a URL. Only for drawing it. */
+  peaks: z.string().min(1).optional(),
   gainDb: z.number(),
   fadeInMs: ms,
   fadeOutMs: ms,
@@ -514,6 +544,8 @@ export type Sfx = z.infer<typeof SfxSchema>;
 export type Duck = z.infer<typeof DuckSchema>;
 export type VideoSegment = z.infer<typeof VideoSegmentSchema>;
 export type Layer = z.infer<typeof LayerSchema>;
+export type LayerPlace = z.infer<typeof LayerPlaceSchema>;
+export type LayerPlaceKey = z.infer<typeof LayerPlaceKeySchema>;
 export type LayerRef = z.infer<typeof LayerRefSchema>;
 export type CameraKey = z.infer<typeof CameraKeySchema>;
 export type Camera = z.infer<typeof CameraSchema>;

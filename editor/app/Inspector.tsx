@@ -21,12 +21,14 @@ import {
   type VoiceTakeMade,
 } from '@masia-media-lab/spec';
 import type { LogEntry } from '@masia-media-lab/studio-tools';
-import type { EngineSchema, Hello, ParamSchema, ToolAnswer } from './api';
+import type { EngineSchema, Hello, ParamSchema, ToolAnswer, ViewerLinks } from './api';
 import { NumInput, RemoveButton, Row, Seg, SelectInput, TextInput } from './fields';
 import { Icon, kindIcon } from './icons';
 import { Menu } from './Menu';
 import type { VoicePick } from './SoundLanes';
 import {
+  artifactGeneratorsOf,
+  artifactLayersOf,
   artifactUsersOf,
   basenameOf,
   bytesText,
@@ -265,7 +267,7 @@ function EngineParams({ scene, layer, engine, base, onTool, onDoc }: { scene: Sc
 }
 
 // ── the selected layer ────────────────────────────────────────────────────────────────────────────────────────────
-function LayerDetail({ spec, scene, layer, engine, base, onTool, onDoc }: { spec: FilmSpec; scene: Scene; layer: Layer; engine: EngineSchema | undefined; base: BaseParams; onTool: RunTool; onDoc: (name: string | null) => void }): React.ReactElement {
+function LayerDetail({ spec, scene, layer, engine, base, viewers, onTool, onDoc }: { spec: FilmSpec; scene: Scene; layer: Layer; engine: EngineSchema | undefined; base: BaseParams; viewers: Record<string, ViewerLinks>; onTool: RunTool; onDoc: (name: string | null) => void }): React.ReactElement {
   const [refused, answer] = useAnswer();
   const set = (field: string) => (v: unknown) => answer(onTool('studio_layer_set', { scene: scene.id, layer: layer.id, [field]: v }, { quiet: true }));
   const langs = [...new Set([...spec.languages, ...Object.keys(layer.text?.value ?? {})])];
@@ -276,6 +278,15 @@ function LayerDetail({ spec, scene, layer, engine, base, onTool, onDoc }: { spec
         <h3>{layer.id}</h3>
         <span className="meta">{layerWhat(layer)}</span>
         <span className="sp" />
+        <button
+          type="button"
+          className={`btn sm${layer.parked ? '' : ' ghost'}`}
+          aria-pressed={!layer.parked}
+          title={layer.parked ? 'Draw this layer: it is kept with the scene but not drawn' : 'Keep this layer with the scene but stop drawing it'}
+          onClick={() => answer(onTool('studio_layer_set', { scene: scene.id, layer: layer.id, parked: !layer.parked }, { quiet: true }))}
+        >
+          {layer.parked ? 'Turn on' : 'Park'}
+        </button>
         {picture ? (
           <button type="button" className="btn sm ghost" title="Take it off the timeline; it stays on the scene's shelf" onClick={() => void onTool('studio_frame_shelve', { scene: scene.id, layer: layer.id })}>
             Shelve
@@ -283,6 +294,11 @@ function LayerDetail({ spec, scene, layer, engine, base, onTool, onDoc }: { spec
         ) : null}
         <RemoveButton label="Remove" onConfirm={() => void onTool('studio_layer_remove', { scene: scene.id, layer: layer.id })} />
       </div>
+      {layer.generator && viewers[layer.generator] ? (
+        <div className="acts viewer-row">
+          <ViewerButtons generators={[layer.generator]} viewers={viewers} />
+        </div>
+      ) : null}
       <Row
         label="Time"
         control={(id) => (
@@ -386,7 +402,8 @@ function LayersTab({ spec, scene, hello, layerId, onPickLayer, onTool, hiddenLay
   const [doc, setDoc] = useState<string | null>(null);
   const engines = hello?.engines ?? {};
   const stack = topFirst(scene.layers);
-  const layer = scene.layers.find((l) => l.id === layerId) ?? stack[0];
+  // nothing picked yet: the top layer that plays, not a parked one kept beside the film
+  const layer = scene.layers.find((l) => l.id === layerId) ?? stack.find((l) => !l.parked) ?? stack[0];
   const engine = layer?.generator ? engines[layer.generator] : undefined;
   useEffect(() => setDoc(null), [layer?.id]);
   const docSchema = doc && engine?.properties?.[doc];
@@ -416,7 +433,7 @@ function LayersTab({ spec, scene, hello, layerId, onPickLayer, onTool, hiddenLay
               const extras = [l.opacity !== 1 ? `opacity ${l.opacity}` : '', l.blend && l.blend !== 'normal' ? l.blend : ''].filter(Boolean);
               const off = hiddenLayers?.has(l.id) ?? false;
               return (
-                <li key={l.id} data-testid={`layer-${l.id}`} className={off ? 'hidden' : undefined}>
+                <li key={l.id} data-testid={`layer-${l.id}`} className={[off ? 'hidden' : '', l.parked ? 'parked' : ''].filter(Boolean).join(' ') || undefined}>
                   {onToggleLayer ? (
                     // named Hide/Show only: the row's own button is the one named by the layer
                     <button type="button" className="ibtn sm eye" aria-pressed={!off} aria-label={off ? 'Show' : 'Hide'} title={`${off ? 'Show' : 'Hide'} ${l.id} in the preview (the film keeps it)`} onClick={() => onToggleLayer(l.id)}>
@@ -429,7 +446,10 @@ function LayersTab({ spec, scene, hello, layerId, onPickLayer, onTool, hiddenLay
                     </span>
                     <span className="nm">{l.id}</span>
                     <span className="ds">{[layerWhat(l), ...extras].join(' · ')}</span>
-                    <span className="ex">{changed > 0 ? <span className="tag accent">{changed} changed</span> : null}</span>
+                    <span className="ex">
+                      {l.parked ? <span className="tag" title="Kept with the scene, not drawn: select it and turn it on">parked</span> : null}
+                      {changed > 0 ? <span className="tag accent">{changed} changed</span> : null}
+                    </span>
                   </button>
                 </li>
               );
@@ -439,7 +459,7 @@ function LayersTab({ spec, scene, hello, layerId, onPickLayer, onTool, hiddenLay
         {layer ? (
           <>
             <div className="divider" />
-            <LayerDetail key={layer.id} spec={spec} scene={scene} layer={layer} engine={engine} base={baseParamsOf(hello, scene.id, layer.id)} onTool={onTool} onDoc={setDoc} />
+            <LayerDetail key={layer.id} spec={spec} scene={scene} layer={layer} engine={engine} base={baseParamsOf(hello, scene.id, layer.id)} viewers={hello?.viewers ?? {}} onTool={onTool} onDoc={setDoc} />
           </>
         ) : null}
         {scene.shelf.length > 0 ? (
@@ -506,21 +526,112 @@ function MasiaSection({ scene, onTool }: { scene: Scene; onTool: RunTool }): Rea
 }
 
 // ── artifacts ─────────────────────────────────────────────────────────────────────────────────────────────────────
-function ArtifactCard({ scene, a, users, missing, onTool }: { scene: Scene; a: Artifact; users: string[]; missing: boolean; onTool: RunTool }): React.ReactElement {
+/** The viewer buttons of the engines named: the one the editor serves, and the published copy when there is one. */
+function ViewerButtons({ generators, viewers }: { generators: readonly string[]; viewers: Record<string, ViewerLinks> }): React.ReactElement | null {
+  const have = generators.filter((g) => viewers[g]);
+  if (have.length === 0) return null;
+  return (
+    <span className="viewer-links">
+      {have.map((g) => (
+        <span key={g} className="pair">
+          <a className="btn sm" href={viewers[g]!.local} target="_blank" rel="noreferrer" data-testid={`viewer-${g}`} title={`The ${g} package's own 3D viewer, built and served by this editor`}>
+            <Icon name="play" small /> Open {g} viewer
+          </a>
+          {viewers[g]!.pages ? (
+            <a className="btn sm ghost" href={viewers[g]!.pages} target="_blank" rel="noreferrer" title="The same viewer, published">
+              published
+            </a>
+          ) : null}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** What a click on an artifact opens: the picture, the clip, the sound, the data, or where the file is. */
+function ArtifactPreview({ a }: { a: Artifact }): React.ReactElement {
+  const url = mediaUrl(a.src);
+  if (isPictureSrc(a) || (a.kind === 'sprite-pack' && /\.(png|jpe?g|webp)$/i.test(a.src))) return <img className="art-pv-media" src={url} alt={a.title} />;
+  if (a.kind === 'video') return <video className="art-pv-media" src={url} controls muted playsInline preload="metadata" />;
+  if (a.kind === 'audio') return <audio className="art-pv-audio" src={url} controls preload="none" />;
+  if (a.kind === 'data') return <DataPreview url={url} />;
+  return (
+    <div className="art-pv-path">
+      {/^https:\/\//.test(a.src) ? (
+        <a href={a.src} target="_blank" rel="noreferrer" className="mono">
+          {a.src}
+        </a>
+      ) : (
+        <span className="mono" title="relative to the film file">
+          {a.src}
+        </span>
+      )}
+    </div>
+  );
+}
+
+const DATA_PREVIEW_CHARS = 6000;
+
+function DataPreview({ url }: { url: string }): React.ReactElement {
+  const [text, setText] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    setText(null);
+    fetch(url)
+      .then((r) => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then((t) => {
+        let pretty = t;
+        try {
+          pretty = JSON.stringify(JSON.parse(t), null, 1);
+        } catch {
+          // not JSON: shown as it is
+        }
+        if (live) setText(pretty.length > DATA_PREVIEW_CHARS ? `${pretty.slice(0, DATA_PREVIEW_CHARS)}\n… ${pretty.length - DATA_PREVIEW_CHARS} more characters` : pretty);
+      })
+      .catch((e: unknown) => live && setText(`Could not read it: ${e instanceof Error ? e.message : String(e)}`));
+    return () => {
+      live = false;
+    };
+  }, [url]);
+  return <pre className="art-pv-data">{text ?? 'Reading…'}</pre>;
+}
+
+interface ArtifactCardProps {
+  scene: Scene;
+  a: Artifact;
+  users: string[];
+  /** The layers that use it, the one a click selects first. */
+  layers: string[];
+  /** The engines whose viewer it opens. */
+  generators: string[];
+  viewers: Record<string, ViewerLinks>;
+  missing: boolean;
+  open: boolean;
+  onOpen: (open: boolean) => void;
+  onSelectLayer: (id: string) => void;
+  onPickLayer: (id: string) => void;
+  onTool: RunTool;
+}
+
+function ArtifactCard({ scene, a, users, layers, generators, viewers, missing, open, onOpen, onSelectLayer, onPickLayer, onTool }: ArtifactCardProps): React.ReactElement {
   const [copied, setCopied] = useState(false);
   // the player reports what it could not open; a picture the card itself fails to load is just as missing
   const [broken, setBroken] = useState(false);
   useEffect(() => setBroken(false), [a.src]);
   const gone = missing || broken;
+  const toggle = (): void => {
+    if (!open && layers[0]) onSelectLayer(layers[0]);
+    onOpen(!open);
+  };
   return (
-    <div className="art">
-      <span className={`art-th${gone ? ' miss' : ''}`}>
+    <div className={`art${open ? ' open' : ''}`} data-testid="artifact" data-artifact={a.id}>
+      <button type="button" className={`art-th${gone ? ' miss' : ''}`} aria-label={`${open ? 'Close' : 'Open'} ${a.title}`} aria-expanded={open} onClick={toggle}>
         {isPictureSrc(a) && !gone ? <img src={mediaUrl(a.src)} alt="" loading="lazy" onError={() => setBroken(true)} /> : <Icon name={gone ? 'alert' : kindIcon(a.kind)} />}
-      </span>
+      </button>
       <div style={{ minWidth: 0 }}>
-        <div className="art-tt" title={a.src}>
+        <button type="button" className="art-tt" title={a.src} aria-expanded={open} onClick={toggle}>
           {a.title}
-        </div>
+        </button>
         <div className="art-meta">
           <span className="mono">{a.id}</span>
           <span className="tag">{a.kind}</span>
@@ -561,13 +672,39 @@ function ArtifactCard({ scene, a, users, missing, onTool }: { scene: Scene; a: A
             <span>Not found: {basenameOf(a.src)} did not load. Check the path next to the film file, or the URL.</span>
           </div>
         ) : null}
+        {open ? (
+          <div className="art-pv" data-testid="artifact-preview">
+            <ArtifactPreview a={a} />
+            <div className="acts">
+              <ViewerButtons generators={generators} viewers={viewers} />
+              {layers.map((id) => (
+                <button key={id} type="button" className="btn sm ghost" title="Show the layer in the Layers tab" onClick={() => onPickLayer(id)}>
+                  Layer {id}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
       </div>
     </div>
   );
 }
 
-function ArtifactsTab({ spec, scene, engines, missing, onTool }: { spec: FilmSpec; scene: Scene; engines: Record<string, EngineSchema>; missing: ReadonlySet<string>; onTool: RunTool }): React.ReactElement {
+interface ArtifactsTabProps {
+  spec: FilmSpec;
+  scene: Scene;
+  engines: Record<string, EngineSchema>;
+  viewers: Record<string, ViewerLinks>;
+  missing: ReadonlySet<string>;
+  onSelectLayer: (id: string) => void;
+  onPickLayer: (id: string) => void;
+  onTool: RunTool;
+}
+
+function ArtifactsTab({ spec, scene, engines, viewers, missing, onSelectLayer, onPickLayer, onTool }: ArtifactsTabProps): React.ReactElement {
   const list = scene.artifacts ?? [];
+  const [openId, setOpenId] = useState<string | null>(null);
+  useEffect(() => setOpenId(null), [scene.id]);
   const [adding, setAdding] = useState(false);
   const [kind, setKind] = useState<Artifact['kind']>('image');
   const [title, setTitle] = useState('');
@@ -612,7 +749,21 @@ function ArtifactsTab({ spec, scene, engines, missing, onTool }: { spec: FilmSpe
         </form>
       ) : null}
       {list.map((a) => (
-        <ArtifactCard key={a.id} scene={scene} a={a} users={artifactUsersOf(scene, a.id, engines, spec)} missing={missing.has(a.src)} onTool={onTool} />
+        <ArtifactCard
+          key={a.id}
+          scene={scene}
+          a={a}
+          users={artifactUsersOf(scene, a.id, engines, spec)}
+          layers={artifactLayersOf(scene, a.id, engines)}
+          generators={artifactGeneratorsOf(scene, a.id, engines)}
+          viewers={viewers}
+          missing={missing.has(a.src)}
+          open={openId === a.id}
+          onOpen={(o) => setOpenId(o ? a.id : null)}
+          onSelectLayer={onSelectLayer}
+          onPickLayer={onPickLayer}
+          onTool={onTool}
+        />
       ))}
       {list.length === 0 ? (
         <div className="empty">
@@ -1328,6 +1479,8 @@ interface Props {
   onTab: (tab: InspectorTab) => void;
   layerId: string | null;
   onPickLayer: (id: string) => void;
+  /** Selects a layer without leaving the tab (a click on an artifact); falls back to {@link Props.onPickLayer}. */
+  onSelectLayer?: (id: string) => void;
   /** Scene time of the playhead when it is in this scene, else null. */
   localMs: number | null;
   missing: ReadonlySet<string>;
@@ -1344,7 +1497,7 @@ interface Props {
   onToggleLayer?: (layerId: string) => void;
 }
 
-export function Inspector({ spec, scene, hello, onTool, tab, onTab, layerId, onPickLayer, localMs, missing, tabMark, log = [], lang, voicePick = null, hiddenLayers, onToggleLayer }: Props): React.ReactElement {
+export function Inspector({ spec, scene, hello, onTool, tab, onTab, layerId, onPickLayer, onSelectLayer, localMs, missing, tabMark, log = [], lang, voicePick = null, hiddenLayers, onToggleLayer }: Props): React.ReactElement {
   if (!scene) {
     return (
       <aside className="insp" aria-label="Inspector" data-testid="inspector">
@@ -1359,6 +1512,8 @@ export function Inspector({ spec, scene, hello, onTool, tab, onTab, layerId, onP
   }
   const sceneArg = { scene: scene.id };
   const engines = hello?.engines ?? {};
+  const viewers = hello?.viewers ?? {};
+  const sceneEngines = [...new Set(scene.layers.flatMap((l) => (l.generator ? [l.generator] : [])))];
   const setScene = (args: Record<string, unknown>): void => void onTool('studio_scene_set', { ...sceneArg, ...args }, { quiet: true });
   return (
     <aside className="insp" aria-label="Inspector" data-testid="inspector">
@@ -1394,6 +1549,11 @@ export function Inspector({ spec, scene, hello, onTool, tab, onTab, layerId, onP
             </span>
           </div>
         </div>
+        {sceneEngines.some((g) => viewers[g]) ? (
+          <div className="ih-viewers" data-testid="scene-viewers">
+            <ViewerButtons generators={sceneEngines} viewers={viewers} />
+          </div>
+        ) : null}
       </div>
       <div className="tabs" role="tablist" aria-label="Inspector">
         {TABS.map((t, i) => (
@@ -1421,7 +1581,9 @@ export function Inspector({ spec, scene, hello, onTool, tab, onTab, layerId, onP
         ))}
       </div>
       {tab === 'layers' ? <LayersTab spec={spec} scene={scene} hello={hello} layerId={layerId} onPickLayer={onPickLayer} onTool={onTool} hiddenLayers={hiddenLayers} onToggleLayer={onToggleLayer} /> : null}
-      {tab === 'artifacts' ? <ArtifactsTab spec={spec} scene={scene} engines={engines} missing={missing} onTool={onTool} /> : null}
+      {tab === 'artifacts' ? (
+        <ArtifactsTab spec={spec} scene={scene} engines={engines} viewers={viewers} missing={missing} onSelectLayer={onSelectLayer ?? onPickLayer} onPickLayer={onPickLayer} onTool={onTool} />
+      ) : null}
       {tab === 'neural' ? <NeuralTab scene={scene} log={log} onTool={onTool} /> : null}
       {tab === 'camera' ? <CameraTab scene={scene} localMs={localMs} onTool={onTool} /> : null}
       {tab === 'narration' ? <NarrationTab key={scene.id} spec={spec} scene={scene} lang={lang ?? spec.languages[0] ?? 'en'} log={log} pick={voicePick} onTool={onTool} /> : null}

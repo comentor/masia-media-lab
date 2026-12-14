@@ -11,3 +11,7 @@ test-results/
 __pycache__/
 *.pyc
 gen-demo/
+# scratch folders of the tools and the tests (editor/.work, evals/.work, neural/.work)
+.work/
+# provider keys live outside the project (keys/README.md); a copy put here by hand stays out of git
+keys.json

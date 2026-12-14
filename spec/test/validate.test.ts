@@ -40,6 +40,9 @@ describe('validate', () => {
     ['retime above the limit', 'retime-out-of-range', (s) => { s.scenes[0]!.layers.push({ id: 'v', kind: 'video', src: 'a.mp4', z: 0, opacity: 1, startMs: 0, endMs: 1000, video: { rate: 4 } }); }],
     ['overlapping retime segments', 'retime-segments', (s) => { s.scenes[0]!.layers.push({ id: 'v', kind: 'video', src: 'a.mp4', z: 0, opacity: 1, startMs: 0, endMs: 1000, video: { rate: 1, segments: [{ fromMs: 0, toMs: 600, rate: 1 }, { fromMs: 500, toMs: 900, rate: 1 }] } }); }],
     ['no picture', 'no-picture', (s) => { s.scenes[0]!.layers = s.scenes[0]!.layers.filter((l) => l.kind === 'text'); }],
+    ['a placed generator', 'layer-place', (s) => { s.scenes[0]!.layers[0]!.place = { cx: 0.5, cy: 0.5, h: 0.3 }; }],
+    ['place keys out of order', 'layer-place', (s) => { s.scenes[0]!.layers.push({ id: 'p', kind: 'image', src: 'a.webp', z: 0, opacity: 1, startMs: 0, endMs: 1000, placeKeys: [{ tMs: 500, cx: 0.5, cy: 0.5, h: 0.2 }, { tMs: 100, cx: 0.4, cy: 0.5, h: 0.2 }] }); }],
+    ['only a parked picture', 'no-picture', (s) => { s.scenes[0]!.layers = s.scenes[0]!.layers.map((l) => ({ ...l, parked: true })); }],
     ['pause above the limit', 'value-range', (s) => { s.scenes[0]!.pauseMs = 60_000; }],
     ['everything parked', 'empty-film', (s) => { s.scenes.forEach((x) => { x.parked = true; }); }],
   ];

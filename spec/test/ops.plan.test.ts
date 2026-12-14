@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  hasErrors, planSceneSplit, planScenesRelay, planScenesRenumber, sceneSet, sceneSpans, sceneSplit, scenesOrder, scenesRelay, scenesRenumber,
+  hasErrors, layerPlaceAt, planSceneSplit, planScenesRelay, planScenesRenumber, sceneSet, sceneSpans, sceneSplit, scenesOrder, scenesRelay, scenesRenumber,
   totalDurationMs, validate, sampleCamera, bedSet, type FilmSpec, type Layer,
 } from '../src/index.ts';
 import { deepFreeze, edit, loadExample, ok, refused } from './helpers.ts';
@@ -129,6 +129,28 @@ describe('sceneSplit', () => {
     expect(head!.masia).toMatchObject({ startMs: 2_000, endMs: 2_500 });
     expect(tail!.masia).toMatchObject({ startMs: 0, endMs: 4_500 });
     expect(p.plan.seam.masia).toBe('both');
+  });
+
+  it('carries a moving layer on from where it was at the cut and gives each fade to its own end', () => {
+    const spec = deepFreeze(
+      edit(fixture(), (f) => {
+        f.scenes[0]!.layers.push({
+          id: 'ship', kind: 'image', src: 'ship.webp', startMs: 500, endMs: 8_500, z: 0, opacity: 1, fadeInMs: 300, fadeOutMs: 400,
+          placeKeys: [{ tMs: 0, cx: 0.2, cy: 0.5, h: 0.2 }, { tMs: 4_000, cx: 0.6, cy: 0.5, h: 0.4, rotDeg: 20 }, { tMs: 8_000, cx: 0.8, cy: 0.4, h: 0.4 }],
+        });
+      }),
+    );
+    const before = layerPlaceAt(spec.scenes[0]!.layers.at(-1)!, 2_000)!;
+    const p = planSceneSplit(spec, { id: 's01', beforeSentence: 's01.2' });
+    if (!p.ok) throw new Error(p.message);
+    const r = ok(sceneSplit(spec, { id: 's01', beforeSentence: 's01.2', planHash: p.planHash }, { expectedDraftVersion: 0 }));
+    const head = r.spec.scenes[0]!.layers.find((l) => l.id === 'ship')!;
+    const tail = r.spec.scenes[1]!.layers.find((l) => l.src === 'ship.webp')!;
+    expect(layerPlaceAt(head, 2_000)).toEqual(before); // 2500 - 500: the head ends where the tail begins
+    expect(layerPlaceAt(tail, 0)).toEqual(before);
+    expect(layerPlaceAt(tail, 2_000)).toMatchObject({ cx: 0.6, h: 0.4, rotDeg: 20 }); // the old key at 4000 ms in
+    expect([head.fadeInMs, head.fadeOutMs, tail.fadeInMs, tail.fadeOutMs]).toEqual([300, undefined, undefined, 400]);
+    expect(hasErrors(validate(r.spec))).toBe(false);
   });
 
   it('re-keys index-numbered sentences of the second half and moves ids, not text', () => {

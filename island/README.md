@@ -4,7 +4,7 @@ A procedural-terrain generator: seeded Perlin heightmaps inside a Gosper-island 
 of ground to the world around it, and a seam meter (slope break, in degrees per 100 m) that tells whether the join shows. The film used
 it for scene 7 (1:57 to 2:28 of https://media.masia.to/landing-video/story/cut-en.2026-11-21c.1080p.mp4, 900 frames at 30 fps), a
 flyover of the island. The data that rebuilds those 900 frames is 3,288,129,659 bytes in 38 manifest entries
-(1,136 files, 17 constants, route `s7v4`). This folder explains how the island is made and measured, and
+(1,136 files, 17 constants, one camera route). This folder explains how the island is made and measured, and
 ships a TypeScript miniature of the terrain weld that runs in a few seconds: no GPU, no key, no network. The
 miniature also has a scripted [flight](#the-flight) and writes a [control pack](#the-control-pack) of it (depth in metres,
 normals, ids, camera per frame), the same kind of pack as the [city's](../city/README.md#the-control-pack).
@@ -23,12 +23,12 @@ pnpm --filter @masia-media-lab/island control -- --out out/pack --only 18,346 --
 |---|---|
 | `src/`, `test/` | seeded Perlin heightmaps, level-N Gosper outline and mask, band-matched weld, slope-break seam meter, cold-field forest modes, PNG writer, the seam table and colour scales that `demo` and the viewer share; the flight route (`flight.ts`), the id classes (`classes.ts`) and the control-pack command (`control.ts`), and the forest figures (`forest-figures.ts`); tests for all of it, some in a real browser |
 | `viewer/` | the 3D viewer (three.js): page, web worker, mesh, the miniature's scene builder, the pack's page, build script; see [The viewer](#the-viewer) |
-| `media/` | `terrain-map.jpg` (the world and the route), `seam-closeups.jpg` (R4c weld), `flyover-valley.jpg` (film, about 2:07), `gosper-cracks.jpg` (film, about 2:25), `miniature-seam.jpg` (this miniature), `control-pack.jpg` (the control pack at the six beats of the flight, this miniature) |
+| `media/` | `terrain-map.jpg` (the world and the route), `seam-closeups.jpg` (the weld trial run), `flyover-valley.jpg` (film, about 2:07), `gosper-cracks.jpg` (film, about 2:25), `miniature-seam.jpg` (this miniature), `control-pack.jpg` (the control pack at the six beats of the flight, this miniature) |
 
 ## Terrain
 
 The world is synthetic with real elevation pasted in: Copernicus GLO-30 (an Alps piece, a Tibet cut) and
-USGS 3DEP (Yosemite). The R4b world is the Alps paste plus the Tibet cut inside ONE level-4 Gosper outline
+USGS 3DEP (Yosemite). The world the film shipped is the Alps paste plus the Tibet cut inside ONE level-4 Gosper outline
 and 68 Voronoi floes, stored as three tile levels: N 30 m, T1 80 m, T2 500 m. A local GPU worker grows fine
 detail on the coarse DEM (`grow.py`); four grown crops are crossfaded back together (`stitch_n.py`).
 The pictures in `media/`, except `miniature-seam.jpg`, are derived from this data; the attribution that Copernicus requires is in
@@ -40,19 +40,19 @@ The replacement is point-symmetric about the edge midpoint, so the area equals t
 (tested to 1e-9). Film fit: circumradius 144.44 km, x stretched by 1.1, rotation 10 deg, centre (-18, 99) km,
 area 59,622 km2, 486 vertices; `test/gosper.test.ts` recomputes the area from that fit.
 
-**Weld (run R4c).** Where a pasted piece meets the world there is a feather band (weight 0.02 to 0.98).
+**Weld (a trial run on the real tiles).** Where a pasted piece meets the world there is a feather band (weight 0.02 to 0.98).
 The seam zone is the band +-1 km; protected cells (water + 0.4 km, anchors, corridor) get zero delta.
-F1 erodes on a 160 m grid (drainage over the whole world, implicit stream power K*S, 2 rounds, incision cap
-80 m, thermal talus 45 deg capped at 60 m). F2 is Laplacian band matching: local log-RMS inside the seam is
+The first step erodes on a 160 m grid (drainage over the whole world, implicit stream power K*S, 2 rounds, incision cap
+80 m, thermal talus 45 deg capped at 60 m). The second is Laplacian band matching: local log-RMS inside the seam is
 pulled to just outside it, R 1.5 km, gain clip 0.7 to 1.5 (0.8 to 1.25 for the 640 m band), channel guard,
 pit fill under 30 m. Metric: slope break, |grad slope| of the 120 m-smoothed ground, deg per 100 m.
 Measured: Yosemite T1 max 38.4 -> 28.9, p99 15.4 -> 12.8, pits 81 -> 52; Yosemite N max 56.5 -> 40.3;
 Alps T1 28.9 -> 22.5, Alps N 44.6 -> 30.9; giants T1 34.4 -> 33.1; anchor cores moved 0.0 m.
 
-**Caveat, checked cell by cell.** R4c was never made the default world. In the cells R4c changed, the
-shipped N tile equals R4b in 99.86 % and R4c in 0 %; the T1 tile equals R4b in 44.6 % and R4c in 0 %.
-The shipped tiles are R4b plus the later scene-7 edits. The numbers above measure the method on its run;
-what stayed visible in frames was handled in picture space (seam meter and look8, below).
+**Caveat, checked cell by cell.** The weld run was never made the default world. In the cells it changed, the
+shipped N tile equals the shipped world in 99.86 % and the weld run in 0 %; the T1 tile equals the shipped world in 44.6 % and the
+weld run in 0 %. The shipped tiles are that world plus the later scene-7 edits. The numbers above measure the method on its run;
+what stayed visible in frames was handled in picture space (the seam meter and the look engine, below).
 
 **Terrain v8** (`terrain8.py`, never re-run: it overwrites the heal): spit coast, skerry chain, a travertine
 lake pair (705 m, a fall of about 65 m, then 640 m), a badland escarpment, 11 islets, a class map.
@@ -64,14 +64,14 @@ Units: 1 Blender unit = 1 km. A curvature sink drops the ground with distance,
 (x^2 + (y - YREF)^2) / (2 R_E), with YREF 6.6, R_E 6371, sea at z = -0.012. Trees: trees-v1 has 1,573,448
 trees (876 prototypes, 33 species); trees-v2 has 2,792,686 = v1 + 1,219,238 infill trees on 250 m cells,
 which keeps bare ground in view at or under about 10 % at 3 to 12 km. The grove mass and fog cards were
-removed (K15, "honest forest").
+removed (the "honest forest" change).
 
 Blender 5.2, 256 samples per pixel plus OIDN. Air is one node group, `island_air`: optical depth
 tau = beta * H * (exp(-h1/H) - exp(-h2/H)) * L / (h2 - h1), a closed form checked in the scene proof to
 an error below 1e-6. Terrain v8 ships a class map; the look engine (below) applies one season grade to
 every class, with lava and ice rules.
 
-Camera route `s7v4`: 900 entries {t, x, y, z, yaw, pitch}; frame index i is Blender frame i+1; a straight
+The camera route: 900 entries {t, x, y, z, yaw, pitch}; frame index i is Blender frame i+1; a straight
 flight, yaw 0. `camscan` counts the terms in the built scene that depend on the camera: 92 -> 41 (goal 0).
 
 ## The forest as a field
@@ -90,16 +90,16 @@ first values) and `test/field.test.ts` pins monotonicity in y and h.
 content-addressed (sha256) with a local cache. The CLI is stdlib Python: `island.py validate | verify |
 fetch | push | build | render`. `build/` makes the Blender 5.2 scene; `render.py` plus `render_settings.json`
 render; `comp.py` runs 11 steps (`00-render` to `10-look8`) and is bit-exact on x86-64 (8 of 8 key frames,
-0 px differ); `meter/` and `derive/` hold the meters and derived data. Cost, final K18 run: 88.41 s per
+0 px differ); `meter/` and `derive/` hold the meters and derived data. Cost, the final render run: 88.41 s per
 frame render (92.12 s wall), 82,906 s render wall (23.0 h), post 4.74 s per frame on 3 workers (4,265 s),
-87,171 s together (the author's run; its log is not in this repository). The earlier K2 bench, 47.6 s per frame, was a copy of the old chain at 256 spp.
+87,171 s together (the author's run; its log is not in this repository). An earlier bench, 47.6 s per frame, was a copy of the old chain at 256 spp.
 
 ## Seam meter and look engine
 
 The picture-space seam meter measures a regional paint-delta jump J (sigma 16, depth-banded normalized
 convolution, probe half-span 32 px) with T_SEAM 18 dE, T_DISC 26, FLAT_R 0.40. One look engine, `look8`,
 then smooths in screen space (SIG_FP 20), applies one season grade to every class and keeps 70 % of the
-detail. Against v421 on all 900 frames: seams 1.00 -> 0.81 % of land (p95 7.15 -> 5.28), cover edges
+detail. Against the previous look on all 900 frames: seams 1.00 -> 0.81 % of land (p95 7.15 -> 5.28), cover edges
 2.48 -> 1.81 %, washed texture 1.10 -> 0.05 %, flicker at most 1.003. A first pass without a valley-floor
 test gave 9.5 % seams.
 
@@ -107,7 +107,7 @@ test gave 9.5 % seams.
 
 R = Y_t - (Y_(t-1) + Y_(t+1))/2 with DIS optical flow on the albedo pass. It reports F, F_n (compensated by
 albedo), `sharp_coh`, events (24x24 tiles, |dev| above 8, same sign), water apart, and a noise ceiling
-(32 vs 1024 spp). Baseline s7v8b: F 2.853, F_n 2.390, sharp_coh 5.23, 239 + 27 events; ceiling
+(32 vs 1024 spp). Baseline, an earlier scene-7 render: F 2.853, F_n 2.390, sharp_coh 5.23, 239 + 27 events; ceiling
 F_q(256) 0.83 / 1.21 / 0.75. Bar: F_n at most 1.10 x render noise, a post step adds at most 10 % F_n,
 0 events, sharpness at least 0.95. Film grain doubled F_n: render 0.808, final 1.607 with fixed grain.
 
@@ -117,8 +117,8 @@ F_q(256) 0.83 / 1.21 / 0.75. Bar: F_n at most 1.10 x render noise, a post step a
 |---|---|---|
 | temporal filter +-3 frames, sigma 12 | F / 5.8, sharpness x 0.85 | blur |
 | 1024 spp to cut noise | frame time x 5.1 | too slow |
-| look8 fixed bands | 41 events before, 41 after | no effect |
-| look8 first pass, no valley-floor test | 9.5 % seams | replaced |
+| look engine with fixed bands | 41 events before, 41 after | no effect |
+| look engine, first pass, no valley-floor test | 9.5 % seams | replaced |
 | film grain on the final | F_n 0.808 -> 1.607 | fixed grain only |
 | plain crossfade of tiles (miniature) | roughness 0.76 of target | band matching |
 | four neural passes | Wan 2.2 full pass: seams and flicker, judged by eye, not metered here | out |
@@ -127,9 +127,9 @@ F_q(256) 0.83 / 1.21 / 0.75. Bar: F_n at most 1.10 x render noise, a post step a
 
 ## Published chain
 
-K18 raw render -> post C -> E1 finish V1 (land -1.0 EV through a log-space AgX-like S-curve, sky
-untouched; variants V0 to V7 tried: haze L18/30/60, film, grain) -> cranes and puzzle cracks (g30) ->
-K1d recipe over 900 masters (cost $0; jumps of 3 dE or more 21 -> 0, blotch frames 95 -> 17, canyon
+The final raw render -> the post step -> a finish (land -1.0 EV through a log-space AgX-like S-curve, sky
+untouched; eight finishes tried, among them three haze strengths, film and grain) -> cranes and puzzle cracks ->
+a colour-stability pass over 900 masters (cost $0; jumps of 3 dE or more 21 -> 0, blotch frames 95 -> 17, canyon
 flicker -36 %) -> exact-time RIFE bake into the page clips (these 900 masters are the clip baker's default for
 page 7).
 
@@ -140,7 +140,8 @@ two synthetic alpine sources at different base levels, and joins them three ways
 crossfade, and the weld (wide feather, base/detail split at 640 m, local roughness pulled to the log
 interpolation of the parents, gain clip 0.7 to 1.5, protected rim near water). Seam zone = the feather
 band on land, 1.5 km off the shore. Measured (slope break, deg per 100 m; texture = detail roughness over
-the parents' interpolated roughness, 1.0 = matched):
+the parents' interpolated roughness, 1.0 = matched; [record](records/seam-demo-2026-12-14.json): two runs on one machine, the
+same report and PNGs byte for byte, and the weld's height hash equal to the one in the control-pack record from another machine):
 
 | variant | max | p99 | mean | texture |
 |---|---|---|---|---|
@@ -150,14 +151,15 @@ the parents' interpolated roughness, 1.0 = matched):
 | source A alone | 19.0 | 12.3 | 4.00 | no seam |
 | source B alone | 17.9 | 11.0 | 3.50 | no seam |
 
-The feather removes the seam (p99 31.9 -> 10.9; the sources alone score 12.3 and 11.0). Band matching does not lower
-the slope-break score: it restores the roughness the crossfade lost (0.76 -> 0.90) and costs 0.9 deg per
-100 m at p99. The texture ratio is the quantity the matcher controls, so it is a consistency check, not
-an independent one. Same seed gives the same SHA-256 (`hashGrid`); tests cover the vertex counts, the
+The feather removes the seam (p99 31.9 -> 10.9; the sources alone score 12.3 and 11.0). **On the seam score the weld is worse
+than a plain crossfade**: 10.9 against 10.0 at p99, 17.8 against 15.4 at the worst cell, 3.67 against 3.31 on the mean. Band
+matching does not lower the slope-break score: it restores the roughness the crossfade lost (0.76 -> 0.90) and costs 0.9 deg per
+100 m at p99. The texture ratio is the only number on which the weld wins, and it is the quantity the matcher controls, so it is a
+consistency check, not an independent one. Same seed gives the same SHA-256 (`hashGrid`); tests cover the vertex counts, the
 area, the score bound (weld under half the paste) and cells near water equal to the paste.
 
-Not in the miniature: real DEMs, erosion (F1), channel guard, pit fill, the picture-space meter, the
-look engine, rendering. The synthetic pair is built so that the texture dip shows; the weld numbers on real tiles are the R4c ones above.
+Not in the miniature: real DEMs, erosion, channel guard, pit fill, the picture-space meter, the
+look engine, rendering. The synthetic pair is built so that the texture dip shows; the weld numbers on real tiles are the trial run's, above.
 
 ## The viewer
 
@@ -420,7 +422,7 @@ agreeing with the world; it is not a claim about any model.
   88.41 s a frame, 23.0 h) stays private; what runs from a clone is a TypeScript miniature that shares the rules and the
   seam numbers. The film island in the viewer is a 2.65 MB model downloaded from `media.masia.to` and baked by that
   private pipeline; this repository does not build it.
-- **The weld was never made the default world** of the film: run R4c is a measured result, not something the published
+- **The weld was never made the default world** of the film: the weld run is a measured result, not something the published
   frames used.
 - **Only the control bench has consumed the island control pack**: an 81-frame stretch of it was fed to video models as
   control and their clips scored against it ([the bench](../neural/README.md#the-control-bench-the-same-model-with-the-control-pack-and-without-it)),

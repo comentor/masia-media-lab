@@ -65,21 +65,45 @@ describe('lore-12', () => {
       expect(s.layers[0]).toMatchObject({ id: 'still', kind: 'image', z: 0, src: `../../examples/lore-film/media/scene-${String(i + 1).padStart(2, '0')}.jpg` });
     });
   });
-  it('dresses every scene in real layers over the still, and gives it at least one artifact', () => {
+  it('plays the published film\'s own layers in every scene, each one a public file listed among the scene\'s artifacts', () => {
     for (const s of spec.scenes) {
-      expect(s.layers.length, s.id).toBeGreaterThanOrEqual(2);
-      expect(s.artifacts?.length ?? 0, s.id).toBeGreaterThanOrEqual(1);
+      const playing = s.layers.filter((l) => !l.parked);
+      expect(playing.length, s.id).toBeGreaterThanOrEqual(2);
+      for (const l of playing) {
+        expect(['image', 'video'], `${s.id} ${l.id}`).toContain(l.kind);
+        expect(l.src, `${s.id} ${l.id}`).toMatch(/^https:\/\/media\.masia\.to\/landing-video\/story\//);
+        expect(s.artifacts?.some((a) => a.src === l.src), `${s.id} ${l.id} is an artifact of its scene`).toBe(true);
+      }
+      // nothing the lab makes up is drawn over the film: no generator plays, and the placeholder Masia is gone
+      expect(playing.filter((l) => l.generator), s.id).toEqual([]);
+      expect(s.masia, s.id).toBeUndefined();
+      // the camera of the film is in its layers' keys
+      expect(s.camera.keys, s.id).toEqual([]);
     }
-    const engineOf = (id: string) => spec.scenes.find((s) => s.id === id)!.layers.map((l) => l.generator).filter(Boolean);
-    expect(engineOf('s02')).toContain('traffic');
-    for (const id of ['s03', 's04', 's05', 's06']) expect(engineOf(id)).toContain('sphere');
-    expect(engineOf('s07')).toContain('island');
-    expect(engineOf('s08')).toContain('pickup');
-    expect(engineOf('s09')).toContain('pickup');
-    expect(engineOf('s10')).toContain('comic-flip');
-    expect(engineOf('s11')).toContain('papyrus');
-    expect(engineOf('s12')).toContain('city');
-    expect(spec.scenes.find((s) => s.id === 's01')!.masia).toBeDefined();
+    const ids = (id: string) => spec.scenes.find((s) => s.id === id)!.layers.filter((l) => !l.parked).map((l) => l.id);
+    expect(ids('s01')).toEqual(expect.arrayContaining(['canvas.f1', 'veil.f1', 'book.f2.1', 'flip-12.f2', 'flip-23.f2']));
+    expect(ids('s02')).toContain('road');
+    expect(ids('s02').filter((id) => id.startsWith('ship-')).length).toBeGreaterThanOrEqual(20);
+    expect(ids('s03')).toEqual(expect.arrayContaining(['canvas', 'galaxy', 'pulsar', 'approach']));
+    expect(ids('s06')).toEqual(expect.arrayContaining(['canvas', 'world', 'sphere.film']));
+  });
+  it('keeps the lab\'s engine for a scene beside the film, parked, with its artifacts', () => {
+    const engineOf = (id: string) => spec.scenes.find((s) => s.id === id)!.layers.filter((l) => l.generator);
+    expect(engineOf('s01')).toEqual([]);
+    expect(engineOf('s02')).toEqual([]);
+    const want: Record<string, string> = { s03: 'sphere', s04: 'sphere', s05: 'sphere', s06: 'sphere', s07: 'island', s08: 'pickup', s09: 'pickup', s10: 'comic-flip', s11: 'papyrus', s12: 'city' };
+    for (const [id, generator] of Object.entries(want)) {
+      expect(engineOf(id).map((l) => [l.generator, l.parked]), id).toEqual([[generator, true]]);
+    }
+  });
+  it('plays the published music bed under the whole film, with its measured peaks', () => {
+    expect(spec.bed).toMatchObject({ src: 'https://media.masia.to/landing-audio/fx/story-bed.v21.mp3', gainDb: -0.92 });
+    const bed = audioTimeline(spec, 'en').tracks.find((t) => t.kind === 'bed')!.clips;
+    expect(bed).toHaveLength(1);
+    expect(bed[0]).toMatchObject({ startMs: 0, endMs: 268_484, peaks: spec.bed!.peaks, sha256: spec.bed!.sha256 });
+    const peaks = JSON.parse(readFileSync(new URL(`../examples/${spec.bed!.peaks}`, import.meta.url), 'utf8'));
+    expect(peaks).toMatchObject({ format: 'mml-peaks/1', sha256: spec.bed!.sha256 });
+    expect(peaks.durMs).toBeGreaterThanOrEqual(268_484);
   });
   it('points every artifact at a file in the repo (its sha256 and size when it gives them) or at a public https URL', () => {
     for (const s of spec.scenes) {
@@ -125,13 +149,17 @@ describe('lore-12', () => {
       }
     }
   });
-  it('carries the artifacts.json of the engine package a scene uses, as it is, before its voice takes', () => {
+  it('carries the artifacts.json of the engine package a scene uses, as it is, after the published files', () => {
     const pkgOf: Record<string, string> = { sphere: 'sphere', island: 'island', pickup: 'pickup', 'comic-flip': 'comic-flip', papyrus: 'papyrus', city: 'city' };
     for (const s of spec.scenes) {
       const pkg = s.layers.map((l) => pkgOf[l.generator ?? '']).find(Boolean);
       if (!pkg) continue;
       const listed = JSON.parse(readFileSync(new URL(`../../${pkg}/artifacts.json`, import.meta.url), 'utf8'));
-      expect(s.artifacts?.filter((a) => a.kind !== 'audio'), `${s.id} (${pkg})`).toEqual(listed);
+      const all = s.artifacts ?? [];
+      const at = all.findIndex((a) => a.id === listed[0].id);
+      expect(at, `${s.id} (${pkg})`).toBeGreaterThan(0);
+      expect(all.slice(0, at).every((a) => a.id.startsWith('pub.') || a.id.startsWith('lips.')), `${s.id}: the published files come first`).toBe(true);
+      expect(all.slice(at, at + listed.length), `${s.id} (${pkg})`).toEqual(listed);
     }
   });
   it('resolves film time to the right scene, the pause and the transition', () => {

@@ -26,4 +26,6 @@ export { checkSound, voiceOverBed, readFilm, SOUND_GATE_IDS } from './sound-chec
 export type { SoundCheckOptions } from './sound-check.ts';
 export { runSound } from './sound-cli.ts';
 export type { AudioMeasure } from './ffmpeg.ts';
+export { gitState, measurementProvenance, platformOf, runGit, thresholdsHash } from './provenance.ts';
+export type { GitRunner, GitState, MeasurementProvenance, MeasurementProvenanceOptions, Platform } from './provenance.ts';
 export type { GateResult, Status, VideoSeries, MediaInfo, Loudness, SilenceInterval, FrameDiff } from './types.ts';

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   activeLayers,
   activeSentence,
+  artifactGeneratorsOf,
+  artifactLayersOf,
   artifactUsersOf,
   basenameOf,
   bytesText,
@@ -78,6 +80,9 @@ describe('page model helpers', () => {
     const title = scene.layers.find((l) => l.id === 'title')!;
     expect(activeLayers(scene, title.startMs - 100).map((l) => l.id)).not.toContain('title');
     expect(activeLayers(scene, title.startMs + 100).map((l) => l.id)).toContain('title');
+    // a parked layer is kept, not drawn: not on screen
+    const parked = { ...scene, layers: scene.layers.map((l) => (l.id === 'title' ? { ...l, parked: true as const } : l)) };
+    expect(activeLayers(parked, title.startMs + 100).map((l) => l.id)).not.toContain('title');
     const [first, second] = scene.sentences as [(typeof scene.sentences)[number], (typeof scene.sentences)[number]];
     expect(activeSentence(scene, first.startMs + 100)?.id).toBe(first.id);
     expect(activeSentence(scene, Math.round((first.endMs + second.startMs) / 2))).toBeUndefined();
@@ -167,6 +172,22 @@ describe('inspector helpers', () => {
     spec.bed = { src: s12.artifacts!.find((a) => a.id === 'vo.s12.uk.w1')!.src, gainDb: -12, fadeInMs: 0, fadeOutMs: 0 };
     expect(artifactUsersOf(s12, 'control-pack', {}, spec)).toEqual(['keyframes (control pack)']);
     expect(artifactUsersOf(s12, 'vo.s12.uk.w1', {}, spec)).toEqual(['Ukrainian take w1 (whole scene)', "the film's music bed"]);
+  });
+
+  it('names the layer that draws a published file, and the layers a click on an artifact selects: the playing ones first', () => {
+    const spec = structuredClone(lore12) as FilmSpec;
+    const s07 = spec.scenes.find((s) => s.id === 's07')!;
+    const clip = s07.layers.find((l) => l.kind === 'video' && !l.parked)!;
+    const art = s07.artifacts!.find((a) => a.src === clip.src)!;
+    expect(artifactUsersOf(s07, art.id, {}, spec)).toEqual([`${clip.id} (draws it)`]);
+    expect(artifactLayersOf(s07, art.id, {})).toEqual([clip.id]);
+    // the still is drawn by a parked layer: still selectable
+    expect(artifactLayersOf(s07, 'film-still', {})).toEqual(['still']);
+    // an engine file selects the parked engine layer, and opens that engine's viewer
+    expect(artifactLayersOf(s07, 'island-engine', {})).toEqual(['island']);
+    expect(artifactGeneratorsOf(s07, 'island-engine', {})).toEqual(['island']);
+    expect(artifactGeneratorsOf(s07, art.id, {})).toEqual([]);
+    expect(artifactLayersOf(s07, 'terrain-map', {})).toEqual([]);
   });
 
   it('lists the engine layer for a file its engine says it reads by itself, from the engine schema the server sent', () => {
@@ -381,7 +402,8 @@ describe('the languages a scene has, as the page tells them', () => {
   it('says the preview is loading instead of naming a layer it has not drawn yet', () => {
     const spec = lore();
     const m = at(spec, 's12');
-    expect(stageLabel(m, false)).toBe('s12 · city');
+    // the published flight plays on top; the city engine is parked beside it, so it is not what the label names
+    expect(stageLabel(m, false)).toBe('s12 · scene11-flight');
     expect(stageLabel(m, true)).toBe('s12 · loading…');
     expect(stageLabel({ ...m, inPause: true }, false)).toBe('s12 · pause');
   });

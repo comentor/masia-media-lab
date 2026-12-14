@@ -17,6 +17,7 @@ function shows(spec: FilmSpec, sceneId: string, layerId: string): Record<string,
 
 export const studioCityFlightSet = defineTool({
   name: 'studio_city_flight_set',
+  summary: 'Changes the camera flight of a 3D city layer: its seed, its length and which stretch of it the scene shows.',
   description:
     'Change the flight of a "city" layer (a seeded 3D city flown by one camera move): seed, fromS (the flight second the layer starts at, 0 to flightS: which stretch of the flight shows), flightS (the whole flight) and the timings holdS, gronoS, nodeS, finalS. Fields you leave out keep their value. The four timings may take at most half of flightS. A scene split leaves each half its own layer: change one half and the seam moves. Previews until you repeat it with apply: true and the preview\'s planHash.',
   write: true,

@@ -1,6 +1,7 @@
 /** Pure helpers the components share; no React in here, so they are unit-tested in node. */
 import { artifactUsers, resolveTime, roundTo, sampleCamera, sceneSpans, totalDurationMs, type ArtifactUser, type FilmSpec, type Layer, type NeuralRun, type Scene, type Sentence } from '@masia-media-lab/spec';
 import type { LogEntry } from '@masia-media-lab/studio-tools';
+import { soundSource } from '../src/footage';
 import type { ParamSchema } from './api';
 
 export { sceneSpans, totalDurationMs };
@@ -23,7 +24,8 @@ export function moveId(ids: readonly string[], from: number, to: number): string
 
 /** Layers on screen at scene-local time `localMs`, bottom to top. */
 export function activeLayers(scene: Scene, localMs: number): Layer[] {
-  return scene.layers.filter((l) => localMs >= l.startMs && localMs < l.endMs);
+  // a parked layer is kept with the scene but never drawn: it is not on screen
+  return scene.layers.filter((l) => !l.parked && localMs >= l.startMs && localMs < l.endMs);
 }
 
 export function activeSentence(scene: Scene, localMs: number): Sentence | undefined {
@@ -94,6 +96,9 @@ export function mediaUrl(src: string): string {
   return /^[a-z][a-z0-9+.-]*:/i.test(src) || src.startsWith('/') ? src : `/media/${src.split(/[\\/]/).map(encodeURIComponent).join('/')}`;
 }
 
+/** The URL the preview's sound of a source is played from: the published cut's smallest file (the same sound in every rung). */
+export const soundUrl = (src: string): string => mediaUrl(soundSource(src));
+
 export function bytesText(bytes: number): string {
   if (bytes >= 1 << 20) return `${(bytes / (1 << 20)).toFixed(1)} MiB`;
   if (bytes >= 1024) return `${Math.round(bytes / 1024)} KiB`;
@@ -119,23 +124,12 @@ interface EngineProps {
  * does not register the engines the spec would ask).
  */
 export function artifactUsersOf(scene: Scene, artifactId: string, engines: Record<string, EngineProps>, film?: Pick<FilmSpec, 'bed'>): string[] {
-  const users: ArtifactUser[] = artifactUsers(scene, artifactId, film);
-  for (const layer of scene.layers) {
-    const props = layer.generator ? engines[layer.generator]?.properties ?? {} : {};
-    for (const [name, p] of Object.entries(props)) {
-      if (p.artifact === undefined || layer.params?.[name] !== undefined || p.default !== artifactId) continue;
-      if (!users.some((u) => u.layerId === layer.id && u.param === name)) users.push({ layerId: layer.id, param: name, explicit: false });
-    }
-  }
-  const isArtifact = (scene.artifacts ?? []).some((a) => a.id === artifactId);
-  for (const layer of scene.layers) {
-    if (!isArtifact || !layer.generator || !engines[layer.generator]?.reads?.includes(artifactId)) continue;
-    if (!users.some((u) => u.layerId === layer.id)) users.push({ layerId: layer.id, reads: true });
-  }
+  const users = usersOf(scene, artifactId, engines, film);
   const out: string[] = [];
   for (const layer of scene.layers) {
     const mine = users.filter((u) => u.layerId === layer.id);
     const named = [
+      ...(mine.some((u) => u.draws) ? ['draws it'] : []),
       ...mine.filter((u) => u.param).map((u) => (u.explicit === false ? `${u.param} by default` : u.param!)),
       ...(mine.some((u) => u.engine) ? ['its engine'] : []),
       ...(mine.some((u) => u.reads) ? ['its engine reads it'] : []),
@@ -151,6 +145,39 @@ export function artifactUsersOf(scene: Scene, artifactId: string, engines: Recor
     else if (u.bed) out.push("the film's music bed");
   }
   return out;
+}
+
+/**
+ * The layers of a scene that use an artifact (the same users {@link artifactUsersOf} names), in stack order, the playing ones
+ * first: the layer a click on the artifact selects is the first.
+ */
+export function artifactLayersOf(scene: Scene, artifactId: string, engines: Record<string, EngineProps>): string[] {
+  const ids = new Set(usersOf(scene, artifactId, engines).flatMap((u) => (u.layerId ? [u.layerId] : [])));
+  const layers = scene.layers.filter((l) => ids.has(l.id));
+  return [...layers.filter((l) => !l.parked), ...layers.filter((l) => l.parked)].map((l) => l.id);
+}
+
+/** The generators of the engine layers that use an artifact: whose viewer the artifact opens. */
+export function artifactGeneratorsOf(scene: Scene, artifactId: string, engines: Record<string, EngineProps>): string[] {
+  const ids = new Set(artifactLayersOf(scene, artifactId, engines));
+  return [...new Set(scene.layers.filter((l) => ids.has(l.id) && l.generator).map((l) => l.generator!))];
+}
+
+function usersOf(scene: Scene, artifactId: string, engines: Record<string, EngineProps>, film?: Pick<FilmSpec, 'bed'>): ArtifactUser[] {
+  const users: ArtifactUser[] = artifactUsers(scene, artifactId, film);
+  for (const layer of scene.layers) {
+    const props = layer.generator ? engines[layer.generator]?.properties ?? {} : {};
+    for (const [name, p] of Object.entries(props)) {
+      if (p.artifact === undefined || layer.params?.[name] !== undefined || p.default !== artifactId) continue;
+      if (!users.some((u) => u.layerId === layer.id && u.param === name)) users.push({ layerId: layer.id, param: name, explicit: false });
+    }
+  }
+  const isArtifact = (scene.artifacts ?? []).some((a) => a.id === artifactId);
+  for (const layer of scene.layers) {
+    if (!isArtifact || !layer.generator || !engines[layer.generator]?.reads?.includes(artifactId)) continue;
+    if (!users.some((u) => u.layerId === layer.id)) users.push({ layerId: layer.id, reads: true });
+  }
+  return users;
 }
 
 /**

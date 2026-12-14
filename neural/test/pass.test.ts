@@ -306,6 +306,7 @@ describe('the pass command', () => {
     const err = (l: string): void => void errs.push(l);
     expect(await passMain(['--list-adapters'], say, err)).toBe(0);
     expect(lines.map((l) => l.split(':')[0])).toEqual(['comfy-wan', 'fake', 'fake-ends', 'replicate', 'runway', 'topaz']);
+    expect(lines.find((l) => l.startsWith('replicate:'))).toContain('REPLICATE_API_TOKEN in the environment or the keys file');
     lines.length = 0;
     expect(await passMain(['--', '--pack', flat, '--adapter', 'fake', '--out', join(root, 'cli-run'), '--seed', '4', '--no-video', '--json'], say, err)).toBe(0);
     expect(JSON.parse(lines.join('\n'))).toMatchObject({ id: 'fake-s4', seed: 4, gates: { shape: { status: 'PASS' } } });

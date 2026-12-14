@@ -24,10 +24,11 @@ if (out.ok) console.log(validate(out.spec), out.changes);
 ## What it is
 
 A film as one JSON document, validated by zod, plus the pure functions that edit it. The same 12-scene lore film that runs
-268.484 s on masia.to is `examples/lore-12.json` here: 81 narration sentences, 12 camera moves, 12 transitions, no pixels, and the
-voice of the film's narrator as published: one take a scene in English and Ukrainian, in German for 3 of the 12 scenes (s02, s10,
+268.484 s on masia.to is `examples/lore-12.json` here: 81 narration sentences; the published film's own layers in each scene (the
+painted canvas with its camera as keys, the pictures and clips over it, by their public URLs); its transitions, music bed and three
+effects; no pixels; and the voice of the film's narrator as published: one take a scene in English and Ukrainian, in German for 3 of the 12 scenes (s02, s10,
 s11). The text is English and Ukrainian for all 81 sentences and German for the 22 sentences of those three scenes.
-`pnpm test` runs 208 tests offline, including a split at every sentence boundary of both examples (all results validate and keep
+`pnpm test` runs 225 tests offline, including a split at every sentence boundary of both examples (all results validate and keep
 the runtime to the millisecond).
 
 Why data: a player, an exporter and an editor all read the same file, so they cannot disagree about what second 93.2 shows.
@@ -39,13 +40,16 @@ pnpm install
 pnpm --filter @masia-media-lab/spec test        # or: cd spec && npx vitest run
 pnpm --filter @masia-media-lab/spec typecheck
 node spec/scripts/build-lore-short.mjs   # regenerate the procedural example (29.4 s, no media); Node 22.18+ strips the types
-node spec/scripts/build-lore-12.mjs      # regenerate the 12-scene structure
+node spec/scripts/import-published.mjs   # re-read the published film's layers into scripts/lore-12-published.json (network)
+node spec/scripts/build-lore-12.mjs      # regenerate the 12-scene structure from it, offline
 ```
 
 ## Lab history (before the first npm release)
 
 The contract is additive from the first push: new ops, new optional fields, new refusal codes. Nothing below was removed or renamed.
 
+- **0.3.0** (not released): `Layer.place`, `placeKeys`, `fadeInMs`, `fadeOutMs`, `parked`; `layerPlaceAt`, `layerFadeAt`, `placeKeysAt`; problem kind
+  `layer-place`. A parked layer no longer counts as the scene's picture for `no-picture`.
 - **0.2.0**: the rest of the ops (frames, camera, character, bed, split, renumber, relay, layers, narration), `OPS` registry with
   `runOp` and `opJsonSchema`, `splitCamera`, `rewriteAddress`, `examples/lore-12.json`. `lore-short.json` re-paced to 29.4 s.
   New refusal codes `NOT_PICTURE`, `CUES_ILLEGAL`, `LAYER_ILLEGAL`; new change kinds `layer.set`, `layer.remove`, `sentences.set`.
@@ -60,6 +64,14 @@ The contract is additive from the first push: new ops, new optional fields, new 
 - **Camera.** Keys sorted by time, the ease of the earlier key, linear x/y/rotation, geometric zoom. A layer follows the camera by
   `1/(1+z)` (z 0 = focal plane, larger = farther); text layers are screen-locked. `sampleCamera` then `layerView`, so the browser and the encoder move a
   layer the same way.
+- **Placed, faded and parked layers.** By default an image or a video fills the frame by its `fit`. With `place: { cx, cy, h, rotDeg? }` it is
+  placed instead: its centre and height are fractions of the frame, its width comes from its own aspect, and it turns about its centre.
+  `placeKeys` move it: keys in time order (`tMs` from the layer's start), linear between two, the first held before it and the last after it,
+  each with an optional `opacity` that multiplies the layer's. `fadeInMs`/`fadeOutMs` fade the layer at its ends. `layerPlaceAt` and
+  `layerFadeAt` (`src/place.ts`) are the one place these are read, so the player and an exporter agree. A layer with `parked: true` stays in the
+  scene with its id, params and artifacts but is not drawn and its sound does not play: a reference, an alternative, or an experiment that
+  is turned on by clearing the flag. A split carries the keys on from where the layer was at the cut and gives each fade to its own end.
+  `validate` refuses a placed generator or text layer and keys out of order (`layer-place`).
 - **Procedural layers.** `starfield`, `gradient`, `gosper`, `traffic`, `solid`; `GENERATOR_DEFS` lists params, defaults and limits. A generator is a pure
   function of (params, layer-local time, frame size). The Gosper island's geometry is here too (`gosperCells`, `gosperBoundary`,
   `gosperOutline`: integer Eisenstein arithmetic, the same outline on every machine): the player draws it and comic-flip tiles with it. The reserved param `timeOffsetMs` is added to local time: a split scene keeps traffic moving
@@ -89,6 +101,7 @@ The contract is additive from the first push: new ops, new optional fields, new 
 - **Who uses an artifact.** `artifactUsers(scene, id, film?)` is the list the detach refusal and the tools' read go by; the editor's
   Artifacts tab starts from it and adds what the server's engine schemas say (param defaults and `reads`), since the page registers
   no engine. A user is:
+  - a picture layer (image or video) whose `src` is the artifact's file: it draws it;
   - a layer whose param names the id, set in the layer or by the default of the engine's artifact param;
   - an engine layer, for an `engine` artifact whose id, file or title names the layer's generator (the scene's only engine layer
     when the file names none);
@@ -114,7 +127,7 @@ The contract is additive from the first push: new ops, new optional fields, new 
   scene and an approval that names no candidate or the wrong sha256. Optional, like the neural passes.
 - **Sound.** A sentence holds voice takes per language (`voice.<lang>: { takes, pick? }`), each an `audio` artifact of the scene with its length and what made it
   (`made: { adapter, model?, voice?, seed?, settings?, textHash, at? }`); `Scene.sfx` holds effects, `Layer.audio` the gain of a video's own sound, `bed` the music
-  bed and its duck. `audioTimeline(spec, lang)` (`src/sound.ts`) is the one place sound gets its film time: four tracks (voice, sfx, footage, bed) of clips in
+  bed and its duck (and, when known, its file's `sha256` and `peaks`, kept by `bedSet` while the file stays). `audioTimeline(spec, lang)` (`src/sound.ts`) is the one place sound gets its film time: four tracks (voice, sfx, footage, bed) of clips in
   film ms that the export mixes, the editor plays and draws, and the gates judge. A take whose text hashes to something other than its `textHash` is stale.
 - **Scene takes.** `Scene.voice.<lang>: { takes, pick? }` holds takes of the whole scene: one file that reads every sentence, as a narrator reads a page
   (`{ id, artifact, speechStartMs, durMs, atMs?, marks?, sha256?, gainDb?, made }`). The film plays the file from `speechStartMs` for `durMs`, with
@@ -188,8 +201,12 @@ The three edge cases below come from the production tools that edited the real f
 - The spec holds no media metadata, so `frameRetime` with `fitToVoice` needs `sourceDurationMs` from the caller.
 - Splitting an eased camera span re-eases each half: position and zoom are continuous at the cut, speed is not (linear spans are exact).
 - `lore-12.json`: sentence times come from the public word alignment of the published cut (`media.masia.to/landing-video/story/cut-en.2026-11-21c.json`). Three sentences
-  that the aligner collapsed to a few ms are stretched into the adjacent silence (`scripts/build-lore-12.mjs`, `repairCollapsed`). Titles, transitions and camera moves
-  are this example's choices, not read from the production film. The file is ASCII: typographic quotes are `\u` escapes.
+  that the aligner collapsed to a few ms are stretched into the adjacent silence (`scripts/build-lore-12.mjs`, `repairCollapsed`). The titles are this example's
+  choice. The layers, their camera keys and the transitions are read from the published shots document by `scripts/import-published.mjs`, which lists
+  what it cannot express per scene (`gaps`; see [docs/film-parity.md](../docs/film-parity.md)). The lab's engine and the still of each scene are kept beside
+  them, parked. The file is ASCII: typographic quotes are `\u` escapes.
+- `lore-12.json` sound besides the voice: the published music bed (`landing-audio/fx/story-bed.v21.mp3`, -0.92 dB) and the effects of s04, s05 and
+  s11, by their URLs, each with its sha256 and its peaks in `examples/lore-film/media/peaks/` (`bed.json`, `fx-<sha256 prefix>.json`).
 - `lore-12.json` voice: each scene has a scene take (see The model, "Scene takes") in `en` and `uk`, and in `de` for s02, s10 and s11: the published
   file of the voice of the film's narrator, by its https URL on media.masia.to (not stored here, see [NOTICE](../NOTICE)), with its
   sha256, its speech start, the scene time it plays at and a mark per sentence (`scripts/lore-12-voice.mjs`). Its waveform peaks are

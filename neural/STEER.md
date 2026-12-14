@@ -6,7 +6,8 @@
 > job of the model) was steered on WAN in the model's window joined end to end, with one trial a window and with three, and in steps of
 > 16 with three trials a step. The records show no gain from steering on the 81-frame clip; on the whole flight, a better reading for
 > the gates' pick of windows that one clip a mode cannot separate from seed noise, and the worst reading of the three for steps of 16
-> (149 of 177 frames under their bar, against 55 and 33). The tables and what they say are in the
+> (164 of 177 frames under the gate's 0.65, against 111 and 92; 149 against 55 and 33 under the relative bar, which holds each
+> frame to the lower of 0.65 and the pack's own reading of it less 0.10). The tables and what they say are in the
 > [README](README.md#steering-a-clip-step-by-step). One clip a mode, one scene; the island has not been steered.
 
 A scene is not made again whole when one stretch of it goes wrong. It is made a step at a time: a step is a few frames that go on

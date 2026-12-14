@@ -56,52 +56,311 @@
           "src": "../../examples/lore-film/media/scene-01.jpg",
           "startMs": 0,
           "endMs": 11220,
-          "fit": "cover"
+          "fit": "cover",
+          "parked": true
         },
         {
-          "z": 0,
-          "opacity": 0.9,
+          "id": "canvas.f1",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/00b199f8df2178e345e702eac731d4e5f2134ebd0b7141bced8c8eadc853b0c9.webp",
           "startMs": 0,
+          "endMs": 4770,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": -0.01802,
+              "cy": 0.5,
+              "h": 1.07907
+            },
+            {
+              "tMs": 3233,
+              "cx": -0.11232,
+              "cy": 0.5,
+              "h": 1.05214
+            },
+            {
+              "tMs": 4700,
+              "cx": -0.15356,
+              "cy": 0.5,
+              "h": 1.04036
+            },
+            {
+              "tMs": 4769,
+              "cx": -0.15356,
+              "cy": 0.5,
+              "h": 1.04036
+            }
+          ]
+        },
+        {
+          "id": "canvas.r1.f1",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/00b199f8df2178e345e702eac731d4e5f2134ebd0b7141bced8c8eadc853b0c9.webp",
+          "startMs": 1600,
+          "endMs": 4770,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 2.06357,
+              "cy": 0.5,
+              "h": 1.06557
+            },
+            {
+              "tMs": 2600,
+              "cx": 1.94683,
+              "cy": 0.5,
+              "h": 1.04434
+            },
+            {
+              "tMs": 3100,
+              "cx": 1.92492,
+              "cy": 0.5,
+              "h": 1.04036
+            },
+            {
+              "tMs": 3169,
+              "cx": 1.92492,
+              "cy": 0.5,
+              "h": 1.04036
+            }
+          ]
+        },
+        {
+          "id": "veil.f1",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/48208365a317ae356aa611fe380b81586e1dd167c9477018a49ae499863d2e99.webp",
+          "startMs": 0,
+          "endMs": 4770,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.5,
+              "cy": 0.5,
+              "h": 1
+            },
+            {
+              "tMs": 4700,
+              "cx": 0.42153,
+              "cy": 0.5,
+              "h": 0.98174
+            },
+            {
+              "tMs": 4769,
+              "cx": 0.42153,
+              "cy": 0.5,
+              "h": 0.98174
+            }
+          ]
+        },
+        {
+          "id": "canvas.f2",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/00b199f8df2178e345e702eac731d4e5f2134ebd0b7141bced8c8eadc853b0c9.webp",
+          "startMs": 4770,
           "endMs": 11220,
-          "id": "stars",
-          "kind": "procedural",
-          "generator": "starfield",
-          "params": {
-            "count": 90,
-            "seed": 12,
-            "twinkle": 0.2,
-            "drift": 0.02,
-            "color": "#cfe3ff"
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": -0.15356,
+              "cy": 0.5,
+              "h": 1.04036
+            },
+            {
+              "tMs": 6449,
+              "cx": -0.37683,
+              "cy": 0.5,
+              "h": 1.04036
+            }
+          ]
+        },
+        {
+          "id": "canvas.r1.f2",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/00b199f8df2178e345e702eac731d4e5f2134ebd0b7141bced8c8eadc853b0c9.webp",
+          "startMs": 4770,
+          "endMs": 11220,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 1.92492,
+              "cy": 0.5,
+              "h": 1.04036
+            },
+            {
+              "tMs": 6449,
+              "cx": 1.70164,
+              "cy": 0.5,
+              "h": 1.04036
+            }
+          ]
+        },
+        {
+          "id": "veil.f2",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/48208365a317ae356aa611fe380b81586e1dd167c9477018a49ae499863d2e99.webp",
+          "startMs": 4770,
+          "endMs": 11220,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.4215,
+              "cy": 0.5,
+              "h": 0.9817
+            },
+            {
+              "tMs": 6449,
+              "cx": 0.30986,
+              "cy": 0.5,
+              "h": 0.9817
+            }
+          ]
+        },
+        {
+          "id": "book.f2.1",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/9a25e3d678347a4d5d4dc07b74a72ed3fb7870d8e30b9339c38dea0d869faf68.webp",
+          "startMs": 4770,
+          "endMs": 7505,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.5,
+              "cy": 0.423,
+              "h": 1.07
+            },
+            {
+              "tMs": 2734,
+              "cx": 0.4858,
+              "cy": 0.423,
+              "h": 1.07
+            }
+          ]
+        },
+        {
+          "id": "book.f2.2",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/b83d3598c474eca26390a32636b5f04e5b36ad4b0c854821d23fa4b51f4b117c.webp",
+          "startMs": 7505,
+          "endMs": 10361,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.48579,
+              "cy": 0.423,
+              "h": 1.07
+            },
+            {
+              "tMs": 2855,
+              "cx": 0.47097,
+              "cy": 0.423,
+              "h": 1.07
+            }
+          ]
+        },
+        {
+          "id": "book.f2.3",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/3c47be487da19d776e360619b6e7d5ab5d7b878068b8a9a57affb4076ca2a557.webp",
+          "startMs": 10361,
+          "endMs": 11220,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.47096,
+              "cy": 0.423,
+              "h": 1.07
+            },
+            {
+              "tMs": 858,
+              "cx": 0.46651,
+              "cy": 0.423,
+              "h": 1.07
+            }
+          ]
+        },
+        {
+          "id": "flip-12.f2",
+          "kind": "video",
+          "src": "https://media.masia.to/landing-video/story/scene/5259dcc4948064351f9fb74974498e05084e5fa9237564e4101ea34fae2b6747.mp4",
+          "startMs": 6096,
+          "endMs": 7581,
+          "z": 0,
+          "opacity": 1,
+          "blend": "screen",
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.49311,
+              "cy": 0.423,
+              "h": 1.07
+            },
+            {
+              "tMs": 1484,
+              "cx": 0.48541,
+              "cy": 0.423,
+              "h": 1.07
+            }
+          ],
+          "video": {
+            "rate": 1.0558
           },
-          "blend": "screen"
+          "audio": {
+            "gainDb": 0,
+            "muted": true
+          }
+        },
+        {
+          "id": "flip-23.f2",
+          "kind": "video",
+          "src": "https://media.masia.to/landing-video/story/scene/fecdf6c10def9c5355b4e46afcd97323015be8a92042c393af2f40ea0e5e204c.mp4",
+          "startMs": 8900,
+          "endMs": 10437,
+          "z": 0,
+          "opacity": 1,
+          "blend": "screen",
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.47855,
+              "cy": 0.423,
+              "h": 1.07
+            },
+            {
+              "tMs": 1536,
+              "cx": 0.47058,
+              "cy": 0.423,
+              "h": 1.07
+            }
+          ],
+          "video": {
+            "rate": 1.0558
+          },
+          "audio": {
+            "gainDb": 0,
+            "muted": true
+          }
         }
       ],
-      "masia": {
-        "startMs": 790,
-        "endMs": 10670,
-        "seat": {
-          "x": 0.84,
-          "y": 0.72,
-          "scale": 0.3,
-          "tiltDeg": -6
-        }
-      },
       "camera": {
-        "keys": [
-          {
-            "tMs": 0,
-            "x": 0,
-            "y": 0,
-            "zoom": 1,
-            "ease": "inOutSine"
-          },
-          {
-            "tMs": 11220,
-            "x": 0.01,
-            "y": -0.01,
-            "zoom": 1.12
-          }
-        ]
+        "keys": []
       },
       "transitionIn": {
         "kind": "cut",
@@ -109,6 +368,102 @@
       },
       "shelf": [],
       "artifacts": [
+        {
+          "id": "pub.00b199f8df21",
+          "kind": "image",
+          "title": "The painted canvas",
+          "src": "https://media.masia.to/landing-video/story/frames/00b199f8df2178e345e702eac731d4e5f2134ebd0b7141bced8c8eadc853b0c9.webp",
+          "bytes": 562120,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.48208365a317",
+          "kind": "image",
+          "title": "Picture: veil",
+          "src": "https://media.masia.to/landing-video/story/frames/48208365a317ae356aa611fe380b81586e1dd167c9477018a49ae499863d2e99.webp",
+          "bytes": 436310,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.9a25e3d67834",
+          "kind": "image",
+          "title": "Picture: book.f2.1",
+          "src": "https://media.masia.to/landing-video/story/frames/9a25e3d678347a4d5d4dc07b74a72ed3fb7870d8e30b9339c38dea0d869faf68.webp",
+          "bytes": 169300,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.b83d3598c474",
+          "kind": "image",
+          "title": "Picture: book.f2.2",
+          "src": "https://media.masia.to/landing-video/story/frames/b83d3598c474eca26390a32636b5f04e5b36ad4b0c854821d23fa4b51f4b117c.webp",
+          "bytes": 170436,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.3c47be487da1",
+          "kind": "image",
+          "title": "Picture: book.f2.3",
+          "src": "https://media.masia.to/landing-video/story/frames/3c47be487da19d776e360619b6e7d5ab5d7b878068b8a9a57affb4076ca2a557.webp",
+          "bytes": 233276,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.5259dcc49480",
+          "kind": "video",
+          "title": "Clip: flip-12",
+          "src": "https://media.masia.to/landing-video/story/scene/5259dcc4948064351f9fb74974498e05084e5fa9237564e4101ea34fae2b6747.mp4",
+          "bytes": 1761136,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.fecdf6c10def",
+          "kind": "video",
+          "title": "Clip: flip-23",
+          "src": "https://media.masia.to/landing-video/story/scene/fecdf6c10def9c5355b4e46afcd97323015be8a92042c393af2f40ea0e5e204c.mp4",
+          "bytes": 2025737,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.6ee445cbaaf0",
+          "kind": "texture",
+          "title": "Star map of the canvas",
+          "src": "https://media.masia.to/landing-video/story/scene/6ee445cbaaf050c6c53ad2e96e496f4596fbdfe57abbdf15d4a7c80e1068fd60.png",
+          "bytes": 1045839,
+          "note": "The film twinkles the canvas stars through it; the lab does not."
+        },
+        {
+          "id": "pub.7475a0c87af8",
+          "kind": "image",
+          "title": "Mask of flip-12",
+          "src": "https://media.masia.to/landing-video/story/scene/7475a0c87af884aabcea0d739e6223c227300bd7b3e428ca27179f707cadecb4.png",
+          "bytes": 12083,
+          "note": "The film draws the layer through it; the lab draws the whole picture."
+        },
+        {
+          "id": "lips.en.1",
+          "kind": "data",
+          "title": "Masia's lip timing (English, span 1)",
+          "src": "https://media.masia.to/landing-video/story/lips/s-deck.team.story.1.1dc88f21.93eb49.lips.v2.json",
+          "bytes": 0,
+          "note": "Mouth shapes for the English voice while Masia's glyph is on screen (0-4650 ms of the page). The film's renderer draws her from it; the lab has no renderer for her."
+        },
+        {
+          "id": "lips.uk.1",
+          "kind": "data",
+          "title": "Masia's lip timing (Ukrainian, span 1)",
+          "src": "https://media.masia.to/landing-video/story/lips/s-deck.team.story.1.88186dbd.a9a4d7.lips.v2.json",
+          "bytes": 0,
+          "note": "Mouth shapes for the Ukrainian voice while Masia's glyph is on screen (0-4650 ms of the page). The film's renderer draws her from it; the lab has no renderer for her."
+        },
+        {
+          "id": "lips.de.1",
+          "kind": "data",
+          "title": "Masia's lip timing (German, span 1)",
+          "src": "https://media.masia.to/landing-video/story/lips/s-deck.team.story.1.301cbf7f.split-1-3-dbeacb.lips.v2.json",
+          "bytes": 0,
+          "note": "Mouth shapes for the German voice while Masia's glyph is on screen (0-4650 ms of the page). The film's renderer draws her from it; the lab has no renderer for her."
+        },
         {
           "id": "film-still",
           "kind": "image",
@@ -294,67 +649,1660 @@
           "src": "../../examples/lore-film/media/scene-02.jpg",
           "startMs": 0,
           "endMs": 16800,
-          "fit": "cover"
+          "fit": "cover",
+          "parked": true
         },
         {
-          "z": 0,
-          "opacity": 0.8,
+          "id": "canvas",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/00b199f8df2178e345e702eac731d4e5f2134ebd0b7141bced8c8eadc853b0c9.webp",
           "startMs": 0,
           "endMs": 16800,
-          "id": "stars",
-          "kind": "procedural",
-          "generator": "starfield",
-          "params": {
-            "count": 120,
-            "seed": 21,
-            "twinkle": 0.3,
-            "drift": 0.01
-          },
-          "blend": "screen"
-        },
-        {
           "z": 0,
           "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": -0.37687,
+              "cy": 0.5,
+              "h": 1.04036
+            },
+            {
+              "tMs": 16799,
+              "cx": -0.92773,
+              "cy": 0.5,
+              "h": 1.04036
+            }
+          ]
+        },
+        {
+          "id": "canvas.r1",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/00b199f8df2178e345e702eac731d4e5f2134ebd0b7141bced8c8eadc853b0c9.webp",
           "startMs": 0,
           "endMs": 16800,
-          "id": "traffic",
-          "kind": "procedural",
-          "generator": "traffic",
-          "params": {
-            "count": 70,
-            "lanes": 6,
-            "seed": 5,
-            "speed": 0.12,
-            "color": "#ffd27a",
-            "radius": 0.005,
-            "top": 0.4,
-            "bottom": 0.72
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 1.70161,
+              "cy": 0.5,
+              "h": 1.04036
+            },
+            {
+              "tMs": 16799,
+              "cx": 1.15074,
+              "cy": 0.5,
+              "h": 1.04036
+            }
+          ]
+        },
+        {
+          "id": "veil",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/48208365a317ae356aa611fe380b81586e1dd167c9477018a49ae499863d2e99.webp",
+          "startMs": 0,
+          "endMs": 16800,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.2953,
+              "cy": 0.5,
+              "h": 0.9817
+            },
+            {
+              "tMs": 16799,
+              "cx": 0.01987,
+              "cy": 0.5,
+              "h": 0.9817
+            }
+          ]
+        },
+        {
+          "id": "road",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/892fe48e276c14bdcea57957cc0a74a7943f95c3cd19908ea72ed4e90d09a5ed.webp",
+          "startMs": 0,
+          "endMs": 16800,
+          "z": 0,
+          "opacity": 1,
+          "place": {
+            "cx": 0.5,
+            "cy": 0.5,
+            "h": 1
           }
+        },
+        {
+          "id": "ship-01",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/e2458ff66b6d3bde394383530c6822aaafaebd5c8c3b77c299973451f41fd9b5.webp",
+          "startMs": 0,
+          "endMs": 832,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.56706,
+              "cy": 1.05345,
+              "h": 0.12984
+            },
+            {
+              "tMs": 799,
+              "cx": 0.55002,
+              "cy": 1.2067,
+              "h": 0.14944
+            }
+          ]
+        },
+        {
+          "id": "ship-02",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/6e56b5246fdcbc6c2bf7983154816674ab62e798995192581e901929b0558ea2.webp",
+          "startMs": 0,
+          "endMs": 3432,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.62244,
+              "cy": 0.55474,
+              "h": 0.06609
+            },
+            {
+              "tMs": 3399,
+              "cx": 0.55002,
+              "cy": 1.2067,
+              "h": 0.14944
+            }
+          ]
+        },
+        {
+          "id": "ship-03",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/c8ef2662522f71e4a82d35de0130ab8f04e3b16a60238fac99be3499d41541fa.webp",
+          "startMs": 0,
+          "endMs": 6032,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.67785,
+              "cy": 0.05603,
+              "h": 0.00232
+            },
+            {
+              "tMs": 5999,
+              "cx": 0.55002,
+              "cy": 1.2067,
+              "h": 0.14944
+            }
+          ]
+        },
+        {
+          "id": "ship-04",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/b6c8e3c5ce8b684ef7ef3cccfca3b305a2472f6802102f66b02821552dee3c17.webp",
+          "startMs": 2600,
+          "endMs": 8632,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.67785,
+              "cy": 0.05603,
+              "h": 0.00232
+            },
+            {
+              "tMs": 5999,
+              "cx": 0.55002,
+              "cy": 1.2067,
+              "h": 0.14944
+            }
+          ]
+        },
+        {
+          "id": "ship-05",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/71397b4c45392591635c63aa936b5455ec7116547515a3146e6e18dea4794c33.webp",
+          "startMs": 5200,
+          "endMs": 11232,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.67785,
+              "cy": 0.05603,
+              "h": 0.00232
+            },
+            {
+              "tMs": 5999,
+              "cx": 0.55002,
+              "cy": 1.2067,
+              "h": 0.14944
+            }
+          ]
+        },
+        {
+          "id": "ship-06",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/ec89bda114140da33f9a58ee324c13c5d25bcf6bb56d4e385ac807f4efd595f0.webp",
+          "startMs": 7800,
+          "endMs": 13832,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.67785,
+              "cy": 0.05603,
+              "h": 0.00232
+            },
+            {
+              "tMs": 5999,
+              "cx": 0.55002,
+              "cy": 1.2067,
+              "h": 0.14944
+            }
+          ]
+        },
+        {
+          "id": "ship-07",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/f5c00118948ee5d09b5d9fc58393fa6338c722450356ba9f43185950cf8ff1dc.webp",
+          "startMs": 10400,
+          "endMs": 16432,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.67785,
+              "cy": 0.05603,
+              "h": 0.00232
+            },
+            {
+              "tMs": 5999,
+              "cx": 0.55002,
+              "cy": 1.2067,
+              "h": 0.14944
+            }
+          ]
+        },
+        {
+          "id": "ship-08",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/e2458ff66b6d3bde394383530c6822aaafaebd5c8c3b77c299973451f41fd9b5.webp",
+          "startMs": 13000,
+          "endMs": 16800,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.67785,
+              "cy": 0.05603,
+              "h": 0.00232
+            },
+            {
+              "tMs": 3799,
+              "cx": 0.59689,
+              "cy": 0.78472,
+              "h": 0.09547
+            }
+          ]
+        },
+        {
+          "id": "ship-09",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/6e56b5246fdcbc6c2bf7983154816674ab62e798995192581e901929b0558ea2.webp",
+          "startMs": 15600,
+          "endMs": 16800,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.67785,
+              "cy": 0.05603,
+              "h": 0.00232
+            },
+            {
+              "tMs": 1199,
+              "cx": 0.65231,
+              "cy": 0.28602,
+              "h": 0.03173
+            }
+          ]
+        },
+        {
+          "id": "ship-10",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/c8ef2662522f71e4a82d35de0130ab8f04e3b16a60238fac99be3499d41541fa.webp",
+          "startMs": 0,
+          "endMs": 2132,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.48443,
+              "cy": 0.80411,
+              "h": 0.09794
+            },
+            {
+              "tMs": 2099,
+              "cx": 0.38172,
+              "cy": 1.2067,
+              "h": 0.14944
+            }
+          ]
+        },
+        {
+          "id": "ship-11",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/b6c8e3c5ce8b684ef7ef3cccfca3b305a2472f6802102f66b02821552dee3c17.webp",
+          "startMs": 0,
+          "endMs": 4732,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.6116,
+              "cy": 0.3054,
+              "h": 0.0342
+            },
+            {
+              "tMs": 4699,
+              "cx": 0.38172,
+              "cy": 1.2067,
+              "h": 0.14944
+            }
+          ]
+        },
+        {
+          "id": "ship-12",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/71397b4c45392591635c63aa936b5455ec7116547515a3146e6e18dea4794c33.webp",
+          "startMs": 1300,
+          "endMs": 7332,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.67518,
+              "cy": 0.05603,
+              "h": 0.00232
+            },
+            {
+              "tMs": 5999,
+              "cx": 0.38172,
+              "cy": 1.2067,
+              "h": 0.14944
+            }
+          ]
+        },
+        {
+          "id": "ship-13",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/ec89bda114140da33f9a58ee324c13c5d25bcf6bb56d4e385ac807f4efd595f0.webp",
+          "startMs": 3900,
+          "endMs": 9932,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.67518,
+              "cy": 0.05603,
+              "h": 0.00232
+            },
+            {
+              "tMs": 5999,
+              "cx": 0.38172,
+              "cy": 1.2067,
+              "h": 0.14944
+            }
+          ]
+        },
+        {
+          "id": "ship-14",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/f5c00118948ee5d09b5d9fc58393fa6338c722450356ba9f43185950cf8ff1dc.webp",
+          "startMs": 6500,
+          "endMs": 12532,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.67518,
+              "cy": 0.05603,
+              "h": 0.00232
+            },
+            {
+              "tMs": 5999,
+              "cx": 0.38172,
+              "cy": 1.2067,
+              "h": 0.14944
+            }
+          ]
+        },
+        {
+          "id": "ship-15",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/e2458ff66b6d3bde394383530c6822aaafaebd5c8c3b77c299973451f41fd9b5.webp",
+          "startMs": 9100,
+          "endMs": 15132,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.67518,
+              "cy": 0.05603,
+              "h": 0.00232
+            },
+            {
+              "tMs": 5999,
+              "cx": 0.38172,
+              "cy": 1.2067,
+              "h": 0.14944
+            }
+          ]
+        },
+        {
+          "id": "ship-16",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/6e56b5246fdcbc6c2bf7983154816674ab62e798995192581e901929b0558ea2.webp",
+          "startMs": 11700,
+          "endMs": 16800,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.67518,
+              "cy": 0.05603,
+              "h": 0.00232
+            },
+            {
+              "tMs": 5099,
+              "cx": 0.42577,
+              "cy": 1.03409,
+              "h": 0.12736
+            }
+          ]
+        },
+        {
+          "id": "ship-17",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/c8ef2662522f71e4a82d35de0130ab8f04e3b16a60238fac99be3499d41541fa.webp",
+          "startMs": 14300,
+          "endMs": 16800,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.67518,
+              "cy": 0.05603,
+              "h": 0.00232
+            },
+            {
+              "tMs": 2499,
+              "cx": 0.55295,
+              "cy": 0.53538,
+              "h": 0.06361
+            }
+          ]
+        },
+        {
+          "id": "ship-18",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/024c8820c3c31ca57f9d17a7851fe4a70396147bbc7ee419aa01ad5728249b38.webp",
+          "startMs": 0,
+          "endMs": 16800,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.70828,
+              "cy": 0.90192,
+              "h": 0.11048
+            },
+            {
+              "tMs": 633,
+              "cx": 0.70491,
+              "cy": 0.79864,
+              "h": 0.09725
+            },
+            {
+              "tMs": 1033,
+              "cx": 0.70288,
+              "cy": 0.73718,
+              "h": 0.08941
+            },
+            {
+              "tMs": 1367,
+              "cx": 0.70131,
+              "cy": 0.68993,
+              "h": 0.08336
+            },
+            {
+              "tMs": 1667,
+              "cx": 0.70004,
+              "cy": 0.65143,
+              "h": 0.07843
+            },
+            {
+              "tMs": 1933,
+              "cx": 0.69904,
+              "cy": 0.62099,
+              "h": 0.07454
+            },
+            {
+              "tMs": 2200,
+              "cx": 0.69817,
+              "cy": 0.59457,
+              "h": 0.07117
+            },
+            {
+              "tMs": 2467,
+              "cx": 0.69745,
+              "cy": 0.57254,
+              "h": 0.06836
+            },
+            {
+              "tMs": 2700,
+              "cx": 0.69695,
+              "cy": 0.55713,
+              "h": 0.06639
+            },
+            {
+              "tMs": 2933,
+              "cx": 0.69657,
+              "cy": 0.54549,
+              "h": 0.06491
+            },
+            {
+              "tMs": 3167,
+              "cx": 0.69632,
+              "cy": 0.53775,
+              "h": 0.06392
+            },
+            {
+              "tMs": 3400,
+              "cx": 0.6962,
+              "cy": 0.53401,
+              "h": 0.06344
+            },
+            {
+              "tMs": 10467,
+              "cx": 0.69618,
+              "cy": 0.53364,
+              "h": 0.06339
+            },
+            {
+              "tMs": 10500,
+              "cx": 0.69617,
+              "cy": 0.53313,
+              "h": 0.06333,
+              "rotDeg": -0.89
+            },
+            {
+              "tMs": 11367,
+              "cx": 0.69545,
+              "cy": 0.51096,
+              "h": 0.0605,
+              "rotDeg": -39.41
+            },
+            {
+              "tMs": 11400,
+              "cx": 0.52364,
+              "cy": 0.47878,
+              "h": 0.04247,
+              "rotDeg": -75
+            },
+            {
+              "tMs": 11933,
+              "cx": 0.4096,
+              "cy": 0.46676,
+              "h": 0.04128,
+              "rotDeg": -75
+            },
+            {
+              "tMs": 12600,
+              "cx": 0.26731,
+              "cy": 0.4453,
+              "h": 0.03984,
+              "rotDeg": -75
+            },
+            {
+              "tMs": 13633,
+              "cx": 0.04687,
+              "cy": 0.40972,
+              "h": 0.03763,
+              "rotDeg": -75
+            },
+            {
+              "tMs": 14067,
+              "cx": -0.0457,
+              "cy": 0.39757,
+              "h": 0.03672,
+              "rotDeg": -75
+            },
+            {
+              "tMs": 14100,
+              "cx": -0.04854,
+              "cy": 0.3972,
+              "h": 0.03669,
+              "rotDeg": -75
+            },
+            {
+              "tMs": 16799,
+              "cx": -0.04854,
+              "cy": 0.3972,
+              "h": 0.03669,
+              "rotDeg": -75
+            }
+          ]
+        },
+        {
+          "id": "ship-19",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/4c55c8b38b851582fb24553f97f03f9350b74b9ab12742ca6bc0186fadaeb86a.webp",
+          "startMs": 0,
+          "endMs": 16800,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.71152,
+              "cy": 0.99974,
+              "h": 0.12297
+            },
+            {
+              "tMs": 633,
+              "cx": 0.7081,
+              "cy": 0.89647,
+              "h": 0.10978
+            },
+            {
+              "tMs": 1033,
+              "cx": 0.7061,
+              "cy": 0.83501,
+              "h": 0.1019
+            },
+            {
+              "tMs": 1367,
+              "cx": 0.70455,
+              "cy": 0.78775,
+              "h": 0.09586
+            },
+            {
+              "tMs": 1667,
+              "cx": 0.70328,
+              "cy": 0.74925,
+              "h": 0.09095
+            },
+            {
+              "tMs": 1933,
+              "cx": 0.70227,
+              "cy": 0.71881,
+              "h": 0.08706
+            },
+            {
+              "tMs": 2200,
+              "cx": 0.7014,
+              "cy": 0.69239,
+              "h": 0.08367
+            },
+            {
+              "tMs": 2467,
+              "cx": 0.70067,
+              "cy": 0.67036,
+              "h": 0.08085
+            },
+            {
+              "tMs": 2700,
+              "cx": 0.70016,
+              "cy": 0.65495,
+              "h": 0.07888
+            },
+            {
+              "tMs": 2933,
+              "cx": 0.69977,
+              "cy": 0.64331,
+              "h": 0.07739
+            },
+            {
+              "tMs": 3167,
+              "cx": 0.69952,
+              "cy": 0.63558,
+              "h": 0.0764
+            },
+            {
+              "tMs": 3400,
+              "cx": 0.6994,
+              "cy": 0.63184,
+              "h": 0.07593
+            },
+            {
+              "tMs": 11567,
+              "cx": 0.69938,
+              "cy": 0.63147,
+              "h": 0.07588
+            },
+            {
+              "tMs": 11600,
+              "cx": 0.69929,
+              "cy": 0.62878,
+              "h": 0.07554,
+              "rotDeg": -0.89
+            },
+            {
+              "tMs": 12467,
+              "cx": 0.6955,
+              "cy": 0.51241,
+              "h": 0.06069,
+              "rotDeg": -39.41
+            },
+            {
+              "tMs": 12500,
+              "cx": 0.52364,
+              "cy": 0.47878,
+              "h": 0.04247,
+              "rotDeg": -75
+            },
+            {
+              "tMs": 13033,
+              "cx": 0.4096,
+              "cy": 0.46676,
+              "h": 0.04128,
+              "rotDeg": -75
+            },
+            {
+              "tMs": 13700,
+              "cx": 0.26731,
+              "cy": 0.4453,
+              "h": 0.03984,
+              "rotDeg": -75
+            },
+            {
+              "tMs": 14733,
+              "cx": 0.04687,
+              "cy": 0.40972,
+              "h": 0.03763,
+              "rotDeg": -75
+            },
+            {
+              "tMs": 15167,
+              "cx": -0.0457,
+              "cy": 0.39757,
+              "h": 0.03672,
+              "rotDeg": -75
+            },
+            {
+              "tMs": 15200,
+              "cx": -0.04854,
+              "cy": 0.3972,
+              "h": 0.03669,
+              "rotDeg": -75
+            },
+            {
+              "tMs": 16799,
+              "cx": -0.04854,
+              "cy": 0.3972,
+              "h": 0.03669,
+              "rotDeg": -75
+            }
+          ]
+        },
+        {
+          "id": "ship-20",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/9d56bdeb59dcfff4fd86b2985aec5a52515a5c20b52bbec66db37597d3dbee5f.webp",
+          "startMs": 0,
+          "endMs": 16800,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.71473,
+              "cy": 1.09756,
+              "h": 0.13548
+            },
+            {
+              "tMs": 633,
+              "cx": 0.71134,
+              "cy": 0.99429,
+              "h": 0.12228
+            },
+            {
+              "tMs": 1033,
+              "cx": 0.7093,
+              "cy": 0.93283,
+              "h": 0.11444
+            },
+            {
+              "tMs": 1367,
+              "cx": 0.70775,
+              "cy": 0.88558,
+              "h": 0.10839
+            },
+            {
+              "tMs": 1667,
+              "cx": 0.7065,
+              "cy": 0.84707,
+              "h": 0.10345
+            },
+            {
+              "tMs": 1933,
+              "cx": 0.70551,
+              "cy": 0.81663,
+              "h": 0.09954
+            },
+            {
+              "tMs": 2200,
+              "cx": 0.70463,
+              "cy": 0.79021,
+              "h": 0.09617
+            },
+            {
+              "tMs": 2467,
+              "cx": 0.7039,
+              "cy": 0.76819,
+              "h": 0.09336
+            },
+            {
+              "tMs": 2700,
+              "cx": 0.70339,
+              "cy": 0.75277,
+              "h": 0.0914
+            },
+            {
+              "tMs": 2933,
+              "cx": 0.70301,
+              "cy": 0.74113,
+              "h": 0.08991
+            },
+            {
+              "tMs": 3167,
+              "cx": 0.70275,
+              "cy": 0.7334,
+              "h": 0.08893
+            },
+            {
+              "tMs": 3400,
+              "cx": 0.70263,
+              "cy": 0.72966,
+              "h": 0.08845
+            },
+            {
+              "tMs": 12667,
+              "cx": 0.70262,
+              "cy": 0.72929,
+              "h": 0.0884
+            },
+            {
+              "tMs": 12700,
+              "cx": 0.70246,
+              "cy": 0.72443,
+              "h": 0.08778,
+              "rotDeg": -0.89
+            },
+            {
+              "tMs": 13567,
+              "cx": 0.69554,
+              "cy": 0.51386,
+              "h": 0.06087,
+              "rotDeg": -39.41
+            },
+            {
+              "tMs": 13600,
+              "cx": 0.52364,
+              "cy": 0.47878,
+              "h": 0.04247,
+              "rotDeg": -75
+            },
+            {
+              "tMs": 14133,
+              "cx": 0.4096,
+              "cy": 0.46676,
+              "h": 0.04128,
+              "rotDeg": -75
+            },
+            {
+              "tMs": 14800,
+              "cx": 0.26731,
+              "cy": 0.4453,
+              "h": 0.03984,
+              "rotDeg": -75
+            },
+            {
+              "tMs": 15833,
+              "cx": 0.04687,
+              "cy": 0.40972,
+              "h": 0.03763,
+              "rotDeg": -75
+            },
+            {
+              "tMs": 16267,
+              "cx": -0.0457,
+              "cy": 0.39757,
+              "h": 0.03672,
+              "rotDeg": -75
+            },
+            {
+              "tMs": 16300,
+              "cx": -0.04854,
+              "cy": 0.3972,
+              "h": 0.03669,
+              "rotDeg": -75
+            },
+            {
+              "tMs": 16799,
+              "cx": -0.04854,
+              "cy": 0.3972,
+              "h": 0.03669,
+              "rotDeg": -75
+            }
+          ]
+        },
+        {
+          "id": "ship-21",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/716386974615621d5854c4fcfb161ca619c43c83b573dc0a53bd6123bee55028.webp",
+          "startMs": 0,
+          "endMs": 16800,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.71795,
+              "cy": 1.19539,
+              "h": 0.14799
+            },
+            {
+              "tMs": 633,
+              "cx": 0.71455,
+              "cy": 1.09211,
+              "h": 0.13478
+            },
+            {
+              "tMs": 1033,
+              "cx": 0.71254,
+              "cy": 1.03065,
+              "h": 0.12692
+            },
+            {
+              "tMs": 1367,
+              "cx": 0.71098,
+              "cy": 0.9834,
+              "h": 0.12089
+            },
+            {
+              "tMs": 1667,
+              "cx": 0.7097,
+              "cy": 0.9449,
+              "h": 0.11598
+            },
+            {
+              "tMs": 1933,
+              "cx": 0.70869,
+              "cy": 0.91446,
+              "h": 0.11209
+            },
+            {
+              "tMs": 2200,
+              "cx": 0.70783,
+              "cy": 0.88804,
+              "h": 0.1087
+            },
+            {
+              "tMs": 2467,
+              "cx": 0.70711,
+              "cy": 0.86601,
+              "h": 0.10588
+            },
+            {
+              "tMs": 2700,
+              "cx": 0.70661,
+              "cy": 0.85059,
+              "h": 0.1039
+            },
+            {
+              "tMs": 2933,
+              "cx": 0.70623,
+              "cy": 0.83896,
+              "h": 0.1024
+            },
+            {
+              "tMs": 3167,
+              "cx": 0.70598,
+              "cy": 0.83122,
+              "h": 0.10141
+            },
+            {
+              "tMs": 3400,
+              "cx": 0.70586,
+              "cy": 0.82748,
+              "h": 0.10093
+            },
+            {
+              "tMs": 13767,
+              "cx": 0.70585,
+              "cy": 0.82711,
+              "h": 0.10088
+            },
+            {
+              "tMs": 13800,
+              "cx": 0.70562,
+              "cy": 0.82008,
+              "h": 0.09998,
+              "rotDeg": -0.89
+            },
+            {
+              "tMs": 14667,
+              "cx": 0.69559,
+              "cy": 0.51531,
+              "h": 0.06106,
+              "rotDeg": -39.41
+            },
+            {
+              "tMs": 14700,
+              "cx": 0.52364,
+              "cy": 0.47878,
+              "h": 0.04247,
+              "rotDeg": -75
+            },
+            {
+              "tMs": 15233,
+              "cx": 0.4096,
+              "cy": 0.46676,
+              "h": 0.04128,
+              "rotDeg": -75
+            },
+            {
+              "tMs": 15900,
+              "cx": 0.26731,
+              "cy": 0.4453,
+              "h": 0.03984,
+              "rotDeg": -75
+            },
+            {
+              "tMs": 16799,
+              "cx": 0.07555,
+              "cy": 0.41393,
+              "h": 0.03792,
+              "rotDeg": -75
+            }
+          ]
+        },
+        {
+          "id": "ship-22",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/7884a90301da159f3b06de9b50c5d09254dd2fb5e24a741179c3c58fd8561540.webp",
+          "startMs": 0,
+          "endMs": 16800,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.83271,
+              "cy": 0.90192,
+              "h": 0.11048
+            },
+            {
+              "tMs": 633,
+              "cx": 0.81443,
+              "cy": 0.79866,
+              "h": 0.09725
+            },
+            {
+              "tMs": 1033,
+              "cx": 0.80357,
+              "cy": 0.73719,
+              "h": 0.08941
+            },
+            {
+              "tMs": 1367,
+              "cx": 0.79523,
+              "cy": 0.68993,
+              "h": 0.08336
+            },
+            {
+              "tMs": 1667,
+              "cx": 0.78842,
+              "cy": 0.65143,
+              "h": 0.07843
+            },
+            {
+              "tMs": 1933,
+              "cx": 0.78303,
+              "cy": 0.62099,
+              "h": 0.07454
+            },
+            {
+              "tMs": 2200,
+              "cx": 0.77834,
+              "cy": 0.59458,
+              "h": 0.07118
+            },
+            {
+              "tMs": 2467,
+              "cx": 0.77444,
+              "cy": 0.57256,
+              "h": 0.06836
+            },
+            {
+              "tMs": 2700,
+              "cx": 0.77172,
+              "cy": 0.55714,
+              "h": 0.06639
+            },
+            {
+              "tMs": 2933,
+              "cx": 0.76967,
+              "cy": 0.5455,
+              "h": 0.06491
+            },
+            {
+              "tMs": 3167,
+              "cx": 0.76831,
+              "cy": 0.53776,
+              "h": 0.06392
+            },
+            {
+              "tMs": 3400,
+              "cx": 0.76764,
+              "cy": 0.53402,
+              "h": 0.06344
+            },
+            {
+              "tMs": 10467,
+              "cx": 0.76758,
+              "cy": 0.53365,
+              "h": 0.06339
+            },
+            {
+              "tMs": 10500,
+              "cx": 0.76718,
+              "cy": 0.53138,
+              "h": 0.0631
+            },
+            {
+              "tMs": 14667,
+              "cx": 0.6834,
+              "cy": 0.05755,
+              "h": 0.00251
+            },
+            {
+              "tMs": 14700,
+              "cx": 0.68313,
+              "cy": 0.05603,
+              "h": 0.00232
+            },
+            {
+              "tMs": 16799,
+              "cx": 0.68313,
+              "cy": 0.05603,
+              "h": 0.00232
+            }
+          ]
+        },
+        {
+          "id": "ship-23",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/fb3bb1a69a88af9fd1aef55920f1f715eb99503cd38d6c5295d3b9365eedd894.webp",
+          "startMs": 0,
+          "endMs": 16800,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.85002,
+              "cy": 0.99974,
+              "h": 0.12297
+            },
+            {
+              "tMs": 633,
+              "cx": 0.83175,
+              "cy": 0.89647,
+              "h": 0.10978
+            },
+            {
+              "tMs": 1033,
+              "cx": 0.82086,
+              "cy": 0.83502,
+              "h": 0.1019
+            },
+            {
+              "tMs": 1367,
+              "cx": 0.81251,
+              "cy": 0.78777,
+              "h": 0.09586
+            },
+            {
+              "tMs": 1667,
+              "cx": 0.80571,
+              "cy": 0.74926,
+              "h": 0.09095
+            },
+            {
+              "tMs": 1933,
+              "cx": 0.80033,
+              "cy": 0.71881,
+              "h": 0.08706
+            },
+            {
+              "tMs": 2200,
+              "cx": 0.79566,
+              "cy": 0.69239,
+              "h": 0.08367
+            },
+            {
+              "tMs": 2467,
+              "cx": 0.79177,
+              "cy": 0.67036,
+              "h": 0.08085
+            },
+            {
+              "tMs": 2700,
+              "cx": 0.78904,
+              "cy": 0.65495,
+              "h": 0.07888
+            },
+            {
+              "tMs": 2933,
+              "cx": 0.78699,
+              "cy": 0.64331,
+              "h": 0.07739
+            },
+            {
+              "tMs": 3167,
+              "cx": 0.78561,
+              "cy": 0.63558,
+              "h": 0.0764
+            },
+            {
+              "tMs": 3400,
+              "cx": 0.78495,
+              "cy": 0.63184,
+              "h": 0.07593
+            },
+            {
+              "tMs": 11567,
+              "cx": 0.78489,
+              "cy": 0.63147,
+              "h": 0.07588
+            },
+            {
+              "tMs": 11600,
+              "cx": 0.7844,
+              "cy": 0.62873,
+              "h": 0.07553
+            },
+            {
+              "tMs": 15767,
+              "cx": 0.68345,
+              "cy": 0.05786,
+              "h": 0.00255
+            },
+            {
+              "tMs": 15800,
+              "cx": 0.68313,
+              "cy": 0.05603,
+              "h": 0.00232
+            },
+            {
+              "tMs": 16799,
+              "cx": 0.68313,
+              "cy": 0.05603,
+              "h": 0.00232
+            }
+          ]
+        },
+        {
+          "id": "ship-24",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/cce5c74ee4cfbbc4619bac76dfdba7dfd24fececb5902ec9abca3675af52a2f8.webp",
+          "startMs": 0,
+          "endMs": 16800,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.86731,
+              "cy": 1.09757,
+              "h": 0.13548
+            },
+            {
+              "tMs": 633,
+              "cx": 0.84905,
+              "cy": 0.99429,
+              "h": 0.12228
+            },
+            {
+              "tMs": 1033,
+              "cx": 0.83818,
+              "cy": 0.93283,
+              "h": 0.11444
+            },
+            {
+              "tMs": 1367,
+              "cx": 0.82982,
+              "cy": 0.88558,
+              "h": 0.10839
+            },
+            {
+              "tMs": 1667,
+              "cx": 0.823,
+              "cy": 0.84708,
+              "h": 0.10345
+            },
+            {
+              "tMs": 1933,
+              "cx": 0.81761,
+              "cy": 0.81665,
+              "h": 0.09954
+            },
+            {
+              "tMs": 2200,
+              "cx": 0.81294,
+              "cy": 0.79022,
+              "h": 0.09617
+            },
+            {
+              "tMs": 2467,
+              "cx": 0.80905,
+              "cy": 0.7682,
+              "h": 0.09337
+            },
+            {
+              "tMs": 2700,
+              "cx": 0.80633,
+              "cy": 0.75278,
+              "h": 0.0914
+            },
+            {
+              "tMs": 2933,
+              "cx": 0.80427,
+              "cy": 0.74114,
+              "h": 0.08992
+            },
+            {
+              "tMs": 3167,
+              "cx": 0.80291,
+              "cy": 0.73341,
+              "h": 0.08893
+            },
+            {
+              "tMs": 3400,
+              "cx": 0.80224,
+              "cy": 0.72967,
+              "h": 0.08845
+            },
+            {
+              "tMs": 12667,
+              "cx": 0.80218,
+              "cy": 0.72929,
+              "h": 0.0884
+            },
+            {
+              "tMs": 12700,
+              "cx": 0.80161,
+              "cy": 0.72609,
+              "h": 0.08799
+            },
+            {
+              "tMs": 16799,
+              "cx": 0.68541,
+              "cy": 0.06903,
+              "h": 0.00398
+            }
+          ]
+        },
+        {
+          "id": "ship-25",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/8130c9402fe19113fe121137e47361e6185caec227224a95b2eafe4424e15231.webp",
+          "startMs": 0,
+          "endMs": 16800,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.88461,
+              "cy": 1.19539,
+              "h": 0.14799
+            },
+            {
+              "tMs": 633,
+              "cx": 0.86634,
+              "cy": 1.09212,
+              "h": 0.13478
+            },
+            {
+              "tMs": 1033,
+              "cx": 0.85548,
+              "cy": 1.03066,
+              "h": 0.12692
+            },
+            {
+              "tMs": 1367,
+              "cx": 0.84713,
+              "cy": 0.9834,
+              "h": 0.12089
+            },
+            {
+              "tMs": 1667,
+              "cx": 0.84031,
+              "cy": 0.9449,
+              "h": 0.11598
+            },
+            {
+              "tMs": 1933,
+              "cx": 0.83493,
+              "cy": 0.91446,
+              "h": 0.11209
+            },
+            {
+              "tMs": 2200,
+              "cx": 0.83025,
+              "cy": 0.88804,
+              "h": 0.1087
+            },
+            {
+              "tMs": 2467,
+              "cx": 0.82635,
+              "cy": 0.86602,
+              "h": 0.10588
+            },
+            {
+              "tMs": 2700,
+              "cx": 0.82362,
+              "cy": 0.85061,
+              "h": 0.1039
+            },
+            {
+              "tMs": 2933,
+              "cx": 0.82156,
+              "cy": 0.83897,
+              "h": 0.10241
+            },
+            {
+              "tMs": 3167,
+              "cx": 0.82019,
+              "cy": 0.83124,
+              "h": 0.10141
+            },
+            {
+              "tMs": 3400,
+              "cx": 0.81953,
+              "cy": 0.8275,
+              "h": 0.10093
+            },
+            {
+              "tMs": 13767,
+              "cx": 0.81947,
+              "cy": 0.82712,
+              "h": 0.10089
+            },
+            {
+              "tMs": 13800,
+              "cx": 0.81882,
+              "cy": 0.82345,
+              "h": 0.10041
+            },
+            {
+              "tMs": 16799,
+              "cx": 0.72145,
+              "cy": 0.27287,
+              "h": 0.03005
+            }
+          ]
         }
       ],
       "camera": {
-        "keys": [
-          {
-            "tMs": 0,
-            "x": -0.04,
-            "y": 0,
-            "zoom": 1.08,
-            "ease": "inOutSine"
-          },
-          {
-            "tMs": 16800,
-            "x": 0.04,
-            "y": 0,
-            "zoom": 1.08
-          }
-        ]
+        "keys": []
       },
       "transitionIn": {
         "kind": "crossfade",
-        "ms": 700
+        "ms": 800
       },
       "shelf": [],
       "artifacts": [
+        {
+          "id": "pub.00b199f8df21",
+          "kind": "image",
+          "title": "The painted canvas",
+          "src": "https://media.masia.to/landing-video/story/frames/00b199f8df2178e345e702eac731d4e5f2134ebd0b7141bced8c8eadc853b0c9.webp",
+          "bytes": 562120,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.48208365a317",
+          "kind": "image",
+          "title": "Picture: veil",
+          "src": "https://media.masia.to/landing-video/story/frames/48208365a317ae356aa611fe380b81586e1dd167c9477018a49ae499863d2e99.webp",
+          "bytes": 436310,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.892fe48e276c",
+          "kind": "image",
+          "title": "The road",
+          "src": "https://media.masia.to/landing-video/story/frames/892fe48e276c14bdcea57957cc0a74a7943f95c3cd19908ea72ed4e90d09a5ed.webp",
+          "bytes": 132016,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.e2458ff66b6d",
+          "kind": "image",
+          "title": "A ship of the highway",
+          "src": "https://media.masia.to/landing-video/story/frames/e2458ff66b6d3bde394383530c6822aaafaebd5c8c3b77c299973451f41fd9b5.webp",
+          "bytes": 29746,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.6e56b5246fdc",
+          "kind": "image",
+          "title": "A ship of the highway",
+          "src": "https://media.masia.to/landing-video/story/frames/6e56b5246fdcbc6c2bf7983154816674ab62e798995192581e901929b0558ea2.webp",
+          "bytes": 30098,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.c8ef2662522f",
+          "kind": "image",
+          "title": "A ship of the highway",
+          "src": "https://media.masia.to/landing-video/story/frames/c8ef2662522f71e4a82d35de0130ab8f04e3b16a60238fac99be3499d41541fa.webp",
+          "bytes": 30110,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.b6c8e3c5ce8b",
+          "kind": "image",
+          "title": "A ship of the highway",
+          "src": "https://media.masia.to/landing-video/story/frames/b6c8e3c5ce8b684ef7ef3cccfca3b305a2472f6802102f66b02821552dee3c17.webp",
+          "bytes": 29672,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.71397b4c4539",
+          "kind": "image",
+          "title": "A ship of the highway",
+          "src": "https://media.masia.to/landing-video/story/frames/71397b4c45392591635c63aa936b5455ec7116547515a3146e6e18dea4794c33.webp",
+          "bytes": 30652,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.ec89bda11414",
+          "kind": "image",
+          "title": "A ship of the highway",
+          "src": "https://media.masia.to/landing-video/story/frames/ec89bda114140da33f9a58ee324c13c5d25bcf6bb56d4e385ac807f4efd595f0.webp",
+          "bytes": 30690,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.f5c00118948e",
+          "kind": "image",
+          "title": "A ship of the highway",
+          "src": "https://media.masia.to/landing-video/story/frames/f5c00118948ee5d09b5d9fc58393fa6338c722450356ba9f43185950cf8ff1dc.webp",
+          "bytes": 30492,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.024c8820c3c3",
+          "kind": "image",
+          "title": "A ship of the highway",
+          "src": "https://media.masia.to/landing-video/story/frames/024c8820c3c31ca57f9d17a7851fe4a70396147bbc7ee419aa01ad5728249b38.webp",
+          "bytes": 28506,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.4c55c8b38b85",
+          "kind": "image",
+          "title": "A ship of the highway",
+          "src": "https://media.masia.to/landing-video/story/frames/4c55c8b38b851582fb24553f97f03f9350b74b9ab12742ca6bc0186fadaeb86a.webp",
+          "bytes": 28198,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.9d56bdeb59dc",
+          "kind": "image",
+          "title": "A ship of the highway",
+          "src": "https://media.masia.to/landing-video/story/frames/9d56bdeb59dcfff4fd86b2985aec5a52515a5c20b52bbec66db37597d3dbee5f.webp",
+          "bytes": 28406,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.716386974615",
+          "kind": "image",
+          "title": "A ship of the highway",
+          "src": "https://media.masia.to/landing-video/story/frames/716386974615621d5854c4fcfb161ca619c43c83b573dc0a53bd6123bee55028.webp",
+          "bytes": 28150,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.7884a90301da",
+          "kind": "image",
+          "title": "A ship of the highway",
+          "src": "https://media.masia.to/landing-video/story/frames/7884a90301da159f3b06de9b50c5d09254dd2fb5e24a741179c3c58fd8561540.webp",
+          "bytes": 28414,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.fb3bb1a69a88",
+          "kind": "image",
+          "title": "A ship of the highway",
+          "src": "https://media.masia.to/landing-video/story/frames/fb3bb1a69a88af9fd1aef55920f1f715eb99503cd38d6c5295d3b9365eedd894.webp",
+          "bytes": 29338,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.cce5c74ee4cf",
+          "kind": "image",
+          "title": "A ship of the highway",
+          "src": "https://media.masia.to/landing-video/story/frames/cce5c74ee4cfbbc4619bac76dfdba7dfd24fececb5902ec9abca3675af52a2f8.webp",
+          "bytes": 28728,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.8130c9402fe1",
+          "kind": "image",
+          "title": "A ship of the highway",
+          "src": "https://media.masia.to/landing-video/story/frames/8130c9402fe19113fe121137e47361e6185caec227224a95b2eafe4424e15231.webp",
+          "bytes": 32118,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.6ee445cbaaf0",
+          "kind": "texture",
+          "title": "Star map of the canvas",
+          "src": "https://media.masia.to/landing-video/story/scene/6ee445cbaaf050c6c53ad2e96e496f4596fbdfe57abbdf15d4a7c80e1068fd60.png",
+          "bytes": 1045839,
+          "note": "The film twinkles the canvas stars through it; the lab does not."
+        },
         {
           "id": "film-still",
           "kind": "image",
@@ -636,35 +2584,888 @@
           "src": "../../examples/lore-film/media/scene-03.jpg",
           "startMs": 0,
           "endMs": 25840,
-          "fit": "cover"
+          "fit": "cover",
+          "parked": true
         },
         {
+          "id": "canvas",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/00b199f8df2178e345e702eac731d4e5f2134ebd0b7141bced8c8eadc853b0c9.webp",
+          "startMs": 0,
+          "endMs": 3400,
           "z": 0,
           "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": -0.92777,
+              "cy": 0.5,
+              "h": 1.04036
+            },
+            {
+              "tMs": 3367,
+              "cx": -1.03889,
+              "cy": 0.5,
+              "h": 1.04036
+            }
+          ]
+        },
+        {
+          "id": "canvas.r1",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/00b199f8df2178e345e702eac731d4e5f2134ebd0b7141bced8c8eadc853b0c9.webp",
           "startMs": 0,
           "endMs": 25840,
-          "id": "sky",
-          "kind": "procedural",
-          "generator": "gradient",
-          "params": {
-            "from": "#02030c",
-            "to": "#0b1030",
-            "angleDeg": 180
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 1.15071,
+              "cy": 0.5,
+              "h": 1.04036
+            },
+            {
+              "tMs": 25839,
+              "cx": 0.29784,
+              "cy": 0.5,
+              "h": 1.04036
+            }
+          ]
+        },
+        {
+          "id": "galaxy",
+          "kind": "video",
+          "src": "https://media.masia.to/landing-video/story/scene/13115e8aab0e290f66a3ed46ccc0e79b1dd425ca3a8a0a6a8fa8cc197d074fa8.mp4",
+          "startMs": 0,
+          "endMs": 25840,
+          "z": 0,
+          "opacity": 0.85,
+          "blend": "screen",
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.17,
+              "cy": 0.2,
+              "h": 0.2
+            },
+            {
+              "tMs": 25839,
+              "cx": 0.14441,
+              "cy": 0.2,
+              "h": 0.2
+            }
+          ],
+          "fadeInMs": 1192,
+          "video": {
+            "rate": 1.0066
+          },
+          "audio": {
+            "gainDb": 0,
+            "muted": true
           }
         },
         {
-          "z": 0,
-          "opacity": 1,
+          "id": "pulsar",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/055f054465f1c99a3e2ad443901a1bb9e2fd1417bfe2e3540eca7d82f80741b2.webp",
           "startMs": 0,
           "endMs": 25840,
-          "id": "stars",
-          "kind": "procedural",
-          "generator": "starfield",
-          "params": {
-            "count": 400,
-            "seed": 31,
-            "twinkle": 0.4,
-            "drift": 0
+          "z": 0,
+          "opacity": 1,
+          "blend": "screen",
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.6,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.55
+            },
+            {
+              "tMs": 67,
+              "cx": 0.59993,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.886
+            },
+            {
+              "tMs": 100,
+              "cx": 0.5999,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.988
+            },
+            {
+              "tMs": 500,
+              "cx": 0.5995,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.55
+            },
+            {
+              "tMs": 2267,
+              "cx": 0.59776,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.55
+            },
+            {
+              "tMs": 2300,
+              "cx": 0.59772,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.626
+            },
+            {
+              "tMs": 2367,
+              "cx": 0.59766,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.961
+            },
+            {
+              "tMs": 2400,
+              "cx": 0.59762,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.971
+            },
+            {
+              "tMs": 2767,
+              "cx": 0.59726,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.556
+            },
+            {
+              "tMs": 4567,
+              "cx": 0.59548,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.55
+            },
+            {
+              "tMs": 4633,
+              "cx": 0.59541,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.869
+            },
+            {
+              "tMs": 4667,
+              "cx": 0.59538,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.992
+            },
+            {
+              "tMs": 5067,
+              "cx": 0.59498,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.55
+            },
+            {
+              "tMs": 6833,
+              "cx": 0.59323,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.55
+            },
+            {
+              "tMs": 6867,
+              "cx": 0.5932,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.609
+            },
+            {
+              "tMs": 6933,
+              "cx": 0.59313,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.945
+            },
+            {
+              "tMs": 6967,
+              "cx": 0.5931,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.975
+            },
+            {
+              "tMs": 7333,
+              "cx": 0.59274,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.559
+            },
+            {
+              "tMs": 9133,
+              "cx": 0.59096,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.55
+            },
+            {
+              "tMs": 9233,
+              "cx": 0.59086,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.995
+            },
+            {
+              "tMs": 9633,
+              "cx": 0.59046,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.55
+            },
+            {
+              "tMs": 11400,
+              "cx": 0.58871,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.55
+            },
+            {
+              "tMs": 11433,
+              "cx": 0.58868,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.593
+            },
+            {
+              "tMs": 11500,
+              "cx": 0.58861,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.928
+            },
+            {
+              "tMs": 11533,
+              "cx": 0.58858,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.978
+            },
+            {
+              "tMs": 11900,
+              "cx": 0.58822,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.563
+            },
+            {
+              "tMs": 13700,
+              "cx": 0.58643,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.55
+            },
+            {
+              "tMs": 13733,
+              "cx": 0.5864,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.668
+            },
+            {
+              "tMs": 13800,
+              "cx": 0.58634,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.999
+            },
+            {
+              "tMs": 14200,
+              "cx": 0.58594,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.55
+            },
+            {
+              "tMs": 15967,
+              "cx": 0.58419,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.55
+            },
+            {
+              "tMs": 16000,
+              "cx": 0.58416,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.576
+            },
+            {
+              "tMs": 16067,
+              "cx": 0.58409,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.912
+            },
+            {
+              "tMs": 16100,
+              "cx": 0.58406,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.982
+            },
+            {
+              "tMs": 16500,
+              "cx": 0.58366,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.55
+            },
+            {
+              "tMs": 18267,
+              "cx": 0.58191,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.55
+            },
+            {
+              "tMs": 18300,
+              "cx": 0.58188,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.652
+            },
+            {
+              "tMs": 18367,
+              "cx": 0.58181,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.988
+            },
+            {
+              "tMs": 18767,
+              "cx": 0.58142,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.55
+            },
+            {
+              "tMs": 20567,
+              "cx": 0.57963,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.56
+            },
+            {
+              "tMs": 20633,
+              "cx": 0.57957,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.895
+            },
+            {
+              "tMs": 20667,
+              "cx": 0.57954,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.986
+            },
+            {
+              "tMs": 21067,
+              "cx": 0.57914,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.55
+            },
+            {
+              "tMs": 22833,
+              "cx": 0.57739,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.55
+            },
+            {
+              "tMs": 22867,
+              "cx": 0.57736,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.636
+            },
+            {
+              "tMs": 22933,
+              "cx": 0.57729,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.971
+            },
+            {
+              "tMs": 23000,
+              "cx": 0.57723,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.931
+            },
+            {
+              "tMs": 23333,
+              "cx": 0.57689,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.554
+            },
+            {
+              "tMs": 25133,
+              "cx": 0.57511,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.55
+            },
+            {
+              "tMs": 25200,
+              "cx": 0.57505,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.879
+            },
+            {
+              "tMs": 25233,
+              "cx": 0.57501,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.989
+            },
+            {
+              "tMs": 25633,
+              "cx": 0.57462,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.55
+            },
+            {
+              "tMs": 25839,
+              "cx": 0.57441,
+              "cy": 0.12,
+              "h": 0.17,
+              "opacity": 0.55
+            }
+          ]
+        },
+        {
+          "id": "sign",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/f338c343472e4f67b0d84a8a56e3730ba2656761f9d6e91ed51d2bec7f889ad2.webp",
+          "startMs": 0,
+          "endMs": 25840,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.875,
+              "cy": 0.17,
+              "h": 0.3
+            },
+            {
+              "tMs": 25839,
+              "cx": 0.80677,
+              "cy": 0.17,
+              "h": 0.3
+            }
+          ],
+          "fadeInMs": 1192
+        },
+        {
+          "id": "earth",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/1837856da8a33f6024ec448a32fb744a5d5a5e886a928372d3e64a7aa05e2932.webp",
+          "startMs": 0,
+          "endMs": 25840,
+          "z": 0,
+          "opacity": 1,
+          "place": {
+            "cx": 0.6,
+            "cy": 0.405,
+            "h": 0.2
+          },
+          "fadeInMs": 795
+        },
+        {
+          "id": "sphere-occluder",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/39096aaf5ec4125900297c7e902c8f7c063803295f712394b88e8184db6d6d3f.webp",
+          "startMs": 762,
+          "endMs": 25840,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.4715,
+              "cy": 0.23741,
+              "h": 0.02199
+            },
+            {
+              "tMs": 67,
+              "cx": 0.4725,
+              "cy": 0.23503,
+              "h": 0.01959
+            },
+            {
+              "tMs": 167,
+              "cx": 0.47434,
+              "cy": 0.23088,
+              "h": 0.02096
+            },
+            {
+              "tMs": 967,
+              "cx": 0.49092,
+              "cy": 0.19974,
+              "h": 0.02041
+            },
+            {
+              "tMs": 1667,
+              "cx": 0.50718,
+              "cy": 0.17698,
+              "h": 0.02163
+            },
+            {
+              "tMs": 1767,
+              "cx": 0.50965,
+              "cy": 0.17403,
+              "h": 0.02122
+            },
+            {
+              "tMs": 2467,
+              "cx": 0.52774,
+              "cy": 0.15568,
+              "h": 0.02214
+            },
+            {
+              "tMs": 3200,
+              "cx": 0.54789,
+              "cy": 0.14124,
+              "h": 0.02271
+            },
+            {
+              "tMs": 3867,
+              "cx": 0.56694,
+              "cy": 0.13243,
+              "h": 0.02312
+            },
+            {
+              "tMs": 4500,
+              "cx": 0.58544,
+              "cy": 0.12805,
+              "h": 0.02371
+            },
+            {
+              "tMs": 5167,
+              "cx": 0.60503,
+              "cy": 0.12783,
+              "h": 0.02414
+            },
+            {
+              "tMs": 5867,
+              "cx": 0.62542,
+              "cy": 0.13216,
+              "h": 0.02499
+            },
+            {
+              "tMs": 6567,
+              "cx": 0.64523,
+              "cy": 0.14116,
+              "h": 0.02553
+            },
+            {
+              "tMs": 7267,
+              "cx": 0.66418,
+              "cy": 0.15474,
+              "h": 0.02622
+            },
+            {
+              "tMs": 8000,
+              "cx": 0.68269,
+              "cy": 0.17346,
+              "h": 0.02706
+            },
+            {
+              "tMs": 8767,
+              "cx": 0.70027,
+              "cy": 0.19757,
+              "h": 0.02811
+            },
+            {
+              "tMs": 9600,
+              "cx": 0.7169,
+              "cy": 0.22849,
+              "h": 0.02927
+            },
+            {
+              "tMs": 10534,
+              "cx": 0.732,
+              "cy": 0.26797,
+              "h": 0.0306
+            },
+            {
+              "tMs": 11467,
+              "cx": 0.74294,
+              "cy": 0.31129,
+              "h": 0.03239
+            },
+            {
+              "tMs": 12400,
+              "cx": 0.74946,
+              "cy": 0.35727,
+              "h": 0.03473
+            },
+            {
+              "tMs": 13267,
+              "cx": 0.75139,
+              "cy": 0.40096,
+              "h": 0.03688
+            },
+            {
+              "tMs": 14167,
+              "cx": 0.74912,
+              "cy": 0.44611,
+              "h": 0.03949
+            },
+            {
+              "tMs": 15134,
+              "cx": 0.7421,
+              "cy": 0.493,
+              "h": 0.04357
+            },
+            {
+              "tMs": 16134,
+              "cx": 0.72988,
+              "cy": 0.53799,
+              "h": 0.04785
+            },
+            {
+              "tMs": 16967,
+              "cx": 0.71633,
+              "cy": 0.57177,
+              "h": 0.05208
+            },
+            {
+              "tMs": 17834,
+              "cx": 0.69937,
+              "cy": 0.60239,
+              "h": 0.05795
+            },
+            {
+              "tMs": 18634,
+              "cx": 0.68144,
+              "cy": 0.62581,
+              "h": 0.06463
+            },
+            {
+              "tMs": 19367,
+              "cx": 0.66351,
+              "cy": 0.64291,
+              "h": 0.07201
+            },
+            {
+              "tMs": 20100,
+              "cx": 0.64455,
+              "cy": 0.65535,
+              "h": 0.0814
+            },
+            {
+              "tMs": 20767,
+              "cx": 0.62662,
+              "cy": 0.66252,
+              "h": 0.09228
+            },
+            {
+              "tMs": 21467,
+              "cx": 0.60751,
+              "cy": 0.6657,
+              "h": 0.10746
+            },
+            {
+              "tMs": 21867,
+              "cx": 0.59624,
+              "cy": 0.66502,
+              "h": 0.11748
+            },
+            {
+              "tMs": 22134,
+              "cx": 0.58635,
+              "cy": 0.66047,
+              "h": 0.12337
+            },
+            {
+              "tMs": 22400,
+              "cx": 0.57373,
+              "cy": 0.65216,
+              "h": 0.1305
+            },
+            {
+              "tMs": 22700,
+              "cx": 0.55637,
+              "cy": 0.63897,
+              "h": 0.14074
+            },
+            {
+              "tMs": 22967,
+              "cx": 0.538,
+              "cy": 0.62427,
+              "h": 0.15256
+            },
+            {
+              "tMs": 23267,
+              "cx": 0.51415,
+              "cy": 0.60515,
+              "h": 0.17002
+            },
+            {
+              "tMs": 23534,
+              "cx": 0.49012,
+              "cy": 0.58628,
+              "h": 0.19066
+            },
+            {
+              "tMs": 23734,
+              "cx": 0.4702,
+              "cy": 0.57159,
+              "h": 0.21038
+            },
+            {
+              "tMs": 23900,
+              "cx": 0.45262,
+              "cy": 0.55921,
+              "h": 0.23139
+            },
+            {
+              "tMs": 24000,
+              "cx": 0.44142,
+              "cy": 0.55209,
+              "h": 0.24658
+            },
+            {
+              "tMs": 24167,
+              "cx": 0.42209,
+              "cy": 0.53992,
+              "h": 0.27607
+            },
+            {
+              "tMs": 24300,
+              "cx": 0.40585,
+              "cy": 0.5298,
+              "h": 0.30393
+            },
+            {
+              "tMs": 24367,
+              "cx": 0.39755,
+              "cy": 0.5249,
+              "h": 0.31993
+            },
+            {
+              "tMs": 24500,
+              "cx": 0.38037,
+              "cy": 0.51518,
+              "h": 0.35803
+            },
+            {
+              "tMs": 24567,
+              "cx": 0.37163,
+              "cy": 0.51035,
+              "h": 0.38074
+            },
+            {
+              "tMs": 24634,
+              "cx": 0.36278,
+              "cy": 0.50569,
+              "h": 0.40685
+            },
+            {
+              "tMs": 24734,
+              "cx": 0.34915,
+              "cy": 0.49878,
+              "h": 0.45051
+            },
+            {
+              "tMs": 24767,
+              "cx": 0.34458,
+              "cy": 0.49655,
+              "h": 0.46791
+            },
+            {
+              "tMs": 24800,
+              "cx": 0.3398,
+              "cy": 0.49422,
+              "h": 0.48681
+            },
+            {
+              "tMs": 24834,
+              "cx": 0.33493,
+              "cy": 0.49188,
+              "h": 0.50713
+            },
+            {
+              "tMs": 24867,
+              "cx": 0.33012,
+              "cy": 0.48965,
+              "h": 0.52889
+            },
+            {
+              "tMs": 24934,
+              "cx": 0.32123,
+              "cy": 0.48556,
+              "h": 0.58039
+            },
+            {
+              "tMs": 24967,
+              "cx": 0.31684,
+              "cy": 0.48368,
+              "h": 0.60759
+            },
+            {
+              "tMs": 25000,
+              "cx": 0.31236,
+              "cy": 0.4817,
+              "h": 0.63651
+            },
+            {
+              "tMs": 25034,
+              "cx": 0.30788,
+              "cy": 0.47984,
+              "h": 0.66944
+            },
+            {
+              "tMs": 25067,
+              "cx": 0.30502,
+              "cy": 0.47868,
+              "h": 0.69126
+            },
+            {
+              "tMs": 25077,
+              "cx": 0.30502,
+              "cy": 0.47868,
+              "h": 0.69126
+            }
+          ]
+        },
+        {
+          "id": "approach",
+          "kind": "video",
+          "src": "https://media.masia.to/landing-video/story/scene/fb99c6ddeca0fe7c57d470dce5fc3fd68bf2a59209e294aa0e31bb41f73d7637.mp4",
+          "startMs": 5,
+          "endMs": 25840,
+          "z": 0,
+          "opacity": 1,
+          "blend": "screen",
+          "place": {
+            "cx": 0.5,
+            "cy": 0.5,
+            "h": 1
+          },
+          "video": {
+            "rate": 0.9032
+          },
+          "audio": {
+            "gainDb": 0,
+            "muted": true
           }
         },
         {
@@ -687,38 +3488,83 @@
             "camAz": -40,
             "camAzRate": 1.2,
             "camEl": 10
-          }
+          },
+          "parked": true
         }
       ],
       "camera": {
-        "keys": [
-          {
-            "tMs": 0,
-            "x": 0,
-            "y": 0,
-            "zoom": 1,
-            "ease": "outCubic"
-          },
-          {
-            "tMs": 18088,
-            "x": 0.01,
-            "y": 0.01,
-            "zoom": 1.05
-          },
-          {
-            "tMs": 25840,
-            "x": 0.02,
-            "y": 0.02,
-            "zoom": 1.3
-          }
-        ]
+        "keys": []
       },
       "transitionIn": {
         "kind": "crossfade",
-        "ms": 700
+        "ms": 800
       },
       "shelf": [],
       "artifacts": [
+        {
+          "id": "pub.00b199f8df21",
+          "kind": "image",
+          "title": "The painted canvas",
+          "src": "https://media.masia.to/landing-video/story/frames/00b199f8df2178e345e702eac731d4e5f2134ebd0b7141bced8c8eadc853b0c9.webp",
+          "bytes": 562120,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.13115e8aab0e",
+          "kind": "video",
+          "title": "Clip: galaxy",
+          "src": "https://media.masia.to/landing-video/story/scene/13115e8aab0e290f66a3ed46ccc0e79b1dd425ca3a8a0a6a8fa8cc197d074fa8.mp4",
+          "bytes": 4663029,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.055f054465f1",
+          "kind": "image",
+          "title": "Picture: pulsar",
+          "src": "https://media.masia.to/landing-video/story/frames/055f054465f1c99a3e2ad443901a1bb9e2fd1417bfe2e3540eca7d82f80741b2.webp",
+          "bytes": 101210,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.f338c343472e",
+          "kind": "image",
+          "title": "Picture: sign",
+          "src": "https://media.masia.to/landing-video/story/frames/f338c343472e4f67b0d84a8a56e3730ba2656761f9d6e91ed51d2bec7f889ad2.webp",
+          "bytes": 93368,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.1837856da8a3",
+          "kind": "image",
+          "title": "Picture: earth",
+          "src": "https://media.masia.to/landing-video/story/frames/1837856da8a33f6024ec448a32fb744a5d5a5e886a928372d3e64a7aa05e2932.webp",
+          "bytes": 73334,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.39096aaf5ec4",
+          "kind": "image",
+          "title": "Picture: sphere-occluder",
+          "src": "https://media.masia.to/landing-video/story/frames/39096aaf5ec4125900297c7e902c8f7c063803295f712394b88e8184db6d6d3f.webp",
+          "bytes": 3206,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.fb99c6ddeca0",
+          "kind": "video",
+          "title": "Clip: approach",
+          "src": "https://media.masia.to/landing-video/story/scene/fb99c6ddeca0fe7c57d470dce5fc3fd68bf2a59209e294aa0e31bb41f73d7637.mp4",
+          "bytes": 4048642,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.6ee445cbaaf0",
+          "kind": "texture",
+          "title": "Star map of the canvas",
+          "src": "https://media.masia.to/landing-video/story/scene/6ee445cbaaf050c6c53ad2e96e496f4596fbdfe57abbdf15d4a7c80e1068fd60.png",
+          "bytes": 1045839,
+          "note": "The film twinkles the canvas stars through it; the lab does not."
+        },
         {
           "id": "sphere-engine",
           "kind": "engine",
@@ -750,6 +3596,14 @@
           "sha256": "b8acb3beb3cdf777d1deac2f880693c958003790f3600dcb6b1a2936f2fca60b",
           "bytes": 290067,
           "note": "Baked from skins/src/contrast-source.png (pnpm skin:contrast-source) to check a skin swap"
+        },
+        {
+          "id": "film-still",
+          "kind": "image",
+          "title": "The film's own frame of scene 3",
+          "src": "../../examples/lore-film/media/scene-03.jpg",
+          "sha256": "86a9c89cd53010071d478f0a63d58560c277d2eadf2e1cb7b507ff643da81802",
+          "bytes": 139664
         },
         {
           "id": "vo.s03.en.w1",
@@ -958,35 +3812,280 @@
           "src": "../../examples/lore-film/media/scene-04.jpg",
           "startMs": 0,
           "endMs": 19280,
-          "fit": "cover"
+          "fit": "cover",
+          "parked": true
         },
         {
-          "z": 0,
-          "opacity": 1,
+          "id": "canvas.r1",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/00b199f8df2178e345e702eac731d4e5f2134ebd0b7141bced8c8eadc853b0c9.webp",
           "startMs": 0,
           "endMs": 19280,
-          "id": "sky",
-          "kind": "procedural",
-          "generator": "gradient",
-          "params": {
-            "from": "#03050f",
-            "to": "#14305a",
-            "angleDeg": 180
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.2978,
+              "cy": 0.5,
+              "h": 1.04036
+            },
+            {
+              "tMs": 19279,
+              "cx": -0.33734,
+              "cy": 0.5,
+              "h": 1.04036
+            }
+          ]
+        },
+        {
+          "id": "canvas.r2",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/00b199f8df2178e345e702eac731d4e5f2134ebd0b7141bced8c8eadc853b0c9.webp",
+          "startMs": 10233,
+          "endMs": 19280,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 2.03915,
+              "cy": 0.5,
+              "h": 1.04036
+            },
+            {
+              "tMs": 9046,
+              "cx": 1.74114,
+              "cy": 0.5,
+              "h": 1.04036
+            }
+          ]
+        },
+        {
+          "id": "earth",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/1837856da8a33f6024ec448a32fb744a5d5a5e886a928372d3e64a7aa05e2932.webp",
+          "startMs": 0,
+          "endMs": 19280,
+          "z": 0,
+          "opacity": 1,
+          "place": {
+            "cx": 0.6,
+            "cy": 0.405,
+            "h": 0.2
           }
         },
         {
+          "id": "capsule-occluder",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/39096aaf5ec4125900297c7e902c8f7c063803295f712394b88e8184db6d6d3f.webp",
+          "startMs": 0,
+          "endMs": 14266,
           "z": 0,
           "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.38222,
+              "cy": 0.51833,
+              "h": 0.1236
+            },
+            {
+              "tMs": 4833,
+              "cx": 0.3839,
+              "cy": 0.51917,
+              "h": 0.12522
+            },
+            {
+              "tMs": 5533,
+              "cx": 0.38837,
+              "cy": 0.52141,
+              "h": 0.12627
+            },
+            {
+              "tMs": 6267,
+              "cx": 0.3978,
+              "cy": 0.52622,
+              "h": 0.12827
+            },
+            {
+              "tMs": 6900,
+              "cx": 0.41026,
+              "cy": 0.53246,
+              "h": 0.13069
+            },
+            {
+              "tMs": 7533,
+              "cx": 0.42705,
+              "cy": 0.5409,
+              "h": 0.13297
+            },
+            {
+              "tMs": 8133,
+              "cx": 0.44769,
+              "cy": 0.55122,
+              "h": 0.13425
+            },
+            {
+              "tMs": 8667,
+              "cx": 0.47059,
+              "cy": 0.56157,
+              "h": 0.13602
+            },
+            {
+              "tMs": 9167,
+              "cx": 0.49646,
+              "cy": 0.5723,
+              "h": 0.13708
+            },
+            {
+              "tMs": 9333,
+              "cx": 0.50666,
+              "cy": 0.57605,
+              "h": 0.13397
+            },
+            {
+              "tMs": 9367,
+              "cx": 0.50875,
+              "cy": 0.57681,
+              "h": 0.13509
+            },
+            {
+              "tMs": 9400,
+              "cx": 0.51085,
+              "cy": 0.57756,
+              "h": 0.13791
+            },
+            {
+              "tMs": 9433,
+              "cx": 0.51299,
+              "cy": 0.5783,
+              "h": 0.13943
+            },
+            {
+              "tMs": 9467,
+              "cx": 0.51505,
+              "cy": 0.57905,
+              "h": 0.13824
+            },
+            {
+              "tMs": 10000,
+              "cx": 0.55011,
+              "cy": 0.59077,
+              "h": 0.14072
+            },
+            {
+              "tMs": 10500,
+              "cx": 0.58754,
+              "cy": 0.60221,
+              "h": 0.14363
+            },
+            {
+              "tMs": 11000,
+              "cx": 0.62972,
+              "cy": 0.61388,
+              "h": 0.14675
+            },
+            {
+              "tMs": 11500,
+              "cx": 0.67658,
+              "cy": 0.62581,
+              "h": 0.1506
+            },
+            {
+              "tMs": 12000,
+              "cx": 0.72815,
+              "cy": 0.63786,
+              "h": 0.15497
+            },
+            {
+              "tMs": 12500,
+              "cx": 0.78424,
+              "cy": 0.64969,
+              "h": 0.15962
+            },
+            {
+              "tMs": 13000,
+              "cx": 0.84478,
+              "cy": 0.66148,
+              "h": 0.16429
+            },
+            {
+              "tMs": 13533,
+              "cx": 0.91389,
+              "cy": 0.67369,
+              "h": 0.16885
+            },
+            {
+              "tMs": 13567,
+              "cx": 0.91783,
+              "cy": 0.67387,
+              "h": 0.16838
+            },
+            {
+              "tMs": 13600,
+              "cx": 0.92046,
+              "cy": 0.67362,
+              "h": 0.16404
+            },
+            {
+              "tMs": 13667,
+              "cx": 0.92425,
+              "cy": 0.6734,
+              "h": 0.14708
+            },
+            {
+              "tMs": 13767,
+              "cx": 0.93084,
+              "cy": 0.6773,
+              "h": 0.12286
+            },
+            {
+              "tMs": 14000,
+              "cx": 0.94654,
+              "cy": 0.68114,
+              "h": 0.06674
+            },
+            {
+              "tMs": 14100,
+              "cx": 0.95333,
+              "cy": 0.68268,
+              "h": 0.04191
+            },
+            {
+              "tMs": 14233,
+              "cx": 0.96254,
+              "cy": 0.68484,
+              "h": 0.00787
+            },
+            {
+              "tMs": 14265,
+              "cx": 0.96348,
+              "cy": 0.68508,
+              "h": 0.00443
+            }
+          ]
+        },
+        {
+          "id": "model",
+          "kind": "video",
+          "src": "https://media.masia.to/landing-video/story/scene/032c27f89e7002d987fb038c01873e9b83caf4fee70d99360496549124812179.mp4",
           "startMs": 0,
           "endMs": 19280,
-          "id": "stars",
-          "kind": "procedural",
-          "generator": "starfield",
-          "params": {
-            "count": 400,
-            "seed": 41,
-            "twinkle": 0.4,
-            "drift": 0
+          "z": 0,
+          "opacity": 1,
+          "blend": "screen",
+          "place": {
+            "cx": 0.5,
+            "cy": 0.5,
+            "h": 1
+          },
+          "video": {
+            "rate": 1.0047
+          },
+          "audio": {
+            "gainDb": 0,
+            "muted": true
           }
         },
         {
@@ -1003,32 +4102,77 @@
             "releaseM": 45,
             "camAz": -28,
             "camDist": 52
-          }
+          },
+          "parked": true
         }
       ],
       "camera": {
-        "keys": [
-          {
-            "tMs": 0,
-            "x": 0.02,
-            "y": 0,
-            "zoom": 1.08,
-            "ease": "inOutSine"
-          },
-          {
-            "tMs": 19280,
-            "x": -0.02,
-            "y": 0,
-            "zoom": 1
-          }
-        ]
+        "keys": []
       },
       "transitionIn": {
-        "kind": "dip",
-        "ms": 600
+        "kind": "cut",
+        "ms": 0
       },
       "shelf": [],
       "artifacts": [
+        {
+          "id": "pub.00b199f8df21",
+          "kind": "image",
+          "title": "The painted canvas",
+          "src": "https://media.masia.to/landing-video/story/frames/00b199f8df2178e345e702eac731d4e5f2134ebd0b7141bced8c8eadc853b0c9.webp",
+          "bytes": 562120,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.1837856da8a3",
+          "kind": "image",
+          "title": "Picture: earth",
+          "src": "https://media.masia.to/landing-video/story/frames/1837856da8a33f6024ec448a32fb744a5d5a5e886a928372d3e64a7aa05e2932.webp",
+          "bytes": 73334,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.39096aaf5ec4",
+          "kind": "image",
+          "title": "Picture: capsule-occluder",
+          "src": "https://media.masia.to/landing-video/story/frames/39096aaf5ec4125900297c7e902c8f7c063803295f712394b88e8184db6d6d3f.webp",
+          "bytes": 3206,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.032c27f89e70",
+          "kind": "video",
+          "title": "Clip: model",
+          "src": "https://media.masia.to/landing-video/story/scene/032c27f89e7002d987fb038c01873e9b83caf4fee70d99360496549124812179.mp4",
+          "bytes": 17357765,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.6ee445cbaaf0",
+          "kind": "texture",
+          "title": "Star map of the canvas",
+          "src": "https://media.masia.to/landing-video/story/scene/6ee445cbaaf050c6c53ad2e96e496f4596fbdfe57abbdf15d4a7c80e1068fd60.png",
+          "bytes": 1045839,
+          "note": "The film twinkles the canvas stars through it; the lab does not."
+        },
+        {
+          "id": "pub.055bd79af0b2",
+          "kind": "image",
+          "title": "Mask of model",
+          "src": "https://media.masia.to/landing-video/story/scene/055bd79af0b218eb53e844de1e1af9087dd23834a4be5cf6ed4af2ba91b77d5f.png",
+          "bytes": 49698,
+          "note": "The film draws the layer through it; the lab draws the whole picture."
+        },
+        {
+          "id": "pub.2d22f5754205",
+          "kind": "audio",
+          "title": "Sound effect 1",
+          "src": "https://media.masia.to/landing-video/story/sfx/2d22f5754205663312b3577a204185a21647e245f162060e66b88245271a2ddf.mp3",
+          "bytes": 49572,
+          "note": "Published sound effect of the page.",
+          "sha256": "2d22f5754205663312b3577a204185a21647e245f162060e66b88245271a2ddf",
+          "peaks": "../../examples/lore-film/media/peaks/fx-2d22f5754205.json"
+        },
         {
           "id": "sphere-engine",
           "kind": "engine",
@@ -1062,6 +4206,14 @@
           "note": "Baked from skins/src/contrast-source.png (pnpm skin:contrast-source) to check a skin swap"
         },
         {
+          "id": "film-still",
+          "kind": "image",
+          "title": "The film's own frame of scene 4",
+          "src": "../../examples/lore-film/media/scene-04.jpg",
+          "sha256": "00ba75ac96a3f24037cf60aae9467d548ea4375de862291db8fa5085198d518f",
+          "bytes": 138683
+        },
+        {
           "id": "vo.s04.en.w1",
           "kind": "audio",
           "title": "The film's narrator, scene 4, English",
@@ -1080,6 +4232,15 @@
           "bytes": 242252,
           "note": "The published take, not stored in this repo (NOTICE).",
           "peaks": "../../examples/lore-film/media/peaks/uk-s04.json"
+        }
+      ],
+      "sfx": [
+        {
+          "id": "fx1",
+          "artifact": "pub.2d22f5754205",
+          "startMs": 0,
+          "gainDb": 0,
+          "durMs": 2000
         }
       ],
       "voice": {
@@ -1250,35 +4411,42 @@
           "src": "../../examples/lore-film/media/scene-05.jpg",
           "startMs": 0,
           "endMs": 18160,
-          "fit": "cover"
+          "fit": "cover",
+          "parked": true
         },
         {
-          "z": 0,
-          "opacity": 1,
+          "id": "canvas",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/d696d0f6dbcd640116a46b7d1f21e7a65f38b5ff1fc3156338169edfd7a7704f.webp",
           "startMs": 0,
           "endMs": 18160,
-          "id": "sky",
-          "kind": "procedural",
-          "generator": "gradient",
-          "params": {
-            "from": "#050b1c",
-            "to": "#1d4f5a",
-            "angleDeg": 180
+          "z": 0,
+          "opacity": 1,
+          "place": {
+            "cx": 0.5,
+            "cy": 0.5,
+            "h": 1.00053
           }
         },
         {
-          "z": 0,
-          "opacity": 1,
+          "id": "world",
+          "kind": "video",
+          "src": "https://media.masia.to/landing-video/story/scene/41471caef0ca4fee8ea337d9d9cc849aa0955b42655d41f219798415a1ae6105.mp4",
           "startMs": 0,
           "endMs": 18160,
-          "id": "stars",
-          "kind": "procedural",
-          "generator": "starfield",
-          "params": {
-            "count": 400,
-            "seed": 51,
-            "twinkle": 0.4,
-            "drift": 0
+          "z": 0,
+          "opacity": 1,
+          "place": {
+            "cx": 0.5,
+            "cy": 0.5,
+            "h": 1.00053
+          },
+          "video": {
+            "rate": 1.0099
+          },
+          "audio": {
+            "gainDb": 0,
+            "muted": true
           }
         },
         {
@@ -1302,34 +4470,69 @@
             "camDist": 16,
             "camAz": 20,
             "camEl": 8
-          }
+          },
+          "parked": true
         }
       ],
       "camera": {
-        "keys": [
-          {
-            "tMs": 0,
-            "x": 0,
-            "y": 0,
-            "zoom": 1.1,
-            "rotDeg": 0,
-            "ease": "inOutSine"
-          },
-          {
-            "tMs": 18160,
-            "x": 0,
-            "y": 0,
-            "zoom": 1.1,
-            "rotDeg": 1.5
-          }
-        ]
+        "keys": []
       },
       "transitionIn": {
-        "kind": "crossfade",
-        "ms": 900
+        "kind": "cut",
+        "ms": 0
       },
       "shelf": [],
       "artifacts": [
+        {
+          "id": "pub.d696d0f6dbcd",
+          "kind": "image",
+          "title": "The painted canvas",
+          "src": "https://media.masia.to/landing-video/story/frames/d696d0f6dbcd640116a46b7d1f21e7a65f38b5ff1fc3156338169edfd7a7704f.webp",
+          "bytes": 430786,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.41471caef0ca",
+          "kind": "video",
+          "title": "Clip: world",
+          "src": "https://media.masia.to/landing-video/story/scene/41471caef0ca4fee8ea337d9d9cc849aa0955b42655d41f219798415a1ae6105.mp4",
+          "bytes": 12384989,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "lips.en.1",
+          "kind": "data",
+          "title": "Masia's lip timing (English, span 1)",
+          "src": "https://media.masia.to/landing-video/story/lips/s-deck.team.story.5.5b053890.6d34de.lips.v2.json",
+          "bytes": 0,
+          "note": "Mouth shapes for the English voice while Masia's glyph is on screen (12870-18340 ms of the page). The film's renderer draws her from it; the lab has no renderer for her."
+        },
+        {
+          "id": "lips.uk.1",
+          "kind": "data",
+          "title": "Masia's lip timing (Ukrainian, span 1)",
+          "src": "https://media.masia.to/landing-video/story/lips/s-deck.team.story.5.0f65030c.a5bbdf.lips.v2.json",
+          "bytes": 0,
+          "note": "Mouth shapes for the Ukrainian voice while Masia's glyph is on screen (12870-18340 ms of the page). The film's renderer draws her from it; the lab has no renderer for her."
+        },
+        {
+          "id": "lips.de.1",
+          "kind": "data",
+          "title": "Masia's lip timing (German, span 1)",
+          "src": "https://media.masia.to/landing-video/story/lips/s-deck.team.story.5.3d948c3c.lips.v2.json",
+          "bytes": 0,
+          "note": "Mouth shapes for the German voice while Masia's glyph is on screen (12870-18340 ms of the page). The film's renderer draws her from it; the lab has no renderer for her."
+        },
+        {
+          "id": "pub.94e5f252c798",
+          "kind": "audio",
+          "title": "Sound effect 1",
+          "src": "https://media.masia.to/landing-video/story/sfx/94e5f252c798cdb906e7fffab62946ec825d6f312a1c4e560c703f4d516cc698.mp3",
+          "bytes": 244269,
+          "note": "Published sound effect of the page.",
+          "sha256": "94e5f252c798cdb906e7fffab62946ec825d6f312a1c4e560c703f4d516cc698",
+          "peaks": "../../examples/lore-film/media/peaks/fx-94e5f252c798.json"
+        },
         {
           "id": "sphere-engine",
           "kind": "engine",
@@ -1363,6 +4566,14 @@
           "note": "Baked from skins/src/contrast-source.png (pnpm skin:contrast-source) to check a skin swap"
         },
         {
+          "id": "film-still",
+          "kind": "image",
+          "title": "The film's own frame of scene 5",
+          "src": "../../examples/lore-film/media/scene-05.jpg",
+          "sha256": "70e48d38ec4b84bf8df9dd93a41d6e6f08572027226a718ce2d857316c1a11ca",
+          "bytes": 144464
+        },
+        {
           "id": "vo.s05.en.w1",
           "kind": "audio",
           "title": "The film's narrator, scene 5, English",
@@ -1381,6 +4592,15 @@
           "bytes": 252332,
           "note": "The published take, not stored in this repo (NOTICE).",
           "peaks": "../../examples/lore-film/media/peaks/uk-s05.json"
+        }
+      ],
+      "sfx": [
+        {
+          "id": "fx1",
+          "artifact": "pub.94e5f252c798",
+          "startMs": 5050,
+          "gainDb": 0,
+          "durMs": 10150
         }
       ],
       "voice": {
@@ -1545,36 +4765,1863 @@
           "src": "../../examples/lore-film/media/scene-06.jpg",
           "startMs": 0,
           "endMs": 25420,
-          "fit": "cover"
+          "fit": "cover",
+          "parked": true
         },
         {
-          "z": 0,
-          "opacity": 1,
+          "id": "canvas",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/d696d0f6dbcd640116a46b7d1f21e7a65f38b5ff1fc3156338169edfd7a7704f.webp",
           "startMs": 0,
           "endMs": 25420,
-          "id": "sky",
-          "kind": "procedural",
-          "generator": "gradient",
-          "params": {
-            "from": "#060a14",
-            "to": "#2a3550",
-            "angleDeg": 180
+          "z": 0,
+          "opacity": 1,
+          "place": {
+            "cx": 0.5,
+            "cy": 0.5,
+            "h": 1.00053
           }
         },
         {
-          "z": 0,
-          "opacity": 1,
+          "id": "world",
+          "kind": "video",
+          "src": "https://media.masia.to/landing-video/story/scene/1724b56e53e66bf975ed04a6f40ec348637caa27794f1f9f266f462a556ae2fa.mp4",
           "startMs": 0,
           "endMs": 25420,
-          "id": "stars",
-          "kind": "procedural",
-          "generator": "starfield",
-          "params": {
-            "count": 400,
-            "seed": 61,
-            "twinkle": 0.4,
-            "drift": 0
+          "z": 0,
+          "opacity": 1,
+          "place": {
+            "cx": 0.5,
+            "cy": 0.5,
+            "h": 1.00053
+          },
+          "video": {
+            "rate": 1.0083
+          },
+          "audio": {
+            "gainDb": 0,
+            "muted": true
           }
+        },
+        {
+          "id": "sphere.film",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/c890d4f372d7e25cdeaf550d92d2c80fa31576f761a316eda48e547389c5e049.webp",
+          "startMs": 0,
+          "endMs": 25420,
+          "z": 0,
+          "opacity": 1,
+          "place": {
+            "cx": 0.24621,
+            "cy": 0.5,
+            "h": 0.62626
+          }
+        },
+        {
+          "id": "shard-a",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/46af9041939b66b3028cbab2d743ce56750124e87be2c4878db2eb04252e8428.webp",
+          "startMs": 1438,
+          "endMs": 10712,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.44699,
+              "cy": 0.17493,
+              "h": 0.17488,
+              "opacity": 0
+            },
+            {
+              "tMs": 67,
+              "cx": 0.44699,
+              "cy": 0.17493,
+              "h": 0.17731,
+              "opacity": 0.672
+            },
+            {
+              "tMs": 100,
+              "cx": 0.44699,
+              "cy": 0.17493,
+              "h": 0.17853,
+              "opacity": 0.458
+            },
+            {
+              "tMs": 133,
+              "cx": 0.44699,
+              "cy": 0.17493,
+              "h": 0.17974,
+              "opacity": 0.194
+            },
+            {
+              "tMs": 167,
+              "cx": 0.44699,
+              "cy": 0.17493,
+              "h": 0.18096,
+              "opacity": 0.384
+            },
+            {
+              "tMs": 200,
+              "cx": 0.44699,
+              "cy": 0.17493,
+              "h": 0.18218,
+              "opacity": 0.664
+            },
+            {
+              "tMs": 233,
+              "cx": 0.44699,
+              "cy": 0.17493,
+              "h": 0.18339,
+              "opacity": 0.862
+            },
+            {
+              "tMs": 300,
+              "cx": 0.44699,
+              "cy": 0.17493,
+              "h": 0.18583,
+              "opacity": 0.412
+            },
+            {
+              "tMs": 400,
+              "cx": 0.44699,
+              "cy": 0.17493,
+              "h": 0.18948,
+              "opacity": 0.917
+            },
+            {
+              "tMs": 433,
+              "cx": 0.44699,
+              "cy": 0.17493,
+              "h": 0.19008
+            },
+            {
+              "tMs": 3800,
+              "cx": 0.44699,
+              "cy": 0.17493,
+              "h": 0.19008
+            },
+            {
+              "tMs": 3833,
+              "cx": 0.44783,
+              "cy": 0.17493,
+              "h": 0.19008,
+              "opacity": 0.829
+            },
+            {
+              "tMs": 3867,
+              "cx": 0.44959,
+              "cy": 0.17493,
+              "h": 0.19008,
+              "opacity": 0.471
+            },
+            {
+              "tMs": 3900,
+              "cx": 0.4485,
+              "cy": 0.17493,
+              "h": 0.19008,
+              "opacity": 0.556
+            },
+            {
+              "tMs": 3933,
+              "cx": 0.44593,
+              "cy": 0.17493,
+              "h": 0.19008,
+              "opacity": 0.868
+            },
+            {
+              "tMs": 3967,
+              "cx": 0.44554,
+              "cy": 0.17493,
+              "h": 0.19008,
+              "opacity": 0.87
+            },
+            {
+              "tMs": 4000,
+              "cx": 0.44674,
+              "cy": 0.17493,
+              "h": 0.19008,
+              "opacity": 0.646
+            },
+            {
+              "tMs": 4033,
+              "cx": 0.44699,
+              "cy": 0.17493,
+              "h": 0.19008,
+              "opacity": 0.752
+            },
+            {
+              "tMs": 4067,
+              "cx": 0.44699,
+              "cy": 0.17493,
+              "h": 0.19008,
+              "opacity": 0.944
+            },
+            {
+              "tMs": 4100,
+              "cx": 0.44699,
+              "cy": 0.17493,
+              "h": 0.19008
+            },
+            {
+              "tMs": 8367,
+              "cx": 0.44699,
+              "cy": 0.17493,
+              "h": 0.19008
+            },
+            {
+              "tMs": 8400,
+              "cx": 0.44806,
+              "cy": 0.17493,
+              "h": 0.19008,
+              "opacity": 0.783
+            },
+            {
+              "tMs": 8433,
+              "cx": 0.44983,
+              "cy": 0.17493,
+              "h": 0.19008,
+              "opacity": 0.425
+            },
+            {
+              "tMs": 8467,
+              "cx": 0.44816,
+              "cy": 0.17493,
+              "h": 0.19008,
+              "opacity": 0.597
+            },
+            {
+              "tMs": 8500,
+              "cx": 0.44559,
+              "cy": 0.17493,
+              "h": 0.19008,
+              "opacity": 0.909
+            },
+            {
+              "tMs": 8533,
+              "cx": 0.4457,
+              "cy": 0.17493,
+              "h": 0.19008,
+              "opacity": 0.841
+            },
+            {
+              "tMs": 8567,
+              "cx": 0.44689,
+              "cy": 0.17493,
+              "h": 0.19008,
+              "opacity": 0.617
+            },
+            {
+              "tMs": 8633,
+              "cx": 0.44699,
+              "cy": 0.17493,
+              "h": 0.19008,
+              "opacity": 0.969
+            },
+            {
+              "tMs": 8667,
+              "cx": 0.44699,
+              "cy": 0.16888,
+              "h": 0.19008
+            },
+            {
+              "tMs": 8700,
+              "cx": 0.44699,
+              "cy": 0.16637,
+              "h": 0.19008
+            },
+            {
+              "tMs": 8767,
+              "cx": 0.44699,
+              "cy": 0.16637,
+              "h": 0.19008
+            },
+            {
+              "tMs": 8800,
+              "cx": 0.44699,
+              "cy": 0.16637,
+              "h": 0.18956,
+              "opacity": 0.801
+            },
+            {
+              "tMs": 8833,
+              "cx": 0.44699,
+              "cy": 0.16637,
+              "h": 0.1888,
+              "opacity": 0.507
+            },
+            {
+              "tMs": 8867,
+              "cx": 0.44699,
+              "cy": 0.16637,
+              "h": 0.18803,
+              "opacity": 0.371
+            },
+            {
+              "tMs": 8900,
+              "cx": 0.44699,
+              "cy": 0.16637,
+              "h": 0.18726,
+              "opacity": 0.611
+            },
+            {
+              "tMs": 8933,
+              "cx": 0.44699,
+              "cy": 0.16637,
+              "h": 0.1865,
+              "opacity": 0.758
+            },
+            {
+              "tMs": 9033,
+              "cx": 0.44699,
+              "cy": 0.16637,
+              "h": 0.1842,
+              "opacity": 0.162
+            },
+            {
+              "tMs": 9100,
+              "cx": 0.44699,
+              "cy": 0.16637,
+              "h": 0.18266,
+              "opacity": 0.435
+            },
+            {
+              "tMs": 9133,
+              "cx": 0.44699,
+              "cy": 0.16637,
+              "h": 0.1819,
+              "opacity": 0.441
+            },
+            {
+              "tMs": 9273,
+              "cx": 0.44699,
+              "cy": 0.16637,
+              "h": 0.1787,
+              "opacity": 0.003
+            }
+          ]
+        },
+        {
+          "id": "shard-b",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/9a70b2c29212201b4710ffeed91b7155bcc514eab161181111029f51122f4c15.webp",
+          "startMs": 1547,
+          "endMs": 10771,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.60943,
+              "cy": 0.11385,
+              "h": 0.16302,
+              "opacity": 0
+            },
+            {
+              "tMs": 67,
+              "cx": 0.60943,
+              "cy": 0.11385,
+              "h": 0.16529,
+              "opacity": 0.672
+            },
+            {
+              "tMs": 100,
+              "cx": 0.60943,
+              "cy": 0.11385,
+              "h": 0.16642,
+              "opacity": 0.458
+            },
+            {
+              "tMs": 134,
+              "cx": 0.60943,
+              "cy": 0.11385,
+              "h": 0.16756,
+              "opacity": 0.194
+            },
+            {
+              "tMs": 167,
+              "cx": 0.60943,
+              "cy": 0.11385,
+              "h": 0.16869,
+              "opacity": 0.384
+            },
+            {
+              "tMs": 200,
+              "cx": 0.60943,
+              "cy": 0.11385,
+              "h": 0.16983,
+              "opacity": 0.664
+            },
+            {
+              "tMs": 234,
+              "cx": 0.60943,
+              "cy": 0.11385,
+              "h": 0.17096,
+              "opacity": 0.862
+            },
+            {
+              "tMs": 300,
+              "cx": 0.60943,
+              "cy": 0.11385,
+              "h": 0.17323,
+              "opacity": 0.412
+            },
+            {
+              "tMs": 400,
+              "cx": 0.60943,
+              "cy": 0.11385,
+              "h": 0.17663,
+              "opacity": 0.917
+            },
+            {
+              "tMs": 434,
+              "cx": 0.60943,
+              "cy": 0.11385,
+              "h": 0.17719
+            },
+            {
+              "tMs": 3734,
+              "cx": 0.60943,
+              "cy": 0.11385,
+              "h": 0.17719
+            },
+            {
+              "tMs": 3767,
+              "cx": 0.61035,
+              "cy": 0.11385,
+              "h": 0.17719,
+              "opacity": 0.8
+            },
+            {
+              "tMs": 3800,
+              "cx": 0.612,
+              "cy": 0.11385,
+              "h": 0.17719,
+              "opacity": 0.442
+            },
+            {
+              "tMs": 3834,
+              "cx": 0.61064,
+              "cy": 0.11385,
+              "h": 0.17719,
+              "opacity": 0.582
+            },
+            {
+              "tMs": 3867,
+              "cx": 0.60825,
+              "cy": 0.11385,
+              "h": 0.17719,
+              "opacity": 0.894
+            },
+            {
+              "tMs": 3900,
+              "cx": 0.60818,
+              "cy": 0.11385,
+              "h": 0.17719,
+              "opacity": 0.852
+            },
+            {
+              "tMs": 3934,
+              "cx": 0.60929,
+              "cy": 0.11385,
+              "h": 0.17719,
+              "opacity": 0.628
+            },
+            {
+              "tMs": 3967,
+              "cx": 0.60943,
+              "cy": 0.11385,
+              "h": 0.17719,
+              "opacity": 0.768
+            },
+            {
+              "tMs": 4000,
+              "cx": 0.60943,
+              "cy": 0.11385,
+              "h": 0.17719,
+              "opacity": 0.96
+            },
+            {
+              "tMs": 4067,
+              "cx": 0.60943,
+              "cy": 0.11385,
+              "h": 0.17719
+            },
+            {
+              "tMs": 8300,
+              "cx": 0.60943,
+              "cy": 0.11385,
+              "h": 0.17719
+            },
+            {
+              "tMs": 8334,
+              "cx": 0.61057,
+              "cy": 0.11385,
+              "h": 0.17719,
+              "opacity": 0.753
+            },
+            {
+              "tMs": 8367,
+              "cx": 0.61222,
+              "cy": 0.11385,
+              "h": 0.17719,
+              "opacity": 0.395
+            },
+            {
+              "tMs": 8400,
+              "cx": 0.61033,
+              "cy": 0.11385,
+              "h": 0.17719,
+              "opacity": 0.623
+            },
+            {
+              "tMs": 8434,
+              "cx": 0.60794,
+              "cy": 0.11385,
+              "h": 0.17719,
+              "opacity": 0.935
+            },
+            {
+              "tMs": 8467,
+              "cx": 0.60832,
+              "cy": 0.11385,
+              "h": 0.17719,
+              "opacity": 0.823
+            },
+            {
+              "tMs": 8500,
+              "cx": 0.60943,
+              "cy": 0.11385,
+              "h": 0.17719,
+              "opacity": 0.601
+            },
+            {
+              "tMs": 8567,
+              "cx": 0.60943,
+              "cy": 0.11385,
+              "h": 0.17719,
+              "opacity": 0.985
+            },
+            {
+              "tMs": 8634,
+              "cx": 0.60943,
+              "cy": 0.12005,
+              "h": 0.17719
+            },
+            {
+              "tMs": 8700,
+              "cx": 0.60943,
+              "cy": 0.12005,
+              "h": 0.17719
+            },
+            {
+              "tMs": 8734,
+              "cx": 0.60943,
+              "cy": 0.12005,
+              "h": 0.17708,
+              "opacity": 0.952
+            },
+            {
+              "tMs": 8800,
+              "cx": 0.60943,
+              "cy": 0.12005,
+              "h": 0.17565,
+              "opacity": 0.364
+            },
+            {
+              "tMs": 8834,
+              "cx": 0.60943,
+              "cy": 0.12005,
+              "h": 0.17493,
+              "opacity": 0.488
+            },
+            {
+              "tMs": 8867,
+              "cx": 0.60943,
+              "cy": 0.12005,
+              "h": 0.17422,
+              "opacity": 0.728
+            },
+            {
+              "tMs": 8900,
+              "cx": 0.60943,
+              "cy": 0.12005,
+              "h": 0.17351,
+              "opacity": 0.661
+            },
+            {
+              "tMs": 8967,
+              "cx": 0.60943,
+              "cy": 0.12005,
+              "h": 0.17208,
+              "opacity": 0.264
+            },
+            {
+              "tMs": 9000,
+              "cx": 0.60943,
+              "cy": 0.12005,
+              "h": 0.17136,
+              "opacity": 0.213
+            },
+            {
+              "tMs": 9067,
+              "cx": 0.60943,
+              "cy": 0.12005,
+              "h": 0.16993,
+              "opacity": 0.495
+            },
+            {
+              "tMs": 9223,
+              "cx": 0.60943,
+              "cy": 0.12005,
+              "h": 0.16658,
+              "opacity": 0.003
+            }
+          ]
+        },
+        {
+          "id": "shard-c",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/80a687ae59a752374d77e74ac2bb318321d1ffe188b215f99f07ce1c0d256387.webp",
+          "startMs": 1656,
+          "endMs": 10831,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.82739,
+              "cy": 0.17638,
+              "h": 0.1235,
+              "opacity": 0
+            },
+            {
+              "tMs": 67,
+              "cx": 0.82739,
+              "cy": 0.17638,
+              "h": 0.12522,
+              "opacity": 0.672
+            },
+            {
+              "tMs": 100,
+              "cx": 0.82739,
+              "cy": 0.17638,
+              "h": 0.12608,
+              "opacity": 0.458
+            },
+            {
+              "tMs": 134,
+              "cx": 0.82739,
+              "cy": 0.17638,
+              "h": 0.12694,
+              "opacity": 0.194
+            },
+            {
+              "tMs": 167,
+              "cx": 0.82739,
+              "cy": 0.17638,
+              "h": 0.1278,
+              "opacity": 0.384
+            },
+            {
+              "tMs": 200,
+              "cx": 0.82739,
+              "cy": 0.17638,
+              "h": 0.12866,
+              "opacity": 0.664
+            },
+            {
+              "tMs": 234,
+              "cx": 0.82739,
+              "cy": 0.17638,
+              "h": 0.12951,
+              "opacity": 0.862
+            },
+            {
+              "tMs": 300,
+              "cx": 0.82739,
+              "cy": 0.17638,
+              "h": 0.13123,
+              "opacity": 0.412
+            },
+            {
+              "tMs": 400,
+              "cx": 0.82739,
+              "cy": 0.17638,
+              "h": 0.13381,
+              "opacity": 0.917
+            },
+            {
+              "tMs": 434,
+              "cx": 0.82739,
+              "cy": 0.17638,
+              "h": 0.13424
+            },
+            {
+              "tMs": 3667,
+              "cx": 0.82739,
+              "cy": 0.17638,
+              "h": 0.13424
+            },
+            {
+              "tMs": 3700,
+              "cx": 0.82819,
+              "cy": 0.17638,
+              "h": 0.13424,
+              "opacity": 0.77
+            },
+            {
+              "tMs": 3734,
+              "cx": 0.82944,
+              "cy": 0.17638,
+              "h": 0.13424,
+              "opacity": 0.412
+            },
+            {
+              "tMs": 3767,
+              "cx": 0.82816,
+              "cy": 0.17638,
+              "h": 0.13424,
+              "opacity": 0.608
+            },
+            {
+              "tMs": 3800,
+              "cx": 0.82634,
+              "cy": 0.17638,
+              "h": 0.13424,
+              "opacity": 0.92
+            },
+            {
+              "tMs": 3834,
+              "cx": 0.82651,
+              "cy": 0.17638,
+              "h": 0.13424,
+              "opacity": 0.833
+            },
+            {
+              "tMs": 3867,
+              "cx": 0.82735,
+              "cy": 0.17638,
+              "h": 0.13424,
+              "opacity": 0.609
+            },
+            {
+              "tMs": 3934,
+              "cx": 0.82739,
+              "cy": 0.17638,
+              "h": 0.13424,
+              "opacity": 0.976
+            },
+            {
+              "tMs": 4134,
+              "cx": 0.82739,
+              "cy": 0.17638,
+              "h": 0.13424
+            },
+            {
+              "tMs": 8234,
+              "cx": 0.82739,
+              "cy": 0.17638,
+              "h": 0.13424
+            },
+            {
+              "tMs": 8267,
+              "cx": 0.82835,
+              "cy": 0.17638,
+              "h": 0.13424,
+              "opacity": 0.723
+            },
+            {
+              "tMs": 8300,
+              "cx": 0.8296,
+              "cy": 0.17638,
+              "h": 0.13424,
+              "opacity": 0.365
+            },
+            {
+              "tMs": 8367,
+              "cx": 0.82611,
+              "cy": 0.17638,
+              "h": 0.13424,
+              "opacity": 0.961
+            },
+            {
+              "tMs": 8434,
+              "cx": 0.82739,
+              "cy": 0.17638,
+              "h": 0.13424,
+              "opacity": 0.617
+            },
+            {
+              "tMs": 8500,
+              "cx": 0.82739,
+              "cy": 0.17637,
+              "h": 0.13424
+            },
+            {
+              "tMs": 8567,
+              "cx": 0.82739,
+              "cy": 0.17298,
+              "h": 0.13424
+            },
+            {
+              "tMs": 8667,
+              "cx": 0.82739,
+              "cy": 0.17235,
+              "h": 0.13424
+            },
+            {
+              "tMs": 8700,
+              "cx": 0.82739,
+              "cy": 0.17235,
+              "h": 0.13389,
+              "opacity": 0.809
+            },
+            {
+              "tMs": 8734,
+              "cx": 0.82739,
+              "cy": 0.17235,
+              "h": 0.13334,
+              "opacity": 0.515
+            },
+            {
+              "tMs": 8767,
+              "cx": 0.82739,
+              "cy": 0.17235,
+              "h": 0.1328,
+              "opacity": 0.365
+            },
+            {
+              "tMs": 8800,
+              "cx": 0.82739,
+              "cy": 0.17235,
+              "h": 0.13226,
+              "opacity": 0.605
+            },
+            {
+              "tMs": 8834,
+              "cx": 0.82739,
+              "cy": 0.17235,
+              "h": 0.13172,
+              "opacity": 0.763
+            },
+            {
+              "tMs": 8934,
+              "cx": 0.82739,
+              "cy": 0.17235,
+              "h": 0.1301,
+              "opacity": 0.167
+            },
+            {
+              "tMs": 9000,
+              "cx": 0.82739,
+              "cy": 0.17235,
+              "h": 0.12901,
+              "opacity": 0.432
+            },
+            {
+              "tMs": 9034,
+              "cx": 0.82739,
+              "cy": 0.17235,
+              "h": 0.12847,
+              "opacity": 0.444
+            },
+            {
+              "tMs": 9174,
+              "cx": 0.82739,
+              "cy": 0.17235,
+              "h": 0.1262,
+              "opacity": 0.003
+            }
+          ]
+        },
+        {
+          "id": "shard-d",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/d20c47e82d3aecf16cea9f8748beb8ebe71788d982236e5ecde5a30a6084fbfb.webp",
+          "startMs": 1765,
+          "endMs": 10890,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.93433,
+              "cy": 0.37157,
+              "h": 0.11658,
+              "opacity": 0
+            },
+            {
+              "tMs": 67,
+              "cx": 0.93433,
+              "cy": 0.37157,
+              "h": 0.11821,
+              "opacity": 0.672
+            },
+            {
+              "tMs": 100,
+              "cx": 0.93433,
+              "cy": 0.37157,
+              "h": 0.11902,
+              "opacity": 0.458
+            },
+            {
+              "tMs": 134,
+              "cx": 0.93433,
+              "cy": 0.37157,
+              "h": 0.11983,
+              "opacity": 0.194
+            },
+            {
+              "tMs": 167,
+              "cx": 0.93433,
+              "cy": 0.37157,
+              "h": 0.12064,
+              "opacity": 0.384
+            },
+            {
+              "tMs": 200,
+              "cx": 0.93433,
+              "cy": 0.37157,
+              "h": 0.12145,
+              "opacity": 0.664
+            },
+            {
+              "tMs": 234,
+              "cx": 0.93433,
+              "cy": 0.37157,
+              "h": 0.12226,
+              "opacity": 0.862
+            },
+            {
+              "tMs": 300,
+              "cx": 0.93433,
+              "cy": 0.37157,
+              "h": 0.12388,
+              "opacity": 0.412
+            },
+            {
+              "tMs": 400,
+              "cx": 0.93433,
+              "cy": 0.37157,
+              "h": 0.12632,
+              "opacity": 0.917
+            },
+            {
+              "tMs": 434,
+              "cx": 0.93433,
+              "cy": 0.37157,
+              "h": 0.12672
+            },
+            {
+              "tMs": 3600,
+              "cx": 0.93433,
+              "cy": 0.37157,
+              "h": 0.12672
+            },
+            {
+              "tMs": 3634,
+              "cx": 0.93518,
+              "cy": 0.37157,
+              "h": 0.12672,
+              "opacity": 0.741
+            },
+            {
+              "tMs": 3667,
+              "cx": 0.93636,
+              "cy": 0.37157,
+              "h": 0.12672,
+              "opacity": 0.382
+            },
+            {
+              "tMs": 3700,
+              "cx": 0.93491,
+              "cy": 0.37157,
+              "h": 0.12672,
+              "opacity": 0.634
+            },
+            {
+              "tMs": 3734,
+              "cx": 0.9332,
+              "cy": 0.37157,
+              "h": 0.12672,
+              "opacity": 0.946
+            },
+            {
+              "tMs": 3767,
+              "cx": 0.93356,
+              "cy": 0.37157,
+              "h": 0.12672,
+              "opacity": 0.815
+            },
+            {
+              "tMs": 3800,
+              "cx": 0.93433,
+              "cy": 0.37157,
+              "h": 0.12672,
+              "opacity": 0.608
+            },
+            {
+              "tMs": 3867,
+              "cx": 0.93433,
+              "cy": 0.37157,
+              "h": 0.12672,
+              "opacity": 0.992
+            },
+            {
+              "tMs": 8167,
+              "cx": 0.93433,
+              "cy": 0.37157,
+              "h": 0.12672
+            },
+            {
+              "tMs": 8234,
+              "cx": 0.9364,
+              "cy": 0.37157,
+              "h": 0.12672,
+              "opacity": 0.363
+            },
+            {
+              "tMs": 8300,
+              "cx": 0.93297,
+              "cy": 0.37157,
+              "h": 0.12672,
+              "opacity": 0.987
+            },
+            {
+              "tMs": 8334,
+              "cx": 0.93367,
+              "cy": 0.37157,
+              "h": 0.12672,
+              "opacity": 0.785
+            },
+            {
+              "tMs": 8367,
+              "cx": 0.93433,
+              "cy": 0.37157,
+              "h": 0.12672,
+              "opacity": 0.633
+            },
+            {
+              "tMs": 8434,
+              "cx": 0.93433,
+              "cy": 0.37172,
+              "h": 0.12672
+            },
+            {
+              "tMs": 8534,
+              "cx": 0.93433,
+              "cy": 0.37664,
+              "h": 0.12672
+            },
+            {
+              "tMs": 8600,
+              "cx": 0.93433,
+              "cy": 0.37664,
+              "h": 0.12672
+            },
+            {
+              "tMs": 8634,
+              "cx": 0.93433,
+              "cy": 0.37664,
+              "h": 0.12665,
+              "opacity": 0.959
+            },
+            {
+              "tMs": 8700,
+              "cx": 0.93433,
+              "cy": 0.37664,
+              "h": 0.12563,
+              "opacity": 0.371
+            },
+            {
+              "tMs": 8734,
+              "cx": 0.93433,
+              "cy": 0.37664,
+              "h": 0.12512,
+              "opacity": 0.482
+            },
+            {
+              "tMs": 8767,
+              "cx": 0.93433,
+              "cy": 0.37664,
+              "h": 0.12461,
+              "opacity": 0.722
+            },
+            {
+              "tMs": 8800,
+              "cx": 0.93433,
+              "cy": 0.37664,
+              "h": 0.1241,
+              "opacity": 0.666
+            },
+            {
+              "tMs": 8867,
+              "cx": 0.93433,
+              "cy": 0.37664,
+              "h": 0.12307,
+              "opacity": 0.269
+            },
+            {
+              "tMs": 8900,
+              "cx": 0.93433,
+              "cy": 0.37664,
+              "h": 0.12256,
+              "opacity": 0.209
+            },
+            {
+              "tMs": 8967,
+              "cx": 0.93433,
+              "cy": 0.37664,
+              "h": 0.12154,
+              "opacity": 0.498
+            },
+            {
+              "tMs": 9124,
+              "cx": 0.93433,
+              "cy": 0.37664,
+              "h": 0.11913,
+              "opacity": 0.003
+            }
+          ]
+        },
+        {
+          "id": "cockpit-map",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/b83b10bfc406cc5fd49898c329638cddf6f02b52819a758f389a7d768a58be4a.webp",
+          "startMs": 2579,
+          "endMs": 10513,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.6878,
+              "cy": 0.44631,
+              "h": 0.43041,
+              "opacity": 0
+            },
+            {
+              "tMs": 66,
+              "cx": 0.6878,
+              "cy": 0.44631,
+              "h": 0.4364,
+              "opacity": 0.672
+            },
+            {
+              "tMs": 100,
+              "cx": 0.6878,
+              "cy": 0.44631,
+              "h": 0.43939,
+              "opacity": 0.458
+            },
+            {
+              "tMs": 133,
+              "cx": 0.6878,
+              "cy": 0.44631,
+              "h": 0.44239,
+              "opacity": 0.194
+            },
+            {
+              "tMs": 166,
+              "cx": 0.6878,
+              "cy": 0.44631,
+              "h": 0.44538,
+              "opacity": 0.384
+            },
+            {
+              "tMs": 200,
+              "cx": 0.6878,
+              "cy": 0.44631,
+              "h": 0.44838,
+              "opacity": 0.664
+            },
+            {
+              "tMs": 233,
+              "cx": 0.6878,
+              "cy": 0.44631,
+              "h": 0.45137,
+              "opacity": 0.862
+            },
+            {
+              "tMs": 300,
+              "cx": 0.6878,
+              "cy": 0.44631,
+              "h": 0.45736,
+              "opacity": 0.412
+            },
+            {
+              "tMs": 400,
+              "cx": 0.6878,
+              "cy": 0.44631,
+              "h": 0.46635,
+              "opacity": 0.917
+            },
+            {
+              "tMs": 433,
+              "cx": 0.6878,
+              "cy": 0.44631,
+              "h": 0.46784
+            },
+            {
+              "tMs": 2666,
+              "cx": 0.6878,
+              "cy": 0.44631,
+              "h": 0.46784
+            },
+            {
+              "tMs": 2700,
+              "cx": 0.68981,
+              "cy": 0.44631,
+              "h": 0.46784,
+              "opacity": 0.752
+            },
+            {
+              "tMs": 2733,
+              "cx": 0.69271,
+              "cy": 0.44631,
+              "h": 0.46784,
+              "opacity": 0.394
+            },
+            {
+              "tMs": 2766,
+              "cx": 0.68936,
+              "cy": 0.44631,
+              "h": 0.46784,
+              "opacity": 0.624
+            },
+            {
+              "tMs": 2800,
+              "cx": 0.68515,
+              "cy": 0.44631,
+              "h": 0.46784,
+              "opacity": 0.936
+            },
+            {
+              "tMs": 2833,
+              "cx": 0.68585,
+              "cy": 0.44631,
+              "h": 0.46784,
+              "opacity": 0.822
+            },
+            {
+              "tMs": 2866,
+              "cx": 0.6878,
+              "cy": 0.44631,
+              "h": 0.46784,
+              "opacity": 0.602
+            },
+            {
+              "tMs": 2933,
+              "cx": 0.6878,
+              "cy": 0.44631,
+              "h": 0.46784,
+              "opacity": 0.986
+            },
+            {
+              "tMs": 7233,
+              "cx": 0.6878,
+              "cy": 0.44631,
+              "h": 0.46784
+            },
+            {
+              "tMs": 7266,
+              "cx": 0.69019,
+              "cy": 0.44631,
+              "h": 0.46784,
+              "opacity": 0.705
+            },
+            {
+              "tMs": 7300,
+              "cx": 0.69302,
+              "cy": 0.44631,
+              "h": 0.46784,
+              "opacity": 0.353
+            },
+            {
+              "tMs": 7366,
+              "cx": 0.6846,
+              "cy": 0.44631,
+              "h": 0.46784,
+              "opacity": 0.977
+            },
+            {
+              "tMs": 7433,
+              "cx": 0.6878,
+              "cy": 0.44631,
+              "h": 0.46784,
+              "opacity": 0.627
+            },
+            {
+              "tMs": 7466,
+              "cx": 0.6878,
+              "cy": 0.44631,
+              "h": 0.46624,
+              "opacity": 0.616
+            },
+            {
+              "tMs": 7500,
+              "cx": 0.6878,
+              "cy": 0.44631,
+              "h": 0.46436,
+              "opacity": 0.458
+            },
+            {
+              "tMs": 7533,
+              "cx": 0.6878,
+              "cy": 0.44631,
+              "h": 0.46247,
+              "opacity": 0.411
+            },
+            {
+              "tMs": 7566,
+              "cx": 0.6878,
+              "cy": 0.44631,
+              "h": 0.46058,
+              "opacity": 0.651
+            },
+            {
+              "tMs": 7600,
+              "cx": 0.6878,
+              "cy": 0.44631,
+              "h": 0.4587,
+              "opacity": 0.724
+            },
+            {
+              "tMs": 7666,
+              "cx": 0.6878,
+              "cy": 0.44631,
+              "h": 0.45492,
+              "opacity": 0.327
+            },
+            {
+              "tMs": 7700,
+              "cx": 0.6878,
+              "cy": 0.44631,
+              "h": 0.45304,
+              "opacity": 0.166
+            },
+            {
+              "tMs": 7766,
+              "cx": 0.6878,
+              "cy": 0.44631,
+              "h": 0.44926,
+              "opacity": 0.46
+            },
+            {
+              "tMs": 7800,
+              "cx": 0.6878,
+              "cy": 0.44631,
+              "h": 0.44738,
+              "opacity": 0.424
+            },
+            {
+              "tMs": 7933,
+              "cx": 0.6878,
+              "cy": 0.44631,
+              "h": 0.43982,
+              "opacity": 0.003
+            }
+          ]
+        },
+        {
+          "id": "shard-e",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/0ba5a632907d51a5a68de0604ae079f53a0e95a267ee5cbea777c8d8498a3b38.webp",
+          "startMs": 1875,
+          "endMs": 10950,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.93555,
+              "cy": 0.5254,
+              "h": 0.13634,
+              "opacity": 0
+            },
+            {
+              "tMs": 66,
+              "cx": 0.93555,
+              "cy": 0.5254,
+              "h": 0.13824,
+              "opacity": 0.672
+            },
+            {
+              "tMs": 100,
+              "cx": 0.93555,
+              "cy": 0.5254,
+              "h": 0.13919,
+              "opacity": 0.458
+            },
+            {
+              "tMs": 133,
+              "cx": 0.93555,
+              "cy": 0.5254,
+              "h": 0.14014,
+              "opacity": 0.194
+            },
+            {
+              "tMs": 166,
+              "cx": 0.93555,
+              "cy": 0.5254,
+              "h": 0.14109,
+              "opacity": 0.384
+            },
+            {
+              "tMs": 200,
+              "cx": 0.93555,
+              "cy": 0.5254,
+              "h": 0.14204,
+              "opacity": 0.664
+            },
+            {
+              "tMs": 233,
+              "cx": 0.93555,
+              "cy": 0.5254,
+              "h": 0.14298,
+              "opacity": 0.862
+            },
+            {
+              "tMs": 300,
+              "cx": 0.93555,
+              "cy": 0.5254,
+              "h": 0.14488,
+              "opacity": 0.412
+            },
+            {
+              "tMs": 400,
+              "cx": 0.93555,
+              "cy": 0.5254,
+              "h": 0.14773,
+              "opacity": 0.917
+            },
+            {
+              "tMs": 433,
+              "cx": 0.93555,
+              "cy": 0.5254,
+              "h": 0.1482
+            },
+            {
+              "tMs": 3533,
+              "cx": 0.93555,
+              "cy": 0.5254,
+              "h": 0.1482
+            },
+            {
+              "tMs": 3566,
+              "cx": 0.93666,
+              "cy": 0.5254,
+              "h": 0.1482,
+              "opacity": 0.711
+            },
+            {
+              "tMs": 3600,
+              "cx": 0.93804,
+              "cy": 0.5254,
+              "h": 0.1482,
+              "opacity": 0.353
+            },
+            {
+              "tMs": 3666,
+              "cx": 0.93406,
+              "cy": 0.5254,
+              "h": 0.1482,
+              "opacity": 0.972
+            },
+            {
+              "tMs": 3733,
+              "cx": 0.93555,
+              "cy": 0.5254,
+              "h": 0.1482,
+              "opacity": 0.624
+            },
+            {
+              "tMs": 3800,
+              "cx": 0.93555,
+              "cy": 0.5254,
+              "h": 0.1482
+            },
+            {
+              "tMs": 8100,
+              "cx": 0.93555,
+              "cy": 0.5254,
+              "h": 0.1482
+            },
+            {
+              "tMs": 8133,
+              "cx": 0.93684,
+              "cy": 0.5254,
+              "h": 0.1482,
+              "opacity": 0.664
+            },
+            {
+              "tMs": 8166,
+              "cx": 0.93781,
+              "cy": 0.5254,
+              "h": 0.1482,
+              "opacity": 0.388
+            },
+            {
+              "tMs": 8233,
+              "cx": 0.93392,
+              "cy": 0.5254,
+              "h": 0.1482,
+              "opacity": 0.991
+            },
+            {
+              "tMs": 8266,
+              "cx": 0.93486,
+              "cy": 0.5254,
+              "h": 0.1482,
+              "opacity": 0.767
+            },
+            {
+              "tMs": 8300,
+              "cx": 0.93555,
+              "cy": 0.5254,
+              "h": 0.1482,
+              "opacity": 0.649
+            },
+            {
+              "tMs": 8366,
+              "cx": 0.93555,
+              "cy": 0.52515,
+              "h": 0.1482
+            },
+            {
+              "tMs": 8466,
+              "cx": 0.93555,
+              "cy": 0.52079,
+              "h": 0.1482
+            },
+            {
+              "tMs": 8566,
+              "cx": 0.93555,
+              "cy": 0.52021,
+              "h": 0.1482
+            },
+            {
+              "tMs": 8600,
+              "cx": 0.93555,
+              "cy": 0.52021,
+              "h": 0.14783,
+              "opacity": 0.816
+            },
+            {
+              "tMs": 8633,
+              "cx": 0.93555,
+              "cy": 0.52021,
+              "h": 0.14723,
+              "opacity": 0.522
+            },
+            {
+              "tMs": 8666,
+              "cx": 0.93555,
+              "cy": 0.52021,
+              "h": 0.14663,
+              "opacity": 0.359
+            },
+            {
+              "tMs": 8700,
+              "cx": 0.93555,
+              "cy": 0.52021,
+              "h": 0.14603,
+              "opacity": 0.599
+            },
+            {
+              "tMs": 8733,
+              "cx": 0.93555,
+              "cy": 0.52021,
+              "h": 0.14543,
+              "opacity": 0.768
+            },
+            {
+              "tMs": 8833,
+              "cx": 0.93555,
+              "cy": 0.52021,
+              "h": 0.14364,
+              "opacity": 0.172
+            },
+            {
+              "tMs": 8900,
+              "cx": 0.93555,
+              "cy": 0.52021,
+              "h": 0.14245,
+              "opacity": 0.428
+            },
+            {
+              "tMs": 8933,
+              "cx": 0.93555,
+              "cy": 0.52021,
+              "h": 0.14185,
+              "opacity": 0.446
+            },
+            {
+              "tMs": 9074,
+              "cx": 0.93555,
+              "cy": 0.52021,
+              "h": 0.13933,
+              "opacity": 0.003
+            }
+          ]
+        },
+        {
+          "id": "shard-f",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/3e6498791a1c85229780e6a6d9f68112071504915223fe057c3898d0d2645246.webp",
+          "startMs": 1984,
+          "endMs": 11009,
+          "z": 0,
+          "opacity": 1,
+          "placeKeys": [
+            {
+              "tMs": 0,
+              "cx": 0.7931,
+              "cy": 0.66326,
+              "h": 0.1561,
+              "opacity": 0
+            },
+            {
+              "tMs": 66,
+              "cx": 0.7931,
+              "cy": 0.66326,
+              "h": 0.15828,
+              "opacity": 0.672
+            },
+            {
+              "tMs": 100,
+              "cx": 0.7931,
+              "cy": 0.66326,
+              "h": 0.15936,
+              "opacity": 0.458
+            },
+            {
+              "tMs": 133,
+              "cx": 0.7931,
+              "cy": 0.66326,
+              "h": 0.16045,
+              "opacity": 0.194
+            },
+            {
+              "tMs": 166,
+              "cx": 0.7931,
+              "cy": 0.66326,
+              "h": 0.16153,
+              "opacity": 0.384
+            },
+            {
+              "tMs": 200,
+              "cx": 0.7931,
+              "cy": 0.66326,
+              "h": 0.16262,
+              "opacity": 0.664
+            },
+            {
+              "tMs": 233,
+              "cx": 0.7931,
+              "cy": 0.66326,
+              "h": 0.16371,
+              "opacity": 0.862
+            },
+            {
+              "tMs": 300,
+              "cx": 0.7931,
+              "cy": 0.66326,
+              "h": 0.16588,
+              "opacity": 0.412
+            },
+            {
+              "tMs": 400,
+              "cx": 0.7931,
+              "cy": 0.66326,
+              "h": 0.16914,
+              "opacity": 0.917
+            },
+            {
+              "tMs": 433,
+              "cx": 0.7931,
+              "cy": 0.66326,
+              "h": 0.16968
+            },
+            {
+              "tMs": 3466,
+              "cx": 0.7931,
+              "cy": 0.66326,
+              "h": 0.16968
+            },
+            {
+              "tMs": 3533,
+              "cx": 0.7958,
+              "cy": 0.66326,
+              "h": 0.16968,
+              "opacity": 0.373
+            },
+            {
+              "tMs": 3600,
+              "cx": 0.79121,
+              "cy": 0.66326,
+              "h": 0.16968,
+              "opacity": 0.998
+            },
+            {
+              "tMs": 3633,
+              "cx": 0.79226,
+              "cy": 0.66326,
+              "h": 0.16968,
+              "opacity": 0.778
+            },
+            {
+              "tMs": 3666,
+              "cx": 0.7931,
+              "cy": 0.66326,
+              "h": 0.16968,
+              "opacity": 0.64
+            },
+            {
+              "tMs": 3733,
+              "cx": 0.7931,
+              "cy": 0.66326,
+              "h": 0.16968
+            },
+            {
+              "tMs": 8033,
+              "cx": 0.79314,
+              "cy": 0.66326,
+              "h": 0.16968,
+              "opacity": 0.993
+            },
+            {
+              "tMs": 8066,
+              "cx": 0.79471,
+              "cy": 0.66326,
+              "h": 0.16968,
+              "opacity": 0.634
+            },
+            {
+              "tMs": 8100,
+              "cx": 0.7955,
+              "cy": 0.66326,
+              "h": 0.16968,
+              "opacity": 0.414
+            },
+            {
+              "tMs": 8133,
+              "cx": 0.7932,
+              "cy": 0.66326,
+              "h": 0.16968,
+              "opacity": 0.726
+            },
+            {
+              "tMs": 8166,
+              "cx": 0.79133,
+              "cy": 0.66326,
+              "h": 0.16968,
+              "opacity": 0.972
+            },
+            {
+              "tMs": 8200,
+              "cx": 0.7924,
+              "cy": 0.66326,
+              "h": 0.16968,
+              "opacity": 0.748
+            },
+            {
+              "tMs": 8233,
+              "cx": 0.7931,
+              "cy": 0.66326,
+              "h": 0.16968,
+              "opacity": 0.665
+            },
+            {
+              "tMs": 8266,
+              "cx": 0.7931,
+              "cy": 0.66326,
+              "h": 0.16968,
+              "opacity": 0.857
+            },
+            {
+              "tMs": 8300,
+              "cx": 0.7931,
+              "cy": 0.66358,
+              "h": 0.16968
+            },
+            {
+              "tMs": 8433,
+              "cx": 0.7931,
+              "cy": 0.66835,
+              "h": 0.16968
+            },
+            {
+              "tMs": 8500,
+              "cx": 0.7931,
+              "cy": 0.66835,
+              "h": 0.16968
+            },
+            {
+              "tMs": 8533,
+              "cx": 0.7931,
+              "cy": 0.66835,
+              "h": 0.1696,
+              "opacity": 0.966
+            },
+            {
+              "tMs": 8600,
+              "cx": 0.7931,
+              "cy": 0.66835,
+              "h": 0.16823,
+              "opacity": 0.378
+            },
+            {
+              "tMs": 8633,
+              "cx": 0.7931,
+              "cy": 0.66835,
+              "h": 0.16755,
+              "opacity": 0.476
+            },
+            {
+              "tMs": 8666,
+              "cx": 0.7931,
+              "cy": 0.66835,
+              "h": 0.16686,
+              "opacity": 0.716
+            },
+            {
+              "tMs": 8700,
+              "cx": 0.7931,
+              "cy": 0.66835,
+              "h": 0.16618,
+              "opacity": 0.671
+            },
+            {
+              "tMs": 8766,
+              "cx": 0.7931,
+              "cy": 0.66835,
+              "h": 0.16481,
+              "opacity": 0.274
+            },
+            {
+              "tMs": 8800,
+              "cx": 0.7931,
+              "cy": 0.66835,
+              "h": 0.16413,
+              "opacity": 0.206
+            },
+            {
+              "tMs": 8866,
+              "cx": 0.7931,
+              "cy": 0.66835,
+              "h": 0.16276,
+              "opacity": 0.5
+            },
+            {
+              "tMs": 9024,
+              "cx": 0.7931,
+              "cy": 0.66835,
+              "h": 0.15952,
+              "opacity": 0.003
+            }
+          ]
         },
         {
           "z": 0,
@@ -1598,32 +6645,131 @@
             "camDist": 13,
             "camAz": -25,
             "camEl": 12
-          }
+          },
+          "parked": true
         }
       ],
       "camera": {
-        "keys": [
-          {
-            "tMs": 0,
-            "x": 0,
-            "y": 0,
-            "zoom": 1.2,
-            "ease": "outCubic"
-          },
-          {
-            "tMs": 25420,
-            "x": 0,
-            "y": 0,
-            "zoom": 1
-          }
-        ]
+        "keys": []
       },
       "transitionIn": {
         "kind": "crossfade",
-        "ms": 900
+        "ms": 800
       },
       "shelf": [],
       "artifacts": [
+        {
+          "id": "pub.d696d0f6dbcd",
+          "kind": "image",
+          "title": "The painted canvas",
+          "src": "https://media.masia.to/landing-video/story/frames/d696d0f6dbcd640116a46b7d1f21e7a65f38b5ff1fc3156338169edfd7a7704f.webp",
+          "bytes": 430786,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.1724b56e53e6",
+          "kind": "video",
+          "title": "Clip: world",
+          "src": "https://media.masia.to/landing-video/story/scene/1724b56e53e66bf975ed04a6f40ec348637caa27794f1f9f266f462a556ae2fa.mp4",
+          "bytes": 12390717,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.c890d4f372d7",
+          "kind": "image",
+          "title": "Picture: sphere",
+          "src": "https://media.masia.to/landing-video/story/frames/c890d4f372d7e25cdeaf550d92d2c80fa31576f761a316eda48e547389c5e049.webp",
+          "bytes": 248502,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.46af9041939b",
+          "kind": "image",
+          "title": "Picture: shard-a",
+          "src": "https://media.masia.to/landing-video/story/frames/46af9041939b66b3028cbab2d743ce56750124e87be2c4878db2eb04252e8428.webp",
+          "bytes": 8032,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.9a70b2c29212",
+          "kind": "image",
+          "title": "Picture: shard-b",
+          "src": "https://media.masia.to/landing-video/story/frames/9a70b2c29212201b4710ffeed91b7155bcc514eab161181111029f51122f4c15.webp",
+          "bytes": 8708,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.80a687ae59a7",
+          "kind": "image",
+          "title": "Picture: shard-c",
+          "src": "https://media.masia.to/landing-video/story/frames/80a687ae59a752374d77e74ac2bb318321d1ffe188b215f99f07ce1c0d256387.webp",
+          "bytes": 6766,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.d20c47e82d3a",
+          "kind": "image",
+          "title": "Picture: shard-d",
+          "src": "https://media.masia.to/landing-video/story/frames/d20c47e82d3aecf16cea9f8748beb8ebe71788d982236e5ecde5a30a6084fbfb.webp",
+          "bytes": 6104,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.b83b10bfc406",
+          "kind": "image",
+          "title": "Picture: cockpit-map",
+          "src": "https://media.masia.to/landing-video/story/frames/b83b10bfc406cc5fd49898c329638cddf6f02b52819a758f389a7d768a58be4a.webp",
+          "bytes": 211462,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.0ba5a632907d",
+          "kind": "image",
+          "title": "Picture: shard-e",
+          "src": "https://media.masia.to/landing-video/story/frames/0ba5a632907d51a5a68de0604ae079f53a0e95a267ee5cbea777c8d8498a3b38.webp",
+          "bytes": 7198,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.3e6498791a1c",
+          "kind": "image",
+          "title": "Picture: shard-f",
+          "src": "https://media.masia.to/landing-video/story/frames/3e6498791a1c85229780e6a6d9f68112071504915223fe057c3898d0d2645246.webp",
+          "bytes": 8896,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.e021436ce86e",
+          "kind": "image",
+          "title": "Mask of world",
+          "src": "https://media.masia.to/landing-video/story/scene/e021436ce86e14d0a7719a10efd19c794f95458525a3ec8484861fcad9a3faaf.png",
+          "bytes": 48079,
+          "note": "The film draws the layer through it; the lab draws the whole picture."
+        },
+        {
+          "id": "lips.en.1",
+          "kind": "data",
+          "title": "Masia's lip timing (English, span 1)",
+          "src": "https://media.masia.to/landing-video/story/lips/s-deck.team.story.6.afe73894.4dd513.lips.v2.json",
+          "bytes": 0,
+          "note": "Mouth shapes for the English voice while Masia's glyph is on screen (0-7789 ms of the page). The film's renderer draws her from it; the lab has no renderer for her."
+        },
+        {
+          "id": "lips.uk.1",
+          "kind": "data",
+          "title": "Masia's lip timing (Ukrainian, span 1)",
+          "src": "https://media.masia.to/landing-video/story/lips/s-deck.team.story.6.0373bcb0.103587.lips.v2.json",
+          "bytes": 0,
+          "note": "Mouth shapes for the Ukrainian voice while Masia's glyph is on screen (0-7789 ms of the page). The film's renderer draws her from it; the lab has no renderer for her."
+        },
+        {
+          "id": "lips.de.1",
+          "kind": "data",
+          "title": "Masia's lip timing (German, span 1)",
+          "src": "https://media.masia.to/landing-video/story/lips/s-deck.team.story.6.da1d84ee.lips.v2.json",
+          "bytes": 0,
+          "note": "Mouth shapes for the German voice while Masia's glyph is on screen (0-7789 ms of the page). The film's renderer draws her from it; the lab has no renderer for her."
+        },
         {
           "id": "sphere-engine",
           "kind": "engine",
@@ -1655,6 +6801,14 @@
           "sha256": "b8acb3beb3cdf777d1deac2f880693c958003790f3600dcb6b1a2936f2fca60b",
           "bytes": 290067,
           "note": "Baked from skins/src/contrast-source.png (pnpm skin:contrast-source) to check a skin swap"
+        },
+        {
+          "id": "film-still",
+          "kind": "image",
+          "title": "The film's own frame of scene 6",
+          "src": "../../examples/lore-film/media/scene-06.jpg",
+          "sha256": "076346f99cb7cd6bdd471e4b1c2c3e1e4f36cf75e9af0133de4484afe30d056a",
+          "bytes": 149375
         },
         {
           "id": "vo.s06.en.w1",
@@ -1872,7 +7026,43 @@
           "src": "../../examples/lore-film/media/scene-07.jpg",
           "startMs": 0,
           "endMs": 31520,
-          "fit": "cover"
+          "fit": "cover",
+          "parked": true
+        },
+        {
+          "id": "canvas",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/cb76f17b73b1ab54891cd4e03214f74941d64bef0e1450e5f076cd07e040e757.webp",
+          "startMs": 0,
+          "endMs": 31520,
+          "z": 0,
+          "opacity": 1,
+          "place": {
+            "cx": 0.5,
+            "cy": 0.5,
+            "h": 1
+          }
+        },
+        {
+          "id": "flight-g30",
+          "kind": "video",
+          "src": "https://media.masia.to/landing-video/story/scene/e364f70777ff4014c2b707067ac01f68ed2f0290e968ed1dd63245a589520893.mp4",
+          "startMs": 0,
+          "endMs": 31520,
+          "z": 0,
+          "opacity": 1,
+          "place": {
+            "cx": 0.5,
+            "cy": 0.5,
+            "h": 1
+          },
+          "video": {
+            "rate": 1.0067
+          },
+          "audio": {
+            "gainDb": 0,
+            "muted": true
+          }
         },
         {
           "z": 0,
@@ -1882,25 +7072,12 @@
           "id": "island",
           "kind": "procedural",
           "generator": "island",
-          "params": {}
+          "params": {},
+          "parked": true
         }
       ],
       "camera": {
-        "keys": [
-          {
-            "tMs": 0,
-            "x": 0,
-            "y": 0.04,
-            "zoom": 1.08,
-            "ease": "inOutSine"
-          },
-          {
-            "tMs": 31520,
-            "x": 0,
-            "y": -0.04,
-            "zoom": 1.08
-          }
-        ]
+        "keys": []
       },
       "transitionIn": {
         "kind": "dip",
@@ -1908,6 +7085,22 @@
       },
       "shelf": [],
       "artifacts": [
+        {
+          "id": "pub.cb76f17b73b1",
+          "kind": "image",
+          "title": "The painted canvas",
+          "src": "https://media.masia.to/landing-video/story/frames/cb76f17b73b1ab54891cd4e03214f74941d64bef0e1450e5f076cd07e040e757.webp",
+          "bytes": 449922,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.e364f70777ff",
+          "kind": "video",
+          "title": "Clip: flight-g30",
+          "src": "https://media.masia.to/landing-video/story/scene/e364f70777ff4014c2b707067ac01f68ed2f0290e968ed1dd63245a589520893.mp4",
+          "bytes": 33571119,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
         {
           "id": "island-engine",
           "kind": "engine",
@@ -1945,6 +7138,14 @@
           "src": "../../island/media/control-pack.jpg",
           "sha256": "dcb390cd848c103404a0339b52a575fd7b61d1fd7f7bbed94988ce0ac52fd081",
           "bytes": 115396
+        },
+        {
+          "id": "film-still",
+          "kind": "image",
+          "title": "The film's own frame of scene 7",
+          "src": "../../examples/lore-film/media/scene-07.jpg",
+          "sha256": "b804c5452dff2e47567c44ef0e54a00db4afa1fcfa0a0e91349c7eb8cf9cf24c",
+          "bytes": 137299
         },
         {
           "id": "vo.s07.en.w1",
@@ -2174,7 +7375,43 @@
           "src": "../../examples/lore-film/media/scene-08.jpg",
           "startMs": 0,
           "endMs": 28200,
-          "fit": "cover"
+          "fit": "cover",
+          "parked": true
+        },
+        {
+          "id": "canvas",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/e46b63a06040377f1c57843aaebef92a312ead6d4eb2ca2fe9f23b01b0956d79.webp",
+          "startMs": 0,
+          "endMs": 28200,
+          "z": 0,
+          "opacity": 1,
+          "place": {
+            "cx": 0.5,
+            "cy": 0.5,
+            "h": 1
+          }
+        },
+        {
+          "id": "car-k15i12-p8",
+          "kind": "video",
+          "src": "https://media.masia.to/landing-video/story/scene/9fb9f4af2249485135a13e221e067c5f554bcdd93f76c4a46185dab0ed7cb085.mp4",
+          "startMs": 0,
+          "endMs": 28200,
+          "z": 0,
+          "opacity": 1,
+          "place": {
+            "cx": 0.5,
+            "cy": 0.5,
+            "h": 1
+          },
+          "video": {
+            "rate": 1.0355
+          },
+          "audio": {
+            "gainDb": 0,
+            "muted": true
+          }
         },
         {
           "z": 0,
@@ -2186,32 +7423,35 @@
           "generator": "pickup",
           "params": {
             "page": 8
-          }
+          },
+          "parked": true
         }
       ],
       "camera": {
-        "keys": [
-          {
-            "tMs": 0,
-            "x": -0.03,
-            "y": 0,
-            "zoom": 1.06,
-            "ease": "inOutSine"
-          },
-          {
-            "tMs": 28200,
-            "x": 0.03,
-            "y": 0,
-            "zoom": 1.06
-          }
-        ]
+        "keys": []
       },
       "transitionIn": {
-        "kind": "crossfade",
-        "ms": 700
+        "kind": "dip",
+        "ms": 800
       },
       "shelf": [],
       "artifacts": [
+        {
+          "id": "pub.e46b63a06040",
+          "kind": "image",
+          "title": "The painted canvas",
+          "src": "https://media.masia.to/landing-video/story/frames/e46b63a06040377f1c57843aaebef92a312ead6d4eb2ca2fe9f23b01b0956d79.webp",
+          "bytes": 185596,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.9fb9f4af2249",
+          "kind": "video",
+          "title": "Clip: car-k15i12-p8",
+          "src": "https://media.masia.to/landing-video/story/scene/9fb9f4af2249485135a13e221e067c5f554bcdd93f76c4a46185dab0ed7cb085.mp4",
+          "bytes": 31543657,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
         {
           "id": "pickup-engine",
           "kind": "engine",
@@ -2458,6 +7698,14 @@
           "src": "../../pickup/media/masia-panel.webp",
           "sha256": "b389c8ea0c9b71d44040edb88980d81afa89f648c975c6dec97c679fabfa2405",
           "bytes": 84834
+        },
+        {
+          "id": "film-still",
+          "kind": "image",
+          "title": "The film's own frame of scene 8",
+          "src": "../../examples/lore-film/media/scene-08.jpg",
+          "sha256": "28d479e3af911aac06d391615cd2a0d027ca753d58805bfd63454f6d5c0e0faf",
+          "bytes": 140441
         },
         {
           "id": "vo.s08.en.w1",
@@ -2660,7 +7908,43 @@
           "src": "../../examples/lore-film/media/scene-09.jpg",
           "startMs": 0,
           "endMs": 20260,
-          "fit": "cover"
+          "fit": "cover",
+          "parked": true
+        },
+        {
+          "id": "canvas",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/bc419b9175597142b8f41e0aa6091c042ee92c3cc8e8dd45e2b9e52fab414ba8.webp",
+          "startMs": 0,
+          "endMs": 20260,
+          "z": 0,
+          "opacity": 1,
+          "place": {
+            "cx": 0.5,
+            "cy": 0.5,
+            "h": 1
+          }
+        },
+        {
+          "id": "car-p7-i16-p9",
+          "kind": "video",
+          "src": "https://media.masia.to/landing-video/story/scene/d7e7e06a4788c518e55d2a795084fcde79f41271a6f4221530e38345914c0517.mp4",
+          "startMs": 0,
+          "endMs": 20260,
+          "z": 0,
+          "opacity": 1,
+          "place": {
+            "cx": 0.5,
+            "cy": 0.5,
+            "h": 1
+          },
+          "video": {
+            "rate": 0.8983
+          },
+          "audio": {
+            "gainDb": 0,
+            "muted": true
+          }
         },
         {
           "z": 0,
@@ -2672,32 +7956,59 @@
           "generator": "pickup",
           "params": {
             "page": 9
-          }
+          },
+          "parked": true
         }
       ],
       "camera": {
-        "keys": [
-          {
-            "tMs": 0,
-            "x": 0,
-            "y": 0,
-            "zoom": 1,
-            "ease": "inOutSine"
-          },
-          {
-            "tMs": 20260,
-            "x": 0,
-            "y": 0,
-            "zoom": 1.08
-          }
-        ]
+        "keys": []
       },
       "transitionIn": {
-        "kind": "crossfade",
-        "ms": 900
+        "kind": "cut",
+        "ms": 0
       },
       "shelf": [],
       "artifacts": [
+        {
+          "id": "pub.bc419b917559",
+          "kind": "image",
+          "title": "The painted canvas",
+          "src": "https://media.masia.to/landing-video/story/frames/bc419b9175597142b8f41e0aa6091c042ee92c3cc8e8dd45e2b9e52fab414ba8.webp",
+          "bytes": 177284,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.d7e7e06a4788",
+          "kind": "video",
+          "title": "Clip: car-p7-i16-p9",
+          "src": "https://media.masia.to/landing-video/story/scene/d7e7e06a4788c518e55d2a795084fcde79f41271a6f4221530e38345914c0517.mp4",
+          "bytes": 20011785,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "lips.en.1",
+          "kind": "data",
+          "title": "Masia's lip timing (English, span 1)",
+          "src": "https://media.masia.to/landing-video/story/lips/s-deck.team.story.9.f0d9f1ed.65feba.lips.v2.json",
+          "bytes": 0,
+          "note": "Mouth shapes for the English voice while Masia's sphere is on screen (11200-20380 ms of the page). The film's renderer draws her from it; the lab has no renderer for her."
+        },
+        {
+          "id": "lips.uk.1",
+          "kind": "data",
+          "title": "Masia's lip timing (Ukrainian, span 1)",
+          "src": "https://media.masia.to/landing-video/story/lips/s-deck.team.story.9.f66c75dd.9c1c53.lips.v2.json",
+          "bytes": 0,
+          "note": "Mouth shapes for the Ukrainian voice while Masia's sphere is on screen (11200-20380 ms of the page). The film's renderer draws her from it; the lab has no renderer for her."
+        },
+        {
+          "id": "lips.de.1",
+          "kind": "data",
+          "title": "Masia's lip timing (German, span 1)",
+          "src": "https://media.masia.to/landing-video/story/lips/s-deck.team.story.9.c802cb04.lips.v2.json",
+          "bytes": 0,
+          "note": "Mouth shapes for the German voice while Masia's sphere is on screen (11200-20380 ms of the page). The film's renderer draws her from it; the lab has no renderer for her."
+        },
         {
           "id": "pickup-engine",
           "kind": "engine",
@@ -2946,6 +8257,14 @@
           "bytes": 84834
         },
         {
+          "id": "film-still",
+          "kind": "image",
+          "title": "The film's own frame of scene 9",
+          "src": "../../examples/lore-film/media/scene-09.jpg",
+          "sha256": "ea1a01edb93e7d2b11e1588c3debe3f52d4b741e07be82811a746f0c3c02e8e2",
+          "bytes": 134704
+        },
+        {
           "id": "vo.s09.en.w1",
           "kind": "audio",
           "title": "The film's narrator, scene 9, English",
@@ -3124,7 +8443,43 @@
           "src": "../../examples/lore-film/media/scene-10.jpg",
           "startMs": 0,
           "endMs": 24860,
-          "fit": "cover"
+          "fit": "cover",
+          "parked": true
+        },
+        {
+          "id": "canvas",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/cda16ce28b60baad152e5bc485bf92305828d2360bea79da0185de587575d3f6.webp",
+          "startMs": 0,
+          "endMs": 24860,
+          "z": 0,
+          "opacity": 1,
+          "place": {
+            "cx": 0.5,
+            "cy": 0.5,
+            "h": 1
+          }
+        },
+        {
+          "id": "car-p7-i16-p10",
+          "kind": "video",
+          "src": "https://media.masia.to/landing-video/story/scene/1e71ec56d93ed8ca00353f947cdf35b529e7a900e4299c62ed37f91dfbb44738.mp4",
+          "startMs": 0,
+          "endMs": 24860,
+          "z": 0,
+          "opacity": 1,
+          "place": {
+            "cx": 0.5,
+            "cy": 0.5,
+            "h": 1
+          },
+          "video": {
+            "rate": 1.0845
+          },
+          "audio": {
+            "gainDb": 0,
+            "muted": true
+          }
         },
         {
           "z": 0,
@@ -3134,32 +8489,59 @@
           "id": "comic-flip",
           "kind": "procedural",
           "generator": "comic-flip",
-          "params": {}
+          "params": {},
+          "parked": true
         }
       ],
       "camera": {
-        "keys": [
-          {
-            "tMs": 0,
-            "x": 0,
-            "y": 0,
-            "zoom": 1.08,
-            "ease": "inOutSine"
-          },
-          {
-            "tMs": 24860,
-            "x": 0,
-            "y": 0,
-            "zoom": 1
-          }
-        ]
+        "keys": []
       },
       "transitionIn": {
-        "kind": "crossfade",
-        "ms": 900
+        "kind": "cut",
+        "ms": 0
       },
       "shelf": [],
       "artifacts": [
+        {
+          "id": "pub.cda16ce28b60",
+          "kind": "image",
+          "title": "The painted canvas",
+          "src": "https://media.masia.to/landing-video/story/frames/cda16ce28b60baad152e5bc485bf92305828d2360bea79da0185de587575d3f6.webp",
+          "bytes": 249310,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.1e71ec56d93e",
+          "kind": "video",
+          "title": "Clip: car-p7-i16-p10",
+          "src": "https://media.masia.to/landing-video/story/scene/1e71ec56d93ed8ca00353f947cdf35b529e7a900e4299c62ed37f91dfbb44738.mp4",
+          "bytes": 17996448,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "lips.en.1",
+          "kind": "data",
+          "title": "Masia's lip timing (English, span 1)",
+          "src": "https://media.masia.to/landing-video/story/lips/s-deck.team.story.10.f95ccf50.32f76a.lips.v2.json",
+          "bytes": 0,
+          "note": "Mouth shapes for the English voice while Masia's sphere is on screen (0-25850 ms of the page). The film's renderer draws her from it; the lab has no renderer for her."
+        },
+        {
+          "id": "lips.uk.1",
+          "kind": "data",
+          "title": "Masia's lip timing (Ukrainian, span 1)",
+          "src": "https://media.masia.to/landing-video/story/lips/s-deck.team.story.10.eff8c44c.e621d6.lips.v2.json",
+          "bytes": 0,
+          "note": "Mouth shapes for the Ukrainian voice while Masia's sphere is on screen (0-25850 ms of the page). The film's renderer draws her from it; the lab has no renderer for her."
+        },
+        {
+          "id": "lips.de.1",
+          "kind": "data",
+          "title": "Masia's lip timing (German, span 1)",
+          "src": "https://media.masia.to/landing-video/story/lips/s-deck.team.story.10.29b4a42b.synth-d78661.lips.v2.json",
+          "bytes": 0,
+          "note": "Mouth shapes for the German voice while Masia's sphere is on screen (0-25850 ms of the page). The film's renderer draws her from it; the lab has no renderer for her."
+        },
         {
           "id": "comic-flip",
           "kind": "engine",
@@ -3354,6 +8736,14 @@
           "sha256": "f026fb99dc786ca24e2a1bddf5a49d72138c1c5f4d4f1923b8199aaac2c542a9",
           "bytes": 234683293,
           "note": "scene 10 = 196.700 s .. 221.533 s"
+        },
+        {
+          "id": "film-still",
+          "kind": "image",
+          "title": "The film's own frame of scene 10",
+          "src": "../../examples/lore-film/media/scene-10.jpg",
+          "sha256": "8b690103e9faf8b412e989eaf6922bb700c02778890bae98451bab4600967ae8",
+          "bytes": 145482
         },
         {
           "id": "vo.s10.en.w1",
@@ -3666,7 +9056,43 @@
           "src": "../../examples/lore-film/media/scene-11.jpg",
           "startMs": 0,
           "endMs": 27060,
-          "fit": "cover"
+          "fit": "cover",
+          "parked": true
+        },
+        {
+          "id": "canvas",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/c5bf49026b7e57c53afb05584e213ee83c9e79bfcfe385e69fa50488f1f3b60a.webp",
+          "startMs": 0,
+          "endMs": 27060,
+          "z": 0,
+          "opacity": 1,
+          "place": {
+            "cx": 0.5,
+            "cy": 0.5,
+            "h": 1
+          }
+        },
+        {
+          "id": "scene11-papyrus-en",
+          "kind": "video",
+          "src": "https://media.masia.to/landing-video/story/scene/0942712dc936b19b60e5d182e61d63ec3beec4dc7febaac5a6122ac9e595aa2c.mp4",
+          "startMs": 0,
+          "endMs": 27060,
+          "z": 0,
+          "opacity": 1,
+          "place": {
+            "cx": 0.5,
+            "cy": 0.5,
+            "h": 1
+          },
+          "video": {
+            "rate": 1
+          },
+          "audio": {
+            "gainDb": 0,
+            "muted": true
+          }
         },
         {
           "z": 0,
@@ -3676,25 +9102,12 @@
           "id": "papyrus",
           "kind": "procedural",
           "generator": "papyrus",
-          "params": {}
+          "params": {},
+          "parked": true
         }
       ],
       "camera": {
-        "keys": [
-          {
-            "tMs": 0,
-            "x": 0,
-            "y": 0,
-            "zoom": 1,
-            "ease": "inOutSine"
-          },
-          {
-            "tMs": 27060,
-            "x": 0.01,
-            "y": 0.01,
-            "zoom": 1.1
-          }
-        ]
+        "keys": []
       },
       "transitionIn": {
         "kind": "cut",
@@ -3702,6 +9115,72 @@
       },
       "shelf": [],
       "artifacts": [
+        {
+          "id": "pub.c5bf49026b7e",
+          "kind": "image",
+          "title": "The painted canvas",
+          "src": "https://media.masia.to/landing-video/story/frames/c5bf49026b7e57c53afb05584e213ee83c9e79bfcfe385e69fa50488f1f3b60a.webp",
+          "bytes": 235876,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.0942712dc936",
+          "kind": "video",
+          "title": "Clip: scene11-papyrus-en",
+          "src": "https://media.masia.to/landing-video/story/scene/0942712dc936b19b60e5d182e61d63ec3beec4dc7febaac5a6122ac9e595aa2c.mp4",
+          "bytes": 20829522,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.d41eae4e0f9f",
+          "kind": "video",
+          "title": "Clip: scene11-papyrus-de (de)",
+          "src": "https://media.masia.to/landing-video/story/scene/d41eae4e0f9f20d4762b3101e34ec18beaf8f407dc5ccee374793e971ea03bb5.mp4",
+          "bytes": 24465543,
+          "note": "The German papyrus; the English cut shows the English one."
+        },
+        {
+          "id": "pub.66168cada619",
+          "kind": "video",
+          "title": "Clip: scene11-papyrus-ua (uk)",
+          "src": "https://media.masia.to/landing-video/story/scene/66168cada61979ab96129ffd6cfbeb1d2a48219dd6ae45f4b21899cb700bba49.mp4",
+          "bytes": 20436358,
+          "note": "The Ukrainian papyrus; the English cut shows the English one."
+        },
+        {
+          "id": "lips.en.1",
+          "kind": "data",
+          "title": "Masia's lip timing (English, span 1)",
+          "src": "https://media.masia.to/landing-video/story/lips/s-deck.team.story.11.9f7ba919.656e60.lips.v2.json",
+          "bytes": 0,
+          "note": "Mouth shapes for the English voice while Masia's sphere is on screen (0-6860 ms of the page). The film's renderer draws her from it; the lab has no renderer for her."
+        },
+        {
+          "id": "lips.uk.1",
+          "kind": "data",
+          "title": "Masia's lip timing (Ukrainian, span 1)",
+          "src": "https://media.masia.to/landing-video/story/lips/s-deck.team.story.11.98df291d.52b72d.lips.v2.json",
+          "bytes": 0,
+          "note": "Mouth shapes for the Ukrainian voice while Masia's sphere is on screen (0-6860 ms of the page). The film's renderer draws her from it; the lab has no renderer for her."
+        },
+        {
+          "id": "lips.de.1",
+          "kind": "data",
+          "title": "Masia's lip timing (German, span 1)",
+          "src": "https://media.masia.to/landing-video/story/lips/s-deck.team.story.11.6f064c14.synth-f849ff.lips.v2.json",
+          "bytes": 0,
+          "note": "Mouth shapes for the German voice while Masia's sphere is on screen (0-6860 ms of the page). The film's renderer draws her from it; the lab has no renderer for her."
+        },
+        {
+          "id": "pub.7e65aa5c71a3",
+          "kind": "audio",
+          "title": "Sound effect 1",
+          "src": "https://media.masia.to/landing-video/story/sfx/7e65aa5c71a3b942856843e3ce21c9347a35442dd75d0ca5ee0224dc0f71a14c.mp3",
+          "bytes": 82413,
+          "note": "Published sound effect of the page.",
+          "sha256": "7e65aa5c71a3b942856843e3ce21c9347a35442dd75d0ca5ee0224dc0f71a14c",
+          "peaks": "../../examples/lore-film/media/peaks/fx-7e65aa5c71a3.json"
+        },
         {
           "id": "papyrus",
           "kind": "engine",
@@ -3805,6 +9284,14 @@
           "note": "scene 11 = 221.560 s .. 248.620 s"
         },
         {
+          "id": "film-still",
+          "kind": "image",
+          "title": "The film's own frame of scene 11",
+          "src": "../../examples/lore-film/media/scene-11.jpg",
+          "sha256": "2eca41aec53b58aac667453b59249b035f0f481e922284366ca7df80c95ab067",
+          "bytes": 114785
+        },
+        {
           "id": "vo.s11.en.w1",
           "kind": "audio",
           "title": "The film's narrator, scene 11, English",
@@ -3833,6 +9320,15 @@
           "bytes": 301004,
           "note": "The published take, not stored in this repo (NOTICE).",
           "peaks": "../../examples/lore-film/media/peaks/de-s11.json"
+        }
+      ],
+      "sfx": [
+        {
+          "id": "fx1",
+          "artifact": "pub.7e65aa5c71a3",
+          "startMs": 25400,
+          "gainDb": 0,
+          "durMs": 3370
         }
       ],
       "voice": {
@@ -4257,7 +9753,43 @@
           "src": "../../examples/lore-film/media/scene-12.jpg",
           "startMs": 0,
           "endMs": 19860,
-          "fit": "cover"
+          "fit": "cover",
+          "parked": true
+        },
+        {
+          "id": "canvas",
+          "kind": "image",
+          "src": "https://media.masia.to/landing-video/story/frames/62bcdc5d3ed8ac5ba15979a3a0b36932e44f0c3cb60665e8287ba9adb20403b8.webp",
+          "startMs": 0,
+          "endMs": 19860,
+          "z": 0,
+          "opacity": 1,
+          "place": {
+            "cx": 0.5,
+            "cy": 0.5,
+            "h": 1
+          }
+        },
+        {
+          "id": "scene11-flight",
+          "kind": "video",
+          "src": "https://media.masia.to/landing-video/story/scene/0f01c5eedc6c2cdf61f7dcb94e45f51a10019707ca6c17da27b39541181251cf.mp4",
+          "startMs": 0,
+          "endMs": 19860,
+          "z": 0,
+          "opacity": 1,
+          "place": {
+            "cx": 0.5,
+            "cy": 0.5,
+            "h": 1
+          },
+          "video": {
+            "rate": 1.007
+          },
+          "audio": {
+            "gainDb": 0,
+            "muted": true
+          }
         },
         {
           "z": 0,
@@ -4274,32 +9806,35 @@
             "gronoS": 1,
             "nodeS": 1,
             "finalS": 4
-          }
+          },
+          "parked": true
         }
       ],
       "camera": {
-        "keys": [
-          {
-            "tMs": 0,
-            "x": 0,
-            "y": 0,
-            "zoom": 1.25,
-            "ease": "outCubic"
-          },
-          {
-            "tMs": 19860,
-            "x": 0,
-            "y": 0,
-            "zoom": 1
-          }
-        ]
+        "keys": []
       },
       "transitionIn": {
-        "kind": "dip",
-        "ms": 1200
+        "kind": "cut",
+        "ms": 0
       },
       "shelf": [],
       "artifacts": [
+        {
+          "id": "pub.62bcdc5d3ed8",
+          "kind": "image",
+          "title": "The painted canvas",
+          "src": "https://media.masia.to/landing-video/story/frames/62bcdc5d3ed8ac5ba15979a3a0b36932e44f0c3cb60665e8287ba9adb20403b8.webp",
+          "bytes": 107188,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
+        {
+          "id": "pub.0f01c5eedc6c",
+          "kind": "video",
+          "title": "Clip: scene11-flight",
+          "src": "https://media.masia.to/landing-video/story/scene/0f01c5eedc6c2cdf61f7dcb94e45f51a10019707ca6c17da27b39541181251cf.mp4",
+          "bytes": 23005906,
+          "note": "Published file of the film, read from its public URL (not stored in this repo)."
+        },
         {
           "id": "city-engine",
           "kind": "engine",
@@ -4344,6 +9879,14 @@
           "src": "../../city/media/05-control-pack.jpg",
           "sha256": "193f74397dcb8bdca4d81f45cea159d4979392fc3b90ae80e99a661bd9f9b15e",
           "bytes": 262690
+        },
+        {
+          "id": "film-still",
+          "kind": "image",
+          "title": "The film's own frame of scene 12",
+          "src": "../../examples/lore-film/media/scene-12.jpg",
+          "sha256": "60994d30456dded6601c7f6b612351d4d1d22a3d5b44cf2a0b215176e3109c3e",
+          "bytes": 84802
         },
         {
           "id": "vo.s12.en.w1",
@@ -4602,6 +10145,14 @@
       }
     }
   ],
+  "bed": {
+    "src": "https://media.masia.to/landing-audio/fx/story-bed.v21.mp3",
+    "sha256": "635d298f41cb12fd5479e67a84cc7e624fd8e433d90f0ed1bf6156faa4494d6b",
+    "peaks": "../../examples/lore-film/media/peaks/bed.json",
+    "gainDb": -0.92,
+    "fadeInMs": 0,
+    "fadeOutMs": 0
+  },
   "draft": {
     "version": 0
   }

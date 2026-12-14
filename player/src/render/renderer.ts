@@ -1,4 +1,4 @@
-import { isGeneratorId } from '@masia-media-lab/spec';
+import { isGeneratorId, layerFadeAt, layerPlaceAt, type PlaceState } from '@masia-media-lab/spec';
 import { areaOf, drawGenerator, isEngineId, type GenEnv } from '../gen/index.ts';
 import { applyLayerView, layerView, sampleCamera, type CameraState } from '../time/camera.ts';
 import { clamp01 } from '../time/easing.ts';
@@ -224,12 +224,14 @@ export class FilmRenderer {
   }
 
   /**
-   * Layer opacity. Pictures and generators appear and disappear exactly where the spec says. Text layers get a short
+   * Layer opacity: its own, times its fades and its place keys' opacity. Pictures and generators otherwise appear and disappear exactly
+   * where the spec says. Text layers get a short
    * fade at both ends (a title that pops on and off reads as a glitch); a text layer that runs to the end of its
    * scene does not fade out, so it can carry through the pause and the transition.
    */
   #layerAlpha(layer: Layer, scene: Scene, localMs: number): number {
-    let a = layer.opacity;
+    const layerMs = localMs - layer.startMs;
+    let a = layer.opacity * layerFadeAt(layer, layerMs) * (layerPlaceAt(layer, layerMs)?.opacity ?? 1);
     if (layer.kind === 'text') {
       a *= clamp01((localMs - layer.startMs) / TEXT_FADE_MS);
       if (layer.endMs < scene.durMs) a *= clamp01((layer.endMs - localMs) / TEXT_FADE_MS);
@@ -255,22 +257,43 @@ export class FilmRenderer {
       case 'image': {
         const img = layer.src ? this.opts.assets.image(layer.src) : null;
         if (!img) return this.#placeholder(ctx, layer, layer.src ?? 'image: no src');
-        const r = fitRect(img.width, img.height, w, h, layer.fit ?? 'cover');
-        ctx.drawImage(img.source, r.x, r.y, r.w, r.h);
+        this.#drawPicture(ctx, img.source, img.width, img.height, layer, layerMs);
         return true;
       }
       case 'video': {
         const clipS = clipTimeMs(layer.video, layerMs) / 1000;
         const img = layer.src ? this.opts.assets.videoFrame(layer.src, clipS) : null;
         if (!img) return this.#placeholder(ctx, layer, layer.src ?? 'video: no src');
-        const r = fitRect(img.width, img.height, w, h, layer.fit ?? 'cover');
-        ctx.drawImage(img.source, r.x, r.y, r.w, r.h);
+        this.#drawPicture(ctx, img.source, img.width, img.height, layer, layerMs);
         return true;
       }
       case 'text':
         drawTextLayer(ctx, layer, this.lang, this.#frame);
         return true;
     }
+  }
+
+  /**
+   * A picture or clip frame: placed (its centre and height in frame fractions, its width from its own aspect, turned about its centre)
+   * when the layer has a place, else fitted to the frame by `fit`.
+   */
+  #drawPicture(ctx: CanvasRenderingContext2D, source: CanvasImageSource, mw: number, mh: number, layer: Layer, layerMs: number): void {
+    const { w, h } = this.#frame;
+    const p: PlaceState | null = layerPlaceAt(layer, layerMs);
+    if (!p) {
+      const r = fitRect(mw, mh, w, h, layer.fit ?? 'cover');
+      ctx.drawImage(source, r.x, r.y, r.w, r.h);
+      return;
+    }
+    const ph = p.h * h;
+    const pw = mh > 0 ? (ph * mw) / mh : ph;
+    if (p.rotDeg === 0) {
+      ctx.drawImage(source, p.cx * w - pw / 2, p.cy * h - ph / 2, pw, ph);
+      return;
+    }
+    ctx.translate(p.cx * w, p.cy * h);
+    ctx.rotate((p.rotDeg * Math.PI) / 180);
+    ctx.drawImage(source, -pw / 2, -ph / 2, pw, ph);
   }
 
   /** A hatched card naming what is missing: a spec with absent media still renders, and says so on screen. */

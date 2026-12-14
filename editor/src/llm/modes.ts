@@ -1,7 +1,8 @@
 /**
- * Who answers the prompt box, decided once at start-up from the environment:
+ * Who answers the prompt box, decided at start-up and again when the Keys panel changes the Anthropic key:
  *
- *   api  ANTHROPIC_API_KEY is set: the editor's own tool-use loop over the API (src/llm/loop.ts).
+ *   api  there is an Anthropic key (ANTHROPIC_API_KEY in the environment, or one saved in ⋯ → Keys): the editor's own tool-use
+ *        loop over the API (src/llm/loop.ts).
  *   cli  no key, but the Claude Code CLI is on PATH: the prompt goes through `claude -p` with this editor's MCP server in
  *        its config (src/llm/claude-cli.ts), on the person's own Claude Code sign-in.
  *   off  neither: the box says which command to run.
@@ -34,10 +35,13 @@ export interface ModeChoice {
 
 /** What the box says when nothing can answer it: the two ways to turn it on, as commands to copy. */
 export const OFF_HELP =
-  'The prompt box is off: there is no ANTHROPIC_API_KEY and no `claude` command on PATH. Turn it on with one of these, then restart `pnpm dev`:\n' +
-  '1. With a Claude Code account: `npm install -g @anthropic-ai/claude-code`, then run `claude` once to sign in. The box uses it, no key needed.\n' +
-  '2. With an API key: put `ANTHROPIC_API_KEY=<your key>` in editor/.env (git-ignored).\n' +
+  'The prompt box is off: there is no Anthropic key and no `claude` command on PATH. Turn it on with one of these:\n' +
+  '1. With a Claude Code account: `npm install -g @anthropic-ai/claude-code`, run `claude` once to sign in, then restart `pnpm dev`. No key needed.\n' +
+  '2. With an API key: save it under ⋯ → Keys on this page (kept outside the project, in your user config folder; no restart), or set ANTHROPIC_API_KEY in the environment and restart.\n' +
   'Everything else works without either: the page, the tools, and the MCP server.';
+
+/** What the box says when MML_PROMPT_MODE=api finds no key. */
+export const API_KEY_HELP = 'MML_PROMPT_MODE=api needs an Anthropic key: save it under ⋯ → Keys on this page, or set ANTHROPIC_API_KEY in the environment and restart `pnpm dev`.';
 
 /**
  * The first executable called `name` on PATH, or null. On Windows only the PATHEXT extensions count, as they do for the
@@ -66,7 +70,7 @@ export function selectMode(env: ModeEnv, find: (name: string) => string | null =
   if (forced === 'off') return { mode: 'off', help: 'The prompt box is switched off (MML_PROMPT_MODE=off). Remove that variable and restart to turn it back on.' };
   const key = env.ANTHROPIC_API_KEY?.trim();
   if (forced !== 'cli' && key) return { mode: 'api' };
-  if (forced === 'api') return { mode: 'off', help: 'MML_PROMPT_MODE=api needs ANTHROPIC_API_KEY: put ANTHROPIC_API_KEY=<your key> in editor/.env (git-ignored) and restart `pnpm dev`.' };
+  if (forced === 'api') return { mode: 'off', help: API_KEY_HELP };
   const bin = env.MML_CLAUDE_BIN?.trim() || find('claude');
   if (bin) return { mode: 'cli', bin };
   return { mode: 'off', help: OFF_HELP };

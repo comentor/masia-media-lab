@@ -2,19 +2,22 @@
 // Run: pnpm gen:lore-12   (node >= 22.6 strips the types from ../src on the fly)
 //
 // What is real: scene count and lengths, the English sentences, and the time each sentence is spoken
-// (from the public word alignment of the cut, see lore-12-data.mjs). What is chosen here: scene titles,
-// transitions and camera moves. Pictures are stills expected at <repo>/examples/lore-film/media/scene-NN.jpg.
+// (from the public word alignment of the cut, see lore-12-data.mjs); the pictures, their movement, the transitions, the sound
+// effects and the music bed of the published film (lore-12-published.json, made by import-published.mjs from the film's public
+// shots document: every file is a public https URL, none is stored here). What is chosen here: scene titles.
+// Each scene's still (<repo>/examples/lore-film/media/scene-NN.jpg, one frame of the film) is its bottom layer, parked.
 //
 // The voice is the film's narrator as published (lore-12-voice.mjs): one take a scene in English and Ukrainian, and in German where
 // the German file reads the scene's text. Each take is an audio artifact at its public https URL (the file is not in this repo,
 // see NOTICE) with its waveform peaks at <repo>/examples/lore-film/media/peaks/<lang>-sNN.json. The Ukrainian and German text of
 // a sentence is what that file says in the sentence's place (the take's marks).
 //
-// Each scene is dressed in the layers of the engine that made it (DRESS below), over its still, which stays the bottom layer: an
-// engine that cannot draw draws nothing and the still shows. The engine's params are its film values: the sphere's are
-// FILM_SCENES of ../../sphere/src/params.ts (read from there, not copied); the island, pickup, comic-flip and papyrus schemas
-// default to their scene, so those layers carry only what picks the scene (pickup's page). A scene's artifacts are its engine
-// package's artifacts.json as it is; scenes 1 and 2 (the player's own generators) carry their still.
+// The film's layers play. Beside them, parked (kept with their params and artifacts, not drawn until turned on), is the layer of
+// the lab's engine for the scene (ENGINES below): the sphere for 3-6, the island for 7, the pickup for 8-9, comic-flip for 10,
+// papyrus for 11, the city for 12. The engine's params are its film values: the sphere's are FILM_SCENES of
+// ../../sphere/src/params.ts (read from there, not copied); the other schemas default to their scene, so those layers carry only
+// what picks the scene (pickup's page). A scene's artifacts are the published files it draws, its engine package's
+// artifacts.json as it is, and its still.
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +26,8 @@ import { sceneText, textHashOf, totalDurationMs } from '../src/index.ts';
 import { assertValid, layer } from './lib.mjs';
 import { LORE_SCENES } from './lore-12-data.mjs';
 import { LORE_VOICE } from './lore-12-voice.mjs';
+
+const PUBLISHED = JSON.parse(readFileSync(new URL('./lore-12-published.json', import.meta.url), 'utf8'));
 
 const PUBLISHED_TOTAL_MS = 268484;
 const LANGUAGES = ['en', 'uk', 'de'];
@@ -51,37 +56,19 @@ function repairCollapsed(rows, pageMs) {
 
 const pad = (n) => String(n).padStart(2, '0');
 
-// One camera move per scene, in scene order. Each takes the scene length d and returns keys.
-const MOVES = [
-  (d) => [{ tMs: 0, x: 0, y: 0, zoom: 1, ease: 'inOutSine' }, { tMs: d, x: 0.01, y: -0.01, zoom: 1.12 }],
-  (d) => [{ tMs: 0, x: -0.04, y: 0, zoom: 1.08, ease: 'inOutSine' }, { tMs: d, x: 0.04, y: 0, zoom: 1.08 }],
-  (d) => [{ tMs: 0, x: 0, y: 0, zoom: 1, ease: 'outCubic' }, { tMs: Math.round(d * 0.7), x: 0.01, y: 0.01, zoom: 1.05 }, { tMs: d, x: 0.02, y: 0.02, zoom: 1.3 }],
-  (d) => [{ tMs: 0, x: 0.02, y: 0, zoom: 1.08, ease: 'inOutSine' }, { tMs: d, x: -0.02, y: 0, zoom: 1 }],
-  (d) => [{ tMs: 0, x: 0, y: 0, zoom: 1.1, rotDeg: 0, ease: 'inOutSine' }, { tMs: d, x: 0, y: 0, zoom: 1.1, rotDeg: 1.5 }],
-  (d) => [{ tMs: 0, x: 0, y: 0, zoom: 1.2, ease: 'outCubic' }, { tMs: d, x: 0, y: 0, zoom: 1 }],
-  (d) => [{ tMs: 0, x: 0, y: 0.04, zoom: 1.08, ease: 'inOutSine' }, { tMs: d, x: 0, y: -0.04, zoom: 1.08 }],
-  (d) => [{ tMs: 0, x: -0.03, y: 0, zoom: 1.06, ease: 'inOutSine' }, { tMs: d, x: 0.03, y: 0, zoom: 1.06 }],
-  (d) => [{ tMs: 0, x: 0, y: 0, zoom: 1, ease: 'inOutSine' }, { tMs: d, x: 0, y: 0, zoom: 1.08 }],
-  (d) => [{ tMs: 0, x: 0, y: 0, zoom: 1.08, ease: 'inOutSine' }, { tMs: d, x: 0, y: 0, zoom: 1 }],
-  (d) => [{ tMs: 0, x: 0, y: 0, zoom: 1, ease: 'inOutSine' }, { tMs: d, x: 0.01, y: 0.01, zoom: 1.1 }],
-  (d) => [{ tMs: 0, x: 0, y: 0, zoom: 1.25, ease: 'outCubic' }, { tMs: d, x: 0, y: 0, zoom: 1 }],
-];
-
-// How each scene begins. The first scene fades in from black whatever it says here.
-const TRANSITIONS = [
-  { kind: 'cut', ms: 0 },
-  { kind: 'crossfade', ms: 700 },
-  { kind: 'crossfade', ms: 700 },
-  { kind: 'dip', ms: 600 },
-  { kind: 'crossfade', ms: 900 },
-  { kind: 'crossfade', ms: 900 },
-  { kind: 'dip', ms: 800 },
-  { kind: 'crossfade', ms: 700 },
-  { kind: 'crossfade', ms: 900 },
-  { kind: 'crossfade', ms: 900 },
-  { kind: 'cut', ms: 0 },
-  { kind: 'dip', ms: 1200 },
-];
+// The music bed of the published film: one file the length of the film, at the gain the film plays it at (0.9, -0.92 dB). It is
+// mixed for the narration, so it is not ducked here, and it has its own fades.
+// Its peaks (and those of the sound effects) were measured from the public files by the sound package (`sound peaks`) and are
+// kept at <repo>/examples/lore-film/media/peaks/; each records the sha256 of the file it is of.
+const PEAKS = '../../examples/lore-film/media/peaks';
+const peaksAt = (name) => JSON.parse(readFileSync(new URL(`examples/lore-film/media/peaks/${name}`, new URL('../../', import.meta.url)), 'utf8'));
+const BED = { src: 'https://media.masia.to/landing-audio/fx/story-bed.v21.mp3', sha256: peaksAt('bed.json').sha256, peaks: `${PEAKS}/bed.json`, gainDb: -0.92, fadeInMs: 0, fadeOutMs: 0 };
+/** A published sound effect's artifact with its sha256 and peaks (its file is named by its sha256). */
+function withPeaks(a) {
+  if (a.kind !== 'audio') return a;
+  const name = `fx-${a.src.split('/').pop().slice(0, 12)}.json`;
+  return { ...a, sha256: peaksAt(name).sha256, peaks: `${PEAKS}/${name}` };
+}
 
 const ROOT = new URL('../../', import.meta.url);
 /** A package's artifacts.json; every `src` in it is already relative to this film file. */
@@ -95,36 +82,19 @@ function stillArtifact(n) {
 }
 
 const whole = (d, partial) => layer({ startMs: 0, endMs: d, ...partial });
-const sky = (d, from, to) => whole(d, { id: 'sky', kind: 'procedural', generator: 'gradient', params: { from, to, angleDeg: 180 } });
-const stars = (d, params, extra = {}) => whole(d, { id: 'stars', kind: 'procedural', generator: 'starfield', params, ...extra });
-/** The engine's layer: its id is the generator's, so a tool or a reader finds it by name. */
-const engine = (d, generator, params = {}) => whole(d, { id: generator, kind: 'procedural', generator, params });
-const sphere = (d, sceneId, from, to, starSeed) => ({
-  layers: [sky(d, from, to), stars(d, { count: 400, seed: starSeed, twinkle: 0.4, drift: 0 }), engine(d, 'sphere', { ...FILM_SCENES[sceneId].params })],
-  artifacts: artifactsOf('sphere'),
-});
+/** The engine's layer, parked: its id is the generator's, so a tool or a reader finds it by name. */
+const engine = (d, generator, params = {}) => whole(d, { id: generator, kind: 'procedural', generator, params, parked: true });
+const sphere = (d, sceneId) => ({ layers: [engine(d, 'sphere', { ...FILM_SCENES[sceneId].params })], artifacts: artifactsOf('sphere') });
 
-// What is laid over each scene's still, in scene order. `rows` are the scene's sentences (Masia's seat follows her words).
-const DRESS = [
-  // 1. A storybook on a nebula: stars over the still, and Masia, who introduces herself.
-  (d, rows) => ({
-    layers: [stars(d, { count: 90, seed: 12, twinkle: 0.2, drift: 0.02, color: '#cfe3ff' }, { blend: 'screen', opacity: 0.9 })],
-    artifacts: [stillArtifact(1)],
-    masia: { startMs: rows[1].startMs, endMs: rows.at(-1).endMs, seat: { x: 0.84, y: 0.72, scale: 0.3, tiltDeg: -6 } },
-  }),
-  // 2. The highway of ships: the film drew it with this painter.
-  (d) => ({
-    layers: [
-      stars(d, { count: 120, seed: 21, twinkle: 0.3, drift: 0.01 }, { blend: 'screen', opacity: 0.8 }),
-      whole(d, { id: 'traffic', kind: 'procedural', generator: 'traffic', params: { count: 70, lanes: 6, seed: 5, speed: 0.12, color: '#ffd27a', radius: 0.005, top: 0.4, bottom: 0.72 } }),
-    ],
-    artifacts: [stillArtifact(2)],
-  }),
+// The lab's engine for each scene, in scene order (none for 1 and 2: the film's own pictures are all there is).
+const ENGINES = [
+  () => ({ layers: [], artifacts: [] }),
+  () => ({ layers: [], artifacts: [] }),
   // 3-6. The home sphere, its nest and the capsule: approach, the button, the fall, the snow.
-  (d) => sphere(d, 's03', '#02030c', '#0b1030', 31),
-  (d) => sphere(d, 's04', '#03050f', '#14305a', 41),
-  (d) => sphere(d, 's05', '#050b1c', '#1d4f5a', 51),
-  (d) => sphere(d, 's06', '#060a14', '#2a3550', 61),
+  (d) => sphere(d, 's03'),
+  (d) => sphere(d, 's04'),
+  (d) => sphere(d, 's05'),
+  (d) => sphere(d, 's06'),
   // 7. The island fly-over.
   (d) => ({ layers: [engine(d, 'island')], artifacts: artifactsOf('island') }),
   // 8-9. The pickup truck: page 8 drives, page 9 slides the strips in.
@@ -189,7 +159,12 @@ const scenes = LORE_SCENES.map((data, k) => {
   const rows = repairCollapsed(data.sentences, d);
   repairs += rows.filter((r) => r.repaired).length;
   const last = k === LORE_SCENES.length - 1;
-  const dress = DRESS[k](d, rows);
+  const eng = ENGINES[k](d);
+  const pub = PUBLISHED.scenes[k];
+  if (pub.id !== id) throw new Error(`lore-12-published.json: scene ${k + 1} is ${pub.id}`);
+  // a film layer named like the scene's engine (page 6 has a picture called "sphere") is the film's: ".film" sets it apart
+  const engineIds = new Set(eng.layers.map((l) => l.id));
+  const filmLayers = pub.layers.map((l) => (engineIds.has(l.id) ? { ...l, id: `${l.id}.film` } : l));
   const scene = {
     id,
     title: data.title,
@@ -198,12 +173,13 @@ const scenes = LORE_SCENES.map((data, k) => {
     pauseMs: last ? PUBLISHED_TOTAL_MS - LORE_SCENES.reduce((sum, s) => sum + s.pageMs, 0) : 0,
     parked: false,
     sentences: rows.map((r, i) => ({ id: `${id}.${i + 1}`, text: textOf(id, i, r.text), startMs: r.startMs, endMs: r.endMs })),
-    layers: [layer({ id: 'still', kind: 'image', src: `../../${stillOf(n)}`, startMs: 0, endMs: d, z: 0, fit: 'cover' }), ...dress.layers],
-    ...(dress.masia ? { masia: dress.masia } : {}),
-    camera: { keys: MOVES[k](d) },
-    transitionIn: TRANSITIONS[k],
+    layers: [layer({ id: 'still', kind: 'image', src: `../../${stillOf(n)}`, startMs: 0, endMs: d, z: 0, fit: 'cover', parked: true }), ...filmLayers, ...eng.layers],
+    // the film's camera is in its layers' keys; a move here would move them twice
+    camera: { keys: [] },
+    transitionIn: pub.transitionIn,
     shelf: [],
-    artifacts: dress.artifacts,
+    artifacts: [...pub.artifacts.map(withPeaks), ...eng.artifacts, stillArtifact(n)],
+    ...(pub.sfx.length > 0 ? { sfx: pub.sfx } : {}),
   };
   const { artifacts, voice } = narrator(scene, n);
   return { ...scene, artifacts: [...scene.artifacts, ...artifacts], voice };
@@ -216,6 +192,7 @@ const spec = {
   size: { w: 1920, h: 1080 },
   languages: LANGUAGES,
   scenes,
+  bed: BED,
   draft: { version: 0 },
 };
 

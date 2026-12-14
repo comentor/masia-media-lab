@@ -1,5 +1,6 @@
 # gitleaks reads this file from the repository root. The default rules stay on; the one thing let through is the made-up
-# keys the tests give the recorded answers of the hosted models (neural/test), which no service has ever issued.
+# keys of the tests (the recorded answers of the hosted models in neural/test, and the key tests of keys, editor, gen and
+# evals), which no service has ever issued.
 [extend]
 useDefault = true
 

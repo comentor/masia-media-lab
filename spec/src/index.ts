@@ -4,6 +4,7 @@ export * from './validate.ts';
 export * from './timeline.ts';
 export * from './camera.ts';
 export * from './video.ts';
+export * from './place.ts';
 export * from './generators.ts';
 export * from './gosper.ts';
 export * from './engines.ts';

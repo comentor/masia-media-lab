@@ -2,7 +2,7 @@
 
 The film's generation scripts shared one design: named stages, a dollar cap (`--max-usd`), a JSON log of every call and
 evidence sheets. This package rebuilds that design as a small tested library (new code, not the original scripts),
-with a content-addressed cache and keyed, resumable stages. 177 tests cover it and need no network, API key or GPU.
+with a content-addressed cache and keyed, resumable stages. 180 tests cover it and need no network, API key or GPU.
 The offline demo is the whole idea in one run (abridged output; it also writes a PNG evidence sheet per take):
 
 ```
@@ -19,7 +19,7 @@ $ pnpm --filter @masia-media-lab/gen demo
 Run it yourself (Node 22 or newer, from the repo root):
 
 ```
-pnpm --filter @masia-media-lab/gen test        # 177 tests, fake provider, no network
+pnpm --filter @masia-media-lab/gen test        # 180 tests, fake provider, no network
 pnpm --filter @masia-media-lab/gen typecheck
 pnpm --filter @masia-media-lab/gen demo        # writes gen/gen-demo/: generation-log.json, state.json, evidence sheets
 pnpm --filter @masia-media-lab/gen cli plan --source-fps 24 --frames 25 --target-fps 24 --duration 10 --rate 0.1
@@ -94,8 +94,9 @@ await runner.run(stages);                                // throws StageFailed; 
 | most | Exact-time bakes for the 60 fps export | RIFE 4.25 on a local GPU worker |
 
 `providers/replicate.ts` is the hosted-model adapter: files go to the provider's file API, the prediction is created and
-polled, and the output is downloaded without the token. It is live only with `live: true` (CLI `--live`) and
-`REPLICATE_API_TOKEN` in the environment. `providers/localGpu.ts` talks to a worker at `LOCAL_GPU_URL` in one of two
+polled, and the output is downloaded without the token. It is live only with `live: true` (CLI `--live`) and a key:
+`REPLICATE_API_TOKEN` in the environment, else the one saved in the editor's Keys panel ([`keys/`](../keys/README.md)); the key
+goes out in the API calls' auth header, not in their URLs (`test/keys.test.ts`). `providers/localGpu.ts` talks to a worker at `LOCAL_GPU_URL` in one of two
 dialects: `jobs` (multipart `POST /jobs`, poll, fetch; what a RIFE service implements) or `comfy` (a ComfyUI-style queue
 with a `{{placeholder}}` workflow; cancel interrupts and clears the queue so the card is freed).
 

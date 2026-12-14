@@ -732,7 +732,7 @@
   },
   {
     "name": "studio_layer_set",
-    "description": "Change one layer of a scene: startMs, endMs (scene-local), z (depth, 0 = focal plane), opacity 0..1, blend, fit; for a video layer rate and inMs (source offset); for a text layer text {lang: string} (the languages given are replaced) and style. Fields you leave out keep their value. Engine params: studio_engine_params_set. Previews until you repeat it with apply: true and the preview's planHash.",
+    "description": "Change one layer of a scene: startMs, endMs (scene-local), z (depth, 0 = focal plane), opacity 0..1, blend, fit, parked (true: kept with its settings but not drawn and not heard; false: back in the picture); for a video layer rate and inMs (source offset); for a text layer text {lang: string} (the languages given are replaced) and style. Fields you leave out keep their value. Engine params: studio_engine_params_set. Previews until you repeat it with apply: true and the preview's planHash.",
     "input_schema": {
       "type": "object",
       "properties": {
@@ -776,6 +776,10 @@
             "cover",
             "contain"
           ]
+        },
+        "parked": {
+          "description": "true: keep the layer but do not draw it (a reference, an engine or a neural pass beside the film); false: draw it again",
+          "type": "boolean"
         },
         "rate": {
           "description": "Video layers: constant playback rate",

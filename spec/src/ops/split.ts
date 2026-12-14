@@ -19,6 +19,7 @@ import { SPLIT_MIN_AFTER_SENTENCE_MS, SceneSchema, type FilmSpec, type Layer, ty
 import { splitCamera, type CameraState } from '../camera.ts';
 import { totalDurationMs } from '../timeline.ts';
 import { splitVideoAt } from '../video.ts';
+import { placeKeysFrom, placeKeysUntil } from '../place.ts';
 import { sceneTakeAt, sceneTakeStale, sceneText, textHashOf } from '../sound.ts';
 import { checkPlanHash, makePlan, runtimeImpact, type Computed, type PlanResult } from './plan.ts';
 import { checkDraft, clone, commit, parseArgs, refuse, type OpResult, type Refusal, type WriteOpts } from './result.ts';
@@ -125,6 +126,13 @@ export function computeSplit(spec: FilmSpec, a: SplitArgs): Computed<SplitPlan> 
       const head: Layer = { ...clone(l), endMs: cut };
       const tail: Layer = { ...clone(l), id: tailId, startMs: 0, endMs: l.endMs - cut };
       const into = cut - l.startMs;
+      // a moving layer goes on from where it was at the cut; a fade belongs to the end of the layer it was on
+      if (l.placeKeys) {
+        head.placeKeys = placeKeysUntil(l.placeKeys, into)!;
+        tail.placeKeys = placeKeysFrom(l.placeKeys, into)!;
+      }
+      delete head.fadeOutMs;
+      delete tail.fadeInMs;
       if (l.kind === 'video') {
         const v = l.video ?? { rate: 1 };
         const parts = splitVideoAt(v, into);

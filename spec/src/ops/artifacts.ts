@@ -24,6 +24,8 @@ export interface ArtifactUser {
   param?: string;
   /** false when the layer does not set the param and the engine's default names the artifact. */
   explicit?: boolean;
+  /** The layer draws the artifact's file: a picture or clip whose `src` is the artifact's. */
+  draws?: true;
   /** The layer runs the engine the artifact is (or is part of). */
   engine?: true;
   /** The layer's engine reads the artifact by itself, without a param naming it (`registerEngineReads`). */
@@ -42,6 +44,7 @@ export interface ArtifactUser {
 
 /** The user in a few words, for a refusal. */
 export function describeUser(u: ArtifactUser): string {
+  if (u.draws) return `layer ${u.layerId} (it draws the file)`;
   if (u.engine) return `layer ${u.layerId} (its engine)`;
   if (u.reads) return `layer ${u.layerId} (its engine reads it)`;
   if (u.keyframes) return 'the keyframe track (control pack)';
@@ -83,6 +86,7 @@ export function artifactUsers(scene: Scene, artifactId: string, film?: Pick<Film
   for (const layer of scene.layers) {
     for (const ref of layerArtifactRefs(layer, ids)) if (ref.artifactId === artifactId) out.push({ layerId: layer.id, param: ref.param, explicit: ref.explicit });
   }
+  if (artifact) for (const layer of scene.layers) if ((layer.kind === 'image' || layer.kind === 'video') && layer.src === artifact.src) out.push({ layerId: layer.id, draws: true });
   for (const layer of engineLayersOf(scene, artifact)) out.push({ layerId: layer.id, engine: true });
   for (const layer of scene.layers) {
     if (!artifact || layer.kind !== 'procedural' || !layer.generator || !engineReads(layer.generator).includes(artifactId)) continue;

@@ -6,6 +6,7 @@ import { audioTimeline, bedSet, FilmSpecSchema, framePlace, layerAudioSet, sfxAd
 import loreShort from '@masia-media-lab/spec/examples/lore-short.json';
 import { atempoChain, envelopeExpr, mixPlan, renderMix, type MixSource } from '../src/mix.ts';
 import { ffmpegAvailable, run } from '../src/ffmpeg.ts';
+import { renderReady } from './render-env.ts';
 
 const v = (s: FilmSpec) => ({ expectedDraftVersion: s.draft.version });
 const made = { adapter: 'fake' };
@@ -77,8 +78,9 @@ describe('the pieces', () => {
   });
 });
 
+// Skips without ffmpeg, except under MML_REQUIRE_RENDER (as in CI), where a skip would hide the mix check.
 describe('the mix, run (needs ffmpeg)', async () => {
-  const has = await ffmpegAvailable();
+  const has = renderReady((await ffmpegAvailable()) ? null : 'ffmpeg and ffprobe are not both on the PATH');
   let dir = '';
   beforeAll(async () => {
     if (!has) return;

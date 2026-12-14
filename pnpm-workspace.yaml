@@ -6,6 +6,7 @@ packages:
   - "editor"
   - "evals"
   - "gen"
+  - "keys"
   - "gates"
   - "island"
   - "blender"

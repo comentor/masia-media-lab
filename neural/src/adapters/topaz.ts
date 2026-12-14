@@ -1,6 +1,6 @@
 /**
  * Topaz's video API (https://developer.topazlabs.com): an upscale, as a third kind of row, for the question "does post-processing keep
- * the geometry?". The key is `TOPAZ_API_KEY`, from the environment only (header `X-API-Key`).
+ * the geometry?". The key is `TOPAZ_API_KEY`, from the environment or the keys file (adapter.ts; header `X-API-Key`).
  *
  *   control on    the source clip upscaled by Proteus (`prob-4`, the general-purpose precision upscaler, `auto: "Auto"`) by `scale`
  *                 (2), then brought back to the pack's size here (scaled down with Lanczos, `hosted.ts`), so the gates read it at the

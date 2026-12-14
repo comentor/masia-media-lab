@@ -11,7 +11,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { pngFilesOf } from '@masia-media-lab/gates';
+import { platformOf, pngFilesOf, thresholdsHash, type GitRunner } from '@masia-media-lab/gates';
 import { adapterOf } from '../src/adapter.ts';
 import { ltxFramesOf, LTX_FRAMES } from '../src/adapters/replicate.ts';
 import { discsPack } from '../src/keyframes-demo.ts';
@@ -223,7 +223,12 @@ describe('a steered clip on three discs', () => {
     expect(d.clip.shape.frames).toBe(17);
     expect(d.steps.every((s) => s.shapeMedian > 0.65 && s.under === 0)).toBe(true);
     const rec = await steerRecordOf({ scene: 'discs', mode: 'one-shot', label: 'fake', adapter: 'fake', where: 'this machine', pack: packDir, stepFrames: 4, fps: 16, work: join(root, 'work'), oneShot: { frames: join(root, 'one-shot', 'frames'), cost: null, wallTimeS: one.wallTimeS.total, source: `a pass in ${join(root, 'one-shot')}` } });
-    const steered = await steerRecordOf({ scene: 'discs', mode: 'steps', label: 'fake', adapter: 'fake', where: 'this machine', pack: packDir, stepFrames: 4, fps: 16, work: join(root, 'work'), board: join(root, 'steps') });
+    const git: GitRunner = async (args) => (args[0] === 'rev-parse' ? (args[1] === 'HEAD' ? 'abc123\n' : `${root}\n`) : `?? work/x.png\n?? steps/s1/f.png\n?? out/steer.json\n`);
+    const steered = await steerRecordOf({ scene: 'discs', mode: 'steps', label: 'fake', adapter: 'fake', where: 'this machine', pack: packDir, stepFrames: 4, fps: 16, work: join(root, 'work'), board: join(root, 'steps'), outputDirs: [join(root, 'out')], git });
+    expect(steered.provenance, 'the work, the board and the record\'s own folder are the run\'s: their untracked files leave the tree clean').toEqual({ commit: 'abc123', clean: true, thresholdsHash: thresholdsHash(), platform: platformOf() });
+    expect(rec.provenance?.thresholdsHash).toBe(thresholdsHash());
+    expect(rec.provenance?.commit === null ? rec.provenance.gitNote : rec.provenance?.commit).toMatch(/^([0-9a-f]{40}|git unavailable: .*)$/);
+    for (const r of [rec, steered]) expect(steerRecordProblems(r)).toEqual([]);
     expect(steered.jobs).toBe(4);
     expect(steered.steps.map((s) => s.trial)).toEqual([1, 2, 3, 4].map(() => ({ id: 'fake-s1', by: 'gate', of: 1, start: expect.any(String) })));
     expect(steered.steps[1]!.trial!.start).toBe('given');
@@ -232,14 +237,14 @@ describe('a steered clip on three discs', () => {
     expect(steered.thirds).toHaveLength(3);
     const table = steerTable([steered, rec]).split('\n');
     expect(table[2]).toBe('**Clips of 17 frames.**');
-    expect(table[4]).toBe('| scene | model | mode | step 1: shape · seam (motion) | step 2: shape · seam (motion) | step 3: shape · seam (motion) | step 4: shape · seam (motion) | thirds: shape (frames under) | clip: frames under their bar · median | flicker | jobs | price |');
+    expect(table[4]).toBe('| scene | model | mode | step 1: shape · seam (motion) | step 2: shape · seam (motion) | step 3: shape · seam (motion) | step 4: shape · seam (motion) | thirds: shape (frames under the relative bar) | clip: frames under 0.65 · under the relative bar · median | flicker | jobs | price |');
     expect(table[6]).toMatch(/^\| discs \| fake \| one shot, with control \| /);
     expect(table[7]).toMatch(/^\| discs \| fake \| steps of 4, no selection \| .* \| this machine, \d+ min \|$/);
     // a longer clip, with more steps than fit as columns: one cell for the steps' shapes, one for the seams, under a table of its own
     const long = { ...steered, mode: 'picked' as const, trials: 3, pack: { ...steered.pack, frames: 41 }, steps: [...steered.steps, ...steered.steps] };
     const both = steerTable([long, steered]).split('\n');
     expect(both.filter((l) => l.startsWith('**Clips of '))).toEqual(['**Clips of 17 frames.**', '**Clips of 41 frames.**']);
-    expect(both).toContain('| scene | model | mode | shape by step | seams: median · worst (motion) | thirds: shape (frames under) | clip: frames under their bar · median | flicker | jobs | price |');
+    expect(both).toContain('| scene | model | mode | shape by step | seams: median · worst (motion) | thirds: shape (frames under the relative bar) | clip: frames under 0.65 · under the relative bar · median | flicker | jobs | price |');
     expect(both.at(-1)).toMatch(/^\| discs \| fake \| steps of 4, the gates pick \| (\d\.\d\d ){7}\d\.\d\d \((s1 ){7}s1 of 3\) \| \d+\.\d · \d+\.\d \(\d+\.\d\) \| /);
   });
 });
@@ -296,6 +301,7 @@ describe('a steer record that is not what the table reads', () => {
   it('says what it finds wrong, and nothing of a published record', async () => {
     for (const f of await steerRecords(published)) expect(steerRecordProblems(f.record), f.path).toEqual([]);
     expect(steerRecordProblems({ ...(await good()), jobs: 'three', where: 'moon' })).toEqual(['where is neither "this machine" nor "provider"', 'jobs is not a number']);
+    expect(steerRecordProblems({ ...(await good()), provenance: { commit: null, clean: null, thresholdsHash: '' } })).toEqual(['provenance.thresholdsHash is missing', 'provenance.platform is not an os, an arch and a Node version']);
   });
 });
 

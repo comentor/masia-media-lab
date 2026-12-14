@@ -1,4 +1,5 @@
 /** The Claude Code runner end to end against a scripted stand-in (no network), and the numbers of a run. */
+import { randomInt } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -6,9 +7,12 @@ import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { median, substitutions, summarize } from '../src/report.ts';
 import { runAll, type TaskResult } from '../src/run.ts';
+import { saveKey } from '@masia-media-lab/keys';
+import { evalClient } from '../src/runners/api.ts';
 import { claudeCliRunner, statsFromLog } from '../src/runners/claude-cli.ts';
 import { latestValues } from '../src/runners/fake.ts';
 import type { Task } from '../src/tasks.ts';
+import { keysTestRoot } from '../../keys/test/where.ts';
 
 const EDITOR_DIR = dirname(createRequire(import.meta.url).resolve('@masia-media-lab/editor/package.json'));
 const dirs: string[] = [];
@@ -82,5 +86,18 @@ describe('report', () => {
       { expected: 'studio_scenes_relay', used: '(nothing)', count: 1, tasks: ['c'] },
     ]);
     expect(median([3, 1, 2, 10])).toBe(2.5);
+  });
+});
+
+describe('api runner key', () => {
+  it("talks on the environment's Anthropic key, else on the one saved in the editor's Keys panel", async () => {
+    const dir = await mkdtemp(join(keysTestRoot(), 'mml-evals-keys-'));
+    dirs.push(dir);
+    const file = join(dir, 'keys.json');
+    // made up at each run: no call is made, the client is only built
+    const key = `recorded-anthropic-key-${randomInt(1000, 10000)}`;
+    await saveKey(file, 'ANTHROPIC_API_KEY', key);
+    expect((await evalClient({ MML_KEYS_FILE: file })).apiKey).toBe(key);
+    expect((await evalClient({ MML_KEYS_FILE: file, ANTHROPIC_API_KEY: `${key}0` })).apiKey).toBe(`${key}0`);
   });
 });

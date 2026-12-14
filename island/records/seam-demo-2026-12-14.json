@@ -1,0 +1,42 @@
+{
+  "what": "The island miniature's seam meter from `demo`: the slope break across the join of two synthetic sources for a hard paste, a plain crossfade and the weld, the two sources alone on the same cells, and the texture ratio of the crossfade and the weld. Run twice; both runs gave the same report.json and the same PNG files, byte for byte.",
+  "date": "2026-12-14",
+  "code": "79741de9657d83b3a340ab8832230bfb9af0ec66",
+  "machine": "AMD Ryzen 9 7900, Windows 11 (10.0.26300, x64), Node 24.14.0",
+  "browser": "none: the demo runs in Node",
+  "gl": "none: the demo draws its PNGs on the CPU",
+  "commands": [
+    "pnpm --filter @masia-media-lab/island demo   (run twice; writes island/out/report.json and eight PNGs)"
+  ],
+  "units": "slope break across the seam, degrees per 100 m, over the seam zone's land cells; texture = the detail roughness over the parents' interpolated roughness, 1.0 = matched",
+  "grid": { "w": 512, "h": 384, "cellM": 60, "gosperLevel": 4, "outlineVertices": 486 },
+  "cells": 14723,
+  "seamScore": {
+    "paste": { "max": 51.43034744262695, "p99": 31.94183349609375, "mean": 5.75862783655315 },
+    "crossfade": { "max": 15.419706344604492, "p99": 9.99222183227539, "mean": 3.3067660402611088 },
+    "weld": { "max": 17.763992309570312, "p99": 10.865439414978027, "mean": 3.6724714433609504 }
+  },
+  "sourcesAlone": {
+    "a": { "max": 18.99592399597168, "p99": 12.260767936706543, "mean": 3.999739446940224 },
+    "b": { "max": 17.89497947692871, "p99": 10.980868339538574, "mean": 3.499206673516163 }
+  },
+  "textureRatio": { "crossfade": 0.7571286156902077, "weld": 0.900603162329979 },
+  "reading": "At p99 the weld (10.9) is worse than the plain crossfade (10.0) by 0.9 degrees per 100 m; both are far under the paste (31.9) and under the sources alone (12.3, 11.0). The weld wins only on the texture ratio (0.90 against 0.76), which is the quantity its own band matcher pulls towards 1.0: a consistency check, not an independent measure.",
+  "hashes": {
+    "sourceA": "284762950ee07c00f1ef289ae7764dc1c41c7905139c10557e912d85295f26fd",
+    "sourceB": "74de6d48cd17edbe78bfa769136e62051aaf8db6faa54a283d9d27f46fa2c45b",
+    "weld": "221ee80de59d0e122bc0c2f4ee81ad69017ce4eae33768ec157ea1c69ff10262"
+  },
+  "acrossMachines": "The weld's height hash starts 221ee80de59d0e12, the heightsHash of control-pack-2026-12-14.json, written on another machine (Apple M4 Max, macOS, Node 22): the same heights on both.",
+  "files": [
+    { "path": "report.json", "bytes": 1421, "sha256": "1883812aef95ed7b8ea0762937cdd4a7f148171e210841a1d2b104ce54e23885" },
+    { "path": "01-sources.png", "bytes": 997335, "sha256": "1fbbfbcd3a541cb9db030bd933066affc573be2fc3aac5f65ea9de818a70f444" },
+    { "path": "02-gosper-levels.png", "bytes": 6011, "sha256": "d00057d62313b70671b19e1940ac888bee7b8d865b1a065fd4a680790f5e23ec" },
+    { "path": "03-crossfade.png", "bytes": 243155, "sha256": "a48fbdd3b1c0520d2996f496bc0bffe39926344bf3bb8be1086775a3cc99c516" },
+    { "path": "03-paste.png", "bytes": 245259, "sha256": "39e5d514caff3fb5fa1b150fbff74accb0463ab833e355d9cbb7d15974d34698" },
+    { "path": "03-weld.png", "bytes": 243895, "sha256": "76e368a45e24654ba8f25e8718d434d12a598333fa7bedfd12125936be204de6" },
+    { "path": "04-seam-closeups.png", "bytes": 546494, "sha256": "fc180a29c0e987fc24774835f12512f7d21880e1d34dba3ae06d38240d3be472" },
+    { "path": "05-forest-modes.png", "bytes": 9288, "sha256": "fa4a7489b0e4095080497ab62ca8af506f11e937fb6328394230ce3831395ebe" },
+    { "path": "06-cold-field.png", "bytes": 40071, "sha256": "e9fd4312665eca3b21dd7beadf87b6e4ba77f0d85a0f79dca85c70be1c6c0fbf" }
+  ]
+}

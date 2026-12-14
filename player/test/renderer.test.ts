@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { isEngineId } from '../src/engine.ts';
 import { countWallReads, FilmRenderer, sceneSpans, totalReads } from '../src/index.ts';
 import { loadLore, loadLore12, loadMini } from './helpers/fixture.ts';
 import { noAssets, recordingSurface } from './helpers/recording.ts';
@@ -203,20 +202,79 @@ describe('the example film', () => {
 describe('the twelve-scene example', () => {
   const film = loadLore12();
 
-  it('renders at every scene start and mid-scene; with nothing loaded, the still and the 3D layers (engines, city) are what it misses', () => {
+  it('renders at every scene start and mid-scene; with nothing loaded, it misses only the published pictures it plays, never the parked still or engine', () => {
     const r = new FilmRenderer(film, { surface: recordingSurface(1920, 1080), makeSurface: () => recordingSurface(1920, 1080), assets: noAssets });
     const spans = sceneSpans(film);
     expect(spans).toHaveLength(12);
     for (const s of spans) {
+      const scene = film.scenes.find((x) => x.id === s.sceneId)!;
+      const published = new Set(scene.layers.filter((l) => !l.parked && (l.kind === 'image' || l.kind === 'video')).map((l) => l.id));
       for (const t of [s.startMs, (s.startMs + s.endMs) >> 1, s.endMs - 1]) {
         const { value: info, reads } = countWallReads(() => r.renderAt(t));
         expect(info.sceneId).toBe(s.sceneId);
-        // the first instant of a crossfade draws no incoming picture yet (alpha 0), so only later instants list it
-        const scene = film.scenes.find((x) => x.id === s.sceneId)!;
-        const worlds = scene.layers.filter((l) => isEngineId(l.generator) || l.generator === 'city').map((l) => l.id);
-        if (t !== s.startMs) expect(info.missing).toEqual(['still', ...worlds]);
+        for (const id of info.missing) expect(published.has(id), `${s.sceneId} @${t}: ${id}`).toBe(true);
+        // mid-scene the film always plays something of its own (the first instant of a crossfade may draw nothing yet)
+        if (t !== s.startMs) expect(info.missing.length, `${s.sceneId} @${t}`).toBeGreaterThan(0);
         expect(totalReads(reads)).toBe(0);
       }
     }
+  });
+});
+
+describe('parked, placed and faded layers', () => {
+  const picture = { width: 200, height: 100, source: {} as CanvasImageSource };
+  const assets = { image: () => picture, videoFrame: () => picture, missing: new Set<string>() };
+  function scene1(layers: import('../src/types.ts').Layer[]) {
+    const spec = loadMini();
+    spec.scenes[0]!.layers = layers;
+    spec.scenes[0]!.camera = { keys: [] };
+    spec.scenes[0]!.transitionIn = { kind: 'cut', ms: 0 };
+    delete spec.scenes[0]!.masia;
+    const surface = recordingSurface(1280, 720);
+    return { surface, renderer: new FilmRenderer(spec, { surface, makeSurface: () => recordingSurface(), assets }) };
+  }
+
+  it('draws no parked layer, asks for no parked clip, and does not report it', () => {
+    const { surface, renderer } = scene1([
+      { id: 'bg', kind: 'image', src: 'bg.webp', z: 0, opacity: 1, startMs: 0, endMs: 4000 },
+      { id: 'old', kind: 'video', src: 'old.mp4', z: 0, opacity: 1, startMs: 0, endMs: 4000, parked: true },
+    ]);
+    surface.log.length = 0;
+    const info = renderer.renderAt(1000);
+    expect(info.layers).toEqual(['bg']);
+    expect(info.missing).toEqual([]);
+    expect(renderer.videoNeeds(1000)).toEqual([]);
+    expect(surface.log.filter((l) => l.startsWith('drawImage'))).toHaveLength(1);
+  });
+
+  it('places a picture by its centre and height, its width from its own aspect, and moves it along its keys', () => {
+    const { surface, renderer } = scene1([
+      { id: 'still', kind: 'image', src: 'a.webp', z: 0, opacity: 1, startMs: 0, endMs: 4000, place: { cx: 0.25, cy: 0.5, h: 0.5 } },
+      { id: 'ship', kind: 'image', src: 'b.webp', z: 0, opacity: 1, startMs: 1000, endMs: 4000, placeKeys: [{ tMs: 0, cx: 0.5, cy: 0.5, h: 0.1 }, { tMs: 2000, cx: 0.5, cy: 0.5, h: 0.1, rotDeg: 180 }] },
+    ]);
+    surface.log.length = 0;
+    renderer.renderAt(2000);
+    const draws = surface.log.filter((l) => l.startsWith('drawImage'));
+    // 1280x720: h 0.5 -> 360 px tall, 720 wide (2:1), centred at (320, 360)
+    expect(draws[0]).toBe('drawImage([obj],-40,180,720,360)');
+    // half-way through its turn: 90 degrees about its centre (640, 360), 72 px tall, 144 wide
+    expect(surface.log).toContain('translate(640,360)');
+    expect(surface.log).toContain(`rotate(${Math.PI / 2})`);
+    expect(draws[1]).toBe('drawImage([obj],-72,-36,144,72)');
+  });
+
+  it('fades a layer in and out over its own fades, times the opacity of its keys', () => {
+    const { surface, renderer } = scene1([
+      { id: 'glow', kind: 'image', src: 'a.webp', z: 0, opacity: 0.8, startMs: 0, endMs: 4000, fadeInMs: 1000, fadeOutMs: 1000, place: { cx: 0.5, cy: 0.5, h: 1 } },
+    ]);
+    const alphaAt = (t: number) => {
+      surface.log.length = 0;
+      renderer.renderAt(t);
+      const i = surface.log.findIndex((l) => l.startsWith('drawImage'));
+      return surface.log.slice(0, i).filter((l) => l.startsWith('globalAlpha=')).at(-1);
+    };
+    expect(alphaAt(500)).toBe(`globalAlpha=${0.8 * 0.5}`);
+    expect(alphaAt(2000)).toBe('globalAlpha=0.8');
+    expect(alphaAt(3750)).toBe(`globalAlpha=${0.8 * 0.25}`);
   });
 });

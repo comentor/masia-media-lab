@@ -11,10 +11,10 @@ import { bench, type Bench } from './helpers';
 registerSceneEngines();
 
 const ENGINES = ['sphere', 'island', 'pickup', 'comic-flip', 'papyrus'] as const;
-/** The layer each scene of the film is made by, and where its params schema comes from. */
-const MADE_BY: Record<string, { generator: string; source: 'registered' | 'table' }> = {
-  s01: { generator: 'starfield', source: 'table' },
-  s02: { generator: 'traffic', source: 'table' },
+/** The lab's engine each scene keeps beside the film's layers (parked), and where its params schema comes from; 1 and 2 have none. */
+const MADE_BY: Record<string, { generator: string; source: 'registered' | 'table' } | undefined> = {
+  s01: undefined,
+  s02: undefined,
   s03: { generator: 'sphere', source: 'registered' },
   s04: { generator: 'sphere', source: 'registered' },
   s05: { generator: 'sphere', source: 'registered' },
@@ -68,11 +68,13 @@ describe('the scene engines in the editor', () => {
       expect(layers.length, scene.id).toBeGreaterThanOrEqual(2);
       expect(layers[0]!.id, scene.id).toBe('still');
       expect((r['artifacts'] as unknown[]).length, scene.id).toBeGreaterThanOrEqual(1);
-      const { generator, source } = MADE_BY[scene.id]!;
-      expect(layers.map((l) => l.generator), scene.id).toContain(generator);
+      const made = MADE_BY[scene.id];
       const engines = r['engines'] as Record<string, { source: string; params: { properties?: Record<string, unknown> } }>;
-      expect(engines[generator]?.source, scene.id).toBe(source);
-      expect(Object.keys(engines[generator]?.params?.properties ?? {}).length, scene.id).toBeGreaterThan(1);
+      if (made) {
+        expect(layers.map((l) => l.generator), scene.id).toContain(made.generator);
+        expect(engines[made.generator]?.source, scene.id).toBe(made.source);
+        expect(Object.keys(engines[made.generator]?.params?.properties ?? {}).length, scene.id).toBeGreaterThan(1);
+      } else expect(layers.filter((l) => l.generator), scene.id).toEqual([]);
       // every artifact a layer names is one of the scene's
       for (const l of r['artifactUses'] as { layerId: string; uses: { artifactId: string; missing: boolean }[] }[]) {
         for (const u of l.uses) expect(u.missing, `${scene.id} ${l.layerId} -> ${u.artifactId}`).toBe(false);
@@ -132,20 +134,32 @@ describe('the scene engines in the editor', () => {
   });
 
   it('counts every file an engine reads as used, in the film and in the working copy that names its files flat in media/', () => {
-    // what is left unused in the 12 scenes: the film's own stills, the sphere's second skin, the pictures of the island and city
-    // packages (renders of the engines, not read by them), the comic-flip piece mask, and the source cut the frames came from
+    // what is left unused in the 12 scenes: the sphere's second skin, the pictures of the island and city packages (renders of
+    // the engines, not read by them), the comic-flip piece mask, the source cut the frames came from, and of the published film
+    // what the lab does not apply (the star map, the masks), the other languages' papyrus clips and Masia's lip timings
+    const notApplied = (a: { id: string; kind: string; title: string }) =>
+      a.id.startsWith('lips.') || (a.id.startsWith('pub.') && (a.kind === 'texture' || a.title.startsWith('Mask of') || /\((de|uk)\)$/.test(a.title)));
+    const unusedOf = (id: string) => (film().scenes.find((s) => s.id === id)!.artifacts ?? []).filter(notApplied).map((a) => a.id);
     const UNUSED: Record<string, string[]> = {
-      s01: ['film-still'], s02: ['film-still'], s03: ['skin-contrast'], s04: ['skin-contrast'], s05: ['skin-contrast'], s06: ['skin-contrast'],
-      s07: ['terrain-map', 'flyover-valley', 'control-pack'], s08: [], s09: [], s10: ['pieces', 'source-video'], s11: ['source-video'],
-      s12: ['home-sphere', 'node', 'whole-city', 'control-pack'],
+      s01: unusedOf('s01'), s02: unusedOf('s02'), s03: [...unusedOf('s03'), 'skin-contrast'], s04: [...unusedOf('s04'), 'skin-contrast'],
+      s05: [...unusedOf('s05'), 'skin-contrast'], s06: [...unusedOf('s06'), 'skin-contrast'],
+      s07: [...unusedOf('s07'), 'terrain-map', 'flyover-valley', 'control-pack'], s08: unusedOf('s08'), s09: unusedOf('s09'),
+      s10: [...unusedOf('s10'), 'pieces', 'source-video'], s11: [...unusedOf('s11'), 'source-video'],
+      s12: [...unusedOf('s12'), 'home-sphere', 'node', 'whole-city', 'control-pack'],
     };
+    // the working copy names the files it copied flat in media/, the layers that draw them too; public URLs stay as they are
     const flat = film();
-    for (const s of flat.scenes) for (const a of s.artifacts ?? []) a.src = `media/${a.src.split('/').pop()}`;
+    for (const s of flat.scenes) {
+      const local = (src: string) => (/^https:/.test(src) ? src : `media/${src.split('/').pop()}`);
+      for (const a of s.artifacts ?? []) a.src = local(a.src);
+      for (const l of s.layers) if (l.src) l.src = local(l.src);
+    }
     for (const spec of [film(), flat]) {
       for (const scene of spec.scenes) {
         const unused = (scene.artifacts ?? []).filter((a) => artifactUsers(scene, a.id, spec).length === 0).map((a) => a.id);
         expect(unused, scene.id).toEqual(UNUSED[scene.id]);
-        for (const a of scene.artifacts ?? []) if (a.kind === 'data') expect(artifactUsers(scene, a.id, spec).length, `${scene.id} ${a.id}`).toBeGreaterThan(0);
+        // every data file of an engine package is read by its engine (Masia's lip timings are the film's renderer's, not an engine's)
+        for (const a of scene.artifacts ?? []) if (a.kind === 'data' && !a.id.startsWith('lips.')) expect(artifactUsers(scene, a.id, spec).length, `${scene.id} ${a.id}`).toBeGreaterThan(0);
       }
     }
     expect(engineIds()).toEqual(expect.arrayContaining(['pickup', 'comic-flip', 'papyrus']));

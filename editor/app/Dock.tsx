@@ -14,11 +14,11 @@ function whoAnswers(hello: Hello | null): { text: string; title: string } {
   const llm = hello.llm;
   if (!llm.configured) return { text: 'No model connected', title: llm.help };
   return llm.mode === 'api'
-    ? { text: `Answers: ${llm.label} on your API key · the same tools the panels use`, title: 'The prompt runs on ANTHROPIC_API_KEY.' }
+    ? { text: `Answers: ${llm.label} on your API key · the same tools the panels use`, title: 'The prompt runs on your Anthropic key (ANTHROPIC_API_KEY, or the one saved under ⋯ → Keys).' }
     : { text: 'Answers: Claude Code on your sign-in · the same tools the panels use', title: 'No API key: the prompt runs through your Claude Code sign-in, with the MCP server of this editor.' };
 }
 
-export function Dock({ hello, run, log }: { hello: Hello | null; run: RunView; log: LogEntry[] }): React.ReactElement {
+export function Dock({ hello, run, log, onKeys }: { hello: Hello | null; run: RunView; log: LogEntry[]; onKeys?: () => void }): React.ReactElement {
   const [tab, setTab] = useState<DockTab>('prompt');
   const who = whoAnswers(hello);
   const edits = log.filter((e) => e.tool !== '(prompt)' && e.tool !== '(answer)').length;
@@ -64,6 +64,11 @@ export function Dock({ hello, run, log }: { hello: Hello | null; run: RunView; l
         <span className="dock-who" title={who.title} data-testid="prompt-mode">
           {who.text}
         </span>
+        {hello && !hello.llm.configured && hello.keysPanel && onKeys ? (
+          <button type="button" className="btn ghost sm" onClick={onKeys} data-testid="prompt-keys">
+            Add a key
+          </button>
+        ) : null}
       </div>
       <PromptBox hello={hello} run={run} hidden={tab !== 'prompt'} />
       <ChangeLog log={log} hidden={tab !== 'activity'} />

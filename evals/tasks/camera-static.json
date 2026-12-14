@@ -2,6 +2,29 @@
   "id": "camera-static",
   "film": "lore-12",
   "kind": "edit",
+  "setup": [
+    {
+      "tool": "studio_frame_scene_set",
+      "args": {
+        "scene": "s09",
+        "keys": [
+          {
+            "tMs": 0,
+            "x": 0,
+            "y": 0,
+            "zoom": 1,
+            "ease": "inOutSine"
+          },
+          {
+            "tMs": 20260,
+            "x": 0,
+            "y": 0,
+            "zoom": 1.08
+          }
+        ]
+      }
+    }
+  ],
   "prompt": "Make the camera on the Heart scene stay still.",
   "expect": [
     {

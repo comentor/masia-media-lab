@@ -2,8 +2,9 @@
 
 A prompt edits a film. You say "Split the button scene before the sentence 'I just needed to hit it'", a model calls the same studio
 tools that edited the real film, each tool is one pure spec op, and the preview, which is playing the real footage with its
-voice, redraws. In one recorded session (3 prompts, one Claude Code session, the 4:28 film) the model made 6 tool calls in 23.6 s
-for $0.124, and the film went from 4:28.484 to 4:29.484 under a 4:30 limit.
+voice, redraws. In one session (3 prompts, one Claude Code session, the 4:28 film) the model made 6 tool calls in 23.6 s
+for $0.124, and the film went from 4:28.484 to 4:29.484 under a 4:30 limit (the author's run, record not kept: the
+[screen recording](docs/demo.mp4) is its only trace).
 
 ```
 pnpm i && pnpm dev
@@ -16,7 +17,8 @@ host as it plays. Three suggested prompts sit under the preview, and clicking on
 
 ## What you see in the first minute
 
-1. The film starts playing by itself: twelve scenes of the published English cut, picture and voice, on one screen with the scene
+1. The film starts playing by itself: twelve scenes of the published film drawn from its own layers, with the English voice,
+   the effects and the music bed, on one screen with the scene
    list on the left, the preview, its transport and the timeline of the selected scene in the middle, and the inspector of that
    scene on the right. The browser lets a page play sound only after a click or a key press; until then a pill says so, and the
    first click anywhere turns the sound on. Space plays and pauses, ← → step one frame (Shift: one second), M mutes (remembered),
@@ -55,12 +57,20 @@ the editor's own port, not on a fixed one that only the first editor gets. Until
 
 <table><tr>
 <td><img src="../docs/media/studio/1440-light-engine-params.jpg" width="560" alt="At 1440x900, light theme: scene s04 with its sphere layer open in the inspector, the layer's time, opacity, blend and depth, then the engine's params under their groups; Petals open set to 0.6 by hand, which also wrote Open at as -1, both marked changed with their reset button"></td>
-<td><img src="../docs/media/studio/1024-dark-artifacts.jpg" width="400" alt="At 1024x768, dark theme: the scene list folded to thumbnails, and the Artifacts tab with one card per artifact: kind, size, short hash, the layer that uses it and why it cannot be detached, and Detach only on the skin no layer uses"></td>
+<td><img src="../docs/media/studio/1024-dark-artifacts.jpg" width="400" alt="At 1024x768, dark theme: scene s07 with the scene list folded to thumbnails, Open island viewer and its published link under the scene's fields, and the Artifacts tab: the published canvas and flight clip, each used by the layer that draws it; the clip is open under its card as a player, with a button to its layer"></td>
 </tr></table>
 
 Scene s04 with its `sphere` layer open: its params are typed fields (the `model` and `skin` selects offer only the scene's
-artifacts of the right kind). The Artifacts tab lists the scene's artifacts as cards: kind, size, short hash with a copy button,
-the layer that uses each, and a file that did not load says so under its card. An artifact in use has no Detach: its card says
+artifacts of the right kind). In the lore film an engine layer is parked: kept with its params, not drawn; Park and Turn on in
+the layer's header switch it (`studio_layer_set` with `parked`), the stack tags it and the timeline hatches it. The timeline
+shows a scene's first five playing layers and the selected one; "Show all" unfolds the rest. The Artifacts tab lists the
+scene's artifacts as cards: kind, size, short hash with a copy button, the layer that uses each (a picture layer counts for
+the file it draws), and a file that did not load says so under its card. A click on a card opens the artifact under it: a
+picture, a clip or a sound with its player, a data file as its JSON, a source file as its path. The same click selects the first
+layer that uses it, and a button per layer opens that layer. A scene, layer or engine file of the `island`, `city`, `sphere`
+or `pickup` engine has "Open <engine> viewer": the editor serves that package's 3D viewer at `/viewers/<package>/` and builds
+it from the package's own build script the first time it is asked for. The island and the city also link their published
+viewer. An artifact in use has no Detach: its card says
 "Used by … · cannot be detached while in use" (the tool refuses it too); only "Not used in this scene" offers Detach. Who counts
 as a user is the spec's `artifactUsers` (spec/README.md), plus the files an engine declares it reads. At 1024 px the scene list folds to thumbnails.
 A field shows the param's `title`, `unit` and `group` when its schema carries them (the key stays the field's accessible name):
@@ -109,12 +119,12 @@ The line at the right of the prompt dock shows which of these is active.
 
 | You have | The box uses | Cost |
 |---|---|---|
-| `ANTHROPIC_API_KEY` in the environment or in `editor/.env` (git-ignored) | the Messages API with that key, model `claude-opus-5-5` (`MML_EDITOR_MODEL` changes it) | your API usage |
+| an Anthropic key: saved under ⋯ → Keys (next section), or `ANTHROPIC_API_KEY` in the environment or in `editor/.env` (git-ignored) | the Messages API with that key, model `claude-opus-5-5` (`MML_EDITOR_MODEL` changes it) | your API usage |
 | the `claude` command on PATH, signed in | Claude Code, run headless with only this editor's MCP tools allowed; no key needed | your Claude Code plan |
 | neither | the box is off and says what to run (below); everything else on the page works | none |
 
 To turn it on without a key: `npm install -g @anthropic-ai/claude-code`, run `claude` once to sign in, restart `pnpm dev`.
-A key wins when both exist; `MML_PROMPT_MODE=cli`, `api` or `off` forces one, `MML_CLAUDE_BIN=<path>` points at a `claude` that
+A key saved or deleted under ⋯ → Keys switches the box at once, without a restart. A key wins when both exist; `MML_PROMPT_MODE=cli`, `api` or `off` forces one, `MML_CLAUDE_BIN=<path>` points at a `claude` that
 is not on PATH. The Claude Code session keeps one conversation going between prompts (in the demo, "the two button scenes" refers to the
 split made one prompt earlier) and the page shows each prompt's turns and cost when it finishes. "Reset the demo film" (the ⋯ menu in the bar) starts that
 conversation over together with the film, so the model never answers from turns about a film that is gone. With a key, each
@@ -126,27 +136,87 @@ A run that stops says so where it was asked, under the prompt, with the reason a
 the typed value, marks the field and says why under it, with Revert. The run in the frame was stopped by a stand-in for `claude`
 (`MML_CLAUDE_BIN` pointing at a script that exits with code 1), so no model was asked.
 
+## Keys
+
+⋯ → **Keys…** in the bar (or **Add a key** in the prompt dock while the box is off) lists every provider a key is asked for:
+
+| Provider | Variable | Needed by |
+|---|---|---|
+| Anthropic | `ANTHROPIC_API_KEY` | the prompt box through the API (without it, a Claude Code sign-in), the evals' `api` runner |
+| Replicate | `REPLICATE_API_TOKEN` | the neural adapter `replicate` |
+| Runway | `RUNWAY_API_KEY` | the neural adapter `runway` |
+| Topaz | `TOPAZ_API_KEY` | the neural adapter `topaz` |
+
+Each row says **from the environment**, **saved** or **not set**, with Save and Delete. A saved key is kept in
+`~/.config/masia-media-lab/keys.json` (`$XDG_CONFIG_HOME` when set; `%APPDATA%\masia-media-lab\keys.json` on Windows;
+`MML_KEYS_FILE` moves it), the folder 0700 and the file 0600 (on Windows, an access list of the user alone, set at every save; a
+drive that keeps no access rights, FAT or exFAT, is refused), never inside the project folder: a path there is refused. A variable
+set in the environment wins over the file. The page is never sent a saved key back, only its last four characters (`••••0001`);
+the field empties on Save. The film, the tools, the MCP server, the export and the local adapters need no key.
+
+![At 1440x900, dark theme: the Keys dialog over the editor, Replicate saved with a made-up key shown as ••••0001, a too-short Runway key refused with a message that names the variable, Anthropic and Topaz not set](../docs/media/studio/1440-dark-keys.jpg)
+
+The endpoints (`GET /api/keys`, `POST /api/keys` with `{env, value}`, `POST /api/keys/delete` with `{env}`) answer only on
+127.0.0.1: a request with a foreign `Host` or `Origin`, or a browser's `Sec-Fetch-Site: cross-site`, gets 403, a body that is not
+JSON gets 415, and a change of the Anthropic key while a prompt runs gets 409. A refused value is answered and logged by its
+variable's name only; the log says `Keys: REPLICATE_API_TOKEN saved in ~/.config/masia-media-lab/keys.json.` and nothing more.
+`test/keys.test.ts` holds the server to all of this, with made-up keys, and checks that no answer, event, log line or file in the
+project holds the key; `test/keys-quality.page.test.ts` saves and deletes a key on the page in a real browser and watches the
+prompt box switch on and off; `neural/test/keys.test.ts` runs a bench with a saved key against a recorded provider and then finds
+the key nowhere in the project.
+
 ## Real footage
 
-The lore example plays the published cut, not stills. The cut is one video with a sidecar that says where each of its 12 pages
-(scenes) starts and when each word is spoken. Each scene becomes a segment of that video: a `video` layer from the scene's start in
-the cut, at rate 1. The spec's own ops then do the editing:
+The lore example plays the published film's own layers (`docs/film-parity.md`), and the published cut rides along to compare
+with. The cut is one video with a sidecar that says where each of its 12 pages (scenes) starts and when each word is spoken.
+Each scene gets a segment of that video: a `video` layer named `cut` from the scene's start in the cut, at rate 1. A scene that
+draws itself, as every lore scene does, gets it parked on top of its stack: Turn on covers the scene with the published picture.
+A scene with nothing of its own to draw plays the cut in the still's place. The spec's own ops then do the editing:
 
 - split: the second half continues at the source millisecond the first half reached, at a word boundary;
 - reorder: the scene moves with its picture and voice; park: the scene is skipped; retime: the layer's rate changes;
 - a scene made shorter stops sooner; a scene made longer plays on into the footage that follows it in the cut.
 
-The page streams the 540p rung (62 MB for the whole cut; the player reads only the byte ranges the playhead needs, and the host
-answers range requests with CORS open). The footage's own sound is one track of the film's sound (next section).
+The cut is published at three rungs, one file each, with no HLS or DASH manifest and nothing above 1080p:
+
+| Rung | Picture | Whole file | Size |
+|---|---|---|---|
+| 540p | 960x540, 30 fps | 1.9 Mb/s | 62 MB |
+| 720p | 1280x720, 60 fps | 4.0 Mb/s | 133 MB |
+| 1080p | 1920x1080, 60 fps | 7.0 Mb/s | 235 MB |
+
+The rungs are the cut's only. The scenes' own clips (`story/scene/<sha256>.mp4`) are published once each, at the size they were
+made: 12 of the 13 at 1920x1080 (24 to 36 fps), the galaxy inset at 944x590. So the **Quality** setting at the right of the
+transport has something to pick only where the cut plays:
+
+- **Every cut parked** (the lore film as it opens): the control reads **As published** and is greyed out, and its tooltip says why.
+  The preview draws the scenes' clips and stills as they are, on a canvas as tall as the screen asks for (the rung that **Auto**
+  would take, below), and the stage names no footage rung.
+- **A cut turned on** (Turn on in a scene's layers, which writes it into the film): the control picks that scene's rung, and the
+  stage says `footage 720p` while such a scene plays. **Auto** (the default) takes the smallest rung at least as tall as the
+  picture on the screen in device pixels (in a 1440x900 window the stage is about 250 to 350 px tall, by what the prompt dock
+  holds: 540p at DPR 1, 540p or 720p at DPR 2), among the rungs the network carries when the browser says what it carries
+  (Chromium's `navigator.connection`: the rung's bit rate plus the 540p sound under the downlink; data saving or a 3G network stays
+  on 540p). Picking 1080p, 720p or 540p there holds it; the pick is the page's own (`localStorage`), never written into the film.
+  The canvas is drawn as tall as the rung. A rung that cannot be opened falls back to 540p, and the stage says so; 540p that cannot
+  be opened falls back to the stills.
+
+The film's cut layers name the 540p file, parked or not. While a cut plays, the page moves every cut layer to the rung it draws,
+so the player opens one file of the cut, not two; while every cut is parked, the player still opens the named file (it opens a
+parked layer's video too) and draws none of it. The player reads only the byte ranges the playhead needs (the host answers range requests with CORS
+open). Every rung carries the same sound, so the footage's own sound (one track of the film's sound, next section) always plays
+from the 540p file.
 
 | Setting | Effect |
 |---|---|
-| `MML_FOOTAGE_RUNG=720p` or `1080p` | a sharper rung (bigger download) |
+| Quality under the picture | the rung of the cut where a scene has it turned on: Auto, 1080p, 720p or 540p; As published while every cut is parked |
+| `MML_FOOTAGE_RUNG=720p` or `1080p` | the rung the film's cut layers name (the export and anything else reading the film file use it) |
 | `MML_FOOTAGE=off` | stills, no network |
 | offline, or the host not answering within 8 s | the page falls back to the stills and says so; there is no sound |
 
 The sidecar is cached in `editor/.work/footage/` after the first start, so later starts need no network until the video streams.
-The editor's code names the footage in one place (`cutUrl` in `src/footage.ts`); the film's layers carry the URL.
+The editor's code names the footage in one place (`cutUrl` in `src/footage.ts`, with the rungs' sizes in `RUNG_INFO`); the film's
+layers carry the URL.
 
 ## Sound in the preview
 
@@ -170,10 +240,12 @@ German take in this scene — only English and Ukrainian are voiced". The langua
 the voice the preview plays, the language of the narration text and of the stage's captions, and the words a comic-flip layer
 without its own `lang` flips on.
 
-![At 1440x900, dark theme: scene s04 of lore-12 at 6.00 s with the Sound group open under the Narration lane: the waveform of the English take for the whole scene, an empty SFX track that says no effects yet, the muted footage, and an empty Bed track that says no music bed yet]](../docs/media/studio/1440-dark-sound-tracks.jpg)
+![At 1440x900, dark theme: scene s04 of lore-12 at 6.00 s with the Sound group open under the Narration lane: the waveform of the English take for the whole scene, the published effect fx1 on the SFX track, the muted footage, and the music bed with its waveform]](../docs/media/studio/1440-dark-sound-tracks.jpg)
 
-Scene s04 of `lore-12` at 6 s: one English take for the whole scene, no effects, the footage muted (the cut's own sound is
-the English narration) and no bed. The playhead runs through every track.
+Scene s04 of `lore-12` at 6 s: one English take for the whole scene, the published effect, the footage muted and the
+published music bed (`story-bed.v21.mp3`, -0.92 dB, its waveform from `examples/lore-film/media/peaks/bed.json`). The film's
+clips have no sound stream, and the cut's sound is the English narration, so the footage stays muted. The playhead runs
+through every track.
 
 ![At 1440x900, dark theme: scene s03 of hello-film at 1.30 s, two line takes on the Voice track, the chime on the SFX track, and a Footage track that says the scene has no video layer]](../docs/media/studio/1440-dark-hello-sfx.jpg)
 
@@ -287,22 +359,26 @@ Claude Code's own.
 
 ## Tests
 
-`pnpm --filter @masia-media-lab/studio-tools --filter @masia-media-lab/editor test` runs 387 tests in 37 files (202 in the tools
-package, 185 in the editor) with no key, no network and no GPU: every tool (happy path, dry run
+`pnpm --filter @masia-media-lab/studio-tools --filter @masia-media-lab/editor test` runs 423 tests in 43 files (209 in the tools
+package, 214 in the editor: one skips until the published sidecar is cached, and two more on a temporary folder whose drive has
+no links or short names, such as exFAT) with no key, no network and no GPU: every tool (happy path, dry run
 then apply, stale `expectedDraftVersion`, stale `planHash`), the same tools on the 12-scene film (268.484 s), the `FilmStore`
 contract against both stores plus the file store's lock and two-writer race, the footage mapping (scene to segment, split on a
 word boundary, audio source at a time, against a synthetic sidecar and against the real one when it is cached), the audio
 follower, the sound lanes and the monitor (mute, solo, levels, what the browser kept), the prompt-box mode selection, the Claude Code runner against a fake `claude` that speaks stream-json, the MCP server over
 an in-memory transport, the model loop against a scripted client, the HTTP server (SSE, media route, loopback guard, port fallback),
-the `--demo` seeding, the retiming plan of the demo video, a snapshot of the tool list the model is given
-(`test/__snapshots__/model-tools.json`), and one inspector edit in a real browser (a layer's opacity typed on the page reaches
-`film.json` as a preview and a write; it skips when no Chromium or Edge starts). `scripts/smoke-page.ts` drives the built page in a real browser
+the Keys endpoints (`test/keys.test.ts`, above), the choice of the footage's rung (`test/quality.test.ts`), the `--demo` seeding,
+the retiming plan of the demo video, the engine viewers under `/viewers/` (served, redirected, refused outside their folder, the
+published link when a build fails), a snapshot of the tool list the model is given (`test/__snapshots__/model-tools.json`), and
+the page in a real browser: a layer's opacity typed on the page reaches `film.json` as a preview and a write, a layer is parked
+and turned on, an artifact opens on a click and selects its layer, the Quality setting (nothing to pick while the cut is parked, the cut's rung once it is turned on, and the fallbacks) on rungs
+served from a local clip, and the Keys dialog (these skip when no Chromium or Edge starts). `scripts/smoke-page.ts` drives the built page in a real browser
 (manual check); `scripts/record-demo.ts` and `scripts/encode-demo.ts` make the video (see Demo).
 
 ## Not done / known gaps
 
 - The UI is experimental. The page edits titles, durations, pauses, order, parking, the character's span, shelving, every layer
-  (window, depth, opacity, blend, fit, engine params, text, video rate), camera keys, sentences and artifacts; the bed is edited by tools only. There is no undo button: the Activity tab records, it does not revert.
+  (window, depth, opacity, blend, fit, parking, engine params, text, video rate), camera keys, sentences and artifacts; the bed is edited by tools only. There is no undo button: the Activity tab records, it does not revert.
 - Only `lore-12` has footage; `lore-short` and `hello-film` are procedural. `hello-film` carries an English voiceover and two
   effects; `lore-12` carries the narrator's published takes, one a scene in English and Ukrainian and in German for three scenes
   (spec/README.md), and its footage is muted in every scene that has them, since the cut's own sound is its English narration. The
@@ -319,6 +395,9 @@ the `--demo` seeding, the retiming plan of the demo video, a snapshot of the too
 - It is one film on one machine and no accounts. Media referenced by a relative path must sit next to the film file (served
   read-only from there); `--demo lore-12` copies its stills there, and the video is an absolute URL. The server binds to 127.0.0.1 only.
 - Tool calls from the model run one at a time.
+- The Keys dialog and its file rights were checked on macOS and on a Windows 11 machine. On Windows the rights are the file's
+  access list, set at every save and not checked again when the file is read ([`keys/README.md`](../keys/README.md)). The quality
+  switch was checked against the published rungs in Chromium on macOS and Windows; the export renders the rung the film names.
 
 ## Demo
 
@@ -326,7 +405,8 @@ the `--demo` seeding, the retiming plan of the demo video, a snapshot of the too
 
 The page itself, started with `pnpm start` on the 12-scene film, with three prompts typed into its prompt box and sent to one
 Claude Code session: "Split the button scene before the sentence "I just needed to hit it"", "Move the Masia City scene to right
-after the two button scenes", "Give scene 3 one more second and keep the film under 4:30". Real cost: 6 tool calls (2 reads, 1
+after the two button scenes", "Give scene 3 one more second and keep the film under 4:30". Real cost (author's run, record
+not kept; read off the run's log, which is not in the repository): 6 tool calls (2 reads, 1
 preview, 3 writes), 5 + 4 + 3 turns, 23.6 s of waiting in total (8.1 s, 6.0 s, 9.6 s), $0.124 on `claude-sonnet-5-5`. The split
 cut at 11 290 ms inside a 400 ms silence, the Masia City scene moved with its footage, and the film went from 4:28.484 to 4:29.484.
 

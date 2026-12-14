@@ -1,6 +1,6 @@
 /**
  * LTX-Video 13B 0.9.7 on Replicate (https://replicate.com), with the pack's motion as control and without it. The key is
- * `REPLICATE_API_TOKEN`, from the environment only.
+ * `REPLICATE_API_TOKEN`, from the environment or the keys file (adapter.ts).
  *
  *   control on    `lucataco/ltx-video-iclora`: LTX-Video 13B 0.9.7 with Lightricks' IC-LoRA for depth, canny or pose. It takes a
  *                 reference video and makes the control from it itself (its own depth estimator or edge detector): it is given the

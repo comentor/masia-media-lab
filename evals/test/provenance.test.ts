@@ -1,8 +1,8 @@
-/** Where a run came from: the git state (with an injected runner and a real temp repo) and the hash of the task set. */
-import { execFileSync } from 'node:child_process';
+/** Where a run came from: the hash of the task set, joined with the git state the gates' provenance reads (tested there). */
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gitState as gatesGitState, runGit as gatesRunGit } from '@masia-media-lab/gates';
 import { afterAll, describe, expect, it } from 'vitest';
 import { filmFile, gitState, hashTaskSet, provenance, runGit, type GitRunner } from '../src/provenance.ts';
 import { FILMS, TASKS_DIR } from '../src/tasks.ts';
@@ -24,52 +24,10 @@ const fakeGit = (status: string): GitRunner => async (args) => {
   throw new Error(`unexpected ${args.join(' ')}`);
 };
 
-describe('gitState', () => {
-  it('is clean on an empty status', async () => {
-    expect(await gitState(fakeGit(''), '/repo/evals')).toEqual({ commit: 'abc123', clean: true });
-  });
-
-  it('is dirty on a changed tracked file, and says which', async () => {
-    expect(await gitState(fakeGit(' M evals/src/run.ts\n'), '/repo/evals')).toEqual({ commit: 'abc123', clean: false, dirty: ['evals/src/run.ts'] });
-  });
-
-  it('ignores untracked files under the run\'s own output, not tracked changes or untracked files elsewhere', async () => {
-    const status = '?? evals/runs/new/results.json\n?? evals/.work/x/film.json\n?? evals/notes.txt\n M evals/runs/old/results.json\n';
-    const out = ['/repo/evals/runs/new', '/repo/evals/.work/x'];
-    expect(await gitState(fakeGit(status), '/repo/evals', out)).toEqual({ commit: 'abc123', clean: false, dirty: ['evals/notes.txt', 'evals/runs/old/results.json'] });
-    expect(await gitState(fakeGit('?? evals/runs/new/results.json\n'), '/repo/evals', out)).toEqual({ commit: 'abc123', clean: true });
-  });
-
-  it('records that git could not answer instead of throwing', async () => {
-    const broken: GitRunner = async () => {
-      throw new Error('fatal: not a git repository');
-    };
-    const state = await gitState(broken, '/nowhere');
-    expect(state).toEqual({ commit: null, clean: null, gitNote: 'git unavailable: fatal: not a git repository' });
-  });
-
-  it('works against a real repository, and in a folder that is not one', async () => {
-    const repo = await temp();
-    const git = (...a: string[]): string => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: repo, encoding: 'utf8' });
-    git('init', '-q');
-    await writeFile(join(repo, 'a.txt'), 'a');
-    git('add', '.');
-    git('commit', '-qm', 'one');
-    const head = git('rev-parse', 'HEAD').trim();
-    const out = join(repo, 'runs', 'r1');
-    expect(await gitState(runGit, repo, [out])).toEqual({ commit: head, clean: true });
-    await mkdir(out, { recursive: true });
-    await writeFile(join(out, 'results.json'), '{}');
-    expect(await gitState(runGit, repo, [out])).toEqual({ commit: head, clean: true });
-    expect(await gitState(runGit, repo)).toMatchObject({ commit: head, clean: false, dirty: ['runs/r1/results.json'] });
-    await writeFile(join(repo, 'a.txt'), 'changed');
-    expect(await gitState(runGit, repo, [out])).toMatchObject({ clean: false, dirty: ['a.txt'] });
-
-    const bare = await temp();
-    const none = await gitState(runGit, bare);
-    expect(none.commit).toBeNull();
-    expect(none.clean).toBeNull();
-    expect(none.gitNote).toMatch(/^git unavailable: /);
+describe('the git state', () => {
+  it('is the gates\' own, one function for every record that says where it came from (its tests are the gates\')', () => {
+    expect(gitState).toBe(gatesGitState);
+    expect(runGit).toBe(gatesRunGit);
   });
 });
 

@@ -36,6 +36,18 @@ function workspaceDirs() {
   return dirs.filter((d) => existsSync(join(d, 'package.json')));
 }
 
+/**
+ * The tools `REGISTRY` holds, by name: read from the table in tools/README.md, which `tools/test/readme.test.ts` keeps equal to
+ * the registry in the source. The installed package must hold exactly these (not a count written down here).
+ */
+function registryToolNames() {
+  const readme = readFileSync(join(ROOT, 'tools', 'README.md'), 'utf8');
+  const block = readme.slice(readme.indexOf('<!-- tools-table -->'), readme.indexOf('<!-- /tools-table -->'));
+  const names = [...block.matchAll(/^\| `(studio_[a-z_]+)` \|/gm)].map((m) => m[1]);
+  if (names.length === 0) throw new Error('tools/README.md has no table of tools between its markers');
+  return names;
+}
+
 /** A minimal reader for the tarball `npm pack` makes: every file as name -> bytes. Handles ustar prefixes and pax paths. */
 function readTarball(file) {
   const tar = gunzipSync(readFileSync(file));
@@ -138,7 +150,9 @@ try {
       ? [
           `import { emptyFilm } from '@masia-media-lab/spec';`,
           `import { REGISTRY, MemoryStore, callTool } from '@masia-media-lab/studio-tools';`,
-          `if (REGISTRY.tools.length !== 48) throw new Error('expected 48 tools, got ' + REGISTRY.tools.length);`,
+          `const expected = ${JSON.stringify(registryToolNames())};`,
+          `const names = REGISTRY.tools.map((t) => t.name);`,
+          `if (JSON.stringify(names) !== JSON.stringify(expected)) throw new Error('expected the ' + expected.length + ' tools of the registry, got ' + names.length + ': ' + names.join(', '));`,
           `const store = new MemoryStore(emptyFilm({ title: 'check' }));`,
           `const { result } = await callTool(REGISTRY, 'studio_scenes_get', {}, { store, actor: 'check' });`,
           `if (result.success !== true) throw new Error('studio_scenes_get failed: ' + result.message);`,

@@ -221,7 +221,7 @@ export function audioTimeline(spec: FilmSpec, lang: string): AudioTimeline {
     }
 
     for (const l of scene.layers) {
-      if (l.kind !== 'video' || !l.src) continue;
+      if (l.kind !== 'video' || !l.src || l.parked) continue;
       const base = {
         track: 'footage' as const, src: l.src, gainDb: l.audio?.gainDb ?? 0, sceneId: scene.id, layerId: l.id,
         ...(l.audio?.muted ? { muted: true } : {}),
@@ -286,6 +286,8 @@ function bedClip(bed: Bed, durationMs: number, windows: Array<{ startMs: number;
   const envelope = product(sortedPoints(fade), sortedPoints(duck), durationMs);
   return {
     id: 'bed', track: 'bed', src: bed.src, startMs: 0, endMs: durationMs, offsetMs: 0, rate: 1, gainDb: bed.gainDb,
+    ...(bed.sha256 ? { sha256: bed.sha256 } : {}),
+    ...(bed.peaks ? { peaks: bed.peaks } : {}),
     ...(envelope.length > 0 ? { envelope } : {}),
   };
 }

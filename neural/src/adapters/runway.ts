@@ -1,6 +1,6 @@
 /**
  * Runway's API (https://docs.dev.runwayml.com): video-to-video with the pack's motion, image-to-video without it. The key is
- * `RUNWAY_API_KEY`, from the environment only; every request carries `X-Runway-Version`. Two pairs (`--set models=`):
+ * `RUNWAY_API_KEY`, from the environment or the keys file (adapter.ts); every request carries `X-Runway-Version`. Two pairs (`--set models=`):
  *
  *   aleph (the default)  Runway's own models. Control on: Aleph 2.0 (`aleph2`), `POST /v1/video_to_video` with the pack's beauty
  *                        frames as `videoUri`; it edits the video in context. The input is 2 to 30 s at 30 fps or less (the input

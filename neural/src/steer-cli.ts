@@ -170,7 +170,7 @@ export async function steerMain(argv: readonly string[], out: (line: string) => 
         const record = await steerRecordOf({
           scene: need(values.scene, '--scene'), mode, label: need(values.label, '--label <the model>'), adapter: need(values.adapter, '--adapter'),
           where: values.where === 'provider' ? 'provider' : 'this machine', pack: need(values.pack, '--pack <the whole pack>'), stepFrames, fps,
-          work: values.work ?? join(outDir, '.work'), ...(oneShot ? { oneShot } : { board: dir }),
+          work: values.work ?? join(outDir, '.work'), outputDirs: [outDir], ...(oneShot ? { oneShot } : { board: dir }),
         });
         out(await writeRecord(outDir, record));
         for (const s of record.steps) out(`${s.id} (${s.places[0]}-${s.places[1]}): shape median ${s.shapeMedian}, ${s.under}/${s.frames} under; seam ${s.seam ?? '-'} (motion ${s.motion})${s.trial ? `; ${s.trial.id} by ${s.trial.by} of ${s.trial.of}` : ''}`);

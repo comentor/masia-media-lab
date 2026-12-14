@@ -14,7 +14,7 @@ Rendered by `pnpm --filter @masia-media-lab/export film still spec/examples/lore
 ```
 pnpm install
 pnpm --filter @masia-media-lab/player dev        # dev page with a scrubber: plays spec/examples/lore-short.json
-pnpm --filter @masia-media-lab/player test       # 161 tests (one runs on Windows only and skips elsewhere), no network
+pnpm --filter @masia-media-lab/player test       # 165 tests (one runs on Windows only and skips elsewhere), no network
 pnpm --filter @masia-media-lab/player typecheck
 ```
 
@@ -58,6 +58,10 @@ push-in is at 1.2247 (the square root of 1.5) at its midpoint, not 1.25. The num
 
 Text layers ignore the camera. `applyLayerView` turns a view into one canvas transform about the frame centre; a test
 checks it against a direct point projection.
+
+A placed picture (`place`/`placeKeys`, see [`spec/`](../spec/README.md#the-model)) is drawn at its rect inside that transform: its centre and
+height times the frame, its width from the picture's or the clip frame's own aspect, turned about its centre. Its opacity is the layer's
+times its fades times its key's. A parked layer is skipped: not drawn, no clip frame asked for, not in `info.layers`.
 
 ## Transitions
 

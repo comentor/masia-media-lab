@@ -7,20 +7,22 @@
  *
  * Each side is a neural pass (`pass.ts`) in `<out>/with` and `<out>/without`. The record, `bench.json`, keeps what the table needs and
  * nothing of this machine's paths: the scene, the clip, the model on each side, the three readings (shape, sky, flicker), whether the
- * side passed, its cost and its time. `sheet.jpg` beside it shows five moments of the clip: the pack's beauty frame, without, with.
+ * side passed, its cost and its time, and where its numbers came from (the commit, whether the tree was clean, a hash of the gates'
+ * thresholds, the platform). `sheet.jpg` beside it shows five moments of the clip: the pack's beauty frame, without, with.
  * `benchTable` makes the Markdown table from every record under a folder.
  */
 import { spawn } from 'node:child_process';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
-import { decodePng } from '@masia-media-lab/gates';
+import { fileURLToPath } from 'node:url';
+import { decodePng, measurementProvenance, type GitRunner, type MeasurementProvenance } from '@masia-media-lab/gates';
 import type { Rgba } from '@masia-media-lab/gen';
 import { adapterOf, type AdapterConfig, type Cost } from './adapter.ts';
 import { contactSheet, sheetPng } from './contact.ts';
 import { FFMPEG } from './control.ts';
 import type { FlickerNumbers, ShapeNumbers, SkyNumbers } from './contract.ts';
 import { framePath, readControlPack } from './pack.ts';
-import { PASS_FPS, runPass, type PassJournal } from './pass.ts';
+import { PASS_FPS, runPass, underText, type PassJournal } from './pass.ts';
 
 export const ARMS = ['with', 'without'] as const;
 export type Arm = (typeof ARMS)[number];
@@ -45,6 +47,8 @@ export interface BenchOptions {
   /** Which sides to run (default both). A side not run is kept from a record already in `record`. */
   readonly arms?: readonly Arm[];
   readonly progress?: (line: string) => void;
+  /** Test seam: how git is asked for the commit and the tree's state. */
+  readonly git?: GitRunner;
 }
 
 export interface BenchSide {
@@ -55,6 +59,11 @@ export interface BenchSide {
   readonly cost: Cost | null;
   readonly wallTimeS: number;
   readonly notes: readonly string[];
+  /**
+   * Where the side's numbers came from: the commit, whether the tree was clean, a hash of the gates' thresholds, the platform. A side
+   * of its own, since a side can be run again later and join the record. Sides written before the field was added have none.
+   */
+  readonly provenance?: MeasurementProvenance;
 }
 
 export interface BenchRecord {
@@ -83,14 +92,40 @@ const MACHINE_PATH = /(?:(?<![A-Za-z0-9])[A-Za-z]:[\\/]|\/(?:home|Users|tmp|var|
 export const withoutPaths = (line: string): string =>
   line.replace(MACHINE_PATH, (path) => `…/${path.split(/[\\/]+/).filter(Boolean).slice(-2).join('/')}`);
 
-function sideOf(j: PassJournal): BenchSide {
-  return { model: j.model, what: withoutPaths(j.adapter.what), pass: j.pass, gates: j.record.gates, cost: j.cost, wallTimeS: j.wallTimeS.total, notes: j.notes.map(withoutPaths) };
+function sideOf(j: PassJournal, provenance: MeasurementProvenance): BenchSide {
+  return { model: j.model, what: withoutPaths(j.adapter.what), pass: j.pass, gates: j.record.gates, cost: j.cost, wallTimeS: j.wallTimeS.total, notes: j.notes.map(withoutPaths), provenance };
+}
+
+/** This package's own folder: where git is asked which commit a record was made at. */
+const OWN_DIR = fileURLToPath(new URL('..', import.meta.url));
+
+/**
+ * The provenance of a record this package writes (the gates' `measurementProvenance`): git is asked in this package's folder, and
+ * untracked files under the folders the run writes to do not make the tree dirty. Taken before the run writes anything. Git's own
+ * words, when it could not answer, lose their paths: the record is published.
+ */
+export async function recordProvenance(outputDirs: readonly string[], git?: GitRunner): Promise<MeasurementProvenance> {
+  const p = await measurementProvenance({ cwd: OWN_DIR, outputDirs, ...(git ? { git } : {}) });
+  return p.gitNote === undefined ? p : { ...p, gitNote: withoutPaths(p.gitNote) };
 }
 
 // what a record's reader checks a field for (the steer records are read with the same three)
 export const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 export const isText = (v: unknown): v is string => typeof v === 'string' && v !== '';
 export const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** What is wrong with a record's provenance, as sentences (none: nothing). A record written before the field was added has none, and that is no fault. */
+export function provenanceProblems(p: unknown, at: string): string[] {
+  if (p === undefined) return [];
+  if (!isObject(p)) return [`${at} is not an object`];
+  const out: string[] = [];
+  if (p['commit'] !== null && !isText(p['commit'])) out.push(`${at}.commit is neither null nor a commit`);
+  if (p['clean'] !== null && typeof p['clean'] !== 'boolean') out.push(`${at}.clean is neither null nor true or false`);
+  if (!isText(p['thresholdsHash'])) out.push(`${at}.thresholdsHash is missing`);
+  const platform = p['platform'];
+  if (!isObject(platform) || !isText(platform['os']) || !isText(platform['arch']) || !isText(platform['node'])) out.push(`${at}.platform is not an os, an arch and a Node version`);
+  return out;
+}
 
 /** What is wrong with the shape of one side of a record, as sentences (none: nothing). */
 function sideProblems(side: unknown, arm: string): string[] {
@@ -106,6 +141,7 @@ function sideProblems(side: unknown, arm: string): string[] {
     if (shape['status'] !== 'PASS' && shape['status'] !== 'FAIL') out.push(`sides.${arm}.gates.shape.status is not PASS or FAIL`);
   }
   if (side['cost'] !== null && !isObject(side['cost'])) out.push(`sides.${arm}.cost is neither null nor an object`);
+  out.push(...provenanceProblems(side['provenance'], `sides.${arm}.provenance`));
   return out;
 }
 
@@ -213,6 +249,7 @@ export async function runBench(opts: BenchOptions): Promise<BenchRecord> {
   const before = await readRecord(join(keep, 'bench.json'));
   const kept = before && before.adapter === opts.adapter && before.seed === opts.seed && before.clip === clip ? before.sides : {};
   const sides: { with?: BenchSide; without?: BenchSide } = { ...kept };
+  const provenance = await recordProvenance([out, keep], opts.git);
   for (const arm of arms) {
     say(`bench: ${arm} control, ${opts.adapter}, ${clip}, seed ${opts.seed}`);
     const journal = await runPass({
@@ -226,9 +263,9 @@ export async function runBench(opts: BenchOptions): Promise<BenchRecord> {
       ...(opts.prompt !== undefined ? { prompt: opts.prompt } : {}),
       progress: say,
     });
-    sides[arm] = sideOf(journal);
+    sides[arm] = sideOf(journal, provenance);
     const s = journal.record.gates.shape;
-    say(`bench: ${arm}: shape ${s.status}, ${s.failedFramesRelative ?? s.failedFrames} of ${s.frames} under, worst ${s.worstCorrelation}${journal.cost ? `; cost ${journal.cost.amount} ${journal.cost.unit}` : ''}`);
+    say(`bench: ${arm}: shape ${s.status}, ${underText([s])}, worst ${s.worstCorrelation}${journal.cost ? `; cost ${journal.cost.amount} ${journal.cost.unit}` : ''}`);
   }
   const info = (await adapterOf(opts.adapter, { ...(opts.adapterConfig ?? {}), control: 'on' })).describe();
   const read = await readControlPack(opts.pack);
@@ -292,13 +329,14 @@ const median = (xs: readonly number[]): number => {
 };
 const f2 = (x: number): string => x.toFixed(2);
 
-/** A row's shape cell: runs that passed of N, frames under their bar of all frames, the worst frame of all, the median of the medians. */
+/**
+ * A row's shape cell: runs that passed of N, frames under the gate's 0.65 of all frames and then under the relative bar, the worst
+ * frame of all, the median of the medians.
+ */
 export function shapeCell(sides: readonly BenchSide[]): string {
   const sh = sides.map((s) => s.gates.shape);
   const passed = sh.filter((s) => s.status === 'PASS').length;
-  const under = sh.reduce((n, s) => n + (s.failedFramesRelative ?? s.failedFrames), 0);
-  const frames = sh.reduce((n, s) => n + s.frames, 0);
-  return `**${passed}/${sh.length} pass** · ${under}/${frames} frames under · worst ${f2(Math.min(...sh.map((s) => s.worstCorrelation)))} · median ${f2(median(sh.map((s) => s.medianCorrelation)))}`;
+  return `**${passed}/${sh.length} pass** · ${underText(sh)} · worst ${f2(Math.min(...sh.map((s) => s.worstCorrelation)))} · median ${f2(median(sh.map((s) => s.medianCorrelation)))}`;
 }
 
 export function skyCell(sides: readonly BenchSide[]): string {
@@ -365,9 +403,9 @@ export function benchTable(records: readonly BenchRecord[], retired: ReadonlySet
   const runs = [...rows.values()].reduce((n, r) => n + r.sides.length, 0);
   const anyOld = sorted.some((r) => r.old);
   const lines = [
-    `${runs} runs from ${records.length} records. **N is the number of runs in the row; each is one run of one clip with one seed, on one machine for the local model and on the provider's for the hosted ones.** One run a clip is not a measure of a model: it says what these runs did, not what the model does.${anyOld ? ' A scene marked *old pack* was read from a pack no command writes any more: its rows are not to be read against the others until its pairs are run again from a fresh pack.' : ''}`,
+    `${runs} runs from ${records.length} records. **N is the number of runs in the row; each is one run of one clip with one seed, on one machine for the local model and on the provider's for the hosted ones.** One run a clip is not a measure of a model: it says what these runs did, not what the model does. The gate holds every frame to 0.65; the relative bar holds each frame to the lower of 0.65 and the pack's own reading of it less 0.10, a looser count, given second.${anyOld ? ' A scene marked *old pack* was read from a pack no command writes any more: its rows are not to be read against the others until its pairs are run again from a fresh pack.' : ''}`,
     '',
-    '| scene | model | control | shape gate (pass/N · frames under their bar · worst · median) | sky lit share (not judged) | flicker | N | price |',
+    '| scene | model | control | shape gate (pass/N · frames under 0.65 · under the relative bar · worst · median) | sky lit share (not judged) | flicker | N | price |',
     '|---|---|---|---|---|---|---|---|',
     ...sorted.map((r) => `| ${r.old ? `${r.scene}, *old pack*` : r.scene} | ${r.label} | ${r.arm} | ${shapeCell(r.sides)} | ${skyCell(r.sides)} | ${flickerCell(r.sides)} | ${r.sides.length} | ${priceCell(r.sides, r.where)} |`),
   ];

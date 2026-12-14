@@ -41,6 +41,11 @@ export interface ToolRun {
 
 export interface ToolDef<S extends z.ZodObject = z.ZodObject> {
   readonly name: string;
+  /**
+   * One plain sentence for a person reading the catalogue (the table in `tools/README.md` is made from it). Not sent to a model:
+   * a model reads `description`. Every tool of `REGISTRY` has one; a tool of your own may leave it out.
+   */
+  readonly summary?: string;
   readonly description: string;
   readonly schema: S;
   /** A tool that can change the film (some only preview unless told to apply). Reads are `false`. */
