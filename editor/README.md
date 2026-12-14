@@ -366,8 +366,8 @@ Claude Code's own.
 
 ## Tests
 
-`pnpm --filter @masia-media-lab/studio-tools --filter @masia-media-lab/editor test` runs 423 tests in 43 files (209 in the tools
-package, 214 in the editor: one skips until the published sidecar is cached, and two more on a temporary folder whose drive has
+`pnpm --filter @masia-media-lab/studio-tools --filter @masia-media-lab/editor test` runs 439 tests in 46 files (222 in the tools
+package, 217 in the editor: one skips until the published sidecar is cached, and two more on a temporary folder whose drive has
 no links or short names, such as exFAT) with no key, no network and no GPU: every tool (happy path, dry run
 then apply, stale `expectedDraftVersion`, stale `planHash`), the same tools on the 12-scene film (268.484 s), the `FilmStore`
 contract against both stores plus the file store's lock and two-writer race, the footage mapping (scene to segment, split on a
