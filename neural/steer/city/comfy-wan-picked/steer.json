@@ -109,6 +109,35 @@
       }
     }
   ],
+  "thirds": [
+    {
+      "places": [
+        0,
+        26
+      ],
+      "shapeMedian": 0.5584,
+      "under": 15,
+      "frames": 27
+    },
+    {
+      "places": [
+        27,
+        53
+      ],
+      "shapeMedian": 0.3937,
+      "under": 27,
+      "frames": 27
+    },
+    {
+      "places": [
+        54,
+        80
+      ],
+      "shapeMedian": 0.7013,
+      "under": 8,
+      "frames": 27
+    }
+  ],
   "clip": {
     "shape": {
       "status": "FAIL",
@@ -139,5 +168,5 @@
     "seed 1 of this step is the no-selection clip's trial (the same inputs and seed): read from that clip, not made again",
     "control from the pack's depth; started on the frame it was given (the reference too)"
   ],
-  "ranAt": "2026-12-14T06:38:53.021Z"
+  "ranAt": "2026-12-14T07:01:13.610Z"
 }

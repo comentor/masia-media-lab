@@ -155,24 +155,26 @@ reads no model and needs no key. The loop itself (`plan`, `step`, `pick`, `stitc
 [STEER.md](STEER.md).
 
 <!-- steer-table -->
-6 clips, each made once with one seed (a steered clip: one seed a trial). **The shape median is the gate's median correlation over a step's new frames against the whole pack (the bar is 0.65); the seam is the mean difference in levels from the frame a step starts on to its first new frame, beside it in brackets the median difference between neighbouring frames inside the step.** One clip a mode is not a measure of a model: it says what these clips did.
+6 clips, each made once with one seed (a steered clip: one seed a trial). **The shape median is the gate's median correlation over a step's new frames against the whole pack (the bar is 0.65); the seam is the mean difference in levels from the frame a step starts on to its first new frame, beside it in brackets the median difference between neighbouring frames inside the step; the thirds are the shape median over the clip's first, middle and last third of its frames, whatever its steps, beside each in brackets its frames under their bar.** One clip a mode is not a measure of a model: it says what these clips did.
 
-| scene | model | mode | step 1: shape · seam (motion) | step 2: shape · seam (motion) | step 3: shape · seam (motion) | step 4: shape · seam (motion) | step 5: shape · seam (motion) | clip: frames under their bar · median | flicker | jobs | price |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| city | LTX-Video 13B 0.9.7 depth IC-LoRA | one shot, with control | 0.35 · - (13.8) | 0.24 · 27.9 (19.3) | 0.26 · 14.8 (22.5) | -0.04 · 53.3 (49.0) | -0.34 · 3.4 (0.3) | 81/81 · 0.21 | FAIL | 1 | $0.222 |
-| city | LTX-Video 13B 0.9.7 depth IC-LoRA | steps, no selection | 0.23 · - (13.6) | 0.22 · 73.6 (17.6) | 0.23 · 64.3 (26.3) | 0.03 · 66.5 (53.1) | -0.44 · 47.1 (0.5) | 81/81 · 0.19 | FAIL | 5 | $0.178 |
-| city | LTX-Video 13B 0.9.7 depth IC-LoRA | steps, the gates pick | 0.23 · - (13.6) · s1 of 3 | 0.22 · 73.6 (17.6) · s1 of 3 | 0.17 · 56.0 (20.0) · s2 of 3 | 0.13 · 67.5 (45.7) · s2 of 3 | -0.32 · 37.2 (1.0) · s2 of 3 | 81/81 · 0.17 | FAIL | 15 | $0.565 |
-| city | WAN 2.2 Fun Control 14B | one shot, with control | 0.61 · - (13.9) | 0.56 · 29.8 (23.8) | 0.66 · 22.5 (26.2) | 0.62 · 28.2 (30.0) | 0.90 · 5.7 (2.2) | 29/81 · 0.63 | FAIL | 1 | this machine |
-| city | WAN 2.2 Fun Control 14B | steps, no selection | 0.61 · - (15.4) | 0.43 · 23.7 (18.5) | 0.33 · 12.3 (15.0) | 0.25 · 8.6 (10.7) | 0.70 · 3.8 (1.1) | 52/81 · 0.49 | PASS | 5 | this machine |
-| city | WAN 2.2 Fun Control 14B | steps, the gates pick | 0.63 · - (14.9) · s2 of 3 | 0.44 · 27.2 (20.9) · s3 of 3 | 0.41 · 13.9 (19.3) · s3 of 3 | 0.33 · 12.9 (14.3) · s1 of 3 | 0.71 · 3.9 (1.2) · s1 of 3 | 50/81 · 0.49 | PASS | 15 | this machine |
+**Clips of 81 frames.**
+
+| scene | model | mode | step 1: shape · seam (motion) | step 2: shape · seam (motion) | step 3: shape · seam (motion) | step 4: shape · seam (motion) | step 5: shape · seam (motion) | thirds: shape (frames under) | clip: frames under their bar · median | flicker | jobs | price |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| city | LTX-Video 13B 0.9.7 depth IC-LoRA | one shot, with control | 0.35 · - (13.8) | 0.24 · 27.9 (19.3) | 0.26 · 14.8 (22.5) | -0.04 · 53.3 (49.0) | -0.34 · 3.4 (0.3) | 0.34 (27) · 0.24 (27) · -0.33 (27) | 81/81 · 0.21 | FAIL | 1 | $0.222 |
+| city | LTX-Video 13B 0.9.7 depth IC-LoRA | steps of 16, no selection | 0.23 · - (13.6) | 0.22 · 73.6 (17.6) | 0.23 · 64.3 (26.3) | 0.03 · 66.5 (53.1) | -0.44 · 47.1 (0.5) | 0.23 (27) · 0.20 (27) · -0.43 (27) | 81/81 · 0.19 | FAIL | 5 | $0.178 |
+| city | LTX-Video 13B 0.9.7 depth IC-LoRA | steps of 16, the gates pick | 0.23 · - (13.6) · s1 of 3 | 0.22 · 73.6 (17.6) · s1 of 3 | 0.17 · 56.0 (20.0) · s2 of 3 | 0.13 · 67.5 (45.7) · s2 of 3 | -0.32 · 37.2 (1.0) · s2 of 3 | 0.23 (27) · 0.17 (27) · -0.32 (27) | 81/81 · 0.17 | FAIL | 15 | $0.565 |
+| city | WAN 2.2 Fun Control 14B | one shot, with control | 0.61 · - (13.9) | 0.56 · 29.8 (23.8) | 0.66 · 22.5 (26.2) | 0.62 · 28.2 (30.0) | 0.90 · 5.7 (2.2) | 0.58 (15) · 0.64 (10) · 0.89 (4) | 29/81 · 0.63 | FAIL | 1 | this machine, 11 min |
+| city | WAN 2.2 Fun Control 14B | steps of 16, no selection | 0.61 · - (15.4) | 0.43 · 23.7 (18.5) | 0.33 · 12.3 (15.0) | 0.25 · 8.6 (10.7) | 0.70 · 3.8 (1.1) | 0.53 (17) · 0.31 (27) · 0.69 (8) | 52/81 · 0.49 | PASS | 5 | this machine, 48 min |
+| city | WAN 2.2 Fun Control 14B | steps of 16, the gates pick | 0.63 · - (14.9) · s2 of 3 | 0.44 · 27.2 (20.9) · s3 of 3 | 0.41 · 13.9 (19.3) · s3 of 3 | 0.33 · 12.9 (14.3) · s1 of 3 | 0.71 · 3.9 (1.2) · s1 of 3 | 0.56 (15) · 0.39 (27) · 0.70 (8) | 50/81 · 0.49 | PASS | 15 | this machine, 109 min |
 <!-- /steer-table -->
 
 **The three modes.** One clip, the city of the bench (81 frames at 16 fps), cut into five steps of 16 new frames (step 1 is frames 0
 to 16, step 5 frames 64 to 80). Every clip is read the same way, whatever made it (`record`): the shape gate over the whole clip against
 the whole pack, its frame-by-frame correlations cut into the steps.
 - **one shot, with control**: the bench's seed-1 run with control (`bench/city/<model>-s1`), read step by step; not made again.
-- **steps, no selection**: one trial a step (seed 1), locked whatever it reached (`plan --trials 1 --no-floor`).
-- **steps, the gates pick**: three trials a step (seeds 1 to 3), the best score locked (`plan --trials 3 --no-floor`). The score is the
+- **steps of 16, no selection**: one trial a step (seed 1), locked whatever it reached (`plan --trials 1 --no-floor`).
+- **steps of 16, the gates pick**: three trials a step (seeds 1 to 3), the best score locked (`plan --trials 3 --no-floor`). The score is the
   shape median less 0.01 per level of seam, less 0.1 when the flicker gate fails (STEER.md). No floor, as in the mode before, so the
   two steered modes differ only in the number of trials. Where a step's inputs were exactly those of the no-selection clip's step (the
   same start frame, the same stretch, model and prompt: the same `inputsHash`), its seed-1 trial is that clip's trial, copied and not

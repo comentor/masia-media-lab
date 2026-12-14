@@ -109,6 +109,35 @@
       }
     }
   ],
+  "thirds": [
+    {
+      "places": [
+        0,
+        26
+      ],
+      "shapeMedian": 0.2327,
+      "under": 27,
+      "frames": 27
+    },
+    {
+      "places": [
+        27,
+        53
+      ],
+      "shapeMedian": 0.2002,
+      "under": 27,
+      "frames": 27
+    },
+    {
+      "places": [
+        54,
+        80
+      ],
+      "shapeMedian": -0.4345,
+      "under": 27,
+      "frames": 27
+    }
+  ],
   "clip": {
     "shape": {
       "status": "FAIL",
@@ -142,5 +171,5 @@
     "replicate prediction … (lucataco/ltx-video-iclora, version 4cb7ff7f0a3c)",
     "the clip came back 1664x896 at 24 fps; scaled to cover and cut from the middle to 1248x704 and sampled at 16 fps"
   ],
-  "ranAt": "2026-12-14T05:06:01.413Z"
+  "ranAt": "2026-12-14T07:04:23.931Z"
 }

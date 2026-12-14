@@ -109,6 +109,35 @@
       }
     }
   ],
+  "thirds": [
+    {
+      "places": [
+        0,
+        26
+      ],
+      "shapeMedian": 0.2327,
+      "under": 27,
+      "frames": 27
+    },
+    {
+      "places": [
+        27,
+        53
+      ],
+      "shapeMedian": 0.1659,
+      "under": 27,
+      "frames": 27
+    },
+    {
+      "places": [
+        54,
+        80
+      ],
+      "shapeMedian": -0.3155,
+      "under": 27,
+      "frames": 27
+    }
+  ],
   "clip": {
     "shape": {
       "status": "FAIL",
@@ -143,5 +172,5 @@
     "the clip came back 1664x896 at 24 fps; scaled to cover and cut from the middle to 1248x704 and sampled at 16 fps",
     "seed 1 of this step is the no-selection clip's trial (the same inputs and seed): read from that clip, not made again"
   ],
-  "ranAt": "2026-12-14T05:42:16.026Z"
+  "ranAt": "2026-12-14T07:05:57.912Z"
 }

@@ -109,6 +109,35 @@
       }
     }
   ],
+  "thirds": [
+    {
+      "places": [
+        0,
+        26
+      ],
+      "shapeMedian": 0.5254,
+      "under": 17,
+      "frames": 27
+    },
+    {
+      "places": [
+        27,
+        53
+      ],
+      "shapeMedian": 0.3108,
+      "under": 27,
+      "frames": 27
+    },
+    {
+      "places": [
+        54,
+        80
+      ],
+      "shapeMedian": 0.6907,
+      "under": 8,
+      "frames": 27
+    }
+  ],
   "clip": {
     "shape": {
       "status": "FAIL",
@@ -138,5 +167,5 @@
     "control from the pack's depth; reference: its first frame",
     "control from the pack's depth; started on the frame it was given (the reference too)"
   ],
-  "ranAt": "2026-12-14T05:03:26.933Z"
+  "ranAt": "2026-12-14T07:00:30.084Z"
 }

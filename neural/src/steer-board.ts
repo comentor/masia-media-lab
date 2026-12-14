@@ -394,10 +394,27 @@ export interface StepDrift {
   readonly motion: number;
 }
 
+/** A third of a clip by its frames (first, middle, last), whatever its steps: whether the drift piles up towards the end. */
+export interface ClipPart {
+  readonly places: readonly [number, number];
+  /** The shape gate's median correlation over the part's frames, against the whole pack. */
+  readonly shapeMedian: number;
+  readonly under: number;
+  readonly frames: number;
+}
+
 export interface Drift {
   readonly steps: readonly StepDrift[];
+  readonly thirds: readonly ClipPart[];
   readonly clip: { readonly shape: ShapeNumbers; readonly flicker: FlickerNumbers };
 }
+
+/** The places of a clip's three thirds: [0, a - 1], [a, b - 1], [b, frames - 1], a and b the nearest whole frames to a third and two. */
+export const thirdsOf = (frames: number): [number, number][] => {
+  const a = Math.round(frames / 3);
+  const b = Math.round((2 * frames) / 3);
+  return [[0, a - 1], [a, b - 1], [b, frames - 1]];
+};
 
 const median = (xs: readonly number[]): number => {
   const s = [...xs].sort((a, b) => a - b);
@@ -408,7 +425,8 @@ const r4 = (n: number): number => Math.round(n * 10000) / 10000;
 
 /**
  * A whole clip read step by step, the same way whatever made it (one shot, or steps): the shape gate over the clip against the whole pack,
- * its frame-by-frame correlations cut into the steps' new frames; the seam at each step's first new frame; the motion inside each step.
+ * its frame-by-frame correlations cut into the steps' new frames, and into the clip's thirds; the seam at each step's first new frame; the
+ * motion inside each step.
  */
 export async function driftOf(framesDir: string, packDir: string, stepFrames: number, fps: number, workDir: string): Promise<Drift> {
   const pack = await readControlPack(packDir);
@@ -433,5 +451,14 @@ export async function driftOf(framesDir: string, packDir: string, stepFrames: nu
       motion: r4(median(inside)),
     };
   });
-  return { steps, clip: { shape: shapeNumbersOf(shape, DEFAULTS.shapeCorrMin, DEFAULTS.shapeOwnMargin, pack.reads), flicker: flickerNumbersOf(await flickerOfFrames(framesDir, fps)) } };
+  const thirds = thirdsOf(files.length).map(([a, b]): ClipPart => {
+    const places = Array.from({ length: b - a + 1 }, (_, i) => a + i);
+    return {
+      places: [a, b],
+      shapeMedian: r4(median(places.map((p) => per[p]!.correlation))),
+      under: places.filter((p) => !(per[p]!.correlation >= (per[p]!.bar ?? DEFAULTS.shapeCorrMin))).length,
+      frames: places.length,
+    };
+  });
+  return { steps, thirds, clip: { shape: shapeNumbersOf(shape, DEFAULTS.shapeCorrMin, DEFAULTS.shapeOwnMargin, pack.reads), flicker: flickerNumbersOf(await flickerOfFrames(framesDir, fps)) } };
 }

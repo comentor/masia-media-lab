@@ -79,6 +79,35 @@
       "motion": 2.1806
     }
   ],
+  "thirds": [
+    {
+      "places": [
+        0,
+        26
+      ],
+      "shapeMedian": 0.583,
+      "under": 15,
+      "frames": 27
+    },
+    {
+      "places": [
+        27,
+        53
+      ],
+      "shapeMedian": 0.6385,
+      "under": 10,
+      "frames": 27
+    },
+    {
+      "places": [
+        54,
+        80
+      ],
+      "shapeMedian": 0.886,
+      "under": 4,
+      "frames": 27
+    }
+  ],
   "clip": {
     "shape": {
       "status": "FAIL",
@@ -107,5 +136,5 @@
   "notes": [
     "control from the pack's depth; reference: its first frame"
   ],
-  "ranAt": "2026-12-14T02:22:58.670Z"
+  "ranAt": "2026-12-14T06:59:20.833Z"
 }

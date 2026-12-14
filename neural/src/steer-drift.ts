@@ -5,9 +5,10 @@
  *   steps      the clip steered step by step, the first trial of each step locked whatever it reached (no selection)
  *   picked     the clip steered step by step, N trials of each step, the gates' pick locked
  *
- * Each clip, 81 frames as the bench's, is read by `driftOf` (steer-board.ts) cut into the same steps: the shape gate's median over each
- * step's new frames, and the seam into it against the motion inside it. The record (`steer.json` under neural/steer/<scene>/) keeps those
- * numbers, the trials run and what they cost, and nothing of this machine's paths; `steerTable` makes the README's table from them all.
+ * Each clip (81 frames as the bench's, or a longer flight than one job of the model holds) is read by `driftOf` (steer-board.ts) cut into
+ * its steps and into thirds: the shape gate's median over each step's new frames and over each third, and the seam into a step against
+ * the motion inside it. The record (`steer.json` under neural/steer/<scene>/) keeps those numbers, the trials run and what they cost, and
+ * nothing of this machine's paths; `steerTable` makes the README's tables from them all, one per clip length.
  */
 import { readdir, readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -18,18 +19,16 @@ import { jpegOf, pngFrame, withoutPaths } from './bench.ts';
 import { contactSheet, sheetPng } from './contact.ts';
 import type { FlickerNumbers, ShapeNumbers } from './contract.ts';
 import { framePath, readControlPack } from './pack.ts';
-import { driftOf, readSteer, stitchSteer, type StepDrift, type TrialNote } from './steer-board.ts';
+import { driftOf, readSteer, stitchSteer, type ClipPart, type StepDrift, type TrialNote } from './steer-board.ts';
 import { stepPlaces, type SteerFloor } from './steer.ts';
 
 export const MODES = ['one-shot', 'steps', 'picked'] as const;
 export type Mode = (typeof MODES)[number];
 export const isMode = (v: string): v is Mode => (MODES as readonly string[]).includes(v);
 
-export const MODE_TEXT: Record<Mode, string> = {
-  'one-shot': 'one shot, with control',
-  steps: 'steps, no selection',
-  picked: 'steps, the gates pick',
-};
+/** The mode in the table's words, with the new frames a step adds for a steered clip. */
+export const modeText = (r: Pick<SteerRecord, 'mode' | 'stepFrames'>): string =>
+  r.mode === 'one-shot' ? 'one shot, with control' : `steps of ${r.stepFrames}, ${r.mode === 'steps' ? 'no selection' : 'the gates pick'}`;
 
 /** One step of a record: the drift's numbers, and for a steered clip which trial is in the clip, who chose it and of how many. */
 export interface DriftStep extends StepDrift {
@@ -52,6 +51,8 @@ export interface SteerRecord {
   readonly floor: SteerFloor | null;
   readonly pack: { readonly engine: string; readonly contentHash: string; readonly frames: number; readonly width: number; readonly height: number };
   readonly steps: readonly DriftStep[];
+  /** The clip's first, middle and last third by its frames: whether the drift piles up towards the end. */
+  readonly thirds: readonly ClipPart[];
   readonly clip: { readonly shape: ShapeNumbers; readonly flicker: FlickerNumbers };
   /** Every trial run to make the clip (the ones not kept too), and what they cost together; for one shot, its one job. */
   readonly jobs: number;
@@ -99,7 +100,7 @@ export async function steerRecordOf(o: RecordOptions): Promise<SteerRecord> {
     const d = await driftOf(o.oneShot.frames, o.pack, o.stepFrames, o.fps, o.work);
     return {
       kind: 'steer-drift', version: 1, scene: o.scene, mode: o.mode, label: o.label, adapter: o.adapter, where: o.where, fps: o.fps, stepFrames: o.stepFrames,
-      trials: null, floor: null, pack, steps: d.steps, clip: d.clip, jobs: 1, cost: o.oneShot.cost, wallTimeS: o.oneShot.wallTimeS,
+      trials: null, floor: null, pack, steps: d.steps, thirds: d.thirds, clip: d.clip, jobs: 1, cost: o.oneShot.cost, wallTimeS: o.oneShot.wallTimeS,
       source: withoutPaths(o.oneShot.source), notes: (o.oneShot.notes ?? []).map(withoutPaths), ranAt: new Date().toISOString(),
     };
   }
@@ -125,7 +126,7 @@ export async function steerRecordOf(o: RecordOptions): Promise<SteerRecord> {
   const said = [...new Set(notes.flatMap((n) => n.notes).map(withoutPaths).map((l) => l.replace(/[a-z0-9]{20,}/g, '…')))];
   return {
     kind: 'steer-drift', version: 1, scene: o.scene, mode: o.mode, label: o.label, adapter: o.adapter, where: o.where, fps: o.fps, stepFrames: o.stepFrames,
-    trials: board.track.trials, floor: board.track.floor, pack, steps, clip: d.clip, jobs: notes.length, cost: sumCost(notes.map((n) => n.cost)),
+    trials: board.track.trials, floor: board.track.floor, pack, steps, thirds: d.thirds, clip: d.clip, jobs: notes.length, cost: sumCost(notes.map((n) => n.cost)),
     wallTimeS: Math.round(notes.reduce((n, x) => n + x.wallTimeS, 0) * 10) / 10,
     source: `a steered clip: ${board.track.steps.length} steps of ${board.track.stepFrames} new frames, ${notes.length} trials run`, notes: said, ranAt: new Date().toISOString(),
   };
@@ -159,41 +160,81 @@ export async function steerRecords(dir: string): Promise<{ path: string; record:
 const f2 = (x: number): string => x.toFixed(2);
 const f1 = (x: number): string => x.toFixed(1);
 
-const costCell = (r: SteerRecord): string => (r.cost === null ? (r.where === 'this machine' ? 'this machine' : '-') : `$${r.cost.amount.toFixed(3)}`);
+const costCell = (r: SteerRecord): string =>
+  r.cost === null ? (r.where === 'this machine' ? `this machine, ${Math.round(r.wallTimeS / 60)} min` : '-') : `$${r.cost.amount.toFixed(3)}`;
 
 export const STEER_TABLE_START = '<!-- steer-table -->';
 export const STEER_TABLE_END = '<!-- /steer-table -->';
 
+/** A clip length whose records have more steps than this shows them in one cell a row, not a column a step. */
+const STEP_COLUMNS = 6;
+
+const median = (xs: readonly number[]): number => {
+  const s = [...xs].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 === 1 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
+};
+
+const thirdsCell = (r: SteerRecord): string => (r.thirds?.length === 3 ? r.thirds.map((t) => `${f2(t.shapeMedian)} (${t.under})`).join(' · ') : '-');
+
+const seedOf = (s: DriftStep): string => (s.trial ? (s.trial.by === 'human' ? 'by hand' : s.trial.id.replace(/^.*-s/, 's')) : '');
+
 /**
- * The Markdown table of the records: one row per scene, model and mode (one-shot, steps, picked), each step's shape median and the seam
- * into it (with the motion inside it, to read the seam against), the whole clip's numbers, the jobs it took and their price.
+ * The Markdown tables of the records, one per clip length: a row per scene, model, mode and step length; each step's shape median and
+ * the seam into it (with the motion inside it, to read the seam against), the shape median of the clip's thirds, the whole clip's
+ * numbers, the jobs it took and their price (on this machine, their time). A length whose clips have more than six steps puts the
+ * steps' shape medians in one cell and their seams in another.
  */
 export function steerTable(records: readonly SteerRecord[]): string {
-  const sorted = [...records].sort((a, b) => a.scene.localeCompare(b.scene) || a.label.localeCompare(b.label) || MODES.indexOf(a.mode) - MODES.indexOf(b.mode));
-  const stepsOf = Math.max(0, ...sorted.map((r) => r.steps.length));
-  const head = Array.from({ length: stepsOf }, (_, k) => `step ${k + 1}`);
+  const sorted = [...records].sort(
+    (a, b) => a.pack.frames - b.pack.frames || a.scene.localeCompare(b.scene) || a.label.localeCompare(b.label) || MODES.indexOf(a.mode) - MODES.indexOf(b.mode) || b.stepFrames - a.stepFrames,
+  );
   const lines = [
-    `${records.length} clips, each made once with one seed (a steered clip: one seed a trial). **The shape median is the gate's median correlation over a step's new frames against the whole pack (the bar is 0.65); the seam is the mean difference in levels from the frame a step starts on to its first new frame, beside it in brackets the median difference between neighbouring frames inside the step.** One clip a mode is not a measure of a model: it says what these clips did.`,
-    '',
-    `| scene | model | mode | ${head.map((h) => `${h}: shape · seam (motion)`).join(' | ')} | clip: frames under their bar · median | flicker | jobs | price |`,
-    `|---|---|---|${head.map(() => '---|').join('')}---|---|---|---|`,
-    ...sorted.map((r) => {
-      const cells = head.map((_, k) => {
-        const s = r.steps[k];
-        if (!s) return '-';
-        const by = s.trial ? (s.trial.by === 'human' ? ' · picked by hand' : r.mode === 'picked' ? ` · ${s.trial.id.replace(/^.*-s/, 's')} of ${s.trial.of}` : '') : '';
-        return `${f2(s.shapeMedian)} · ${s.seam === null ? '-' : f1(s.seam)} (${f1(s.motion)})${by}`;
-      });
-      const sh = r.clip.shape;
-      return `| ${r.scene} | ${r.label} | ${MODE_TEXT[r.mode]} | ${cells.join(' | ')} | ${sh.failedFramesRelative ?? sh.failedFrames}/${sh.frames} · ${f2(sh.medianCorrelation)} | ${r.clip.flicker.status} | ${r.jobs} | ${costCell(r)} |`;
-    }),
+    `${records.length} clips, each made once with one seed (a steered clip: one seed a trial). **The shape median is the gate's median correlation over a step's new frames against the whole pack (the bar is 0.65); the seam is the mean difference in levels from the frame a step starts on to its first new frame, beside it in brackets the median difference between neighbouring frames inside the step; the thirds are the shape median over the clip's first, middle and last third of its frames, whatever its steps, beside each in brackets its frames under their bar.** One clip a mode is not a measure of a model: it says what these clips did.`,
   ];
+  for (const n of [...new Set(sorted.map((r) => r.pack.frames))]) {
+    const group = sorted.filter((r) => r.pack.frames === n);
+    const stepsOf = Math.max(0, ...group.map((r) => r.steps.length));
+    const tail = (r: SteerRecord): string => {
+      const sh = r.clip.shape;
+      return `${thirdsCell(r)} | ${sh.failedFramesRelative ?? sh.failedFrames}/${sh.frames} · ${f2(sh.medianCorrelation)} | ${r.clip.flicker.status} | ${r.jobs} | ${costCell(r)} |`;
+    };
+    lines.push('', `**Clips of ${n} frames.**`, '');
+    if (stepsOf <= STEP_COLUMNS) {
+      const head = Array.from({ length: stepsOf }, (_, k) => `step ${k + 1}`);
+      lines.push(
+        `| scene | model | mode | ${head.map((h) => `${h}: shape · seam (motion)`).join(' | ')} | thirds: shape (frames under) | clip: frames under their bar · median | flicker | jobs | price |`,
+        `|---|---|---|${head.map(() => '---|').join('')}---|---|---|---|---|`,
+        ...group.map((r) => {
+          const cells = head.map((_, k) => {
+            const s = r.steps[k];
+            if (!s) return '-';
+            const by = s.trial?.by === 'human' ? ' · picked by hand' : r.mode === 'picked' && s.trial ? ` · ${seedOf(s)} of ${s.trial.of}` : '';
+            return `${f2(s.shapeMedian)} · ${s.seam === null ? '-' : f1(s.seam)} (${f1(s.motion)})${by}`;
+          });
+          return `| ${r.scene} | ${r.label} | ${modeText(r)} | ${cells.join(' | ')} | ${tail(r)}`;
+        }),
+      );
+    } else {
+      lines.push(
+        '| scene | model | mode | shape by step | seams: median · worst (motion) | thirds: shape (frames under) | clip: frames under their bar · median | flicker | jobs | price |',
+        '|---|---|---|---|---|---|---|---|---|---|',
+        ...group.map((r) => {
+          const shapes = r.steps.map((s) => f2(s.shapeMedian)).join(' ');
+          const kept = r.mode === 'picked' ? ` (${r.steps.map(seedOf).join(' ')} of ${r.trials ?? '?'})` : '';
+          const seams = r.steps.flatMap((s) => (s.seam === null ? [] : [s.seam]));
+          const seamCell = seams.length === 0 ? '-' : `${f1(median(seams))} · ${f1(Math.max(...seams))} (${f1(median(r.steps.map((s) => s.motion)))})`;
+          return `| ${r.scene} | ${r.label} | ${modeText(r)} | ${shapes}${kept} | ${seamCell} | ${tail(r)}`;
+        }),
+      );
+    }
+  }
   return lines.join('\n');
 }
 
 /**
  * One picture of the modes: a row each (the pack's own frames first), a column for the last frame of each step, so a drift reads across
- * and a mode against another down. `rows` are the clips' frame folders, each 81 frames as the pack.
+ * and a mode against another down. `rows` are the clips' frame folders, each as many frames as the pack.
  */
 export async function steerSheet(pack: string, stepFrames: number, rows: readonly { readonly label: string; readonly frames: string }[], file: string, cellWidth = 240): Promise<string> {
   const p = await readControlPack(pack);
