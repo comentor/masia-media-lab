@@ -238,6 +238,29 @@ describe('editor server on a film file that is not the demo (no reseed given)', 
   });
 });
 
+describe('the film a reset puts back', () => {
+  it('tells the page the engine params of the film the draft was opened from: the film file as it was at start, unmoved by edits', async () => {
+    srv = await createEditorServer({ store: b.store, agent: null });
+    const first = (await get('/api/state')).body['filmParams'];
+    expect(first['s01']['stars-near']).toEqual({ count: 90, seed: 12, twinkle: 0.2, drift: 0.02, color: '#cfe3ff' });
+    expect(first['s04']['island']).toMatchObject({ order: 3, drawOnMs: 3500 });
+    // an edit moves the draft, not the film a reset puts back
+    const p = await b.call('studio_engine_params_set', { scene: 's01', layer: 'stars-near', params: { count: 40 } });
+    await b.call('studio_engine_params_set', { scene: 's01', layer: 'stars-near', params: { count: 40 }, apply: true, planHash: p['planHash'] });
+    expect((await b.spec()).scenes[0]!.layers.find((l) => l.id === 'stars-near')!.params!['count']).toBe(40);
+    expect((await get('/api/state')).body['filmParams']['s01']['stars-near']['count']).toBe(90);
+    const seen = await sse((events) => events.some((e) => e.event === 'hello'));
+    expect(seen.find((e) => e.event === 'hello')?.data['filmParams']['s01']['stars-near']['count']).toBe(90);
+  });
+
+  it("takes the film it is given: the demo's own source, not its working copy", async () => {
+    const source = film();
+    source.scenes[0]!.layers.find((l) => l.id === 'stars-near')!.params!['count'] = 7;
+    srv = await createEditorServer({ store: b.store, agent: null, base: source });
+    expect((await get('/api/state')).body['filmParams']['s01']['stars-near']['count']).toBe(7);
+  });
+});
+
 describe('editor server with a scripted model', () => {
   it('runs a prompt: streams the steps, edits the film, logs the answer', async () => {
     const client = scripted([{ calls: [{ name: 'studio_scene_set', input: { scene: 's03', title: 'Bam!', expectedDraftVersion: 0 } }] }, { text: 'Renamed s03.' }]);

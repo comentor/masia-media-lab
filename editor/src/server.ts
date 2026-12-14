@@ -24,7 +24,7 @@ import type { AgentClient, RunEvent } from './llm/loop';
 import { OFF_HELP } from './llm/modes';
 import { apiRunner, type PromptRunner } from './llm/runner';
 import { escapesOrIsPrivate, isLocalHost, isPrivatePath, pipeFile } from '@masia-media-lab/player/node';
-import { GENERATORS, engineIds, engineParamsJsonSchema, type FilmSpec } from '@masia-media-lab/spec';
+import { GENERATORS, engineIds, engineParamsJsonSchema, type FilmSpec, type ParamValue } from '@masia-media-lab/spec';
 import { REGISTRY, callTool, type FilmStore, type LogEntry, type Registry } from '@masia-media-lab/studio-tools';
 
 export interface AgentConfig {
@@ -57,6 +57,23 @@ export interface EditorServerOptions {
    * there is no reset, the page is told so and `POST /api/reset` answers 409. A film file someone else made is never replaced.
    */
   reseed?: () => Promise<FilmSpec>;
+  /**
+   * The film the draft was opened from: resetting an engine param in the inspector puts back the value it has there (the demo's
+   * own example file, not its working copy). Default: the film file as it is when the server starts.
+   */
+  base?: FilmSpec;
+}
+
+/** The engine params of every layer that has any, per scene and layer: what the page resets a param to. */
+export function filmParamsOf(spec: FilmSpec | null): Record<string, Record<string, Record<string, ParamValue>>> {
+  const out: Record<string, Record<string, Record<string, ParamValue>>> = {};
+  for (const scene of spec?.scenes ?? []) {
+    for (const layer of scene.layers) {
+      if (layer.kind !== 'procedural' || !layer.params || Object.keys(layer.params).length === 0) continue;
+      (out[scene.id] ??= {})[layer.id] = { ...layer.params };
+    }
+  }
+  return out;
 }
 
 export interface EditorServer {
@@ -137,6 +154,9 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
     for (const res of clients) send(res, event, data);
   };
 
+  // read once: the edits made after the server starts move the draft, never the film a reset puts back
+  const filmParams = filmParamsOf(opts.base ?? (await store.read().then((d) => d.spec, () => null)));
+
   const hello = (): Record<string, unknown> => ({
     file: store.label,
     llm: runner
@@ -150,6 +170,8 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
     /** Every generator id, and the params schema (JSON Schema) of each that has one: what the inspector draws a field for. Read in this process, the one that runs the tools. */
     generators: [...GENERATORS],
     engines: Object.fromEntries(engineIds().map((id) => [id, engineParamsJsonSchema(id)])),
+    /** The engine params of the film the draft was opened from (see {@link EditorServerOptions.base}). */
+    filmParams,
   });
 
   async function snapshot(): Promise<{ spec: FilmSpec; log: LogEntry[] } & Record<string, unknown>> {

@@ -24,6 +24,8 @@ export interface Hello {
   generators?: string[];
   /** The params schema (JSON Schema) of each generator that has one; a generator not listed takes any number, string or boolean. */
   engines?: Record<string, EngineSchema>;
+  /** The engine params of the film the draft was opened from, per scene and layer: what resetting a param puts back. */
+  filmParams?: Record<string, Record<string, Record<string, number | string | boolean>>>;
 }
 
 /** The part of a JSON Schema the inspector reads to draw one field per param. */

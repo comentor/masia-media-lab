@@ -41,8 +41,11 @@ import {
   neuralRunPassed,
   newCameraKey,
   paramChangesSince,
+  filmValueOf,
+  paramChanged,
   paramPatch,
   paramValueOf,
+  resetPatch,
   secText,
   shortHash,
   shortModels,
@@ -63,10 +66,17 @@ const LAYER_KIND_LABELS: Record<string, string> = { procedural: 'Engine', image:
 /** A param's value as the reset button names it. */
 const shownValue = (v: unknown): string => (v === undefined ? 'none' : typeof v === 'string' ? (v === '' ? '(empty)' : v) : JSON.stringify(v));
 
-/** Whether a layer sets a param to something other than the engine's film value. */
-const changedParam = (layer: Layer, name: string, schema: ParamSchema): boolean => {
-  const explicit = layer.params?.[name];
-  return explicit !== undefined && explicit !== schema.default;
+/** The engine params of a layer in the film the draft was opened from (the server's `filmParams`); none for a layer added since. */
+type BaseParams = Readonly<Record<string, number | string | boolean>> | undefined;
+const baseParamsOf = (hello: Hello | null, sceneId: string, layerId: string): BaseParams => hello?.filmParams?.[sceneId]?.[layerId];
+
+/** Whether a layer's param is not what the film the draft was opened from has (its own value, else the engine's default). */
+const changedParam = (layer: Layer, name: string, schema: ParamSchema, base: BaseParams): boolean => paramChanged(layer.params?.[name], name, schema, base);
+
+/** What a reset of a param puts back, in words: the film's value, or the engine's default when the film does not set it. */
+const resetWords = (name: string, schema: ParamSchema, base: BaseParams): string => {
+  const fv = filmValueOf(name, schema, base);
+  return fv.from === 'film' ? `film value ${shownValue(fv.value)}` : `engine default ${shownValue(fv.value)} (the film does not set it)`;
 };
 
 /** The params in the engine's groups, in the order the schema lists them; params without a group go last, under «Other». */
@@ -91,7 +101,7 @@ function useAnswer(): [string | null, (p: Promise<ToolAnswer>) => void, () => vo
 // ── one engine param ──────────────────────────────────────────────────────────────────────────────────────────────
 type ParamValue = number | string | boolean | null;
 
-function ParamField({ name, schema, layer, scene, onSet, onFocus }: { name: string; schema: ParamSchema; layer: Layer; scene: Scene; onSet: (v: ParamValue) => Promise<ToolAnswer>; onFocus: () => void }): React.ReactElement {
+function ParamField({ name, schema, layer, scene, base, onSet, onReset, onFocus }: { name: string; schema: ParamSchema; layer: Layer; scene: Scene; base: BaseParams; onSet: (v: ParamValue) => Promise<ToolAnswer>; onReset: () => Promise<ToolAnswer>; onFocus: () => void }): React.ReactElement {
   const explicit = layer.params?.[name];
   const value = paramValueOf(explicit, schema);
   const [refused, answer, clear] = useAnswer();
@@ -125,12 +135,12 @@ function ParamField({ name, schema, layer, scene, onSet, onFocus }: { name: stri
     <Row
       label={schema.title ?? name}
       title={name}
-      mod={changedParam(layer, name, schema)}
+      mod={changedParam(layer, name, schema, base)}
       onFocus={onFocus}
       control={control}
       reset={
-        explicit !== undefined ? (
-          <button type="button" className="pf-r" title={`Reset to film value (${shownValue(schema.default)})`} aria-label={`Reset ${name} to film value`} onClick={() => set(null)}>
+        changedParam(layer, name, schema, base) ? (
+          <button type="button" className="pf-r" title={`Reset to ${resetWords(name, schema, base)}`} aria-label={`Reset ${name} to ${filmValueOf(name, schema, base).from === 'film' ? 'film value' : 'engine default'}`} onClick={() => answer(onReset())}>
             <Icon name="reset" />
           </button>
         ) : null
@@ -159,32 +169,33 @@ function ParamField({ name, schema, layer, scene, onSet, onFocus }: { name: stri
 }
 
 /** What the focused param is, under the panel: its title and key, its range and unit, the film value and the engine's words. */
-function ParamDoc({ name, schema }: { name: string; schema: ParamSchema }): React.ReactElement {
+function ParamDoc({ name, schema, base }: { name: string; schema: ParamSchema; base: BaseParams }): React.ReactElement {
   const range = schema.minimum !== undefined || schema.maximum !== undefined ? `${schema.minimum ?? '…'} to ${schema.maximum ?? '…'}${schema.unit ? ` ${schema.unit}` : ''}` : schema.enum ? schema.enum.map(String).join(' · ') : null;
   return (
     <div className="insp-doc" aria-live="polite">
       <b>{schema.title ?? name}</b>
       <span className="mono">{name}</span>
       {range ? <span className="rng">{range} · </span> : null}
-      <span className="rng">film value {shownValue(schema.default)}</span>
+      <span className="rng">{resetWords(name, schema, base)}</span>
       {schema.description ? <p>{schema.description}</p> : null}
     </div>
   );
 }
 
-function EngineParams({ scene, layer, engine, onTool, onDoc }: { scene: Scene; layer: Layer; engine: EngineSchema | undefined; onTool: RunTool; onDoc: (name: string) => void }): React.ReactElement {
+function EngineParams({ scene, layer, engine, base, onTool, onDoc }: { scene: Scene; layer: Layer; engine: EngineSchema | undefined; base: BaseParams; onTool: RunTool; onDoc: (name: string) => void }): React.ReactElement {
   const props = engine?.properties;
   const set = (name: string) => (v: ParamValue) => onTool('studio_engine_params_set', { scene: scene.id, layer: layer.id, params: paramPatch(name, v, props?.[name]) }, { quiet: true });
+  const reset = (name: string) => () => onTool('studio_engine_params_set', { scene: scene.id, layer: layer.id, params: resetPatch(name, base) }, { quiet: true });
   const names = props ? Object.keys(props) : Object.keys(layer.params ?? {});
   const groups = paramGroups(names, props);
-  const changed = (list: readonly string[]): number => list.filter((n) => changedParam(layer, n, props?.[n] ?? {})).length;
+  const changed = (list: readonly string[]): number => list.filter((n) => changedParam(layer, n, props?.[n] ?? {}, base)).length;
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(groups.filter((g) => changed(g.names) > 0).map((g) => g.group)));
   const [newName, setNewName] = useState('');
   const [newValue, setNewValue] = useState('');
   const total = changed(names);
 
   const fields = (list: readonly string[]): React.ReactElement[] =>
-    list.map((name) => <ParamField key={`${layer.id}/${name}`} name={name} schema={props?.[name] ?? {}} layer={layer} scene={scene} onSet={set(name)} onFocus={() => onDoc(name)} />);
+    list.map((name) => <ParamField key={`${layer.id}/${name}`} name={name} schema={props?.[name] ?? {}} layer={layer} scene={scene} base={base} onSet={set(name)} onReset={reset(name)} onFocus={() => onDoc(name)} />);
 
   return (
     <>
@@ -254,7 +265,7 @@ function EngineParams({ scene, layer, engine, onTool, onDoc }: { scene: Scene; l
 }
 
 // ── the selected layer ────────────────────────────────────────────────────────────────────────────────────────────
-function LayerDetail({ spec, scene, layer, engine, onTool, onDoc }: { spec: FilmSpec; scene: Scene; layer: Layer; engine: EngineSchema | undefined; onTool: RunTool; onDoc: (name: string | null) => void }): React.ReactElement {
+function LayerDetail({ spec, scene, layer, engine, base, onTool, onDoc }: { spec: FilmSpec; scene: Scene; layer: Layer; engine: EngineSchema | undefined; base: BaseParams; onTool: RunTool; onDoc: (name: string | null) => void }): React.ReactElement {
   const [refused, answer] = useAnswer();
   const set = (field: string) => (v: unknown) => answer(onTool('studio_layer_set', { scene: scene.id, layer: layer.id, [field]: v }, { quiet: true }));
   const langs = [...new Set([...spec.languages, ...Object.keys(layer.text?.value ?? {})])];
@@ -307,7 +318,7 @@ function LayerDetail({ spec, scene, layer, engine, onTool, onDoc }: { spec: Film
       {layer.kind === 'procedural' ? (
         <>
           <div className="divider" />
-          <EngineParams key={layer.id} scene={scene} layer={layer} engine={engine} onTool={onTool} onDoc={onDoc} />
+          <EngineParams key={layer.id} scene={scene} layer={layer} engine={engine} base={base} onTool={onTool} onDoc={onDoc} />
         </>
       ) : null}
     </section>
@@ -401,7 +412,7 @@ function LayersTab({ spec, scene, hello, layerId, onPickLayer, onTool, hiddenLay
           <ul className="stack" aria-label="Layers, top first">
             {stack.map((l) => {
               const props = l.generator ? engines[l.generator]?.properties : undefined;
-              const changed = props ? Object.keys(props).filter((n) => changedParam(l, n, props[n]!)).length : 0;
+              const changed = props ? Object.keys(props).filter((n) => changedParam(l, n, props[n]!, baseParamsOf(hello, scene.id, l.id))).length : 0;
               const extras = [l.opacity !== 1 ? `opacity ${l.opacity}` : '', l.blend && l.blend !== 'normal' ? l.blend : ''].filter(Boolean);
               const off = hiddenLayers?.has(l.id) ?? false;
               return (
@@ -428,7 +439,7 @@ function LayersTab({ spec, scene, hello, layerId, onPickLayer, onTool, hiddenLay
         {layer ? (
           <>
             <div className="divider" />
-            <LayerDetail key={layer.id} spec={spec} scene={scene} layer={layer} engine={engine} onTool={onTool} onDoc={setDoc} />
+            <LayerDetail key={layer.id} spec={spec} scene={scene} layer={layer} engine={engine} base={baseParamsOf(hello, scene.id, layer.id)} onTool={onTool} onDoc={setDoc} />
           </>
         ) : null}
         {scene.shelf.length > 0 ? (
@@ -456,7 +467,7 @@ function LayersTab({ spec, scene, hello, layerId, onPickLayer, onTool, hiddenLay
       </div>
       {layer?.kind === 'procedural' && engine?.properties ? (
         docSchema && doc ? (
-          <ParamDoc name={doc} schema={docSchema} />
+          <ParamDoc name={doc} schema={docSchema} base={layer ? baseParamsOf(hello, scene.id, layer.id) : undefined} />
         ) : (
           <div className="insp-doc">Point at a parameter to read what it does, its range and its film value.</div>
         )

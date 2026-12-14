@@ -143,6 +143,25 @@ export function artifactUsersOf(scene: Scene, artifactId: string, engines: Recor
 }
 
 /**
+ * The value a param has in the film the draft was opened from (`base`: that film's params of the layer), and where it comes from:
+ * the film sets it, or leaves it to the engine's default. What a reset puts back, and what a param counts as changed against.
+ */
+export function filmValueOf(name: string, schema: Pick<ParamSchema, 'default'>, base: Readonly<Record<string, unknown>> | undefined): { value: unknown; from: 'film' | 'engine' } {
+  return base && Object.hasOwn(base, name) ? { value: base[name], from: 'film' } : { value: schema.default, from: 'engine' };
+}
+
+/** The `params` patch a reset writes: the film's own value, alone; a param the film does not set is cleared to the engine default. */
+export function resetPatch(name: string, base: Readonly<Record<string, number | string | boolean>> | undefined): Record<string, number | string | boolean | null> {
+  return { [name]: base && Object.hasOwn(base, name) ? base[name]! : null };
+}
+
+/** Whether a param of the draft (`explicit`: what the layer sets, if anything) is not what the film it was opened from has. */
+export function paramChanged(explicit: unknown, name: string, schema: Pick<ParamSchema, 'default'>, base: Readonly<Record<string, unknown>> | undefined): boolean {
+  const now = explicit !== undefined ? explicit : schema.default;
+  return JSON.stringify(now) !== JSON.stringify(filmValueOf(name, schema, base).value);
+}
+
+/**
  * The `params` patch a hand edit of one engine param writes: the param, and what the engine's schema says a hand edit of it also
  * sets (`alsoSet` in its metadata: the sphere's `open` also writes `openAtS: -1`, or its ramp would take the petals to 1 anyway).
  * A reset (null) writes the param alone.

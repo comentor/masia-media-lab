@@ -8,6 +8,7 @@ import {
   cameraKeyAt,
   captionFallback,
   clock,
+  filmValueOf,
   framesUnder,
   isPictureSrc,
   layerWhat,
@@ -18,9 +19,11 @@ import {
   neuralPair,
   neuralRunPassed,
   newCameraKey,
+  paramChanged,
   paramChangesSince,
   paramPatch,
   paramValueOf,
+  resetPatch,
   pickLang,
   sceneThumb,
   secText,
@@ -164,6 +167,27 @@ describe('inspector helpers', () => {
     spec.bed = { src: s12.artifacts!.find((a) => a.id === 'vo.s12.uk.w1')!.src, gainDb: -12, fadeInMs: 0, fadeOutMs: 0 };
     expect(artifactUsersOf(s12, 'control-pack', {}, spec)).toEqual(['keyframes (control pack)']);
     expect(artifactUsersOf(s12, 'vo.s12.uk.w1', {}, spec)).toEqual(['Ukrainian take w1 (whole scene)', "the film's music bed"]);
+  });
+
+  it('resets a param to the value of the film the draft was opened from, else to the engine default, and says which', () => {
+    // s04 of the 12-scene film: the film sets releaseM to 45; the sphere engine's default is 33.8
+    const schema = { default: 33.8 };
+    const base = { openS: 0.3, releaseM: 45 };
+    expect(filmValueOf('releaseM', schema, base)).toEqual({ value: 45, from: 'film' });
+    expect(resetPatch('releaseM', base)).toEqual({ releaseM: 45 });
+    // a param the film does not set goes back to the engine default
+    expect(filmValueOf('hatch', { default: 0 }, base)).toEqual({ value: 0, from: 'engine' });
+    expect(resetPatch('hatch', base)).toEqual({ hatch: null });
+    // no film known (a layer added since): the engine default
+    expect(filmValueOf('releaseM', schema, undefined)).toEqual({ value: 33.8, from: 'engine' });
+    expect(resetPatch('releaseM', undefined)).toEqual({ releaseM: null });
+    // changed = not what the film has: the film's own 45 is not a change, 50 is, and so is a param the film leaves to the engine
+    expect(paramChanged(45, 'releaseM', schema, base)).toBe(false);
+    expect(paramChanged(50, 'releaseM', schema, base)).toBe(true);
+    expect(paramChanged(undefined, 'releaseM', schema, base)).toBe(true);
+    expect(paramChanged(undefined, 'hatch', { default: 0 }, base)).toBe(false);
+    expect(paramChanged(2, 'hatch', { default: 0 }, base)).toBe(true);
+    expect(paramChanged(45, 'releaseM', schema, undefined)).toBe(true);
   });
 
   it('resolves media, sizes and the value a param field shows', () => {

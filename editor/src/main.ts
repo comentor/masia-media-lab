@@ -6,7 +6,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEMO_PROMPTS, NoFilmFileError, PACKAGE_DIR, demoSpec, isDemoWorkingCopy, openStore, resolveDemo, resolveSpecPath } from './config';
+import { DEMO_PROMPTS, NoFilmFileError, PACKAGE_DIR, demoSource, demoSpec, isDemoWorkingCopy, openStore, resolveDemo, resolveSpecPath } from './config';
 import { attachDevPage, lateMiddleware } from './dev';
 import { resolveFootage } from './footage-source';
 import { ClaudeSession, cliRunner } from './llm/claude-cli';
@@ -60,6 +60,8 @@ async function main(): Promise<void> {
     portTries: explicitPort ? 1 : 10,
     // "reset demo" is offered on the demo's own working copy only, never over a film file the person chose
     ...(ours ? { reseed: () => demoSpec(demo, store.path, footage) } : {}),
+    // a param reset puts back the demo's own value, whatever its working copy went through; a person's film: as it was at start
+    ...(ours ? { base: await demoSource(demo) } : {}),
     ...(late ? { fallback: late.handle } : { staticDir: join(PACKAGE_DIR, 'dist') }),
   });
   if (late) late.set((await attachDevPage(server.server)).middlewares);

@@ -93,7 +93,7 @@ export function isDemoWorkingCopy(argv: readonly string[], env: NodeJS.ProcessEn
  */
 export async function demoSpec(demo: DemoName, target: string, footage: FootageChoice | null = null): Promise<FilmSpec> {
   const source = requireFromHere.resolve(DEMOS[demo]);
-  const film = JSON.parse(await readFile(source, 'utf8')) as FilmSpec;
+  const film = await demoSource(demo);
   const wanted = new Set<string>();
   collectRelativeSources(film, wanted);
   if (wanted.size === 0) return film;
@@ -113,6 +113,11 @@ export async function demoSpec(demo: DemoName, target: string, footage: FootageC
     if (made.ok) return made.spec;
   }
   return film;
+}
+
+/** A demo film as its example file has it: the film its working copy is opened from, and what a param reset puts back. */
+export async function demoSource(demo: DemoName): Promise<FilmSpec> {
+  return JSON.parse(await readFile(requireFromHere.resolve(DEMOS[demo]), 'utf8')) as FilmSpec;
 }
 
 /** Write the working copy of a demo film at `target` (see {@link demoSpec}). */
