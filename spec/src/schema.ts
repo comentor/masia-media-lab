@@ -232,6 +232,92 @@ export const NeuralPassSchema = z.object({
   pick: id.optional(),
 });
 
+// -- keyframes: pictures approved first, video only between two approved ones ------------------------------------------------------
+// The contract the neural package's `keyframes` command and the studio tools share (neural/KEYFRAMES.md). Structure only: how a
+// segment's inputs hash and when it is stale are pure functions next to the command (neural/src/keyframes.ts) and the tools.
+
+const keyframeId = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/, 'a short lower-case id: letters, digits, - and _, up to 64');
+const hex64 = z.string().regex(/^[0-9a-f]{64}$/, '64 lower-case hex digits');
+const levels = z.number().min(0).max(255);
+
+/** The pack frame a keyframe stands on: the pack (its content hash), the frame's number in it, and the sha256 of that frame's own picture. */
+export const KeyframeControlSchema = z.object({
+  pack: hex64.describe('The control pack\'s contentHash'),
+  frame: count.describe('The pack frame the keyframe stands on'),
+  sha256: hex64.describe('Of that frame\'s own picture'),
+});
+
+/** The shape gate on one picture: its correlation, the bar it was held to, the pack's own reading of that frame. */
+export const KeyframeShapeSchema = z
+  .object({ status: z.enum(['PASS', 'FAIL']), correlation, bar: correlation, own: correlation.nullable(), reads: z.enum(['depth+masks', 'masks']) })
+  .refine((s) => (s.status === 'PASS') === (s.correlation >= s.bar), { message: 'the status says the other thing than the correlation against the bar' });
+
+/** One picture an image model made for a keyframe. `image`: a path relative to the film file, or an https URL. */
+export const CandidateSchema = z.object({
+  id: keyframeId,
+  image: z.string().min(1).describe('A path relative to the keyframes file or an https URL'),
+  sha256: hex64,
+  model: z.string().min(1),
+  seed: count,
+  prompt: z.string(),
+  gates: z.object({ shape: KeyframeShapeSchema }),
+});
+
+/** A moment of the scene (`tMs`, scene-local) on a frame of the control pack; `approved` names a candidate, locked by `approvedSha256`. */
+export const KeyframeSchema = z.object({
+  id: keyframeId,
+  tMs: count,
+  control: KeyframeControlSchema,
+  candidates: z.array(CandidateSchema),
+  approved: keyframeId.optional(),
+  approvedSha256: hex64.optional(),
+});
+
+/** What a segment is made from: the approved images' sha256 at both ends (null: not approved), the pack, the frames, the model, the prompt. */
+export const SegmentInputsSchema = z.object({
+  from: hex64.nullable(),
+  to: hex64.nullable(),
+  pack: hex64.nullable(),
+  frames: z.tuple([count, count]),
+  model: z.string(),
+  prompt: z.string(),
+});
+
+/** The seam check of one end of a segment's run: how far its frame is from the approved image there. */
+export const SeamNumbersSchema = z.object({ status: z.enum(['PASS', 'FAIL']), meanAbs: levels, bigShare: share, maxAbs: levels });
+
+/** One take of a segment, with the inputs it was made on (`inputsHash`) and the checks. */
+export const SegmentRunSchema = z.object({
+  id: keyframeId,
+  model: z.string().min(1),
+  seed: count,
+  video: z.string().min(1).describe('Its frames or its mp4, relative to the keyframes file, or an https URL'),
+  frames: count.min(2),
+  inputs: SegmentInputsSchema,
+  inputsHash: hex64,
+  gates: z.object({ shape: ShapeNumbersSchema, seam: z.object({ first: SeamNumbersSchema, last: SeamNumbersSchema }), flicker: FlickerNumbersSchema.optional() }),
+});
+
+/** The stretch between two neighbouring keyframes (`<from>_<to>`): its inputs now, its runs, the run the scene shows. */
+export const SegmentSchema = z.object({
+  id: z.string().min(1),
+  from: keyframeId,
+  to: keyframeId,
+  inputs: SegmentInputsSchema,
+  inputsHash: hex64,
+  runs: z.array(SegmentRunSchema),
+  pick: keyframeId.optional(),
+});
+
+/** A scene's keyframes: the control pack (the id of one of its artifacts), the model and prompt a new segment starts with, the keyframes, the segments. */
+export const KeyframeTrackSchema = z.object({
+  controlPack: keyframeId,
+  model: z.string(),
+  prompt: z.string(),
+  keyframes: z.array(KeyframeSchema),
+  segments: z.array(SegmentSchema),
+});
+
 export const SceneSchema = z.object({
   id,
   title: z.string(),
@@ -252,6 +338,8 @@ export const SceneSchema = z.object({
   artifacts: z.array(ArtifactSchema).optional(),
   /** Neural passes laid over the scene. */
   neural: z.array(NeuralPassSchema).optional(),
+  /** Keyframes approved as pictures, and the segments of video between them. */
+  keyframes: KeyframeTrackSchema.optional(),
 });
 
 export const BedSchema = z.object({
@@ -295,6 +383,15 @@ export type NeuralControl = z.infer<typeof NeuralControlSchema>;
 export type NeuralRun = z.infer<typeof NeuralRunSchema>;
 export type PackRendered = z.infer<typeof PackRenderedSchema>;
 export type NeuralPass = z.infer<typeof NeuralPassSchema>;
+export type KeyframeControl = z.infer<typeof KeyframeControlSchema>;
+export type KeyframeShape = z.infer<typeof KeyframeShapeSchema>;
+export type Candidate = z.infer<typeof CandidateSchema>;
+export type Keyframe = z.infer<typeof KeyframeSchema>;
+export type SegmentInputs = z.infer<typeof SegmentInputsSchema>;
+export type SeamNumbers = z.infer<typeof SeamNumbersSchema>;
+export type SegmentRun = z.infer<typeof SegmentRunSchema>;
+export type Segment = z.infer<typeof SegmentSchema>;
+export type KeyframeTrack = z.infer<typeof KeyframeTrackSchema>;
 export type Scene = z.infer<typeof SceneSchema>;
 export type Bed = z.infer<typeof BedSchema>;
 export type FilmSpec = z.infer<typeof FilmSpecSchema>;

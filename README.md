@@ -124,7 +124,7 @@ plus a secret scan.
 
 ## The editor
 
-A prompt goes to a model together with 32 tools. Each tool is one pure operation on the spec (split a scene, reorder, retime,
+A prompt goes to a model together with 37 tools. Each tool is one pure operation on the spec (split a scene, reorder, retime,
 park, place a frame, attach a character) and reports what it changed. Larger edits run as a dry run first and apply only with
 that plan's hash. Every write checks the spec version, so a stale edit cannot overwrite a newer one. Films are read and written
 through a `FilmStore` port; this repository ships a JSON-file store and an in-memory one. Most edits to the published film

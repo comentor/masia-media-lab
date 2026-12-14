@@ -82,9 +82,14 @@ node spec/scripts/build-lore-12.mjs      # regenerate the 12-scene structure
   what steered a run (`depth`, `edges`, `masks`, or `none` for the run made without control as the other half of a pair to compare; another name is allowed).
   `packRendered: { paramsHash, draftVersion? }` says which params of the scene the control pack was rendered from: when they hash to something else now, the
   pack and its runs are out of date. Both are optional.
+- **Keyframes.** `Scene.keyframes` holds the pictures a scene's clip is pinned to and the clips between them (the contract of
+  [`neural/KEYFRAMES.md`](../neural/KEYFRAMES.md)): `{ controlPack, keyframes: [{ id, tMs, control: { pack, frame, sha256 }, candidates, approved?, approvedSha256? }],
+  segments: [{ id: "<from>_<to>", inputs, inputsHash, runs, pick? }] }`. An approval is the candidate's id together with its picture's sha256, so a picture changed
+  on disk no longer counts as approved; a segment whose ends or inputs changed after a run is stale. `validate` names a `controlPack` that is not an artifact of the
+  scene and an approval that names no candidate or the wrong sha256. Optional, like the neural passes.
 - **Paths.** `src` is resolved relative to the spec file. `lore-12.json` points at `../../examples/lore-film/media/scene-NN.jpg`, which is `<repo>/examples/lore-film/media/`
   from `spec/examples/`.
-- **Unknown keys** are dropped on read, so a newer writer does not break an older reader. `validate` returns named problems (30 kinds, error or warning) instead of one schema error.
+- **Unknown keys** are dropped on read, so a newer writer does not break an older reader. `validate` returns named problems (33 kinds, error or warning) instead of one schema error.
 
 ## Ops
 

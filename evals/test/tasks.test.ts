@@ -6,7 +6,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { NEURAL_TOOLS, REGISTRY } from '@masia-media-lab/studio-tools';
+import { KEYFRAME_TOOLS, NEURAL_TOOLS, REGISTRY } from '@masia-media-lab/studio-tools';
 import { JsonFileStore } from '@masia-media-lab/studio-tools/json-file-store';
 import { seedDemo } from '@masia-media-lab/editor/src/config.ts';
 import { runChecks } from '../src/expect.ts';
@@ -35,14 +35,19 @@ describe('the task set', () => {
     expect(tasks.filter((t) => t.kind === 'read').length).toBeGreaterThanOrEqual(1);
   });
 
-  // The four neural tools joined the registry after the answers were recorded; no task asks for them yet.
-  it('uses every one of the 28 editing tools in its recorded answers', async () => {
+  // The four neural tools and the five keyframe tools joined the registry after the answers were recorded: no task asks for them
+  // yet, and they are named here as not covered. A tool leaves this list in the change that records a task using it.
+  const UNCOVERED = [...NEURAL_TOOLS, ...KEYFRAME_TOOLS].map((t) => t.name);
+
+  it('uses every one of the 28 editing tools in its recorded answers, and names the 9 it does not cover', async () => {
     const used = new Set<string>();
     for (const t of tasks) for (const name of recordedTools(await loadRecording(t.id))) used.add(name);
-    const neural = new Set<string>(NEURAL_TOOLS.map((t) => t.name));
-    const all = REGISTRY.tools.map((t) => t.name).filter((name) => !neural.has(name));
-    expect(all).toHaveLength(28);
-    expect(all.filter((name) => !used.has(name))).toEqual([]);
+    const covered = REGISTRY.tools.map((t) => t.name).filter((name) => !UNCOVERED.includes(name));
+    expect(covered).toHaveLength(28);
+    expect(covered.filter((name) => !used.has(name))).toEqual([]);
+    expect(UNCOVERED).toHaveLength(9);
+    expect(UNCOVERED.filter((name) => used.has(name)), 'covered now: take it off the list').toEqual([]);
+    expect(UNCOVERED.filter((name) => !REGISTRY.get(name)), 'not in the registry').toEqual([]);
   });
 
   it('asks a question back on every ambiguous task and leaves the film as it was', () => {

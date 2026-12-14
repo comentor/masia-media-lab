@@ -504,7 +504,7 @@
   },
   {
     "name": "studio_frame_scene_read",
-    "description": "Read one scene as an editor needs it: camera keys (tMs scene-local, x, y, zoom, rotDeg, ease; none = static) and, with atMs, the camera at that time; its layers in full, narration sentences, artifacts with the layers that use each, neural passes, and the params schema of each engine its layers use. Read before studio_frame_scene_set (replaces all keys) and the layer and param tools.",
+    "description": "Read one scene as an editor needs it: camera keys (tMs scene-local, x, y, zoom, rotDeg, ease; none = static) and, with atMs, the camera at that time; its layers in full, narration sentences, artifacts with the layers that use each, neural passes, keyframes, and the params schema of each engine its layers use. Read before studio_frame_scene_set (replaces all keys) and the layer and param tools.",
     "input_schema": {
       "type": "object",
       "properties": {
@@ -1446,7 +1446,7 @@
   },
   {
     "name": "studio_neural_attach",
-    "description": "Start a neural pass on a scene: its id, the adapter that runs the model (comfy-wan, fake) and the control pack it reads, as the id of one of the scene's artifacts or as a whole artifact (id, kind data, title, src, sha256 = the pack's contentHash), which is then added. Runs are added with studio_neural_run_add. Previews until you repeat it with apply: true and the preview's planHash.",
+    "description": "Start a neural pass on a scene: its id, the adapter that runs the model (comfy-wan, fake) and the control pack it reads, as the id of one of the scene's artifacts or as a whole artifact (id, kind data, title, src, sha256 = the pack's contentHash), which is then added; packRendered { paramsHash, draftVersion? } says which scene params the pack was rendered from. Runs are added with studio_neural_run_add. Previews until you repeat it with apply: true and the preview's planHash.",
     "input_schema": {
       "type": "object",
       "properties": {
@@ -1527,6 +1527,25 @@
           ],
           "description": "An artifact id of the scene, or a whole artifact to add"
         },
+        "packRendered": {
+          "description": "The hash of the scene params the pack was rendered from, and the draft version then",
+          "type": "object",
+          "properties": {
+            "paramsHash": {
+              "type": "string",
+              "minLength": 1
+            },
+            "draftVersion": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "paramsHash"
+          ],
+          "additionalProperties": false
+        },
         "apply": {
           "description": "Write the change. Without it the call is a preview",
           "type": "boolean"
@@ -1552,7 +1571,7 @@
   },
   {
     "name": "studio_neural_run_add",
-    "description": "Add one run's record to a neural pass: id, model, seed, video (a path relative to the film file or an https URL) and the checks' numbers (gates.shape, gates.sky, gates.flicker), as the neural pass command prints it with --json. The record is checked: its shape status must agree with the frames under their bar. Previews until you repeat it with apply: true and the preview's planHash.",
+    "description": "Add one run's record to a neural pass: id, model, seed, video (a path relative to the film file or an https URL), control (what steered it: depth, edges, masks, none for the uncontrolled half of a pair, or another name) and the checks' numbers (gates.shape, gates.sky, gates.flicker), as the neural pass command prints it with --json. The record is checked: its shape status must agree with the frames under their bar. Previews until you repeat it with apply: true and the preview's planHash.",
     "input_schema": {
       "type": "object",
       "properties": {
@@ -1585,6 +1604,23 @@
             "video": {
               "type": "string",
               "minLength": 1
+            },
+            "control": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "depth",
+                    "edges",
+                    "masks",
+                    "none"
+                  ]
+                },
+                {
+                  "type": "string",
+                  "minLength": 1
+                }
+              ]
             },
             "gates": {
               "type": "object",
@@ -1887,7 +1923,669 @@
   },
   {
     "name": "studio_neural_get",
-    "description": "Read the neural passes: for each scene that has any (or the one named), its artifacts, every pass with its adapter, control pack, runs (model, seed, video, the shape, sky and flicker numbers) and pick, and the layer that shows the pick.",
+    "description": "Read the neural passes: for each scene that has any (or the one named), its artifacts, every pass with its adapter, control pack, packRendered (the params the pack was rendered from), runs (model, seed, video, control, the shape, sky and flicker numbers) and pick, and the layer that shows the pick.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "description": "Only this scene id",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_keyframe_add",
+    "description": "Add a keyframe to a scene: its time (tMs) and the control pack frame it stands on (control: pack = contentHash, frame, sha256 of the frame's picture). The first keyframe starts the track: name the control pack's artifact (controlPack), and the model and prompt new segments start with. The segments between neighbours are planned again. Previews until you repeat it with apply: true and the preview's planHash.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "keyframe": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Default kf-<tMs>",
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+            },
+            "tMs": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "control": {
+              "type": "object",
+              "properties": {
+                "pack": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$",
+                  "description": "The control pack's contentHash"
+                },
+                "frame": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "The pack frame the keyframe stands on"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$",
+                  "description": "Of that frame's own picture"
+                }
+              },
+              "required": [
+                "pack",
+                "frame",
+                "sha256"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "tMs",
+            "control"
+          ],
+          "additionalProperties": false
+        },
+        "controlPack": {
+          "description": "The id of the scene's artifact that is the control pack",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+        },
+        "model": {
+          "type": "string"
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "apply": {
+          "description": "Write the change. Without it the call is a preview",
+          "type": "boolean"
+        },
+        "planHash": {
+          "description": "The planHash the preview returned; needed with apply: true",
+          "type": "string"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "keyframe"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_keyframe_propose",
+    "description": "Add candidates for a keyframe: the pictures an image model made of its pack frame, each with its sha256 and the shape gate's numbers, as `keyframes propose --json` prints them. An approved keyframe takes more only with reopen: true, which drops its approval and makes the segments that touch it stale. Previews until you repeat it with apply: true and the preview's planHash.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "keyframe": {
+          "type": "string",
+          "description": "The keyframe's id"
+        },
+        "candidates": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+              },
+              "image": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A path relative to the keyframes file or an https URL"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "model": {
+                "type": "string",
+                "minLength": 1
+              },
+              "seed": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "prompt": {
+                "type": "string"
+              },
+              "gates": {
+                "type": "object",
+                "properties": {
+                  "shape": {
+                    "type": "object",
+                    "properties": {
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "PASS",
+                          "FAIL"
+                        ]
+                      },
+                      "correlation": {
+                        "type": "number",
+                        "minimum": -1,
+                        "maximum": 1
+                      },
+                      "bar": {
+                        "type": "number",
+                        "minimum": -1,
+                        "maximum": 1
+                      },
+                      "own": {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": -1,
+                            "maximum": 1
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "reads": {
+                        "type": "string",
+                        "enum": [
+                          "depth+masks",
+                          "masks"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "status",
+                      "correlation",
+                      "bar",
+                      "own",
+                      "reads"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "shape"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "id",
+              "image",
+              "sha256",
+              "model",
+              "seed",
+              "prompt",
+              "gates"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "reopen": {
+          "description": "Drop the approval to add candidates to an approved keyframe",
+          "type": "boolean"
+        },
+        "apply": {
+          "description": "Write the change. Without it the call is a preview",
+          "type": "boolean"
+        },
+        "planHash": {
+          "description": "The planHash the preview returned; needed with apply: true",
+          "type": "string"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "keyframe",
+        "candidates"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_keyframe_approve",
+    "description": "Approve one candidate of a keyframe: the approval is its id and its picture's sha256, and the two segments that touch the keyframe go stale (no other). A candidate that failed the shape gate only with acceptFailed: true. Previews until you repeat it with apply: true and the preview's planHash; the preview lists what would go stale.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "keyframe": {
+          "type": "string",
+          "description": "The keyframe's id"
+        },
+        "candidate": {
+          "type": "string",
+          "description": "The candidate's id"
+        },
+        "acceptFailed": {
+          "description": "Approve a candidate that failed the shape gate",
+          "type": "boolean"
+        },
+        "apply": {
+          "description": "Write the change. Without it the call is a preview",
+          "type": "boolean"
+        },
+        "planHash": {
+          "description": "The planHash the preview returned; needed with apply: true",
+          "type": "string"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "keyframe",
+        "candidate"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_segment_run",
+    "description": "Add a segment's run (as `keyframes run --json` prints it): refused unless both ends are approved and the run was made on those approved pictures (its inputs); a run with another model or prompt makes them the segment's and its earlier runs stale. It is picked when its checks passed (shape, both seams, flicker), unless pick: false. Previews until you repeat it with apply: true and the preview's planHash.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "segment": {
+          "type": "string",
+          "description": "The segment's id, <from>_<to>"
+        },
+        "run": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+            },
+            "model": {
+              "type": "string",
+              "minLength": 1
+            },
+            "seed": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "video": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Its frames or its mp4, relative to the keyframes file, or an https URL"
+            },
+            "frames": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 9007199254740991
+            },
+            "inputs": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "to": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "pack": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "frames": {
+                  "type": "array",
+                  "items": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  ],
+                  "additionalItems": false,
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "model": {
+                  "type": "string"
+                },
+                "prompt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "from",
+                "to",
+                "pack",
+                "frames",
+                "model",
+                "prompt"
+              ],
+              "additionalProperties": false
+            },
+            "inputsHash": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "gates": {
+              "type": "object",
+              "properties": {
+                "shape": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "PASS",
+                        "FAIL"
+                      ]
+                    },
+                    "frames": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "bar": {
+                      "type": "number",
+                      "minimum": -1,
+                      "maximum": 1
+                    },
+                    "ownMargin": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "failedFrames": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "failedFramesRelative": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "worstCorrelation": {
+                      "type": "number",
+                      "minimum": -1,
+                      "maximum": 1
+                    },
+                    "worstFrame": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "medianCorrelation": {
+                      "type": "number",
+                      "minimum": -1,
+                      "maximum": 1
+                    },
+                    "reads": {
+                      "type": "string",
+                      "enum": [
+                        "depth+masks",
+                        "masks"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "frames",
+                    "bar",
+                    "ownMargin",
+                    "failedFrames",
+                    "failedFramesRelative",
+                    "worstCorrelation",
+                    "worstFrame",
+                    "medianCorrelation",
+                    "reads"
+                  ],
+                  "additionalProperties": false
+                },
+                "seam": {
+                  "type": "object",
+                  "properties": {
+                    "first": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "PASS",
+                            "FAIL"
+                          ]
+                        },
+                        "meanAbs": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 255
+                        },
+                        "bigShare": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "maxAbs": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 255
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "meanAbs",
+                        "bigShare",
+                        "maxAbs"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "last": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "PASS",
+                            "FAIL"
+                          ]
+                        },
+                        "meanAbs": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 255
+                        },
+                        "bigShare": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "maxAbs": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 255
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "meanAbs",
+                        "bigShare",
+                        "maxAbs"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "first",
+                    "last"
+                  ],
+                  "additionalProperties": false
+                },
+                "flicker": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "PASS",
+                        "FAIL",
+                        "SKIP"
+                      ]
+                    },
+                    "windows": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "flickeringWindows": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "strongestLevels": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "pops": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "windows",
+                    "flickeringWindows",
+                    "strongestLevels",
+                    "pops"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "shape",
+                "seam"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "id",
+            "model",
+            "seed",
+            "video",
+            "frames",
+            "inputs",
+            "inputsHash",
+            "gates"
+          ],
+          "additionalProperties": false
+        },
+        "pick": {
+          "description": "Pick it (default: when it passed)",
+          "type": "boolean"
+        },
+        "acceptFailed": {
+          "description": "With pick: true, pick a run that failed a check",
+          "type": "boolean"
+        },
+        "apply": {
+          "description": "Write the change. Without it the call is a preview",
+          "type": "boolean"
+        },
+        "planHash": {
+          "description": "The planHash the preview returned; needed with apply: true",
+          "type": "string"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "segment",
+        "run"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_keyframes_get",
+    "description": "Read the keyframes: for each scene that has them (or the one named), the control pack, every keyframe with its time, pack frame, candidates and approval, and every segment with its inputs hash, runs, pick and state (waiting, ready, unpicked, current, failed, stale) with why.",
     "input_schema": {
       "type": "object",
       "properties": {

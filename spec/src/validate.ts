@@ -43,7 +43,9 @@ export type ProblemKind =
   | 'artifact-kind'
   | 'neural-control-pack-unknown'
   | 'neural-pick-unknown'
-  | 'neural-run-numbers';
+  | 'neural-run-numbers'
+  | 'keyframes-control-pack-unknown'
+  | 'keyframe-approval';
 
 export interface Problem {
   kind: ProblemKind;
@@ -207,7 +209,7 @@ function validateScene(spec: FilmSpec, scene: Scene, si: number, add: (p: Proble
   }
 }
 
-/** Artifact ids, the params that name them, and the neural passes that point at them and at their own runs. */
+/** Artifact ids, the params that name them, the neural passes that point at them and at their own runs, and the keyframes' pack and approvals. */
 function validateArtifacts(scene: Scene, at: string, add: (p: Problem) => void): void {
   const base = { sceneId: scene.id } as const;
   const byId = new Map<string, NonNullable<Scene['artifacts']>[number]>();
@@ -243,6 +245,14 @@ function validateArtifacts(scene: Scene, at: string, add: (p: Problem) => void):
       for (const m of neuralRunProblems(r)) add({ kind: 'neural-run-numbers', severity: 'error', path: `${p}.runs[${k}].gates.shape`, ...base, message: `run ${r.id} of neural pass ${n.id}: ${m}` });
     });
     if (n.pick !== undefined && !runIds.has(n.pick)) add({ kind: 'neural-pick-unknown', severity: 'error', path: `${p}.pick`, ...base, message: `neural pass ${n.id} picks run "${n.pick}", which it does not have (runs: ${[...runIds].join(', ') || 'none'})` });
+  });
+  const track = scene.keyframes;
+  if (!track) return;
+  if (!byId.has(track.controlPack)) add({ kind: 'keyframes-control-pack-unknown', severity: 'error', path: `${at}.keyframes.controlPack`, ...base, message: `the keyframes of scene ${scene.id} stand on control pack "${track.controlPack}", which is not an artifact of the scene` });
+  track.keyframes.forEach((k, i) => {
+    if (k.approved === undefined) return;
+    const c = k.candidates.find((x) => x.id === k.approved);
+    if (!c || c.sha256 !== k.approvedSha256) add({ kind: 'keyframe-approval', severity: 'error', path: `${at}.keyframes.keyframes[${i}].approved`, ...base, message: `keyframe ${k.id} approves "${k.approved}", ${c ? 'but approvedSha256 is not that picture\'s sha256' : 'which is not one of its candidates'}` });
   });
 }
 

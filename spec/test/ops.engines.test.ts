@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
-  FilmSpecSchema, NEURAL_CONTROLS, NeuralPassSchema, NeuralRunSchema, artifactAttach, artifactDetach, artifactParam, artifactsRead, cameraKeysSet, engineParams, engineParamsJsonSchema, engineParamsSet,
+  FilmSpecSchema, KeyframeTrackSchema, NEURAL_CONTROLS, NeuralPassSchema, NeuralRunSchema, artifactAttach, artifactDetach, artifactParam, artifactsRead, cameraKeysSet, engineParams, engineParamsJsonSchema, engineParamsSet,
   engineParamsSource, hasErrors, layerAdd, planSceneSplit, registerEngineParams, resolveEngineParams, sceneSplit, sentenceSet, validate,
-  type Artifact, type FilmSpec, type NeuralPass,
+  type Artifact, type Candidate, type FilmSpec, type KeyframeTrack, type NeuralPass,
 } from '../src/index.ts';
 import { deepFreeze, edit, loadExample, ok, refused, V0, V1 } from './helpers.ts';
 
@@ -203,6 +203,51 @@ describe('neural passes', () => {
     const bad = pass({ runs: [{ ...pass().runs[0]!, gates: { shape: { ...SHAPE_PASS, failedFramesRelative: 2 } } }] });
     const film = edit(lore(), (d) => { d.scenes[0]!.artifacts = [PACK]; d.scenes[0]!.neural = [bad]; });
     expect(validate(film).filter((p) => p.kind === 'neural-run-numbers').map((p) => p.message)).toEqual(['run r1 of neural pass n1: the status says PASS but 2 frames are under their bar']);
+  });
+});
+
+describe('keyframes', () => {
+  const HEX = (c: string): string => c.repeat(64);
+  const PACK: Artifact = { id: 'pack', kind: 'data', title: 'Control pack', src: 'media/pack', sha256: HEX('a') };
+  const shape = { status: 'PASS', correlation: 0.9, bar: 0.65, own: 0.95, reads: 'masks' } as const;
+  const cand = (id: string, sha: string): Candidate => ({ id, image: `kf/${id}.png`, sha256: HEX(sha), model: 'image-model', seed: 1, prompt: '', gates: { shape } });
+  const inputs = { from: HEX('1'), to: null, pack: HEX('a'), frames: [0, 16] as [number, number], model: 'video-model', prompt: 'dusk' };
+  const track = (over: Partial<KeyframeTrack> = {}): KeyframeTrack => ({
+    controlPack: 'pack',
+    model: 'video-model',
+    prompt: 'dusk',
+    keyframes: [
+      { id: 'kf-0', tMs: 0, control: { pack: HEX('a'), frame: 0, sha256: HEX('b') }, candidates: [cand('a', '1'), cand('b', '2')], approved: 'a', approvedSha256: HEX('1') },
+      { id: 'kf-1000', tMs: 1000, control: { pack: HEX('a'), frame: 16, sha256: HEX('c') }, candidates: [] },
+    ],
+    segments: [{ id: 'kf-0_kf-1000', from: 'kf-0', to: 'kf-1000', inputs, inputsHash: HEX('d'), runs: [] }],
+    ...over,
+  });
+
+  it('keep a scene\'s track through a parse and back, and leave a scene without one as it was', () => {
+    const film = edit(lore(), (d) => { d.scenes[0]!.artifacts = [PACK]; d.scenes[0]!.keyframes = track(); });
+    const back = FilmSpecSchema.parse(JSON.parse(JSON.stringify(film)));
+    expect(back).toEqual(film);
+    expect(back.scenes[0]!.keyframes!.keyframes.map((k) => k.approved ?? null)).toEqual(['a', null]);
+    expect('keyframes' in back.scenes[1]!).toBe(false);
+    expect(hasErrors(validate(film))).toBe(false);
+  });
+
+  it('name a control pack that is not attached and an approval that is not one of the candidates or not its picture', () => {
+    const noPack = edit(lore(), (d) => { d.scenes[0]!.keyframes = track(); });
+    expect(kinds(noPack)).toContain('keyframes-control-pack-unknown');
+    const k0 = track().keyframes[0]!;
+    const wrongSha = edit(lore(), (d) => { d.scenes[0]!.artifacts = [PACK]; d.scenes[0]!.keyframes = track({ keyframes: [{ ...k0, approvedSha256: HEX('2') }], segments: [] }); });
+    const unknown = edit(lore(), (d) => { d.scenes[0]!.artifacts = [PACK]; d.scenes[0]!.keyframes = track({ keyframes: [{ ...k0, approved: 'zz' }], segments: [] }); });
+    expect(validate(wrongSha).filter((p) => p.kind === 'keyframe-approval').map((p) => p.message)).toEqual(['keyframe kf-0 approves "a", but approvedSha256 is not that picture\'s sha256']);
+    expect(validate(unknown).filter((p) => p.kind === 'keyframe-approval').map((p) => p.message)).toEqual(['keyframe kf-0 approves "zz", which is not one of its candidates']);
+  });
+
+  it('refuse a candidate whose shape status says the other thing than its correlation, and ids that are not short and lower-case', () => {
+    expect(KeyframeTrackSchema.safeParse(track()).success).toBe(true);
+    const lying = { ...cand('a', '1'), gates: { shape: { ...shape, correlation: 0.3 } } };
+    expect(KeyframeTrackSchema.safeParse(track({ keyframes: [{ ...track().keyframes[1]!, candidates: [lying] }], segments: [] })).success).toBe(false);
+    expect(KeyframeTrackSchema.safeParse(track({ controlPack: 'Pack' })).success).toBe(false);
   });
 });
 

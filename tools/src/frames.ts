@@ -129,7 +129,7 @@ export const studioFrameRetime = defineTool({
 export const studioFrameSceneRead = defineTool({
   name: 'studio_frame_scene_read',
   description:
-    'Read one scene as an editor needs it: camera keys (tMs scene-local, x, y, zoom, rotDeg, ease; none = static) and, with atMs, the camera at that time; its layers in full, narration sentences, artifacts with the layers that use each, neural passes, and the params schema of each engine its layers use. Read before studio_frame_scene_set (replaces all keys) and the layer and param tools.',
+    'Read one scene as an editor needs it: camera keys (tMs scene-local, x, y, zoom, rotDeg, ease; none = static) and, with atMs, the camera at that time; its layers in full, narration sentences, artifacts with the layers that use each, neural passes, keyframes, and the params schema of each engine its layers use. Read before studio_frame_scene_set (replaces all keys) and the layer and param tools.',
   write: false,
   schema: z.object({
     scene: sceneArg,
@@ -156,6 +156,7 @@ export const studioFrameSceneRead = defineTool({
       artifacts: parts.artifacts,
       artifactUses: parts.layers.filter((l) => l.uses.length > 0),
       ...(scene.neural ? { neural: scene.neural } : {}),
+      ...(scene.keyframes ? { keyframes: scene.keyframes } : {}),
       engines: parts.engines,
     };
   },

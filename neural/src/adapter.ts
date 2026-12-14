@@ -31,6 +31,12 @@ export interface JobOptions {
   /** The rate the clip is meant to play at. */
   readonly fps: number;
   readonly prompt?: string;
+  /**
+   * A segment between two approved keyframes (keyframes.ts): the PNG the clip starts on and the PNG it ends on. Only a model that says
+   * `ends: true` takes them; the pass gives none.
+   */
+  readonly firstFrame?: Uint8Array;
+  readonly lastFrame?: Uint8Array;
   readonly config: AdapterConfig;
   /** The variables `needsEnv` names, from the environment: nothing else of it. */
   readonly env: Readonly<Record<string, string>>;
@@ -54,6 +60,8 @@ export interface ModelInfo {
   /** Whether the same pack and seed give the same bytes. */
   readonly deterministic: boolean;
   readonly what: string;
+  /** Whether it starts and ends the clip on a first and a last frame it is given (`JobOptions.firstFrame` / `lastFrame`). */
+  readonly ends?: boolean;
 }
 
 /** A model, as its file exports it (default export). `Job` is whatever it needs to ask about the job later, as JSON. */
@@ -80,6 +88,9 @@ export interface RunOptions {
   readonly seed: number;
   readonly fps: number;
   readonly prompt?: string;
+  /** The first and the last frame of a segment between approved keyframes, for a model that takes them (`ends`). */
+  readonly firstFrame?: Uint8Array;
+  readonly lastFrame?: Uint8Array;
   readonly progress?: (line: string) => void;
 }
 
@@ -194,7 +205,8 @@ export function runnerOf(model: ModelAdapter, config: AdapterConfig): NeuralAdap
       const env = Object.fromEntries(model.needsEnv.map((n) => [n, process.env[n]!]));
       const signal = AbortSignal.timeout(timeoutMin * 60_000);
       const say = opts.progress ?? (() => undefined);
-      const job: JobOptions = { out: opts.out, seed: opts.seed, fps: opts.fps, ...(opts.prompt !== undefined ? { prompt: opts.prompt } : {}), config, env, signal, progress: say };
+      const ends = { ...(opts.firstFrame !== undefined ? { firstFrame: opts.firstFrame } : {}), ...(opts.lastFrame !== undefined ? { lastFrame: opts.lastFrame } : {}) };
+      const job: JobOptions = { out: opts.out, seed: opts.seed, fps: opts.fps, ...(opts.prompt !== undefined ? { prompt: opts.prompt } : {}), ...ends, config, env, signal, progress: say };
       await mkdir(opts.out, { recursive: true });
       const handle = await model.submit(pack, job);
       await writeFile(join(opts.out, 'job.json'), `${JSON.stringify({ adapter: model.id, submittedAt: new Date(t).toISOString(), job: handle }, null, 2)}\n`);
