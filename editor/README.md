@@ -146,6 +146,16 @@ monitor, and it never reaches the film, so the export does not hear it. An empty
 (`studio_voice_take_add`, `studio_sfx_add`, `studio_layer_add`, `studio_bed_set`). The language select in the timeline's head picks
 the voice the preview plays and the language of the narration text; the picture does not change with it.
 
+![At 1440x900, dark theme: scene s04 of lore-12 at 6.02 s with the Sound group open under the Narration lane: the waveform of the English take for the whole scene, an empty SFX track naming studio_sfx_add, the muted footage, and an empty Bed track naming studio_bed_set](../docs/media/studio/1440-dark-sound-tracks.jpg)
+
+Scene s04 of `lore-12` mid-play: one English take for the whole scene, no effects, the footage muted (the cut's own sound is
+the English narration) and no bed. The playhead runs through every track.
+
+![At 1440x900, dark theme: scene s03 of hello-film at 1.29 s, two line takes on the Voice track, the chime on the SFX track, and a Footage track naming studio_layer_add](../docs/media/studio/1440-dark-hello-sfx.jpg)
+
+`hello-film` has a take for each sentence and two effects: here are the two lines of s03 and its chime. The film has no video
+layer, so the Footage track names `studio_layer_add`.
+
 ## Editing the voice
 
 Click a Voice clip and the Narration tab opens on what was under the pointer: the sentence, its text in each language, and the
@@ -157,6 +167,15 @@ end fields and dragging a sentence's edge on the Narration lane (10 ms steps) al
 call a model would make, a preview and then the write; a refusal shows the tool's sentence under the field, and for a drag, which
 has no field, in a notice. The eye beside a layer in the Layers tab hides it from the preview only; the film keeps it, and its bar
 on the timeline fades.
+
+<table><tr>
+<td><img src="../docs/media/studio/1440-light-voice-takes.jpg" width="560" alt="At 1440x900, light theme: scene s10 with the Narration tab open: the narrator's takes for the whole scene in English, Ukrainian and German, each with its date, length, Listen, Pick and Remove, and sentence s10.1 open with no line takes yet"></td>
+<td><img src="../docs/media/studio/1024-dark-stale-take.jpg" width="400" alt="At 1024x768, dark theme: the English take of s04 hatched and marked stale after its text changed, and an end typed before the start refused under the time fields with the tool's sentence"></td>
+</tr></table>
+
+Left: s10 has the narrator's take for the whole scene in English, Ukrainian and German, and its first sentence is open with no
+line takes yet. Right: the English text of s04.4 changed, so the scene's English take is hatched and marked stale, and an end
+typed before the start is refused under the field. That edit was made for the frame; the takes in the shipped film are current.
 
 ## The loop
 
@@ -244,12 +263,12 @@ Claude Code's own.
 
 ## Tests
 
-`pnpm --filter @masia-media-lab/studio-tools --filter @masia-media-lab/editor test` runs 343 tests in 32 files (185 in the tools
-package, 158 in the editor) with no key, no network and no GPU: every tool (happy path, dry run
+`pnpm --filter @masia-media-lab/studio-tools --filter @masia-media-lab/editor test` runs 357 tests in 34 files (192 in the tools
+package, 165 in the editor) with no key, no network and no GPU: every tool (happy path, dry run
 then apply, stale `expectedDraftVersion`, stale `planHash`), the same tools on the 12-scene film (268.484 s), the `FilmStore`
 contract against both stores plus the file store's lock and two-writer race, the footage mapping (scene to segment, split on a
 word boundary, audio source at a time, against a synthetic sidecar and against the real one when it is cached), the audio
-follower, the prompt-box mode selection, the Claude Code runner against a fake `claude` that speaks stream-json, the MCP server over
+follower, the sound lanes and the monitor (mute, solo, levels, what the browser kept), the prompt-box mode selection, the Claude Code runner against a fake `claude` that speaks stream-json, the MCP server over
 an in-memory transport, the model loop against a scripted client, the HTTP server (SSE, media route, loopback guard, port fallback),
 the `--demo` seeding, the retiming plan of the demo video, a snapshot of the tool list the model is given
 (`test/__snapshots__/model-tools.json`), and one inspector edit in a real browser (a layer's opacity typed on the page reaches
