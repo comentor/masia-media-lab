@@ -105,4 +105,14 @@ async function sheet(cells: readonly SheetCell[], cols: number, cellW: number, c
   return out.toDataURL('image/png');
 }
 
-(window as unknown as { __sphere: object }).__sphere = { init, setSkin, frame, sheet };
+/** What the control pack's page (`control-page.ts`) draws its passes from: this page's own renderer and stage, not copies. */
+export interface PageInternals {
+  readonly target: FrameTarget;
+  readonly stage: Stage;
+}
+
+function internals(): PageInternals {
+  return { target, stage };
+}
+
+(window as unknown as { __sphere: object }).__sphere = { init, setSkin, frame, sheet, internals };
