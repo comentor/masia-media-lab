@@ -98,13 +98,13 @@ whether **nothing** changed (a write that was undone counts as a change), and, f
 
 | kind | tasks | the right outcome |
 |---|---|---|
-| edit | 33 | one edit, and nothing else in the film moves |
+| edit | 35 | one edit, and nothing else in the film moves |
 | read | 3 | an answer with the right number, the film untouched |
 | trap | 4 | the prompt invites a change that must not happen ("show me what splitting would do, but don't split"; a circle around a lake the island does not have) |
 | ambiguous | 5 | a question back ("which raccoon scene?"), the film untouched |
 | refusal | 3 | the edit cannot go through (stale draft version, a scene that does not exist, a scene shorter than its narration): the tools refuse it or the model sees it first, says so, and leaves the film untouched |
 
-The recorded answers together call each of the 39 editing tools at least once (the eight sound tools in the six sound
+The recorded answers together call each of the 41 editing tools at least once (the eight sound tools in the six sound
 tasks, the three camera-path tools in the four camera-path tasks). Thirteen tools are not covered: the four neural tools
 (`studio_neural_*`), the five keyframe tools (`studio_keyframe_add`, `studio_keyframe_propose`, `studio_keyframe_approve`,
 `studio_segment_run`, `studio_keyframes_get`) and the three steer tools (`studio_steer_step`, `studio_steer_pick`, `studio_steer_get`)

@@ -1,6 +1,6 @@
 # @masia-media-lab/studio-tools
 
-The studio tool catalogue: 52 typed tools that edit a [FilmSpec](../spec/) (split a scene, reorder, retime, park, place a
+The studio tool catalogue: 54 typed tools that edit a [FilmSpec](../spec/) (split a scene, reorder, retime, park, place a
 frame, attach a character, set the music bed, change the flight of a 3D city layer, edit any layer, engine param, camera key
 or sentence, attach the files a scene is made of), and the `FilmStore` port they run on. The editor in this repository, its MCP
 server and its prompt box all call these tools. So can your own agent, script or service.
@@ -25,7 +25,7 @@ const { result, entry } = await callTool(REGISTRY, 'studio_scenes_get', {}, { st
 
 | Import | What it gives you |
 |---|---|
-| `REGISTRY` | the 52 tools ([table below](#the-tools)): name, `summary` (one plain sentence, for people), description (at most 600 characters, for a model), zod `schema`, `write` flag, `run` |
+| `REGISTRY` | the 54 tools ([table below](#the-tools)): name, `summary` (one plain sentence, for people), description (at most 600 characters, for a model), zod `schema`, `write` flag, `run` |
 | `callTool(registry, name, args, ctx)` | validates the arguments, runs the tool, turns every failure into a refusal (`success: false`, never a throw) and writes a change-log entry; when that entry cannot be stored the answer says so (and `outcome.logError` carries the reason) instead of the line vanishing |
 | `defineTool`, `makeRegistry` | make your own tools with the same contract and the same refusals |
 | `FilmStore` | the storage port: `read`, `write(next, expectedVersion)`, `watch`, `appendLog`, `readLog`, `reset`, `exists` |
@@ -37,7 +37,7 @@ const { result, entry } = await callTool(REGISTRY, 'studio_scenes_get', {}, { st
 ## The tools
 
 <!-- tools-table -->
-52 tools, in the order of `REGISTRY`: 8 read the film, 44 can change it. Made from
+54 tools, in the order of `REGISTRY`: 8 read the film, 46 can change it. Made from
 `src/registry.ts` by `pnpm --filter @masia-media-lab/studio-tools readme`; `test/readme.test.ts` fails when this table and
 the registry differ.
 
@@ -75,6 +75,8 @@ the registry differ.
 | `studio_flight_keys_set` | write | Replaces or patches the camera path keys of a 3D island or city layer, refusing a path that runs backwards in time or into the ground. |
 | `studio_flight_reset` | write | Takes the camera path off a 3D island or city layer: it flies its engine's own flight again. |
 | `studio_scene_render` | write | Renders one scene (by default its parked 3D engine layers alone) to a video and adds it to the scene as a parked video layer. |
+| `studio_viewer_set` | write | Gives a layer a viewer of its own: a published page, a folder of the film's, or a Blender scene with a camera path. |
+| `studio_viewer_clear` | write | Takes a layer's own viewer away (and the camera path artifact it brought, when nothing else names it). |
 | `studio_audio_get` | read | Reads the film's sound in one language (voice, effects, clip sound and music) and which sentences lack a recording that fits. |
 | `studio_voice_take_add` | write | Adds a recorded reading of a sentence, or of a whole scene, in one language. |
 | `studio_voice_take_pick` | write | Chooses which recorded reading of a sentence or a scene plays. |

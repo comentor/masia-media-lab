@@ -13,6 +13,7 @@ import { studioSceneSplit, studioScenesRelay, studioScenesRenumber } from './pla
 import { studioSceneAdd, studioScenePark, studioSceneSet, studioScenesGet, studioScenesOrder } from './scenes.ts';
 import { SOUND_TOOLS } from './sound.ts';
 import { STEER_TOOLS } from './steer.ts';
+import { VIEWER_TOOLS } from './viewer.ts';
 
 export const REGISTRY = makeRegistry([
   studioScenesGet,
@@ -44,6 +45,7 @@ export const REGISTRY = makeRegistry([
   studioBedSet,
   studioCityFlightSet,
   ...FLIGHT_TOOLS,
+  ...VIEWER_TOOLS,
   ...SOUND_TOOLS,
   ...NEURAL_TOOLS,
   ...KEYFRAME_TOOLS,

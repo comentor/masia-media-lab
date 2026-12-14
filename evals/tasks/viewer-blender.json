@@ -1,0 +1,20 @@
+{
+  "id": "viewer-blender",
+  "film": "lore-12",
+  "kind": "edit",
+  "prompt": "Give the island layer of scene 7 a Blender viewer of the island scene, so its frames can be rendered in Blender.",
+  "note": "A layer's own viewer (studio_viewer_set): the Blender scene, no camera path of its own, the engine's params untouched.",
+  "expect": [
+    {
+      "check": "equals",
+      "path": "scenes[s07].layers[island].viewer",
+      "value": { "kind": "blender", "scene": "island" }
+    },
+    {
+      "check": "only",
+      "paths": [
+        "scenes[s07].layers[island].viewer"
+      ]
+    }
+  ]
+}

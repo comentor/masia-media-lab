@@ -1,0 +1,32 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {
+            "scenes": [
+              "s07"
+            ],
+            "detail": true
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_viewer_clear",
+          "input": {
+            "scene": "s07",
+            "layer": "island",
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "text": "The island layer of scene 7 has no viewer link of its own any more."
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "id": "viewer-clear",
+  "film": "lore-12",
+  "kind": "edit",
+  "setup": [
+    {
+      "tool": "studio_viewer_set",
+      "args": {
+        "scene": "s07",
+        "layer": "island",
+        "viewer": {
+          "kind": "three",
+          "url": "https://example.org/island/"
+        }
+      }
+    }
+  ],
+  "prompt": "Take the viewer link off the island layer in scene 7.",
+  "note": "The setup gives the island layer a page of its own as its viewer; the answer takes it away (studio_viewer_clear).",
+  "expect": [
+    {
+      "check": "absent",
+      "path": "scenes[s07].layers[island].viewer"
+    },
+    {
+      "check": "only",
+      "paths": [
+        "scenes[s07].layers[island].viewer"
+      ]
+    }
+  ]
+}

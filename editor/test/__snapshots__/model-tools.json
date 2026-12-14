@@ -1846,6 +1846,180 @@
     "eager_input_streaming": true
   },
   {
+    "name": "studio_viewer_set",
+    "description": "Give a layer a viewer of its own. viewer: { kind: \"three\", url } (an http(s) page, opened in a new tab), { kind: \"three\", dir } (a folder inside the film's folder with an index.html, served sandboxed; no \"..\"), or { kind: \"blender\", scene } (a Blender scene a package renders, e.g. \"island\"; the editor renders the frame at the playhead). keys (Blender only, optional): its camera path in the film world's frame, km, +X east, +Y up, -Z north, lens (fovDeg) on the first key; kept as the data artifact view-<layer>. The engine's own path (params.path) is not touched.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "layer": {
+          "type": "string",
+          "description": "Layer id"
+        },
+        "viewer": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "three"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "dir": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "blender"
+                },
+                "scene": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]*$"
+                },
+                "path": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                }
+              },
+              "required": [
+                "kind",
+                "scene"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "The viewer: { kind: \"three\", url } | { kind: \"three\", dir } | { kind: \"blender\", scene, path? }"
+        },
+        "keys": {
+          "description": "A Blender viewer's camera path, km, at least two keys, times rising, lens (fovDeg) on the first key",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "at": {
+                "type": "number",
+                "minimum": 0
+              },
+              "eye": {
+                "type": "array",
+                "items": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "look": {
+                "type": "array",
+                "items": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "additionalItems": false,
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "fovDeg": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "exclusiveMaximum": 180
+              },
+              "ease": {
+                "type": "string",
+                "enum": [
+                  "linear",
+                  "inOutSine",
+                  "outCubic"
+                ]
+              }
+            },
+            "required": [
+              "at",
+              "eye",
+              "look"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "shiftY": {
+          "description": "The vertical lens shift of the whole path (the film: -0.04)",
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "layer",
+        "viewer"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
+    "name": "studio_viewer_clear",
+    "description": "Take a layer's own viewer away. A Blender viewer's camera path (the data artifact view-<layer>) goes with it when nothing else names it. The engine's own viewer and camera path are not touched.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "description": "Scene id"
+        },
+        "layer": {
+          "type": "string",
+          "description": "Layer id"
+        },
+        "expectedDraftVersion": {
+          "description": "Draft version you last read; the edit is refused if the film moved on",
+          "type": "number"
+        }
+      },
+      "required": [
+        "scene",
+        "layer"
+      ],
+      "additionalProperties": false
+    },
+    "eager_input_streaming": true
+  },
+  {
     "name": "studio_audio_get",
     "description": "Read the film's sound in one language (default the first): the clips of the voice, sfx, footage and bed tracks in film ms (the same timeline the export mixes and the preview plays), the bed's duck windows, per sentence its takes, the picked one and its state: ok, missing (no take), stale (the text changed after it was read) or too-long (it outlasts the sentence), and the scenes voiced by one take of the whole scene (scope scene). Read it before any sound edit.",
     "input_schema": {

@@ -11,6 +11,7 @@ const EXPECTED = [
   'studio_frame_scene_read', 'studio_frame_scene_set',
   'studio_masia_attach', 'studio_masia_span', 'studio_masia_porthole', 'studio_bed_set',
   'studio_city_flight_set', 'studio_flight_get', 'studio_flight_keys_set', 'studio_flight_reset', 'studio_scene_render',
+  'studio_viewer_set', 'studio_viewer_clear',
   'studio_layer_set', 'studio_layer_add', 'studio_layer_remove', 'studio_engine_params_set', 'studio_camera_keys_set', 'studio_sentence_set',
   'studio_artifacts_get', 'studio_artifact_attach', 'studio_artifact_detach',
   'studio_neural_attach', 'studio_neural_run_add', 'studio_neural_pick', 'studio_neural_get',

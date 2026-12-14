@@ -11,5 +11,7 @@ export default defineConfig({
     // the tests never read the keys file of the person running them: a key saved there would answer a test that expects none
     env: { MML_KEYS_FILE: join(keysTestRoot(), `mml-evals-test-keys-${process.pid}`, 'keys.json') },
     testTimeout: 60_000,
+    // the golden run plays every recorded answer through the editor loop before the tests: ten seconds is too close on a slow disk
+    hookTimeout: 60_000,
   },
 });

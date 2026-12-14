@@ -1,0 +1,36 @@
+{
+  "turns": [
+    {
+      "calls": [
+        {
+          "name": "studio_scenes_get",
+          "input": {
+            "scenes": [
+              "s07"
+            ],
+            "detail": true
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "studio_viewer_set",
+          "input": {
+            "scene": "s07",
+            "layer": "island",
+            "viewer": {
+              "kind": "blender",
+              "scene": "island"
+            },
+            "expectedDraftVersion": "$draftVersion"
+          }
+        }
+      ]
+    },
+    {
+      "text": "The island layer of scene 7 has a Blender viewer of the island scene; it flies the film's own flight until it gets a path."
+    }
+  ]
+}

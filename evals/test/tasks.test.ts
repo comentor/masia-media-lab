@@ -40,11 +40,11 @@ describe('the task set', () => {
   // The scene render is not covered either: it runs the film export in a browser, which a recorded answer does not.
   const UNCOVERED = [...NEURAL_TOOLS, ...KEYFRAME_TOOLS, ...STEER_TOOLS].map((t) => t.name).concat('studio_scene_render');
 
-  it('uses every one of the 39 editing tools in its recorded answers, and names the 13 it does not cover', async () => {
+  it('uses every one of the 41 editing tools in its recorded answers, and names the 13 it does not cover', async () => {
     const used = new Set<string>();
     for (const t of tasks) for (const name of recordedTools(await loadRecording(t.id))) used.add(name);
     const covered = REGISTRY.tools.map((t) => t.name).filter((name) => !UNCOVERED.includes(name));
-    expect(covered).toHaveLength(39);
+    expect(covered).toHaveLength(41);
     expect(covered.filter((name) => !used.has(name))).toEqual([]);
     expect(UNCOVERED).toHaveLength(13);
     expect(UNCOVERED.filter((name) => used.has(name)), 'covered now: take it off the list').toEqual([]);
