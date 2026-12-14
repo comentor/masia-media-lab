@@ -62,13 +62,19 @@ async function real(path: string): Promise<string> {
   }
 }
 
-const inside = (child: string, parent: string): boolean => child === parent || child.startsWith(parent.endsWith(sep) ? parent : parent + sep);
+/** Windows paths compare without case; both sides are real paths by now (a short 8.3 name and its long form are one folder). */
+const fold = (path: string): string => (process.platform === 'win32' ? path.toLowerCase() : path);
+const inside = (child: string, parent: string): boolean => {
+  const c = fold(child);
+  const p = fold(parent);
+  return c === p || c.startsWith(p.endsWith(sep) ? p : p + sep);
+};
 
 /** Commit and tree state of the repository around `cwd`, never throwing: a missing git is a recorded fact. */
 export async function gitState(run: GitRunner, cwd: string, ignoreUntrackedIn: readonly string[] = []): Promise<GitState> {
   try {
     const commit = (await run(['rev-parse', 'HEAD'], cwd)).trim();
-    const top = (await run(['rev-parse', '--show-toplevel'], cwd)).trim();
+    const top = await real((await run(['rev-parse', '--show-toplevel'], cwd)).trim());
     const status = await run(['status', '--porcelain=v1', '--untracked-files=all'], cwd);
     const ignored = await Promise.all(ignoreUntrackedIn.map(real));
     const dirty = parsePorcelain(status)
