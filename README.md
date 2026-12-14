@@ -14,7 +14,9 @@ mp4. The city and the island run as 3D viewers in the browser, with nothing to i
 
 A loop from the published 4:28 film: watch the [full English cut](https://media.masia.to/landing-video/story/cut-en.2026-11-21c.1080p.mp4)
 (1080p) or the [50-second trailer](examples/lore-film/media/trailer.mp4). How each scene was made, and what of it this repository
-redraws, is in [The film, scene by scene](#the-film-scene-by-scene) and [What this is not](#what-this-is-not).
+redraws, is in [The film, scene by scene](#the-film-scene-by-scene) and [What this is not](#what-this-is-not). The editor plays
+each scene from the published film's own layers and keeps the scene's engine beside them, parked, to turn on
+([`docs/film-parity.md`](docs/film-parity.md)).
 
 ## Numbers, and where they are written down
 
@@ -33,10 +35,11 @@ again in [`city/records/`](city/records/), [`island/records/`](island/records/) 
 the island's seam demo is recorded too. The other figures in the READMEs (timings, sizes, one-off measurements) are from the author's runs, whose output was not kept; many
 are marked so, not all. Where a number is a bound a test asserts rather than something measured, the package README says so.
 
-![The editor at 1440x900: twelve scenes on the left, scene s04 drawn by its sphere engine in the preview, the scene's layers and timeline, the inspector with the engine's param groups, and a prompt box under the timeline](docs/media/studio/1440-dark-first-screen.jpg)
+![The editor at 1440x900: twelve scenes on the left, scene s04 at 3 s in the preview drawn from the published film's layers, the scene's timeline with its sound tracks and music bed, and the inspector with the stack, where the cut and the sphere engine are parked](docs/media/studio/1440-dark-first-screen.jpg)
 
-The editor on the 12-scene lore film. Every scene holds engine layers with typed params; a prompt or a field edit calls the
-same typed tool and the preview redraws. `pnpm i && pnpm dev` opens this page.
+The editor on the 12-scene lore film. Every scene plays the published film's layers, and keeps its engine layer with typed
+params beside them; a prompt or a field edit calls the same typed tool and the preview redraws. `pnpm i && pnpm dev` opens
+this page.
 
 ## What this is not
 
@@ -123,30 +126,35 @@ through typed tools, capped and logged generation, and gates that pass or fail a
 ## The film, scene by scene
 
 The 4:28 lore film is [`spec/examples/lore-12.json`](spec/examples/lore-12.json): twelve scenes, 81 narration sentences,
-no pixels. Ten of the twelve carry a scene engine — a package whose frame is a pure function of flat, typed params and
-`t`, with the film's own values as its defaults. In the spec each scene's engines play over its still; the editor puts the
-published cut in the still's place, as a video layer under the engines (the still moves to the scene's shelf). The frames
-below are the editor at about 3 s into each scene, its engine layer open ([`docs/media/scenes/`](docs/media/scenes/)); the
-artifact count is what the scene's `artifacts` list holds, the narrator's takes included.
+no pixels. Each scene plays the published film's own layers from their public URLs: the painted canvas with its camera, depth
+and placement, and the pictures and clips over it. [`spec/scripts/import-published.mjs`](spec/scripts/import-published.mjs)
+reads them from the film's public shots document. The music bed and the three effects are the published ones. Ten of the
+twelve scenes also carry a scene engine: a package whose frame is a pure function of flat, typed params and `t`, with the
+film's own values as its defaults. The engine stays beside the film, parked; select it in the Layers tab and press Turn on to
+draw it. What a frame still misses against the film is in [`docs/film-parity.md`](docs/film-parity.md). The frames below show
+the editor 3 s into each scene, with its top playing layer open ([`docs/media/scenes/`](docs/media/scenes/)). "Layers"
+counts the playing layers and then the parked ones (the still, the engine). "Artifacts" is what the scene's `artifacts` list
+holds: the published files, Masia's lip timing, the narrator's takes, the engine's files and the still.
 
-| # | Frame | Engine | Layers · artifacts | What the params turn | Not reproduced against the film |
+| # | Frame | Engine (parked) | Layers · artifacts | What the params turn | What the engine, turned on, does not reproduce |
 |---|---|---|---|---|---|
-| **s01** Toots<br>11.22 s | <img src="docs/media/scenes/scene-01.jpg" width="150"> | none | 2 · 3 (1 picture, 2 takes) | the seeded `starfield` over the cut: `count`, `seed`, `twinkle`, `drift`, `color` | everything but the stars. The cut's own picture here is a model-generated clip; the editor plays it as the scene's video layer, the spec has a still of it, and no engine redraws it |
-| **s02** Left turns<br>16.8 s | <img src="docs/media/scenes/scene-02.jpg" width="150"> | none | 3 · 4 (1 picture, 3 takes) | `starfield`, and `traffic`: `count`, `lanes`, `speed`, `radius`, the band it fills (`top`, `bottom`) | the highway itself. Same as s01: the picture is the cut's (a still of it in the spec), the two generators are what moves |
-| **s03** Bam<br>25.84 s | <img src="docs/media/scenes/scene-03.jpg" width="150"> | [`sphere`](sphere/) | 4 · 6 (2 engines, 2 skins, 2 takes) | 39 params in 7 groups: what is drawn (`subject`, `bg`), the nest and capsule (`open`, `eject`, `hatch`, each with its start and length, and `releaseM`), the capsule (`roll`/`rollRate`/`rollAxis`, `heat`, `charge`), the skin (`skin`, `tone`, `seed`), a second sphere (8), the camera (`camTarget`, `camDist` from `camDistFrom` over `camMoveS`, `camMoveEase`, `camAz`/`camAzRate`, `camEl`, `camFov`) and time (`slowmo`, `timeOffsetMs`). s03 changes 11: the nest stays shut (`openAtS`, `ejectAtS` at -1), `slowmo: 1`, and the camera pulls back from 5,000 m to 160 m over the whole 25.84 s while it circles | the cut of s03 to s06 was made from frames of another engine and a video model. This engine poses the bodies; the look is not the cut's |
-| **s04** The button<br>19.28 s | <img src="docs/media/scenes/scene-04.jpg" width="150"> | [`sphere`](sphere/) | 4 · 6 | the same schema; s04 changes 5 (`openS` 0.3, `ejectAtS` 0.25, `releaseM` 45, `camAz` -28, `camDist` 52) and keeps the default `slowmo: 10`, so the nest opens and the capsule leaves on the rails in slow motion | as s03 |
-| **s05** Missing pieces<br>18.16 s | <img src="docs/media/scenes/scene-05.jpg" width="150"> | [`sphere`](sphere/) | 4 · 6 | changes 12: the capsule alone, burning (`heat: 1`, `charge` 0.6) and rolling at `rollRate` 2.4 rad/s, the camera on it from 16 m | the fall, the snow ground and the trail belong to other layers and are not in this package |
-| **s06** Signal lost<br>25.42 s | <img src="docs/media/scenes/scene-06.jpg" width="150"> | [`sphere`](sphere/) | 4 · 6 | changes 11: the same capsule rolling slowly (`rollRate` 0.35), cold (`heat: 0`, the default), the camera on it from 13 m | as s05 |
-| **s07** Aurora<br>31.52 s | <img src="docs/media/scenes/scene-07.jpg" width="150"> | [`island`](island/) | 2 · 7 (2 engines, 3 pictures, 2 takes) | `seed`, `weld` (`paste`, `crossfade` or `weld`), `startS`, `speed` — the flight second a layer second maps to | the film island: a 2.65 MB model baked by a private Blender pipeline (900 frames at 256 spp + OIDN, 88.41 s a frame, 23.0 h) from 3.3 GB of data. The layer flies a procedural miniature that shares the rules and the seam numbers, not the look |
-| **s08** Human chaos<br>28.2 s | <img src="docs/media/scenes/scene-08.jpg" width="150"> | [`pickup`](pickup/) | 2 · 32 (30 files, 2 takes) | `page` (8 or 9), `speedPxS`, road bumps and body bounce, doll bob and lean, prop springs, `bubbleFlowMs`, the lead of a gag before its word, the freeze, and `gagsOff` to drop any gag | simplified: the turn signal is a steady glow, the town's warmth one gradient, the wiper two lines, the tape two plain strips, and a new bubble picture fades instead of the film's pigment wipe. Street lamps, lit windows, the puddle splash, arm inertia and the sound are left out; the road picture does not bend |
-| **s09** Heart<br>20.26 s | <img src="docs/media/scenes/scene-09.jpg" width="150"> | [`pickup`](pickup/) | 2 · 32 | the same engine with `page: 9`, plus `stripEnterMs` and `stripOvershootPx` for the comic strips that slide in | as s08; the hole the strips leave is filled with a still picture rather than the live character layer |
-| **s10** How I help<br>24.86 s | <img src="docs/media/scenes/scene-10.jpg" width="150"> | [`comic-flip`](comic-flip/) | 2 · 25 (22 files, 3 takes) | `lang`, each panel's word and whether it flips, the wave (`wave.ms`, `flipMs`, `anchor`, `order`, centre), the Gosper tiling (`lattice.*`) and which pieces turn at all (`diff.*`) | the "after" pictures are frames of the H.264 cut, not the original paintings. The film was cut on the Ukrainian narration with `wave.anchor: "end"`; the defaults here start each wave on its English word, so the flips land at other moments than in the published English cut |
-| **s11** The brief<br>27.06 s | <img src="docs/media/scenes/scene-11.jpg" width="150"> | [`papyrus`](papyrus/) | 2 · 15 (12 files, 3 takes) | `lang` and the phrase, the moments of the glow, bump, sheet and puzzle (`tl.<lang>.*`), the break-up of the start frame, the rollers and sheet, the glass puzzle, the stones (size, layout, spin) and when each stops (`settle.*`), the hallelujah | the stones are flat-shaded convex polygons drawn by a software raster from the GLB's geometry — no WebGL and none of the GLB's material, so not the film's look. The sheet is a frame of the cut, and the scene's sound is not here |
-| **s12** Masia City<br>19.86 s | <img src="docs/media/scenes/scene-12.jpg" width="150"> | [`city`](city/) | 2 · 8 (2 engines, 4 pictures, 2 takes) | `seed`, `flightS`, where in the flight the layer starts, and the four timings inside it (`holdS`, `gronoS`, `nodeS`, `finalS`) | the production engine is private: no flora, no light orchestra, no focus dimming, one fixed detail level. The in-between frames of the cut come from RIFE. A film layer can only fly the miniature flight: the spec has no field for the 40 s zoom-out, and adding one would touch the spec, the player and the tool |
+| **s01** Toots<br>11.22 s | <img src="docs/media/scenes/scene-01.jpg" width="150"> | none | 11 + 1 · 15 | — | no engine redraws this scene: its picture is the published layers (the book, its page flips, the veil, the canvas) |
+| **s02** Left turns<br>16.8 s | <img src="docs/media/scenes/scene-02.jpg" width="150"> | none | 29 + 1 · 23 | — | as s01: the road and its 25 ships are the published layers |
+| **s03** Bam<br>25.84 s | <img src="docs/media/scenes/scene-03.jpg" width="150"> | [`sphere`](sphere/) | 8 + 2 · 15 | 39 params in 7 groups: what is drawn (`subject`, `bg`), the nest and capsule (`open`, `eject`, `hatch`, each with its start and length, and `releaseM`), the capsule (`roll`/`rollRate`/`rollAxis`, `heat`, `charge`), the skin (`skin`, `tone`, `seed`), a second sphere (8), the camera (`camTarget`, `camDist` from `camDistFrom` over `camMoveS`, `camMoveEase`, `camAz`/`camAzRate`, `camEl`, `camFov`) and time (`slowmo`, `timeOffsetMs`). s03 changes 11: the nest stays shut (`openAtS`, `ejectAtS` at -1), `slowmo: 1`, and the camera pulls back from 5,000 m to 160 m over the whole 25.84 s while it circles | the cut of s03 to s06 was made from frames of another engine and a video model. This engine poses the bodies; the look is not the cut's |
+| **s04** The button<br>19.28 s | <img src="docs/media/scenes/scene-04.jpg" width="150"> | [`sphere`](sphere/) | 5 + 2 · 14 | the same schema; s04 changes 5 (`openS` 0.3, `ejectAtS` 0.25, `releaseM` 45, `camAz` -28, `camDist` 52) and keeps the default `slowmo: 10`, so the nest opens and the capsule leaves on the rails in slow motion | as s03 |
+| **s05** Missing pieces<br>18.16 s | <img src="docs/media/scenes/scene-05.jpg" width="150"> | [`sphere`](sphere/) | 2 + 2 · 13 | changes 12: the capsule alone, burning (`heat: 1`, `charge` 0.6) and rolling at `rollRate` 2.4 rad/s, the camera on it from 16 m | the fall, the snow ground and the trail belong to other layers and are not in this package |
+| **s06** Signal lost<br>25.42 s | <img src="docs/media/scenes/scene-06.jpg" width="150"> | [`sphere`](sphere/) | 10 + 2 · 21 | changes 11: the same capsule rolling slowly (`rollRate` 0.35), cold (`heat: 0`, the default), the camera on it from 13 m | as s05 |
+| **s07** Aurora<br>31.52 s | <img src="docs/media/scenes/scene-07.jpg" width="150"> | [`island`](island/) | 2 + 2 · 10 | `seed`, `weld` (`paste`, `crossfade` or `weld`), `startS`, `speed` — the flight second a layer second maps to | the film island: a 2.65 MB model baked by a private Blender pipeline (900 frames at 256 spp + OIDN, 88.41 s a frame, 23.0 h) from 3.3 GB of data. The layer flies a procedural miniature that shares the rules and the seam numbers, not the look |
+| **s08** Human chaos<br>28.2 s | <img src="docs/media/scenes/scene-08.jpg" width="150"> | [`pickup`](pickup/) | 2 + 2 · 35 | `page` (8 or 9), `speedPxS`, road bumps and body bounce, doll bob and lean, prop springs, `bubbleFlowMs`, the lead of a gag before its word, the freeze, and `gagsOff` to drop any gag | simplified: the turn signal is a steady glow, the town's warmth one gradient, the wiper two lines, the tape two plain strips, and a new bubble picture fades instead of the film's pigment wipe. Street lamps, lit windows, the puddle splash, arm inertia and the sound are left out; the road picture does not bend |
+| **s09** Heart<br>20.26 s | <img src="docs/media/scenes/scene-09.jpg" width="150"> | [`pickup`](pickup/) | 2 + 2 · 38 | the same engine with `page: 9`, plus `stripEnterMs` and `stripOvershootPx` for the comic strips that slide in | as s08; the hole the strips leave is filled with a still picture rather than the live character layer |
+| **s10** How I help<br>24.86 s | <img src="docs/media/scenes/scene-10.jpg" width="150"> | [`comic-flip`](comic-flip/) | 2 + 2 · 31 | `lang`, each panel's word and whether it flips, the wave (`wave.ms`, `flipMs`, `anchor`, `order`, centre), the Gosper tiling (`lattice.*`) and which pieces turn at all (`diff.*`) | the "after" pictures are frames of the H.264 cut, not the original paintings. The film was cut on the Ukrainian narration with `wave.anchor: "end"`; the defaults here start each wave on its English word, so the flips land at other moments than in the published English cut |
+| **s11** The brief<br>27.06 s | <img src="docs/media/scenes/scene-11.jpg" width="150"> | [`papyrus`](papyrus/) | 2 + 2 · 24 | `lang` and the phrase, the moments of the glow, bump, sheet and puzzle (`tl.<lang>.*`), the break-up of the start frame, the rollers and sheet, the glass puzzle, the stones (size, layout, spin) and when each stops (`settle.*`), the hallelujah | the stones are flat-shaded convex polygons drawn by a software raster from the GLB's geometry — no WebGL and none of the GLB's material, so not the film's look. The sheet is a frame of the cut, and the scene's sound is not here |
+| **s12** Masia City<br>19.86 s | <img src="docs/media/scenes/scene-12.jpg" width="150"> | [`city`](city/) | 2 + 2 · 11 | `seed`, `flightS`, where in the flight the layer starts, and the four timings inside it (`holdS`, `gronoS`, `nodeS`, `finalS`) | the production engine is private: no flora, no light orchestra, no focus dimming, one fixed detail level. The in-between frames of the cut come from RIFE. A film layer can only fly the miniature flight: the spec has no field for the 40 s zoom-out, and adding one would touch the spec, the player and the tool |
 
-Scenes 1 and 2 have no engine on purpose: nothing in this repository rebuilds a model-generated clip, so the published
-frame is what plays and the generators only move over it. Open any of them with
-`pnpm dev` and the scene's layers, artifacts and params are the panels on the right.
+Scenes 1 and 2 have no engine: nothing in this repository rebuilds them, so the published layers are all that plays. Open any
+scene with `pnpm dev` and its layers, artifacts and params are the panels on the right. Click an artifact to open it and
+select the layer that uses it. Scenes 7 and 12 show "Open island viewer" and "Open city viewer": `pnpm dev` serves those viewers
+at `/viewers/island/` and `/viewers/city/` and builds them on the first request.
 
 ## Make a film
 

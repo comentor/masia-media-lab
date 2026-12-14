@@ -17,7 +17,8 @@ host as it plays. Three suggested prompts sit under the preview, and clicking on
 
 ## What you see in the first minute
 
-1. The film starts playing by itself: twelve scenes of the published English cut, picture and voice, on one screen with the scene
+1. The film starts playing by itself: twelve scenes of the published film drawn from its own layers, with the English voice,
+   the effects and the music bed, on one screen with the scene
    list on the left, the preview, its transport and the timeline of the selected scene in the middle, and the inspector of that
    scene on the right. The browser lets a page play sound only after a click or a key press; until then a pill says so, and the
    first click anywhere turns the sound on. Space plays and pauses, ← → step one frame (Shift: one second), M mutes (remembered),
@@ -56,12 +57,20 @@ the editor's own port, not on a fixed one that only the first editor gets. Until
 
 <table><tr>
 <td><img src="../docs/media/studio/1440-light-engine-params.jpg" width="560" alt="At 1440x900, light theme: scene s04 with its sphere layer open in the inspector, the layer's time, opacity, blend and depth, then the engine's params under their groups; Petals open set to 0.6 by hand, which also wrote Open at as -1, both marked changed with their reset button"></td>
-<td><img src="../docs/media/studio/1024-dark-artifacts.jpg" width="400" alt="At 1024x768, dark theme: the scene list folded to thumbnails, and the Artifacts tab with one card per artifact: kind, size, short hash, the layer that uses it and why it cannot be detached, and Detach only on the skin no layer uses"></td>
+<td><img src="../docs/media/studio/1024-dark-artifacts.jpg" width="400" alt="At 1024x768, dark theme: scene s07 with the scene list folded to thumbnails, Open island viewer and its published link under the scene's fields, and the Artifacts tab: the published canvas and flight clip, each used by the layer that draws it; the clip is open under its card as a player, with a button to its layer"></td>
 </tr></table>
 
 Scene s04 with its `sphere` layer open: its params are typed fields (the `model` and `skin` selects offer only the scene's
-artifacts of the right kind). The Artifacts tab lists the scene's artifacts as cards: kind, size, short hash with a copy button,
-the layer that uses each, and a file that did not load says so under its card. An artifact in use has no Detach: its card says
+artifacts of the right kind). In the lore film an engine layer is parked: kept with its params, not drawn; Park and Turn on in
+the layer's header switch it (`studio_layer_set` with `parked`), the stack tags it and the timeline hatches it. The timeline
+shows a scene's first five playing layers and the selected one; "Show all" unfolds the rest. The Artifacts tab lists the
+scene's artifacts as cards: kind, size, short hash with a copy button, the layer that uses each (a picture layer counts for
+the file it draws), and a file that did not load says so under its card. A click on a card opens the artifact under it: a
+picture, a clip or a sound with its player, a data file as its JSON, a source file as its path. The same click selects the first
+layer that uses it, and a button per layer opens that layer. A scene, layer or engine file of the `island`, `city`, `sphere`
+or `pickup` engine has "Open <engine> viewer": the editor serves that package's 3D viewer at `/viewers/<package>/` and builds
+it from the package's own build script the first time it is asked for. The island and the city also link their published
+viewer. An artifact in use has no Detach: its card says
 "Used by … · cannot be detached while in use" (the tool refuses it too); only "Not used in this scene" offers Detach. Who counts
 as a user is the spec's `artifactUsers` (spec/README.md), plus the files an engine declares it reads. At 1024 px the scene list folds to thumbnails.
 A field shows the param's `title`, `unit` and `group` when its schema carries them (the key stays the field's accessible name):
@@ -129,9 +138,11 @@ the typed value, marks the field and says why under it, with Revert. The run in 
 
 ## Real footage
 
-The lore example plays the published cut, not stills. The cut is one video with a sidecar that says where each of its 12 pages
-(scenes) starts and when each word is spoken. Each scene becomes a segment of that video: a `video` layer from the scene's start in
-the cut, at rate 1. The spec's own ops then do the editing:
+The lore example plays the published film's own layers (`docs/film-parity.md`), and the published cut rides along to compare
+with. The cut is one video with a sidecar that says where each of its 12 pages (scenes) starts and when each word is spoken.
+Each scene gets a segment of that video: a `video` layer named `cut` from the scene's start in the cut, at rate 1. A scene that
+draws itself, as every lore scene does, gets it parked on top of its stack: Turn on covers the scene with the published picture.
+A scene with nothing of its own to draw plays the cut in the still's place. The spec's own ops then do the editing:
 
 - split: the second half continues at the source millisecond the first half reached, at a word boundary;
 - reorder: the scene moves with its picture and voice; park: the scene is skipped; retime: the layer's rate changes;
@@ -171,10 +182,12 @@ German take in this scene — only English and Ukrainian are voiced". The langua
 the voice the preview plays, the language of the narration text and of the stage's captions, and the words a comic-flip layer
 without its own `lang` flips on.
 
-![At 1440x900, dark theme: scene s04 of lore-12 at 6.00 s with the Sound group open under the Narration lane: the waveform of the English take for the whole scene, an empty SFX track that says no effects yet, the muted footage, and an empty Bed track that says no music bed yet]](../docs/media/studio/1440-dark-sound-tracks.jpg)
+![At 1440x900, dark theme: scene s04 of lore-12 at 6.00 s with the Sound group open under the Narration lane: the waveform of the English take for the whole scene, the published effect fx1 on the SFX track, the muted footage, and the music bed with its waveform]](../docs/media/studio/1440-dark-sound-tracks.jpg)
 
-Scene s04 of `lore-12` at 6 s: one English take for the whole scene, no effects, the footage muted (the cut's own sound is
-the English narration) and no bed. The playhead runs through every track.
+Scene s04 of `lore-12` at 6 s: one English take for the whole scene, the published effect, the footage muted and the
+published music bed (`story-bed.v21.mp3`, -0.92 dB, its waveform from `examples/lore-film/media/peaks/bed.json`). The film's
+clips have no sound stream, and the cut's sound is the English narration, so the footage stays muted. The playhead runs
+through every track.
 
 ![At 1440x900, dark theme: scene s03 of hello-film at 1.30 s, two line takes on the Voice track, the chime on the SFX track, and a Footage track that says the scene has no video layer]](../docs/media/studio/1440-dark-hello-sfx.jpg)
 
@@ -288,22 +301,24 @@ Claude Code's own.
 
 ## Tests
 
-`pnpm --filter @masia-media-lab/studio-tools --filter @masia-media-lab/editor test` runs 387 tests in 37 files (202 in the tools
-package, 185 in the editor) with no key, no network and no GPU: every tool (happy path, dry run
+`pnpm --filter @masia-media-lab/studio-tools --filter @masia-media-lab/editor test` runs 397 tests in 39 files (203 in the tools
+package, 194 in the editor) with no key, no network and no GPU: every tool (happy path, dry run
 then apply, stale `expectedDraftVersion`, stale `planHash`), the same tools on the 12-scene film (268.484 s), the `FilmStore`
 contract against both stores plus the file store's lock and two-writer race, the footage mapping (scene to segment, split on a
 word boundary, audio source at a time, against a synthetic sidecar and against the real one when it is cached), the audio
 follower, the sound lanes and the monitor (mute, solo, levels, what the browser kept), the prompt-box mode selection, the Claude Code runner against a fake `claude` that speaks stream-json, the MCP server over
 an in-memory transport, the model loop against a scripted client, the HTTP server (SSE, media route, loopback guard, port fallback),
-the `--demo` seeding, the retiming plan of the demo video, a snapshot of the tool list the model is given
-(`test/__snapshots__/model-tools.json`), and one inspector edit in a real browser (a layer's opacity typed on the page reaches
-`film.json` as a preview and a write; it skips when no Chromium or Edge starts). `scripts/smoke-page.ts` drives the built page in a real browser
+the `--demo` seeding, the retiming plan of the demo video, the engine viewers under `/viewers/` (served, redirected, refused
+outside their folder, the published link when a build fails), a snapshot of the tool list the model is given
+(`test/__snapshots__/model-tools.json`), and the page in a real browser: a layer's opacity typed on the page reaches `film.json`
+as a preview and a write, a layer is parked and turned on, and an artifact opens on a click and selects its layer (these skip
+when no Chromium or Edge starts). `scripts/smoke-page.ts` drives the built page in a real browser
 (manual check); `scripts/record-demo.ts` and `scripts/encode-demo.ts` make the video (see Demo).
 
 ## Not done / known gaps
 
 - The UI is experimental. The page edits titles, durations, pauses, order, parking, the character's span, shelving, every layer
-  (window, depth, opacity, blend, fit, engine params, text, video rate), camera keys, sentences and artifacts; the bed is edited by tools only. There is no undo button: the Activity tab records, it does not revert.
+  (window, depth, opacity, blend, fit, parking, engine params, text, video rate), camera keys, sentences and artifacts; the bed is edited by tools only. There is no undo button: the Activity tab records, it does not revert.
 - Only `lore-12` has footage; `lore-short` and `hello-film` are procedural. `hello-film` carries an English voiceover and two
   effects; `lore-12` carries the narrator's published takes, one a scene in English and Ukrainian and in German for three scenes
   (spec/README.md), and its footage is muted in every scene that has them, since the cut's own sound is its English narration. The

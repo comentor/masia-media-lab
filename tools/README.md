@@ -101,7 +101,7 @@ The scene edits, one field or one param at a time, all preview first and write w
 
 | Tool | What it changes |
 |---|---|
-| `studio_layer_set` | one layer: `startMs`, `endMs`, `z`, `opacity`, `blend`, `fit`; `rate` and `inMs` of a video layer; `text` per language and `style` of a text layer |
+| `studio_layer_set` | one layer: `startMs`, `endMs`, `z`, `opacity`, `blend`, `fit`, `parked` (kept, not drawn or heard); `rate` and `inMs` of a video layer; `text` per language and `style` of a text layer |
 | `studio_layer_add` / `studio_layer_remove` | add a layer of any kind (an image or video `src` may be the id of an artifact of the scene), or delete one |
 | `studio_engine_params_set` | patch the params of a procedural layer; `null` puts a param back to its default. The engine's params schema (`registerEngineParams` in the spec package) checks names, types, ranges and the artifacts a param names; an engine without a schema takes scalars unchecked and the answer says so (`checkedBy: "nothing"`) |
 | `studio_camera_keys_set` | change, add or remove camera keys, each named by its time |
