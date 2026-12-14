@@ -121,8 +121,11 @@ export function App(): React.ReactElement {
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
   // the cut's sound is the same in every rung: it is played from the smallest file, whichever picture is drawn
   const audio = useMemo(() => new AudioMix(() => new Audio(), soundUrl, setBlocked), []);
-  const touched = useRef(false);
-  const autoplayed = useRef(false);
+  // the playhead and the transport as of the last render, for Play pressed from the keyboard listener below
+  const tNow = useRef(0);
+  tNow.current = tMs;
+  const playingNow = useRef(false);
+  playingNow.current = playing;
   const runActive = useRef(false);
   runActive.current = run.active;
 
@@ -131,7 +134,7 @@ export function App(): React.ReactElement {
   /** The film's whole sound in film time: the one timeline the preview plays and the timeline draws (spec/src/sound.ts). */
   const sound = useMemo(() => (spec ? audioTimeline(spec, voiceLang) : null), [spec, voiceLang]);
 
-  // the sound follows the clock: nothing here starts it on its own except the clock moving
+  // the sound follows the clock: Play starts it (togglePlay), the clock keeps it in step; while paused it waits at the playhead
   useEffect(() => {
     audio.setMuted(muted);
     globalThis.localStorage?.setItem(MUTE_KEY, muted ? '1' : '0');
@@ -157,10 +160,24 @@ export function App(): React.ReactElement {
     [total],
   );
 
-  // the first click or key press is what lets the browser play sound; it also means the person has taken over from autoplay
+  /**
+   * Play or pause, from the Play button or Space. The film opens paused at its start and plays only from here. Play starts the
+   * sound inside the click or key press itself, at the playhead, so the browser (which lets a page play sound only from a
+   * person's gesture) starts every clip that sounds there with the first frame, from the start, mid-film or after a seek.
+   */
+  const togglePlay = useCallback((): void => {
+    if (playingNow.current) {
+      setPlaying(false);
+      return;
+    }
+    audio.unlock();
+    audio.follow(tNow.current, true);
+    setPlaying(true);
+  }, [audio]);
+
+  // a click or key press anywhere lets the browser play sound: a start it refused earlier may go now
   useEffect(() => {
     const first = (): void => {
-      touched.current = true;
       audio.unlock();
     };
     const hide = (): void => {
@@ -177,7 +194,7 @@ export function App(): React.ReactElement {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (e.code === 'Space' && tag !== 'BUTTON') {
         e.preventDefault();
-        setPlaying((p) => !p);
+        togglePlay();
       } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.altKey) {
         e.preventDefault();
         step((e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 1000 : 1000 / fps));
@@ -195,14 +212,7 @@ export function App(): React.ReactElement {
       window.removeEventListener('keydown', key);
       document.removeEventListener('visibilitychange', hide);
     };
-  }, [audio, fps, step]);
-
-  /** The first picture is on the canvas: start the film, unless the person already took hold of the controls. */
-  const onStageReady = useCallback(() => {
-    if (autoplayed.current || touched.current) return;
-    autoplayed.current = true;
-    setPlaying(true);
-  }, []);
+  }, [audio, fps, step, togglePlay]);
 
   // keep a valid selection as the film changes under us; while the film plays, the selection follows the playhead
   useEffect(() => {
@@ -410,7 +420,7 @@ export function App(): React.ReactElement {
 
       <main className="center">
         <section className="viewer" aria-label="Preview">
-          <Stage spec={shown} tMs={tMs} lang={voiceLang} onReady={onStageReady} onMissing={(m) => setMissing(new Set(m))} quality={quality} onRung={setDrawnRung} />
+          <Stage spec={shown} tMs={tMs} lang={voiceLang} onMissing={(m) => setMissing(new Set(m))} quality={quality} onRung={setDrawnRung} />
           <div className="toasts" aria-live="polite">
             {toasts.map((t) => (
               <div key={t.id} className={`toast${t.bad ? ' bad' : ''}`}>
@@ -427,7 +437,7 @@ export function App(): React.ReactElement {
           <button type="button" className="ibtn" aria-label="Previous frame" title="Previous frame (←)" onClick={() => step(-1000 / fps)}>
             <Icon name="prev" />
           </button>
-          <button type="button" className="ibtn" aria-label={playing ? 'Pause' : 'Play'} title={`${playing ? 'Pause' : 'Play'} (Space)`} onClick={() => setPlaying((p) => !p)}>
+          <button type="button" className="ibtn" aria-label={playing ? 'Pause' : 'Play'} title={`${playing ? 'Pause' : 'Play'} (Space)`} onClick={togglePlay}>
             <Icon name={playing ? 'pause' : 'play'} />
           </button>
           <button type="button" className="ibtn" aria-label="Next frame" title="Next frame (→)" onClick={() => step(1000 / fps)}>

@@ -36,7 +36,6 @@ interface Props {
   tMs: number;
   /** The language the preview plays (the timeline's pick): the captions and a comic-flip layer's words follow it. */
   lang?: string;
-  onReady?: () => void;
   /** The media the player could not open, each time a player is made: the artifacts panel marks them. */
   onMissing?: (srcs: string[]) => void;
   /** The picture quality setting (default auto): the rung of the published cut, where the cut is on the screen. */
@@ -45,7 +44,7 @@ interface Props {
   onRung?: (rung: FootageRung | null) => void;
 }
 
-export function Stage({ spec, tMs, lang, onReady, onMissing, quality = 'auto', onRung }: Props): React.ReactElement {
+export function Stage({ spec, tMs, lang, onMissing, quality = 'auto', onRung }: Props): React.ReactElement {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [player, setPlayer] = useState<FilmPlayer | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -53,8 +52,6 @@ export function Stage({ spec, tMs, lang, onReady, onMissing, quality = 'auto', o
   const [stillsOnly, setStillsOnly] = useState(false);
   // the engines and media of this version are still being fetched: the canvas holds the last picture drawn, or none
   const [loading, setLoading] = useState(false);
-  const ready = useRef(onReady);
-  ready.current = onReady;
   const missed = useRef(onMissing);
   missed.current = onMissing;
   const wanted = useRef<number | null>(null);
@@ -198,7 +195,8 @@ export function Stage({ spec, tMs, lang, onReady, onMissing, quality = 'auto', o
         const at = wanted.current;
         wanted.current = null;
         await p.show(at);
-        ready.current?.();
+        // the film time of the frame on the canvas, for a test or a person in the dev tools; no render for it
+        boxRef.current?.setAttribute('data-shown-ms', String(Math.round(at)));
       }
     } catch (err) {
       setProblem(err instanceof Error ? err.message : String(err));

@@ -1,10 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AUDIO_TIMELINE_FORMAT, dbToGain, type AudioClip, type AudioTimeline } from '@masia-media-lab/spec';
-import { AudioMix, clipStateAt, DRIFT_S, PRELOAD_MS, type MixAudioLike } from '../app/audio-mix';
+import { AudioMix, clipStateAt, CUE_S, DRIFT_S, PRELOAD_MS, type MixAudioLike } from '../app/audio-mix';
 
 class FakeAudio implements MixAudioLike {
   src = '';
-  currentTime = 0;
+  /** Every set of `currentTime` is a seek, even to where the element is. */
+  seeks = 0;
+  private at = 0;
+  get currentTime(): number {
+    return this.at;
+  }
+  set currentTime(s: number) {
+    this.seeks++;
+    this.at = s;
+  }
   playbackRate = 1;
   volume = 1;
   muted = false;
@@ -132,6 +141,35 @@ describe('the preview mix follows the clock', () => {
     expect(voice.src).toBe('/media/vo.wav');
     expect(voice.plays).toBe(0);
     expect(m.elements().has('footage:s02:fast')).toBe(false);
+  });
+
+  it('while stopped, loads the clips that sound at the playhead and waits there; Play then starts them without a seek', async () => {
+    const { m } = mix();
+    expect(m.follow(1500, false).sounding).toEqual([]);
+    const els = m.elements() as ReadonlyMap<string, FakeAudio>;
+    expect([...els.keys()].sort()).toEqual(['bed', 'voice:s01:s01.1:en:t1']);
+    const voice = els.get('voice:s01:s01.1:en:t1')!;
+    expect([voice.src, voice.currentTime, voice.plays, voice.paused]).toEqual(['/media/vo.wav', 0.5, 0, true]);
+    expect(voice.volume).toBeCloseTo(dbToGain(-3), 9);
+    // a step of the playhead under a frame leaves it; a seek moves it while stopped
+    m.follow(1500 + (CUE_S * 1000) / 2, false);
+    expect(voice.currentTime).toBe(0.5);
+    m.follow(2000, false);
+    expect(voice.currentTime).toBe(1);
+    const seeks = [...els.values()].map((e) => e.seeks);
+    expect(m.follow(2000, true).started.sort()).toEqual(['bed', 'voice:s01:s01.1:en:t1']);
+    expect([...els.values()].map((e) => e.seeks)).toEqual(seeks);
+    expect([...els.values()].map((e) => e.plays)).toEqual([1, 1]);
+    await settle();
+    expect([...els.values()].every((e) => !e.paused)).toBe(true);
+    // a clip about to sound is loaded while stopped too, and nothing while muted
+    const quiet = mix().m;
+    quiet.setMuted(true);
+    quiet.follow(1500, false);
+    expect(quiet.elements().size).toBe(0);
+    const before = mix().m;
+    before.follow(1000 - PRELOAD_MS / 2, false);
+    expect((before.elements().get('voice:s01:s01.1:en:t1') as FakeAudio).plays).toBe(0);
   });
 
   it('waits for a click when the browser refuses to start, then starts', async () => {

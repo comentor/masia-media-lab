@@ -7,14 +7,17 @@
  * where its source should be, moves an element only when it has drifted more than {@link DRIFT_S} (a seek over the network is
  * audible; a few frames of drift are not), sets its volume from the clip's gain and envelope (so the bed ducks and fades as the
  * export mixes it), and pauses the elements of the clips that are silent then. Pause, a seek of the playhead and the pause
- * between scenes silence what is not sounding. Pure of the page: the elements come from `make`, the URLs from `url`.
+ * between scenes silence what is not sounding. While the transport is stopped, the elements of the clips that sound at the
+ * playhead (and of those about to) are loaded and wait at their source time, so a start needs no seek and no download.
+ * Pure of the page: the elements come from `make`, the URLs from `url`.
  *
  * A monitor, not the master: an element cannot play louder than its file, so a clip above 0 dB plays at full scale here
  * (the export applies the gain), and elements start a few ms apart. The export never reads any of this.
  *
  * Wiring (App.tsx): one `new AudioMix(() => new Audio(), mediaUrl, setBlocked)` for the page, `setTimeline(...)` when the spec,
  * the language or the monitor (track mute, solo, level) changes, `follow(tMs, playing)` on every tick of the page's clock,
- * `setMuted` from the sound button, and `unlock()` on the click that lifts a blocked start.
+ * `setMuted` from the sound button, and `unlock()` on the click that lifts a blocked start. Play calls `follow(tMs, true)` inside
+ * the click or key press itself: a browser starts sound only from a person's gesture, and an element started there plays at once.
  */
 import { dbToGain, gainAt, timelineClips, type AudioClip, type AudioTimeline } from '@masia-media-lab/spec';
 
@@ -22,6 +25,8 @@ import { dbToGain, gainAt, timelineClips, type AudioClip, type AudioTimeline } f
 export const DRIFT_S = 0.25;
 /** A clip that starts within this much of the clock gets its element (and its file loading) before it sounds, ms. */
 export const PRELOAD_MS = 2000;
+/** How close an element waiting to start must sit to its source time, seconds: about a frame. */
+export const CUE_S = 0.02;
 /** The element is moved this far ahead of the clock when it has to seek while playing, to cover the seek's own latency. */
 const LEAD_S = 0.05;
 
@@ -96,12 +101,20 @@ export class AudioMix {
     const result: MixFollowResult = { sounding: [], started: [], seeked: [] };
     for (const clip of this.clips) {
       const url = this.url(clip.src);
-      const state = playing && !this.muted && !this.broken.has(url) ? clipStateAt(clip, tMs) : null;
+      const here = !this.muted && !this.broken.has(url) ? clipStateAt(clip, tMs) : null;
+      const state = playing ? here : null;
       if (!state) {
         const v = this.pool.get(clip.id);
         if (v && !v.el.paused) v.el.pause();
+        if (here) {
+          // paused on a clip that sounds here: its element waits at the playhead, loaded, so Play starts it with the first frame
+          const w = this.voice(clip.id, url);
+          w.el.volume = here.volume;
+          if (!w.starting && Math.abs(w.el.currentTime - here.sourceS) > CUE_S) w.el.currentTime = here.sourceS;
+          continue;
+        }
         // load what is about to sound, so its first words are not late
-        if (playing && !this.muted && !v && clip.startMs > tMs && clip.startMs - tMs <= PRELOAD_MS && !this.broken.has(url)) this.voice(clip.id, url);
+        if (!this.muted && !v && clip.startMs > tMs && clip.startMs - tMs <= PRELOAD_MS && !this.broken.has(url)) this.voice(clip.id, url);
         continue;
       }
       const v = this.voice(clip.id, url);
@@ -111,11 +124,15 @@ export class AudioMix {
       const rate = Math.min(4, Math.max(0.25, state.rate));
       if (v.el.playbackRate !== rate) v.el.playbackRate = rate;
       const drift = Math.abs(v.el.currentTime - state.sourceS);
-      if (v.el.paused || drift > DRIFT_S) {
-        v.el.currentTime = state.sourceS + (v.el.paused ? 0 : LEAD_S);
-        (v.el.paused ? result.started : result.seeked).push(clip.id);
+      if (v.el.paused) {
+        // an element already waiting at the playhead is not moved: a seek, even to where it is, would delay its start
+        if (drift > CUE_S) v.el.currentTime = state.sourceS;
+        result.started.push(clip.id);
+        this.start(v);
+      } else if (drift > DRIFT_S) {
+        v.el.currentTime = state.sourceS + LEAD_S;
+        result.seeked.push(clip.id);
       }
-      if (v.el.paused) this.start(v);
       result.sounding.push(clip.id);
     }
     return result;

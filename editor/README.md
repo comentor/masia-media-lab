@@ -17,11 +17,12 @@ host as it plays. Three suggested prompts sit under the preview, and clicking on
 
 ## What you see in the first minute
 
-1. The film starts playing by itself: twelve scenes of the published film drawn from its own layers, with the English voice,
-   the effects and the music bed, on one screen with the scene
+1. The film stands at 00:00.00, paused, its first frame drawn: twelve scenes of the published film drawn from its own layers, on
+   one screen with the scene
    list on the left, the preview, its transport and the timeline of the selected scene in the middle, and the inspector of that
-   scene on the right. The browser lets a page play sound only after a click or a key press; until then a pill says so, and the
-   first click anywhere turns the sound on. Space plays and pauses, ← → step one frame (Shift: one second), M mutes (remembered),
+   scene on the right. Play (or Space) plays it with the English voice, the effects and the music bed from the first frame: the
+   browser lets a page start sound only from a click or a key press, so Play starts every clip that sounds at the playhead inside
+   that press, and while the film stands each of them waits loaded at the playhead. Space plays and pauses, ← → step one frame (Shift: one second), M mutes (remembered),
    `?` lists the keys. The bar on top switches between a dark and a light theme.
 2. Under the timeline, three prompts that work on this film. Click one: Claude Code answers in 3 to 10 s, the run shows each tool
    call it makes, the Activity tab fills with them, and the scene list, timeline and preview change. They work in any order. Measured through the page,
@@ -378,7 +379,7 @@ the Keys endpoints (`test/keys.test.ts`, above), the choice of the footage's run
 the retiming plan of the demo video, the engine viewers under `/viewers/` (served, redirected, refused outside their folder, the
 published link when a build fails), a snapshot of the tool list the model is given (`test/__snapshots__/model-tools.json`), and
 the page in a real browser: a layer's opacity typed on the page reaches `film.json` as a preview and a write, a layer is parked
-and turned on, an artifact opens on a click and selects its layer, Masia's row and her artifact on the lore film (her layer opens; the cut's clip opens and selects her, not the parked cut), the Quality setting (nothing to pick while the cut is parked, the cut's rung once it is turned on, and the fallbacks) on rungs
+and turned on, an artifact opens on a click and selects its layer, the film opens paused at 00:00.00 and Play (a click, or Space mid-film after a seek) starts every clip that sounds at the playhead inside the press, at its source time, Masia's row and her artifact on the lore film (her layer opens; the cut's clip opens and selects her, not the parked cut), the Quality setting (nothing to pick while the cut is parked, the cut's rung once it is turned on, and the fallbacks) on rungs
 served from a local clip, the Keys dialog, and the island and city viewers fly two seconds by synthetic keys, record, stop and save a
 camera path into `film.json` (`test/fly.page.test.ts`; these skip when no Chromium or Edge starts, and the flight one, like the
 viewers' own browser tests, takes Playwright's Chromium alone, so it skips on the Windows CI job). `test/render.test.ts` renders 0.2 s
@@ -395,7 +396,7 @@ of a city scene through `studio_scene_render` and the export (it skips without C
   (spec/README.md), and its footage is muted in every scene that has them, since the cut's own sound is its English narration. The
   footage and the takes live at public URLs this repository does not control: if they move, `MML_FOOTAGE=off` gives the stills and
   the page plays no voice.
-- Sound is preview-side and needs a click in browsers that block autoplay. The demo video below has no audio.
+- Sound is preview-side and starts with Play, a click or a key press, as browsers require. The demo video below has no audio.
 - Making a scene longer plays on into the footage after it, which the next scene then plays again. In the recorded demo the model
   noticed this and added the second as a pause instead of lengthening the clip; both are valid edits of different things.
 - The Claude Code path ran live (the nine suggested prompts, three on each of the three films, and the demo below). The API-key path ran against a

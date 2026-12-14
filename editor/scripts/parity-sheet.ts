@@ -81,8 +81,6 @@ const problems: string[] = [];
 page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
 await page.goto(url);
 await page.waitForSelector('[data-testid="stage"] canvas');
-// a key press takes the controls over from autoplay (and stops it if it already started)
-await page.keyboard.press('ArrowLeft');
 const starts = await page.evaluate(async () => {
   const res = await fetch('/media/film.json');
   const film = (await res.json()) as { scenes: { id: string; durMs: number; pauseMs: number; parked: boolean }[] };

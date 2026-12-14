@@ -131,11 +131,9 @@ describe('the picture quality', () => {
     const stage = page.getByTestId('stage');
     await stage.waitFor();
     const quality = page.getByTestId('quality');
-    // the film plays by itself once its first picture is up, and the HUD names the cut's rung only while a scene that draws the
-    // cut is under the playhead: stopped at the start, the playhead stays in the first scene (the one whose cut is turned on
-    // below) however long a slow machine takes. Without this, a run that took more than the first scene's 11 s read the HUD in
-    // the second scene, whose cut is parked.
-    await page.getByRole('button', { name: 'Go to start' }).click();
+    // the HUD names the cut's rung only while a scene that draws the cut is under the playhead: the film opens paused at its
+    // start and nothing here presses Play, so the playhead stays in the first scene (the one whose cut is turned on below)
+    // however long a slow machine takes
     const stopped = async (): Promise<void> => {
       expect(await page.getByRole('button', { name: 'Play', exact: true }).count(), 'the film is not playing').toBe(1);
       expect(await page.locator('.transport .clock').innerText()).toMatch(/^film 00:00\.00 /);

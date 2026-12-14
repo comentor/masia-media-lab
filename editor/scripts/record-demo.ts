@@ -105,7 +105,8 @@ async function main(): Promise<void> {
     await page.locator('[data-testid="scene-list"] li').nth(11).waitFor();
     await page.waitForSelector('[data-testid="stage"] canvas');
     if (await page.locator('.stage-note').count()) throw new Error(`The page reports missing media: ${await page.locator('.stage-note').innerText()}`);
-    // the first screen: the film starts playing by itself
+    // the first screen: the film opens paused at its start; Play starts it
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
     await page.getByRole('button', { name: 'Pause', exact: true }).waitFor({ timeout: 60_000 });
     await page.evaluate(`new MutationObserver((records) => {
       for (const r of records) for (const n of r.addedNodes) {
