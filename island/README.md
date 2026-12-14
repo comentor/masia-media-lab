@@ -420,6 +420,8 @@ agreeing with the world; it is not a claim about any model.
   private pipeline; this repository does not build it.
 - **The weld was never made the default world** of the film: run R4c is a measured result, not something the published
   frames used.
-- **No model has consumed the island control pack** from this repository: nothing has been conditioned on it and nothing
-  scored against it. The limits of the pack itself are under [The control pack](#limits).
+- **Only the control bench has consumed the island control pack**: an 81-frame stretch of it was fed to video models as
+  control and their clips scored against it ([the bench](../neural/README.md#the-control-bench-the-same-model-with-the-control-pack-and-without-it)),
+  and no frame of any of them reached the shape bar of 0.65. Nothing has been trained on it. The limits of the pack itself
+  are under [The control pack](#limits).
 - The forest is a cold field, not placed trees; the sea is a flat plane with no waves.
