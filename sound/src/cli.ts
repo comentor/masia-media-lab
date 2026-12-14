@@ -7,7 +7,7 @@
  *   sound peaks <file> [--out <peaks.json>]              waveform peaks, cached by the file's sha256
  *   sound layout <film.json> --out <file.svg>            the track layout of audioTimeline as a picture
  */
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { audioTimeline, FilmSpecSchema, hasErrors, validate, type FilmSpec } from '@masia-media-lab/spec';
@@ -29,6 +29,12 @@ const USAGE = [
 ].join('\n');
 
 const here = (p: string): string => resolve(process.env['INIT_CWD'] ?? process.cwd(), p);
+
+/** Write a file the command was asked for, making its folder first: `--out sfx/whoosh.wav` with no `sfx/` yet. */
+async function writeOut(file: string, data: string | Uint8Array): Promise<void> {
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(file, data);
+}
 
 const num = (v: string | undefined, name: string): number | undefined => {
   if (v === undefined) return undefined;
@@ -107,7 +113,7 @@ async function main(argv: string[]): Promise<number> {
     const out = values.out ? here(values.out) : file;
     const problems = validate(r.spec);
     if (hasErrors(problems)) throw new Error(`the voiced film would not validate: ${problems.filter((p) => p.severity === 'error').map((p) => p.message).join('; ')}`);
-    await writeFile(out, `${JSON.stringify(r.spec, null, 2)}\n`);
+    await writeOut(out, `${JSON.stringify(r.spec, null, 2)}\n`);
     for (const m of r.made) {
       const fit = m.fittedEndMs !== undefined ? `, window now ends at ${m.fittedEndMs} ms` : '';
       const over = m.overMs !== undefined ? `, ${m.overMs} ms longer than its window` : '';
@@ -128,7 +134,7 @@ async function main(argv: string[]): Promise<number> {
       ...(values.peak !== undefined ? { peak: num(values.peak, 'peak')! } : {}),
     });
     const wav = encodeWav(pcm);
-    await writeFile(here(values.out), wav);
+    await writeOut(here(values.out), wav);
     console.log(`${values.out}: ${target}, ${durationMs(pcm)} ms, ${wav.length} B, sha256 ${sha256Of(wav)}`);
     return 0;
   }
@@ -139,7 +145,7 @@ async function main(argv: string[]): Promise<number> {
       ...(values.cache !== undefined ? { cacheDir: here(values.cache) } : {}),
       ...(values['per-second'] !== undefined ? { perSecond: num(values['per-second'], 'per-second')! } : {}),
     });
-    if (values.out) await writeFile(here(values.out), `${JSON.stringify(r.peaks)}\n`);
+    if (values.out) await writeOut(here(values.out), `${JSON.stringify(r.peaks)}\n`);
     console.log(`${target}: ${r.peaks.durMs} ms, ${r.peaks.min.length} slices, ${r.cached ? 'from the cache' : 'measured'} (${r.path})`);
     return 0;
   }
@@ -149,7 +155,7 @@ async function main(argv: string[]): Promise<number> {
     const spec = await readFilm(here(target));
     const lang = values.lang ?? spec.languages[0]!;
     const svg = layoutSvg(audioTimeline(spec, lang), { ...(values.width !== undefined ? { width: num(values.width, 'width')! } : {}), title: `${spec.title}, sound in ${lang}` });
-    await writeFile(here(values.out), svg);
+    await writeOut(here(values.out), svg);
     console.log(`${values.out}: ${svg.length} B`);
     return 0;
   }

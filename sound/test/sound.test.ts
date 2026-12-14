@@ -1,7 +1,9 @@
+import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { audioTimeline, FilmSpecSchema, hasErrors, sentenceSet, sentenceSounds, unwrap, validate, type FilmSpec } from '@masia-media-lab/spec';
 import loreShort from '@masia-media-lab/spec/examples/lore-short.json';
@@ -123,6 +125,32 @@ describe('effects', () => {
   });
 });
 
+describe('the command', () => {
+  const CLI = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'cli.ts');
+  const sound = (args: string[]) =>
+    new Promise<{ code: number | null; stdout: string; stderr: string }>((done) => {
+      const child = execFile(process.execPath, ['--experimental-strip-types', '--no-warnings', CLI, ...args], { env: { ...process.env, INIT_CWD: dir }, timeout: 60_000 }, (_e, stdout, stderr) =>
+        done({ code: child.exitCode, stdout, stderr }),
+      );
+    });
+
+  it('sfx, peaks and layout make the folder their --out names when it is not there yet', async () => {
+    const sfx = await sound(['sfx', 'whoosh', '--out', 'media/sfx/whoosh.wav', '--dur', '300', '--seed', '2']);
+    expect(sfx.stderr).toBe('');
+    expect(sfx.code).toBe(0);
+    const wav = await readFile(join(dir, 'media', 'sfx', 'whoosh.wav'));
+    expect(sha256Of(wav)).toBe(sha256Of(encodeWav(makeSfx('whoosh', { durMs: 300, seed: 2 }))));
+    const peaks = await sound(['peaks', 'media/sfx/whoosh.wav', '--cache', 'cache', '--out', 'media/peaks/whoosh.json']);
+    expect(peaks.code, peaks.stderr).toBe(0);
+    expect(JSON.parse(await readFile(join(dir, 'media', 'peaks', 'whoosh.json'), 'utf8'))).toMatchObject({ durMs: 300 });
+    const filmFile = join(dir, 'film.json');
+    await writeFile(filmFile, JSON.stringify(film()));
+    const layout = await sound(['layout', 'film.json', '--out', 'out/pictures/layout.svg']);
+    expect(layout.code, layout.stderr).toBe(0);
+    expect(existsSync(join(dir, 'out', 'pictures', 'layout.svg'))).toBe(true);
+  }, 90_000);
+});
+
 describe('peaks', () => {
   it('measures min and max per slice', () => {
     const samples = new Float32Array(2_000);
@@ -137,7 +165,6 @@ describe('peaks', () => {
 
   it('keeps them by the file\'s sha256 and reads them from there the second time', async () => {
     const file = join(dir, 'chime.wav');
-    const { writeFile } = await import('node:fs/promises');
     await writeFile(file, encodeWav(makeSfx('chime', { durMs: 300 })));
     const cacheDir = join(dir, 'cache');
     const a = await filePeaks(file, { cacheDir });
