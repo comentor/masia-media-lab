@@ -12,4 +12,5 @@ export * from './bed.ts';
 export * from './city.ts';
 export * from './engine.ts';
 export * from './artifacts.ts';
+export * from './sound.ts';
 export * from './registry.ts';

@@ -13,13 +13,26 @@ import { findScene, isRefusal, sceneErrorsAdded } from './util.ts';
 
 const sceneId = z.string().min(1);
 
-/** Who uses an artifact: layers by a param, neural passes by their control pack. */
+/** Who uses an artifact: layers by a param, neural passes by their control pack, voice takes and sound effects by their file. */
 export interface ArtifactUser {
   layerId?: string;
   param?: string;
   /** false when the layer does not set the param and the engine's default names the artifact. */
   explicit?: boolean;
   neuralId?: string;
+  /** A voice take: its sentence, language and id. */
+  sentenceId?: string;
+  lang?: string;
+  takeId?: string;
+  sfxId?: string;
+}
+
+/** The user in a few words, for a refusal. */
+export function describeUser(u: ArtifactUser): string {
+  if (u.neuralId) return `neural pass ${u.neuralId}`;
+  if (u.takeId) return `take ${u.takeId} of sentence ${u.sentenceId} (${u.lang})`;
+  if (u.sfxId) return `sound effect ${u.sfxId}`;
+  return `layer ${u.layerId} (params.${u.param}${u.explicit === false ? ', by default' : ''})`;
 }
 
 export function artifactUsers(scene: Scene, artifactId: string): ArtifactUser[] {
@@ -30,6 +43,10 @@ export function artifactUsers(scene: Scene, artifactId: string): ArtifactUser[] 
     for (const ref of layerArtifactRefs(layer, ids)) if (ref.artifactId === artifactId) out.push({ layerId: layer.id, param: ref.param, explicit: ref.explicit });
   }
   for (const n of scene.neural ?? []) if (n.controlPack === artifactId) out.push({ neuralId: n.id });
+  for (const s of scene.sentences) {
+    for (const [lang, v] of Object.entries(s.voice ?? {})) for (const t of v.takes) if (t.artifact === artifactId) out.push({ sentenceId: s.id, lang, takeId: t.id });
+  }
+  for (const fx of scene.sfx ?? []) if (fx.artifact === artifactId) out.push({ sfxId: fx.id });
   return out;
 }
 
@@ -101,7 +118,7 @@ export function artifactDetach(spec: FilmSpec, args: z.input<typeof ArtifactDeta
   }
   const users = artifactUsers(scene, artifact.id);
   if (users.length > 0) {
-    const named = users.map((u) => (u.neuralId ? `neural pass ${u.neuralId}` : `layer ${u.layerId} (params.${u.param}${u.explicit === false ? ', by default' : ''})`));
+    const named = users.map(describeUser);
     return refuse('ARTIFACT_IN_USE', `Artifact ${artifact.id} is still used by ${named.join(', ')}. Point them at another artifact or remove them first.`, { sceneId: scene.id, artifactId: artifact.id, users });
   }
   const next = clone(spec);

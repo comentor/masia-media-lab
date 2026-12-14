@@ -15,7 +15,7 @@ export function findLayer(scene: Scene, layerId: string): Layer | Refusal {
 export const isRefusal = (v: unknown): v is Refusal => typeof v === 'object' && v !== null && (v as { ok?: unknown }).ok === false;
 
 /**
- * End of everything already recorded in the scene: sentences, layers, the masia span and the transition.
+ * End of everything already recorded in the scene: sentences, layers, the masia span, the transition and the starts of its effects.
  * A scene may not be shortened below this (the production tool refused with SCENE_DUR_BELOW_MATERIAL).
  */
 export function materialEndMs(scene: Scene): number {
@@ -23,6 +23,8 @@ export function materialEndMs(scene: Scene): number {
   for (const s of scene.sentences) end = Math.max(end, s.endMs);
   for (const l of scene.layers) end = Math.max(end, l.endMs);
   if (scene.masia) end = Math.max(end, scene.masia.endMs);
+  // an effect starts inside its scene; where it rings out is its own business
+  for (const fx of scene.sfx ?? []) end = Math.max(end, fx.startMs + 1);
   return end;
 }
 
