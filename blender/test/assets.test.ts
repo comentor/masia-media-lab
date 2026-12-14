@@ -84,6 +84,29 @@ describe('fetchAsset (no network: MML_ASSETS_DIR layout and an injected fetch)',
     await expect(fetchAsset(asset({ id: 'other' }), { cacheDir: join(dir, 'cache5'), localDir: '', fetchImpl: bad })).rejects.toThrow(/answered 404/);
   });
 
+  it('reports the bytes written as a download arrives, and names the cause when there is no network', async () => {
+    const cacheDir = join(dir, 'cache7');
+    const half = bytes.length >> 1;
+    const chunked = (async () =>
+      new Response(
+        new ReadableStream({
+          start(c) {
+            c.enqueue(new Uint8Array(bytes.subarray(0, half)));
+            c.enqueue(new Uint8Array(bytes.subarray(half)));
+            c.close();
+          },
+        }),
+      )) as unknown as typeof fetch;
+    const seen: [number, number][] = [];
+    const p = await fetchAsset(asset(), { cacheDir, localDir: '', fetchImpl: chunked, progress: (l, t) => seen.push([l, t]) });
+    expect(seen).toEqual([[half, bytes.length], [bytes.length, bytes.length]]);
+    expect(await readFile(p)).toEqual(bytes);
+    const offline = (async () => {
+      throw new TypeError('fetch failed', { cause: new Error('getaddrinfo ENOTFOUND media.masia.to') });
+    }) as unknown as typeof fetch;
+    await expect(fetchAsset(asset({ id: 'away' }), { cacheDir: join(dir, 'cache8'), localDir: '', fetchImpl: offline })).rejects.toThrow(/away: GET .* failed \(fetch failed: getaddrinfo ENOTFOUND/);
+  });
+
   it('says so when MML_ASSETS_DIR lacks the file', async () => {
     await expect(fetchAsset(asset({ id: 'x' }), { cacheDir: join(dir, 'cache6'), localDir: join(dir, 'empty') })).rejects.toThrow(/MML_ASSETS_DIR is set but/);
   });

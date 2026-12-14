@@ -10,7 +10,7 @@
  */
 import { createHash } from 'node:crypto';
 import { createReadStream, existsSync } from 'node:fs';
-import { copyFile, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, open, readFile, rename, rm, stat } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
@@ -86,6 +86,13 @@ export interface FetchOptions {
   localDir?: string;
   fetchImpl?: typeof fetch;
   log?: (line: string) => void;
+  /** Bytes written so far of a download, and the size the manifest gives (a copy from MML_ASSETS_DIR reports once, at the end). */
+  progress?: (loaded: number, total: number) => void;
+}
+
+/** Find a cached asset's path without reading it (no hash check): what a server answers from before it checks the bytes once. */
+export function cachedAssetPath(a: Asset, cacheDir = defaultCacheDir()): string {
+  return join(cacheDir, ...assetKey(a).split('/'));
 }
 
 /** Make sure the asset is in the cache with the right bytes; returns its path. Throws on any mismatch, leaving no bad copy. */
@@ -94,7 +101,7 @@ export async function fetchAsset(a: Asset, opts: FetchOptions = {}): Promise<str
   const localDir = opts.localDir ?? process.env.MML_ASSETS_DIR;
   const log = opts.log ?? (() => {});
   const key = assetKey(a);
-  const dest = join(cacheDir, ...key.split('/'));
+  const dest = cachedAssetPath(a, cacheDir);
   if (existsSync(dest)) {
     if ((await stat(dest)).size === a.bytes && (await sha256File(dest)) === a.sha256) {
       log(`ok      ${a.id} (cached)`);
@@ -111,11 +118,35 @@ export async function fetchAsset(a: Asset, opts: FetchOptions = {}): Promise<str
     const src = join(resolve(localDir), 'lab', ...key.split('/'));
     if (!existsSync(src)) throw new Error(`${a.id}: MML_ASSETS_DIR is set but ${src} is not there`);
     await copyFile(src, tmp);
+    opts.progress?.((await stat(tmp)).size, a.bytes);
     from = src;
   } else {
-    const res = await (opts.fetchImpl ?? fetch)(a.url);
+    let res: Response;
+    try {
+      res = await (opts.fetchImpl ?? fetch)(a.url);
+    } catch (err) {
+      // fetch's own "fetch failed" says nothing: its cause (no route, no name, refused) is the reason
+      const cause = err instanceof Error && err.cause instanceof Error ? `: ${err.cause.message}` : '';
+      throw new Error(`${a.id}: GET ${a.url} failed (${err instanceof Error ? err.message : String(err)}${cause})`);
+    }
     if (!res.ok) throw new Error(`${a.id}: GET ${a.url} answered ${res.status}`);
-    await writeFile(tmp, Buffer.from(await res.arrayBuffer()));
+    // written as it arrives, so a caller can show how far a 50 MB download is
+    const out = await open(tmp, 'w');
+    let loaded = 0;
+    try {
+      if (res.body) {
+        for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
+          await out.write(chunk);
+          loaded += chunk.byteLength;
+          opts.progress?.(loaded, a.bytes);
+        }
+      }
+    } catch (err) {
+      await out.close();
+      await rm(tmp, { force: true });
+      throw new Error(`${a.id}: the download from ${a.url} broke off after ${loaded} bytes (${err instanceof Error ? err.message : String(err)})`);
+    }
+    await out.close();
     from = a.url;
   }
   const size = (await stat(tmp)).size;

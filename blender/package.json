@@ -25,7 +25,8 @@
     "./assets": "./src/assets.ts",
     "./project": "./src/project.ts",
     "./assets.json": "./assets.json",
-    "./pack": "./src/pack.ts"
+    "./pack": "./src/pack.ts",
+    "./scene/island.json": "./scene/island.json"
   },
   "scripts": {
     "test": "vitest run",
