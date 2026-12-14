@@ -36,7 +36,8 @@ export function sceneEngineSchemas(): Record<Extract<GeneratorId, 'sphere' | 'is
       // the package's own skin knob with the artifact marker added: its doc, title and group come along
       skin: artifactParam('texture').min(1).max(200).default(SKIN_IDS.film).meta({ ...sphereParamsSchema.shape.skin.meta() }),
     }),
-    island: IslandParamsSchema,
+    // the package's own camera-path knob with the artifact marker added: it names a data artifact of the scene (flight keys)
+    island: IslandParamsSchema.safeExtend({ path: artifactParam('data').default('').meta({ ...IslandParamsSchema.shape.path.meta() }) }),
     pickup: PickupParamsSchema,
     'comic-flip': markArtifacts(ComicFlipParamsSchema, comicFlipArtifacts),
     papyrus: markArtifacts(PapyrusParamsSchema, papyrusArtifacts),

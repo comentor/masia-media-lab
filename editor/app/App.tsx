@@ -92,7 +92,7 @@ function Boot({ connected }: { connected: boolean }): React.ReactElement {
 }
 
 export function App(): React.ReactElement {
-  const { connected, spec, log, hello, fileError, run } = useEditorState();
+  const { connected, spec, log, hello, fileError, run, render } = useEditorState();
   const { toasts, push } = useToasts();
   const [selected, setSelected] = useState<string | null>(null);
   const [tMs, setTMs] = useState(0);
@@ -505,6 +505,7 @@ export function App(): React.ReactElement {
         spec={spec}
         scene={scene}
         hello={hello}
+        render={render}
         onTool={onTool}
         tab={tab}
         onTab={setTab}

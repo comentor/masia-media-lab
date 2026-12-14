@@ -526,7 +526,11 @@ textarea.area:focus { outline: none; box-shadow: inset 0 0 0 1.5px var(--st-acce
 .viewer-links .pair { display: inline-flex; gap: 4px; }
 .viewer-links a.btn { text-decoration: none; }
 .viewer-row { display: flex; padding: 0 0 8px; }
-.ih-viewers { display: flex; margin-top: var(--st-8); }
+.ih-viewers { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--st-8); }
+.render-scene { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.render-scene progress { width: 96px; height: 6px; }
+.render-said { color: var(--st-ink-2); font-size: var(--st-t-12); overflow-wrap: anywhere; }
+.render-said.bad { color: var(--st-fail); }
 .art-tt { font-size: var(--st-t-13); line-height: 18px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .art-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 4px; color: var(--st-ink-2); font-variant-numeric: tabular-nums; }
 .art-meta .mono { color: var(--st-ink-2); }

@@ -5,7 +5,8 @@
  *                      `file-error` (the parse error, then null again) while the film file cannot be read: the page goes on
  *                      showing the last good film
  *   GET  /api/state    the same as one JSON snapshot (first paint, tests)
- *   POST /api/tool     one studio tool call from the page (a drag, an inspector field); same tools, same log
+ *   POST /api/tool     one studio tool call from the page (a drag, an inspector field, a viewer's "save to scene"); same
+ *                      tools, same log
  *   POST /api/prompt   start a prompt-box run: an LLM tool-use loop over the same tools
  *   POST /api/stop     stop the run in flight
  *   POST /api/reset    put the demo film back, empty the change log, start the prompt box's conversation over (only when the
@@ -32,7 +33,8 @@ import { apiRunner, type PromptRunner } from './llm/runner';
 import { VIEWERS_PATH, VIEWER_SOURCES, serveViewer, viewerLinks } from './viewers';
 import { escapesOrIsPrivate, isLocalHost, isPrivatePath, pipeFile } from '@masia-media-lab/player/node';
 import { GENERATORS, engineIds, engineParamsJsonSchema, type FilmSpec, type ParamValue } from '@masia-media-lab/spec';
-import { REGISTRY, callTool, type FilmStore, type LogEntry, type Registry } from '@masia-media-lab/studio-tools';
+import { REGISTRY, callTool, registerSceneRenderer, type FilmStore, type LogEntry, type Registry, type SceneRenderer } from '@masia-media-lab/studio-tools';
+import { exportSceneRenderer, type RenderProgress } from './render';
 
 export interface AgentConfig {
   client: AgentClient;
@@ -89,6 +91,13 @@ export interface EditorServerOptions {
    * changes that key, so a saved key turns the box on without a restart. Wins over `runner` and `agent`. Used with `keys`.
    */
   pickRunner?: (anthropicKey: string | null) => PickedRunner | Promise<PickedRunner>;
+  /**
+   * Who renders a scene for `studio_scene_render`. Default: the film export in a child process, its frame counts sent to the
+   * pages as `render` events. null: this server registers none (the tool is refused unless the process registered one itself).
+   */
+  sceneRenderer?: ((onProgress: (p: RenderProgress) => void) => SceneRenderer) | null;
+  /** The lab folder whose packages' built viewers `/viewers/` serves (default: this lab); a test points it at a folder of its own. */
+  viewersRepo?: string;
 }
 
 /** The engine params of every layer that has any, per scene and layer: what the page resets a param to. */
@@ -205,6 +214,9 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
   const broadcast = (event: string, data: unknown): void => {
     for (const res of clients) send(res, event, data);
   };
+  // a single-scene render's frame counts go to every page as `render` events (the inspector's "Render scene" shows them)
+  const makeRenderer = opts.sceneRenderer === undefined ? (onProgress: (p: RenderProgress) => void) => exportSceneRenderer({ onProgress }) : opts.sceneRenderer;
+  const unregisterRenderer = makeRenderer ? registerSceneRenderer(makeRenderer((p) => broadcast('render', p))) : null;
 
   // read once: the edits made after the server starts move the draft, never the film a reset puts back
   const filmParams = filmParamsOf(opts.base ?? (await store.read().then((d) => d.spec, () => null)));
@@ -612,7 +624,7 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
           return;
         }
         if (req.method === 'GET' && path.startsWith(VIEWERS_PATH)) {
-          await serveViewer(res, path.slice(VIEWERS_PATH.length));
+          await serveViewer(res, path.slice(VIEWERS_PATH.length), opts.viewersRepo);
           return;
         }
         if (path.startsWith('/api/')) {
@@ -654,6 +666,7 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
         clearInterval(keepAlive);
         clearTimeout(timer);
         stopWatching();
+        unregisterRenderer?.();
         throw err;
       }
     }
@@ -668,6 +681,7 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
       clearInterval(keepAlive);
       clearTimeout(timer);
       stopWatching();
+      unregisterRenderer?.();
       running?.abort.abort();
       await runner?.close?.().catch(() => undefined);
       for (const res of clients) res.end();

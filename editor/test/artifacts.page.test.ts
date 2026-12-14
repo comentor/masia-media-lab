@@ -97,10 +97,11 @@ describe('the Artifacts tab in a browser', () => {
     const page = await browser!.newPage({ viewport: { width: 1440, height: 900 } });
     await page.goto(srv.url);
     const local = page.getByTestId('scene-viewers').getByTestId('viewer-island');
-    await expect.poll(() => local.getAttribute('href'), { timeout: 15_000 }).toBe('/viewers/island/');
+    // the scene and its island layer ride along, so the viewer's "save to scene" knows where the path goes
+    await expect.poll(() => local.getAttribute('href'), { timeout: 15_000 }).toBe('/viewers/island/?scene=s01&layer=isle');
     expect(await page.getByTestId('scene-viewers').getByRole('link', { name: 'published' }).getAttribute('href')).toBe('https://comentor.github.io/masia-media-lab/island/');
     await page.getByTestId('layer-isle').getByRole('button', { name: /isle/ }).click();
-    await expect.poll(() => page.getByTestId('layer-detail').getByTestId('viewer-island').getAttribute('href'), { timeout: 10_000 }).toBe('/viewers/island/');
+    await expect.poll(() => page.getByTestId('layer-detail').getByTestId('viewer-island').getAttribute('href'), { timeout: 10_000 }).toBe('/viewers/island/?scene=s01&layer=isle');
     await page.close();
   }, 90_000);
 });

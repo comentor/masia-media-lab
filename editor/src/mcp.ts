@@ -9,9 +9,11 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { pathToFileURL } from 'node:url';
 import { NoFilmFileError, PACKAGE_DIR, isDemoWorkingCopy, openStore, resolveDemo, resolveSpecPath } from './config';
 import { registerSceneEngines } from './engines';
+import { registerFlightWorlds } from './flight';
+import { exportSceneRenderer } from './render';
 import { resolveFootage } from './footage-source';
 import { join } from 'node:path';
-import { REGISTRY, callTool, resultText, type FilmStore, type Registry } from '@masia-media-lab/studio-tools';
+import { REGISTRY, callTool, registerSceneRenderer, resultText, type FilmStore, type Registry } from '@masia-media-lab/studio-tools';
 
 export function buildMcpServer(store: FilmStore, registry: Registry = REGISTRY): McpServer {
   const server = new McpServer({ name: 'mml-editor', version: '0.1.0' });
@@ -35,6 +37,8 @@ export function buildMcpServer(store: FilmStore, registry: Registry = REGISTRY):
 
 export async function main(): Promise<void> {
   registerSceneEngines();
+  registerFlightWorlds();
+  registerSceneRenderer(exportSceneRenderer());
   const args = process.argv.slice(2);
   const specPath = resolveSpecPath(args, process.env);
   const demo = resolveDemo(args, process.env);

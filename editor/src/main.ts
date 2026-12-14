@@ -19,11 +19,13 @@ import { selectMode, type ModeChoice } from './llm/modes';
 import { apiRunner, type PromptRunner } from './llm/runner';
 import { openBrowser, shouldOpen } from './open-browser';
 import { registerSceneEngines } from './engines';
+import { registerFlightWorlds } from './flight';
 import { createEditorServer, type PickedRunner } from './server';
 import { REGISTRY } from '@masia-media-lab/studio-tools';
 
 async function main(): Promise<void> {
   registerSceneEngines();
+  registerFlightWorlds();
   const envFile = join(PACKAGE_DIR, '.env');
   if (existsSync(envFile)) {
     // still read, for the setups that keep a key there; but a file inside the project is one copy, a slip or a backup away from git

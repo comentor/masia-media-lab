@@ -5,6 +5,8 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  FLIGHT_SCENES,
+  isEngineLayer,
   pickedSceneTake,
   pickedTake,
   sceneParamsHash,
@@ -21,7 +23,7 @@ import {
   type VoiceTakeMade,
 } from '@masia-media-lab/spec';
 import type { LogEntry } from '@masia-media-lab/studio-tools';
-import type { EngineSchema, Hello, ParamSchema, ToolAnswer, ViewerLinks } from './api';
+import type { EngineSchema, Hello, ParamSchema, RenderProgress, ToolAnswer, ViewerLinks } from './api';
 import { NumInput, RemoveButton, Row, Seg, SelectInput, TextInput } from './fields';
 import { Icon, kindIcon } from './icons';
 import { Menu } from './Menu';
@@ -296,7 +298,7 @@ function LayerDetail({ spec, scene, layer, engine, base, viewers, onTool, onDoc 
       </div>
       {layer.generator && viewers[layer.generator] ? (
         <div className="acts viewer-row">
-          <ViewerButtons generators={[layer.generator]} viewers={viewers} />
+          <ViewerButtons generators={[layer.generator]} viewers={viewers} scene={scene} layerId={layer.id} />
         </div>
       ) : null}
       <Row
@@ -526,15 +528,51 @@ function MasiaSection({ scene, onTool }: { scene: Scene; onTool: RunTool }): Rea
 }
 
 // ── artifacts ─────────────────────────────────────────────────────────────────────────────────────────────────────
+/**
+ * The local viewer of an engine, opened on a scene's layer when the engine flies a camera path (`?scene=<id>&layer=<id>`): its
+ * "Save to scene" then writes the recorded path into that layer through the flight tools.
+ */
+function viewerHref(local: string, generator: string, scene: Scene | undefined, layerId?: string): string {
+  if (!scene || !(FLIGHT_SCENES as readonly string[]).includes(generator)) return local;
+  const layer = layerId ?? scene.layers.find((l) => l.generator === generator)?.id;
+  return layer ? `${local}?scene=${encodeURIComponent(scene.id)}&layer=${encodeURIComponent(layer)}` : local;
+}
+
+/**
+ * "Render scene": the scene's parked engine layers alone, through `studio_scene_render`, at a third of the film's size. The video
+ * comes back as a new parked video layer of the scene; while the export runs, the button shows its frame count.
+ */
+function RenderScene({ scene, progress, onTool }: { scene: Scene; progress: RenderProgress | null; onTool: RunTool }): React.ReactElement {
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<{ text: string; bad: boolean } | null>(null);
+  const count = busy && progress?.scene === scene.id ? ` ${progress.done}/${progress.total}` : '';
+  const run = (): void => {
+    setBusy(true);
+    setSaid(null);
+    void onTool('studio_scene_render', { scene: scene.id, layers: 'engine', scale: 0.33 })
+      .then((a) => setSaid({ text: a.success ? `${String(a['file'])}, ${String(a['seconds'])} s: parked layer ${String(a['layer'])}` : a.message, bad: !a.success }))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <span className="render-scene" data-testid="render-scene">
+      <button type="button" className="btn sm" disabled={busy || scene.parked} onClick={run} title="Render this scene's engine layers alone to a video; it comes back as a new parked video layer">
+        <Icon name="play" small /> {busy ? `Rendering${count}` : 'Render scene'}
+      </button>
+      {busy && progress?.scene === scene.id && progress.total > 0 ? <progress max={progress.total} value={progress.done} aria-label="Render progress" /> : null}
+      {said ? <span className={said.bad ? 'render-said bad' : 'render-said'} role={said.bad ? 'alert' : 'status'}>{said.text}</span> : null}
+    </span>
+  );
+}
+
 /** The viewer buttons of the engines named: the one the editor serves, and the published copy when there is one. */
-function ViewerButtons({ generators, viewers }: { generators: readonly string[]; viewers: Record<string, ViewerLinks> }): React.ReactElement | null {
+function ViewerButtons({ generators, viewers, scene, layerId }: { generators: readonly string[]; viewers: Record<string, ViewerLinks>; scene?: Scene; layerId?: string }): React.ReactElement | null {
   const have = generators.filter((g) => viewers[g]);
   if (have.length === 0) return null;
   return (
     <span className="viewer-links">
       {have.map((g) => (
         <span key={g} className="pair">
-          <a className="btn sm" href={viewers[g]!.local} target="_blank" rel="noreferrer" data-testid={`viewer-${g}`} title={`The ${g} package's own 3D viewer, built and served by this editor`}>
+          <a className="btn sm" href={viewerHref(viewers[g]!.local, g, scene, layerId)} target="_blank" rel="noreferrer" data-testid={`viewer-${g}`} title={`The ${g} package's own 3D viewer, built and served by this editor`}>
             <Icon name="play" small /> Open {g} viewer
           </a>
           {viewers[g]!.pages ? (
@@ -1495,9 +1533,11 @@ interface Props {
   /** Layers hidden in the preview, and the eye that hides one. */
   hiddenLayers?: ReadonlySet<string>;
   onToggleLayer?: (layerId: string) => void;
+  /** The last frame count of a scene render the server is running. */
+  render?: RenderProgress | null;
 }
 
-export function Inspector({ spec, scene, hello, onTool, tab, onTab, layerId, onPickLayer, onSelectLayer, localMs, missing, tabMark, log = [], lang, voicePick = null, hiddenLayers, onToggleLayer }: Props): React.ReactElement {
+export function Inspector({ spec, scene, hello, onTool, tab, onTab, layerId, onPickLayer, onSelectLayer, localMs, missing, tabMark, log = [], lang, voicePick = null, hiddenLayers, onToggleLayer, render = null }: Props): React.ReactElement {
   if (!scene) {
     return (
       <aside className="insp" aria-label="Inspector" data-testid="inspector">
@@ -1549,9 +1589,10 @@ export function Inspector({ spec, scene, hello, onTool, tab, onTab, layerId, onP
             </span>
           </div>
         </div>
-        {sceneEngines.some((g) => viewers[g]) ? (
+        {sceneEngines.some((g) => viewers[g]) || scene.layers.some(isEngineLayer) ? (
           <div className="ih-viewers" data-testid="scene-viewers">
-            <ViewerButtons generators={sceneEngines} viewers={viewers} />
+            <ViewerButtons generators={sceneEngines} viewers={viewers} scene={scene} />
+            {scene.layers.some(isEngineLayer) ? <RenderScene key={scene.id} scene={scene} progress={render} onTool={onTool} /> : null}
           </div>
         ) : null}
       </div>

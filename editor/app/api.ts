@@ -77,6 +77,14 @@ export interface EditorState {
   /** Why the film file cannot be read right now (the page keeps showing the last good film), null while it can. */
   fileError: string | null;
   run: RunView;
+  /** The last frame count of a single-scene render (`studio_scene_render`), as the server hears it from the export. */
+  render: RenderProgress | null;
+}
+
+export interface RenderProgress {
+  scene: string;
+  done: number;
+  total: number;
 }
 
 export function useEditorState(): EditorState {
@@ -86,6 +94,7 @@ export function useEditorState(): EditorState {
   const [hello, setHello] = useState<Hello | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [run, dispatch] = useReducer(reduceRun, IDLE_RUN);
+  const [render, setRender] = useState<RenderProgress | null>(null);
 
   useEffect(() => {
     const source = new EventSource('/api/events');
@@ -96,10 +105,11 @@ export function useEditorState(): EditorState {
     source.addEventListener('log', (e) => setLog(JSON.parse((e as MessageEvent<string>).data) as LogEntry[]));
     source.addEventListener('file-error', (e) => setFileError((JSON.parse((e as MessageEvent<string>).data) as { message: string | null }).message));
     source.addEventListener('run', (e) => dispatch(JSON.parse((e as MessageEvent<string>).data) as RunEvent));
+    source.addEventListener('render', (e) => setRender(JSON.parse((e as MessageEvent<string>).data) as RenderProgress));
     return () => source.close();
   }, []);
 
-  return { connected, spec, log, hello, fileError, run };
+  return { connected, spec, log, hello, fileError, run, render };
 }
 
 /**
