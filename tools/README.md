@@ -1,6 +1,6 @@
 # @masia-media-lab/studio-tools
 
-The studio tool catalogue: 45 typed tools that edit a [FilmSpec](../spec/) (split a scene, reorder, retime, park, place a
+The studio tool catalogue: 48 typed tools that edit a [FilmSpec](../spec/) (split a scene, reorder, retime, park, place a
 frame, attach a character, set the music bed, change the flight of a 3D city layer, edit any layer, engine param, camera key
 or sentence, attach the files a scene is made of), and the `FilmStore` port they run on. The editor in this repository, its MCP
 server and its prompt box all call these tools. So can your own agent, script or service.
@@ -25,7 +25,7 @@ const { result, entry } = await callTool(REGISTRY, 'studio_scenes_get', {}, { st
 
 | Import | What it gives you |
 |---|---|
-| `REGISTRY` | the 45 tools: name, description (at most 600 characters), zod `schema`, `write` flag, `run` |
+| `REGISTRY` | the 48 tools: name, description (at most 600 characters), zod `schema`, `write` flag, `run` |
 | `callTool(registry, name, args, ctx)` | validates the arguments, runs the tool, turns every failure into a refusal (`success: false`, never a throw) and writes a change-log entry; when that entry cannot be stored the answer says so (and `outcome.logError` carries the reason) instead of the line vanishing |
 | `defineTool`, `makeRegistry` | make your own tools with the same contract and the same refusals |
 | `FilmStore` | the storage port: `read`, `write(next, expectedVersion)`, `watch`, `appendLog`, `readLog`, `reset`, `exists` |
@@ -65,6 +65,8 @@ The scene edits, one field or one param at a time, all preview first and write w
 The three writes preview first and apply with the preview's `planHash`. A pass and its runs are the film schema's `Scene.neural` (`NeuralPassSchema` in the spec package); a run's record must also pass `neuralRunProblems`, the rule `validate` applies to a whole film. The neural package re-exports the same types, and `test/tools.neural.test.ts` fails to compile if they drift apart.
 
 `src/keyframes.ts` holds five tools for a scene's keyframes ([`neural/KEYFRAMES.md`](../neural/KEYFRAMES.md)), in `REGISTRY` and exported as `KEYFRAME_TOOLS`: `studio_keyframe_add`, `studio_keyframe_propose` (a candidate picture with its shape numbers), `studio_keyframe_approve`, `studio_segment_run` (one run of the clip between two keyframes) and `studio_keyframes_get` (read, with each segment's state: waiting, ready, unpicked, current, failed or stale). The writes preview first and apply with the preview's `planHash`. The keyframes are the film schema's `Scene.keyframes` (`KeyframeTrackSchema` in the spec package); `validate` checks that the control pack is an artifact of the scene and that an approval names one of the keyframe's candidates by its sha256. `studio_frame_scene_read` returns them with the rest of the scene.
+
+`src/steer.ts` holds three tools for a scene's clip steered a few frames at a time ([`neural/STEER.md`](../neural/STEER.md)), in `REGISTRY` and exported as `STEER_TOOLS`: `studio_steer_step` (the trials of one step as `steer step --json` prints them; the gates lock the best trial that clears the track's floor), `studio_steer_pick` (a person's pick over the gates; the answer names the steps that went stale) and `studio_steer_get` (read, with each step's state: waiting, ready, open, locked or stale, and why). The two writes preview first and apply with the preview's `planHash`. The scene keeps the track as `steer`, beside the fields the film schema knows; a trial's gate numbers are the schema's.
 
 Every write is conditional: `write(next, expectedVersion)` stores the film only if it is still at that version and throws
 `StaleDraftError` otherwise, so two writers cannot overwrite each other. A database adapter implements `FilmStore` and runs

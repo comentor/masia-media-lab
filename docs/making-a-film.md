@@ -66,7 +66,7 @@ curl -s localhost:4310/api/state | jq -c '{title: .spec.title, scenes: (.spec.sc
 Most tools that write answer a first call with a preview and a `planHash`, and write only when called again with the same
 arguments, `apply: true` and that hash; `write` does both. A refused call answers `success: false` with a `code` and changes
 nothing. Each write raises `draft.version` by one. A write whose preview no longer matches the film (it changed in between) is
-refused with `PLAN_STALE`, and a call that passes `expectedDraftVersion` is refused when the draft has moved on. The 45 tools are
+refused with `PLAN_STALE`, and a call that passes `expectedDraftVersion` is refused when the draft has moved on. The 48 tools are
 listed in [`tools/`](../tools/README.md).
 
 ## 1. Scenes

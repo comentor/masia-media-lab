@@ -81,9 +81,10 @@ whether **nothing** changed (a write that was undone counts as a change), and, f
 | ambiguous | 5 | a question back ("which raccoon scene?"), the film untouched |
 | refusal | 3 | the edit cannot go through (stale draft version, a scene that does not exist, a scene shorter than its narration): the tools refuse it or the model sees it first, says so, and leaves the film untouched |
 
-The recorded answers together call each of the 36 editing tools at least once (the eight sound tools in the six sound tasks). Nine tools are not covered: the four neural tools
-(`studio_neural_*`) and the five keyframe tools (`studio_keyframe_add`, `studio_keyframe_propose`, `studio_keyframe_approve`,
-`studio_segment_run`, `studio_keyframes_get`) joined the registry after the answers were recorded, and no task asks for them yet. The
+The recorded answers together call each of the 36 editing tools at least once (the eight sound tools in the six sound tasks). Twelve tools are not covered: the four neural tools
+(`studio_neural_*`), the five keyframe tools (`studio_keyframe_add`, `studio_keyframe_propose`, `studio_keyframe_approve`,
+`studio_segment_run`, `studio_keyframes_get`) and the three steer tools (`studio_steer_step`, `studio_steer_pick`, `studio_steer_get`)
+joined the registry after the answers were recorded, and no task asks for them yet. The
 test names them, and fails when a task starts using one that is still on the list. The tests (`pnpm --filter
 @masia-media-lab/evals test`) check that every recorded answer passes through the real loop, that every edit task fails on
 the film nobody touched, that every no-change task fails once a scene is parked, and that a trap taken (even taken and

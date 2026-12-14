@@ -93,8 +93,8 @@ most 6 levels; a trial under it is never locked by the gates. Both are run param
 
 A trial's gate numbers are the film schema's (`ShapeNumbersSchema`, `SeamNumbersSchema` and `FlickerNumbersSchema` in
 `@masia-media-lab/spec`), as a keyframe segment's run has them. The step and track schemas and the pure functions are a copy of
-`src/steer.ts`: a type test holds the schemas to the contract, and a test runs both copies on the same tracks. `STEER_TOOLS` is not in
-the registry yet.
+`src/steer.ts`: a type test holds the schemas to the contract, and a test runs both copies on the same tracks. `STEER_TOOLS` is in the
+studio `REGISTRY`, after the keyframe tools.
 
 ## Tests
 
