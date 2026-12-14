@@ -137,6 +137,15 @@ early, and the bed's envelope sets its element's volume. The sound button in the
 preview-side only: the player stays a pure function of `t`, and the export mixes the same timeline itself (`export/README.md`).
 A browser that keeps sound off until the first click gets a notice under the picture.
 
+The timeline draws that same timeline for the selected scene, under the Narration lane, one row per track in its order: Voice
+(the take's waveform, read from its peaks file by `app/peaks.ts`, or from the decoded file when it has none; a take whose text
+changed since it was made is hatched), SFX, Footage (the video layers' own sound) and Bed (its gain drawn as an envelope, the
+duck dips included). The Sound row folds the four into one row of marks, and the page remembers which. Each track has a level in
+dB (-60 to +6), M and S: this is the monitor, how the page listens. Solo silences every track without it, the browser keeps the
+monitor, and it never reaches the film, so the export does not hear it. An empty track says what fills it and with which tool
+(`studio_voice_take_add`, `studio_sfx_add`, `studio_layer_add`, `studio_bed_set`). The language select in the timeline's head picks
+the voice the preview plays and the language of the narration text; the picture does not change with it.
+
 ## The loop
 
 ```mermaid

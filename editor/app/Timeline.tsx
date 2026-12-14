@@ -1,11 +1,26 @@
 /**
- * The timeline: the whole film on one row (a click puts the playhead anywhere in it), then the selected scene at full width —
- * its ruler, one lane per layer (top of the stack first), Masia, the narration, the camera keys and whatever lanes the caller adds.
+ * The timeline: the whole film on one row (a click puts the playhead anywhere in it; its head picks the language the preview speaks),
+ * then the selected scene at full width — its ruler, one lane per layer (top of the stack first), Masia, the narration, the sound
+ * tracks of the film's one sound timeline, the camera keys and whatever lanes the caller adds.
  */
-import { sceneSpans, totalDurationMs, type FilmSpec, type Layer, type Scene } from '@masia-media-lab/spec';
+import { sceneSpans, totalDurationMs, type AudioTimeline, type AudioTrackKind, type FilmSpec, type Layer, type Scene } from '@masia-media-lab/spec';
 import { useRef } from 'react';
 import { Icon, kindIcon } from './icons';
-import { basenameOf, pickLang, topFirst } from './model';
+import { basenameOf, langName, pickLang, topFirst } from './model';
+import { SoundLanes, type VoicePick } from './SoundLanes';
+import type { Monitor, TrackMonitor } from './sound-lanes';
+
+/** The sound part of the timeline: the timeline the preview plays, the language it speaks, and the monitor it listens through. */
+export interface TimelineSound {
+  timeline: AudioTimeline;
+  lang: string;
+  onLang: (lang: string) => void;
+  monitor: Monitor;
+  onMonitor: (kind: AudioTrackKind, change: Partial<TrackMonitor>) => void;
+  open: boolean;
+  onOpen: (open: boolean) => void;
+  onPickVoice: (pick: VoicePick) => void;
+}
 
 interface Props {
   spec: FilmSpec;
@@ -16,6 +31,7 @@ interface Props {
   onPickLayer: (layerId: string) => void;
   /** More lanes under the camera, such as the keyframes: each a head and a body. */
   extra?: { key: string; head: React.ReactNode; body: React.ReactNode; tall?: boolean }[];
+  sound?: TimelineSound;
   /** Layers hidden in the preview (the eye in the stack): their bars are dimmed. */
   hiddenLayers?: ReadonlySet<string>;
 }
@@ -34,7 +50,7 @@ function rulerSteps(durMs: number): { tick: number; label: number } {
   return { tick: 10_000, label: 30_000 };
 }
 
-export function Timeline({ spec, scene, tMs, selectedLayer, onSeek, onPickLayer, extra = [], hiddenLayers }: Props): React.ReactElement {
+export function Timeline({ spec, scene, tMs, selectedLayer, onSeek, onPickLayer, extra = [], sound, hiddenLayers }: Props): React.ReactElement {
   const total = Math.max(1, totalDurationMs(spec));
   const spans = sceneSpans(spec);
   const span = scene ? spans.find((s) => s.sceneId === scene.id) : undefined;
@@ -42,6 +58,7 @@ export function Timeline({ spec, scene, tMs, selectedLayer, onSeek, onPickLayer,
   const pct = (ms: number): string => `${Math.max(0, Math.min(100, (ms / dur) * 100))}%`;
   const local = span && tMs >= span.startMs && tMs < span.pauseEndMs ? Math.min(dur, tMs - span.startMs) : null;
   const scrubbing = useRef(false);
+  const lang = sound?.lang ?? spec.languages[0] ?? 'en';
 
   /** Film time under the pointer on the film row. */
   const seekFilm = (e: React.PointerEvent<HTMLDivElement>): void => {
@@ -59,7 +76,7 @@ export function Timeline({ spec, scene, tMs, selectedLayer, onSeek, onPickLayer,
   };
   const scrub = {
     onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
-      if ((e.target as HTMLElement).closest('button')) return;
+      if ((e.target as HTMLElement).closest('button, input, select')) return;
       scrubbing.current = true;
       e.currentTarget.setPointerCapture(e.pointerId);
       seekLocal(e);
@@ -81,7 +98,18 @@ export function Timeline({ spec, scene, tMs, selectedLayer, onSeek, onPickLayer,
 
   return (
     <div className="tl" data-testid="timeline" style={local !== null ? ({ ['--ph' as string]: String(local / dur) } as React.CSSProperties) : undefined}>
-      <div className="lh top">Film</div>
+      <div className="lh top">
+        <span className="nm">Film</span>
+        {sound && spec.languages.length > 1 ? (
+          <select className="lang-pick" aria-label="Language" title="The language the preview speaks and the timeline shows" value={lang} onChange={(e) => sound.onLang(e.target.value)}>
+            {spec.languages.map((l) => (
+              <option key={l} value={l} title={langName(l)}>
+                {l.toUpperCase()}
+              </option>
+            ))}
+          </select>
+        ) : null}
+      </div>
       <div className="lb top">
         <div className="film track" onPointerDown={seekFilm}>
           {spans.map((s) => {
@@ -151,14 +179,32 @@ export function Timeline({ spec, scene, tMs, selectedLayer, onSeek, onPickLayer,
         <LaneRow head={<><Icon name="text" /><span className="nm">Narration</span></>} scrub={scrub}>
           {scene.sentences.length === 0 ? <span className="barx empty-lane">Silent</span> : null}
           {scene.sentences.map((s) => {
-            const text = pickLang(s.text, spec.languages);
+            const own = s.text[lang];
+            const text = own ?? pickLang(s.text, spec.languages);
+            const tip = `${s.id} · ${(s.startMs / 1000).toFixed(2)}–${(s.endMs / 1000).toFixed(2)} s · ${own === undefined ? `no ${langName(lang)} text; ` : ''}${text}`;
             return (
-              <span key={s.id} className="barx nar" style={{ left: pct(s.startMs), width: `calc(${pct(s.endMs)} - ${pct(s.startMs)} - 2px)` }} title={text}>
+              <span key={s.id} className={`barx nar${own === undefined ? ' other' : ''}`} style={{ left: pct(s.startMs), width: `calc(${pct(s.endMs)} - ${pct(s.startMs)} - 2px)` }} title={tip}>
                 <span className="nar-t">{text}</span>
               </span>
             );
           })}
         </LaneRow>
+      ) : null}
+
+      {scene && span && sound ? (
+        <SoundLanes
+          sound={sound.timeline}
+          sceneId={scene.id}
+          sceneStartMs={span.startMs}
+          durMs={dur}
+          monitor={sound.monitor}
+          onMonitor={sound.onMonitor}
+          open={sound.open}
+          onOpen={sound.onOpen}
+          onPickVoice={sound.onPickVoice}
+          onPickLayer={onPickLayer}
+          scrub={scrub}
+        />
       ) : null}
 
       {scene ? (

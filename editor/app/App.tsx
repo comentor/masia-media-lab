@@ -14,11 +14,13 @@ import { keyframesLane } from './Keyframes';
 import { Menu } from './Menu';
 import { mediaUrl, momentAt, sceneSpans, startOf, timecode, totalDurationMs } from './model';
 import { SceneList } from './SceneList';
+import { MONITOR_KEY, monitorTimeline, parseMonitor, setTrack, type Monitor } from './sound-lanes';
 import { Stage } from './Stage';
 import { applyTheme, type Theme } from './theme';
 import { Timeline } from './Timeline';
 
 const MUTE_KEY = 'mml-editor-muted';
+const SOUND_OPEN_KEY = 'mml-editor-sound-open';
 /** Keys the page answers anywhere but in a field: the shortcut card lists the same. */
 const SHORTCUTS: [string, string][] = [
   ['Space', 'Play or pause'],
@@ -99,6 +101,8 @@ export function App(): React.ReactElement {
   const [missing, setMissing] = useState<ReadonlySet<string>>(() => new Set());
   const [keysOpen, setKeysOpen] = useState(false);
   const [lang, setLang] = useState<string | null>(null);
+  const [monitor, setMonitor] = useState<Monitor>(() => parseMonitor(globalThis.localStorage?.getItem(MONITOR_KEY)));
+  const [soundOpen, setSoundOpen] = useState(() => globalThis.localStorage?.getItem(SOUND_OPEN_KEY) !== '0');
   /** Layers hidden in the preview, `<scene>/<layer>`: the page's own view, never the film. */
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
   const audio = useMemo(() => new AudioMix(() => new Audio(), mediaUrl, setBlocked), []);
@@ -117,7 +121,10 @@ export function App(): React.ReactElement {
     audio.setMuted(muted);
     globalThis.localStorage?.setItem(MUTE_KEY, muted ? '1' : '0');
   }, [audio, muted]);
-  useEffect(() => audio.setTimeline(sound), [audio, sound]);
+  // the preview listens through the monitor (track level, mute, solo); the film and the export keep the mix the spec says
+  useEffect(() => audio.setTimeline(sound ? monitorTimeline(sound, monitor) : null), [audio, sound, monitor]);
+  useEffect(() => globalThis.localStorage?.setItem(MONITOR_KEY, JSON.stringify(monitor)), [monitor]);
+  useEffect(() => globalThis.localStorage?.setItem(SOUND_OPEN_KEY, soundOpen ? '1' : '0'), [soundOpen]);
   useEffect(() => {
     audio.follow(tMs, playing);
   }, [audio, sound, tMs, playing, muted]);
@@ -427,6 +434,20 @@ export function App(): React.ReactElement {
           onPickLayer={pickLayer}
           extra={keyframes}
           hiddenLayers={hiddenHere}
+          sound={
+            sound
+              ? {
+                  timeline: sound,
+                  lang: voiceLang,
+                  onLang: setLang,
+                  monitor,
+                  onMonitor: (kind, change) => setMonitor((m) => setTrack(m, kind, change)),
+                  open: soundOpen,
+                  onOpen: setSoundOpen,
+                  onPickVoice: () => setTab('narration'),
+                }
+              : undefined
+          }
         />
         <Dock hello={hello} run={run} log={log} />
       </main>
