@@ -69,9 +69,9 @@ importers:
 
   comic-flip:
     dependencies:
-      '@masia-media-lab/player':
+      '@masia-media-lab/spec':
         specifier: workspace:*
-        version: link:../player
+        version: link:../spec
       zod:
         specifier: ^4.0.0
         version: 4.6.7

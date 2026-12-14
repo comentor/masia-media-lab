@@ -2,15 +2,16 @@
  * The tiling the pieces are cut from: level-1 Gosper islands (seven hexagons, an 18-edge outline) laid by translation over the
  * whole frame, one island centred on the lattice centre (Masia's box in the film).
  *
- * The island and its arithmetic come from the player's `gosper` generator (`gosperCells`, `gosperBoundary`): cells are
- * Eisenstein integers a + b*w (w = e^(2 pi i / 3)), the level-1 island is the cell 0 and its six neighbours, and the islands tile
- * the plane by the multiples of the base B = 3 + w (|B|^2 = 7). Every cell c is c = B*T + d for exactly one island T and one of
- * the seven cells d of the island at 0, so a pixel is assigned to its island by integer arithmetic, with no polygon test.
+ * The island and its arithmetic come from the spec's Gosper geometry (`gosperCells`, `gosperBoundary`; the player's `gosper`
+ * generator draws the same island): cells are Eisenstein integers a + b*w (w = e^(2 pi i / 3)), the level-1 island is the cell 0
+ * and its six neighbours, and the islands tile the plane by the multiples of the base B = 3 + w (|B|^2 = 7). Every cell c is
+ * c = B*T + d for exactly one island T and one of the seven cells d of the island at 0, so a pixel is assigned to its island by
+ * integer arithmetic, with no polygon test.
  *
  * The tiling is turned so that B lies along +x: neighbouring islands then sit side by side in rows, odd rows shifted by half a
  * step, as in the film (step 95.3 px by x and 82.5 px by y for a 110 px island). `mirror` takes the other hand of the island.
  */
-import { gosperBoundary, gosperCells } from '@masia-media-lab/player/engine';
+import { gosperBoundary, gosperCells } from '@masia-media-lab/spec';
 
 type Cell = readonly [number, number];
 

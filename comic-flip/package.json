@@ -22,7 +22,7 @@
     "frames": "tsx scripts/frames.ts"
   },
   "dependencies": {
-    "@masia-media-lab/player": "workspace:*",
+    "@masia-media-lab/spec": "workspace:*",
     "zod": "^4.0.0"
   },
   "devDependencies": {

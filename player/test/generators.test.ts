@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { areaOf } from '../src/gen/index.ts';
 import { GENERATORS, resolveGeneratorParams } from '@masia-media-lab/spec';
+import * as spec from '@masia-media-lab/spec';
 import { DRAWERS, ENGINE_IDS, GENERATOR_IDS, dotX, drawGenerator, gosperBoundary, gosperCells, gosperOutline, hash2, hashSeed, makeStars, makeTraffic, mulberry32, starAt } from '../src/engine.ts';
 import { recordingSurface } from './helpers/recording.ts';
 
@@ -78,6 +79,12 @@ describe('gosper island', () => {
 
   it('is identical on every call', () => {
     expect(gosperOutline(3).points).toEqual(gosperOutline(3).points);
+  });
+
+  it("is the spec's geometry, re-exported: the engine's names keep working", () => {
+    expect(gosperCells).toBe(spec.gosperCells);
+    expect(gosperBoundary).toBe(spec.gosperBoundary);
+    expect(gosperOutline(3)).toEqual(spec.gosperOutline(3));
   });
 });
 

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { decodePng } from '@masia-media-lab/gen';
 import { describe, expect, it } from 'vitest';
@@ -235,5 +235,24 @@ describe('artifacts', () => {
   it('the package media stay under 15 MB', () => {
     const bytes = list.filter((a) => !a.src.startsWith('http')).reduce((s, a) => s + (a.bytes ?? 0), 0);
     expect(bytes).toBeLessThan(15 * 1024 * 1024);
+  });
+});
+
+// The player draws comic-flip's layers (a peer dependency of the player), so comic-flip must not depend back on it: the cycle made
+// pnpm warn on every install and let nested node_modules links run in a loop. The Gosper geometry it tiles with is the spec's.
+describe('dependencies', () => {
+  const PLAYER = '@masia-media-lab/player';
+  it('the package does not name the player', () => {
+    const pkg = JSON.parse(readFileSync(join(PKG, 'package.json'), 'utf8')) as Record<string, Record<string, string> | undefined>;
+    for (const field of ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies']) {
+      expect(Object.keys(pkg[field] ?? {}), field).not.toContain(PLAYER);
+    }
+  });
+  it('no source or script imports the player', () => {
+    const files = (dir: string): string[] =>
+      readdirSync(join(PKG, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : [join(dir, e.name)]));
+    const sources = [...files('src'), ...files('scripts'), ...files('viewer')].filter((f) => /\.(ts|mjs|js|html)$/.test(f));
+    expect(sources.length).toBeGreaterThan(5);
+    for (const f of sources) expect(readFileSync(join(PKG, f), 'utf8'), f).not.toContain(PLAYER);
   });
 });
