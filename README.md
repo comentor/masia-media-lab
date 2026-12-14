@@ -249,12 +249,14 @@ upscaler read the local clip; one other hosted pair still reads an earlier islan
 
 The loop makes a clip in steps, tries each step on a few seeds, lets the gates (or a person) lock one, and records the clip
 ([`STEER.md`](neural/STEER.md)). It runs, and it has been measured on the city once a mode, on one seed series; it has not
-shown a gain. On the 81-frame clip, one job of the model, the steps gave none: on WAN 2.2 Fun Control 14B, 50 of 81 frames
-under their bar with the gates' pick of three a step and 52 with no selection, against 29 in one shot
-([records](neural/steer/city/)). On the whole flight, 177 frames and longer than a job, the picked clip read better, 33 of 177
-under against 55 and a median of 0.64 against 0.61 ([records](neural/steer/city-177/)), which one clip a mode cannot separate
-from seed noise. A third mode on the whole flight, steps of 16 with the gates' pick of three, read worst of the three: 149 of
-177 under, median 0.52, its shape falling step after step as on the short clip
+shown a gain. On the 81-frame clip, one job of the model, the steps gave none: on WAN 2.2 Fun Control 14B, 59 of 81 frames
+under the gate's 0.65 with the gates' pick of three a step and 61 with no selection, against 46 in one shot (50, 52 and 29 under
+the relative bar, which holds each frame to the lower of 0.65 and the pack's own reading of it less 0.10)
+([records](neural/steer/city/)). On the whole flight, 177 frames and longer than a job, the picked clip read better: 92 of 177
+under 0.65 against 111 (33 against 55 under the relative bar), and a median of 0.64 against 0.61
+([records](neural/steer/city-177/)), which one clip a mode cannot separate from seed noise. A third mode on the whole flight,
+steps of 16 with the gates' pick of three, read worst of the three: 164 of 177 under 0.65 (149 under the relative bar), median
+0.52, its shape falling step after step as on the short clip
 ([record](neural/steer/city-177/comfy-wan-picked-16/steer.json)); one clip, one seed series.
 
 Neural video generation has been explored only a little. Model-generated clips appear in four of the film's twelve scenes
@@ -340,7 +342,7 @@ What the four numbers at the top leave out:
   provider, not one model with a switch); one or two seeds a model. The side without control gets only the first frame (or, on
   one model, the text), so it cannot follow the camera: a pair says how far control lifts the reading, not that it is enough.
   Frames under the gate's 0.65 with control: 98 of 162 on the local model, 62 and 63 of 81 on the two Runway pairs, 162 of 162
-  on LTX-Video; without, 485 of 486. The bench table's own "frames under" column counts against a lower bar,
+  on LTX-Video; without, 485 of 486. The bench table gives these counts first, then a looser one marked *relative bar*,
   min(0.65, the pack's own reading − 0.10). The island's rows are left out of the top line: run again from a fresh pack, every
   frame stays under 0.65 with control and without, on every model (median with control 0.33 on the local model, 0.21 on
   LTX-Video; without, 0.05 and 0.07), and one hosted pair still reads an old pack, drawn before the island had a sky, and is

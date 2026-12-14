@@ -131,6 +131,21 @@ export function shapeNumbersOf(gate: GateResult, bar: number, ownMargin: number 
   };
 }
 
+/**
+ * Frames under the gate's bar first (0.65: what the gate judges by), then, when the readings hold it, frames under the relative bar
+ * (each frame held to the lower of the gate's bar and the pack's own reading of that frame less the margin), named so. Summed over
+ * the readings given, as one table row reads several runs.
+ */
+export function underText(shapes: readonly Pick<ShapeNumbers, 'frames' | 'bar' | 'failedFrames' | 'failedFramesRelative'>[]): string {
+  const frames = shapes.reduce((n, s) => n + s.frames, 0);
+  const gate = shapes.reduce((n, s) => n + s.failedFrames, 0);
+  const bars = [...new Set(shapes.map((s) => s.bar.toFixed(2)))].join(' / ');
+  const out = `${gate}/${frames} under ${bars}`;
+  if (shapes.every((s) => s.failedFramesRelative === null)) return out;
+  const relative = shapes.reduce((n, s) => n + (s.failedFramesRelative ?? s.failedFrames), 0);
+  return `${out} · ${relative}/${frames} (relative bar)`;
+}
+
 export function skyNumbersOf(sky: unknown): SkyNumbers | undefined {
   if (!sky || typeof sky !== 'object') return undefined;
   const s = sky as Record<string, unknown>;

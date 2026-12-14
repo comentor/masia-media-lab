@@ -6,57 +6,51 @@
 no model and needs no key.
 
 <!-- bench-table -->
-30 runs from 15 records. **N is the number of runs in the row; each is one run of one clip with one seed, on one machine for the local model and on the provider's for the hosted ones.** One run a clip is not a measure of a model: it says what these runs did, not what the model does. A scene marked *old pack* was read from a pack no command writes any more: its rows are not to be read against the others until its pairs are run again from a fresh pack.
+30 runs from 15 records. **N is the number of runs in the row; each is one run of one clip with one seed, on one machine for the local model and on the provider's for the hosted ones.** One run a clip is not a measure of a model: it says what these runs did, not what the model does. The gate holds every frame to 0.65; the relative bar holds each frame to the lower of 0.65 and the pack's own reading of it less 0.10, a looser count, given second. A scene marked *old pack* was read from a pack no command writes any more: its rows are not to be read against the others until its pairs are run again from a fresh pack.
 
-| scene | model | control | shape gate (pass/N · frames under their bar · worst · median) | sky lit share (not judged) | flicker | N | price |
+| scene | model | control | shape gate (pass/N · frames under 0.65 · under the relative bar · worst · median) | sky lit share (not judged) | flicker | N | price |
 |---|---|---|---|---|---|---|---|
-| city | Aleph 2.0 v2v / Gen-4.5 i2v (Runway) | with | **0/1 pass** · 43/81 frames under · worst 0.18 · median 0.57 | 0.79 median · 0.96 worst · 81/81 frames over 0.1 | PASS | 1 | 140 credits |
-| city | Aleph 2.0 v2v / Gen-4.5 i2v (Runway) | without | **0/1 pass** · 81/81 frames under · worst -0.04 · median 0.07 | 0.70 median · 1.00 worst · 81/81 frames over 0.1 | PASS | 1 | 60 credits |
-| city | LTX-Video 13B 0.9.7: depth IC-LoRA / distilled | with | **0/2 pass** · 162/162 frames under · worst -0.41 · median 0.19 | 0.60 median · 0.93 worst · 162/162 frames over 0.1 | 2 FAIL | 2 | $0.452 |
-| city | LTX-Video 13B 0.9.7: depth IC-LoRA / distilled | without | **0/2 pass** · 162/162 frames under · worst -0.12 · median 0.07 | 0.69 median · 0.76 worst · 162/162 frames over 0.1 | 2 PASS | 2 | $0.114 |
-| city | Seedance 2.5 Flash (Runway): v2v edit / i2v | with | **0/1 pass** · 47/81 frames under · worst 0.01 · median 0.55 | 0.93 median · 1.00 worst · 81/81 frames over 0.1 | FAIL | 1 | 131 credits |
-| city | Seedance 2.5 Flash (Runway): v2v edit / i2v | without | **0/1 pass** · 80/81 frames under · worst -0.10 · median 0.06 | 0.44 median · 0.67 worst · 78/81 frames over 0.1 | PASS | 1 | 100 credits |
-| city | Topaz Proteus x2 of the local WAN clip | with | **0/2 pass** · 58/162 frames under · worst 0.35 · median 0.64 | 0.00 median · 1.00 worst · 52/162 frames over 0.1 | 1 FAIL, 1 PASS | 2 | 2 credits |
-| city | Topaz Proteus x2 of the local WAN clip | without | **0/2 pass** · 60/162 frames under · worst 0.35 · median 0.63 | 0.00 median · 1.00 worst · 54/162 frames over 0.1 | 1 FAIL, 1 PASS | 2 | none sent |
-| city | WAN 2.2 Fun Control 14B, 4-step LoRA (local) | with | **0/2 pass** · 60/162 frames under · worst 0.35 · median 0.63 | 0.01 median · 1.00 worst · 55/162 frames over 0.1 | 1 FAIL, 1 PASS | 2 | this machine |
-| city | WAN 2.2 Fun Control 14B, 4-step LoRA (local) | without | **0/2 pass** · 160/162 frames under · worst -0.20 · median 0.05 | 0.72 median · 0.77 worst · 158/162 frames over 0.1 | 2 PASS | 2 | this machine |
-| island, *old pack* | Aleph 2.0 v2v / Gen-4.5 i2v (Runway) | with | **0/1 pass** · 81/81 frames under · worst 0.05 · median 0.08 | 1.00 median · 1.00 worst · 41/41 frames over 0.1 | PASS | 1 | 140 credits |
-| island, *old pack* | Aleph 2.0 v2v / Gen-4.5 i2v (Runway) | without | **0/1 pass** · 79/81 frames under · worst 0.05 · median 0.11 | 0.00 median · 0.00 worst · 0/41 frames over 0.1 | PASS | 1 | 60 credits |
-| island | LTX-Video 13B 0.9.7: depth IC-LoRA / distilled | with | **0/2 pass** · 162/162 frames under · worst 0.12 · median 0.21 | 1.00 median · 1.00 worst · 82/82 frames over 0.1 | 2 PASS | 2 | $0.413 |
-| island | LTX-Video 13B 0.9.7: depth IC-LoRA / distilled | without | **0/2 pass** · 162/162 frames under · worst -0.00 · median 0.07 | 1.00 median · 1.00 worst · 82/82 frames over 0.1 | 2 PASS | 2 | $0.107 |
-| island | Topaz Proteus x2 of the local WAN clip | with | **0/2 pass** · 67/162 frames under · worst 0.23 · median 0.33 | 1.00 median · 1.00 worst · 82/82 frames over 0.1 | 2 PASS | 2 | 2 credits |
-| island | Topaz Proteus x2 of the local WAN clip | without | **0/2 pass** · 68/162 frames under · worst 0.23 · median 0.33 | 1.00 median · 1.00 worst · 82/82 frames over 0.1 | 2 PASS | 2 | none sent |
-| island | WAN 2.2 Fun Control 14B, 4-step LoRA (local) | with | **0/2 pass** · 66/162 frames under · worst 0.24 · median 0.33 | 1.00 median · 1.00 worst · 82/82 frames over 0.1 | 2 PASS | 2 | this machine |
-| island | WAN 2.2 Fun Control 14B, 4-step LoRA (local) | without | **0/2 pass** · 157/162 frames under · worst 0.02 · median 0.05 | 1.00 median · 1.00 worst · 82/82 frames over 0.1 | 2 PASS | 2 | this machine |
+| city | Aleph 2.0 v2v / Gen-4.5 i2v (Runway) | with | **0/1 pass** · 62/81 under 0.65 · 43/81 (relative bar) · worst 0.18 · median 0.57 | 0.79 median · 0.96 worst · 81/81 frames over 0.1 | PASS | 1 | 140 credits |
+| city | Aleph 2.0 v2v / Gen-4.5 i2v (Runway) | without | **0/1 pass** · 81/81 under 0.65 · 81/81 (relative bar) · worst -0.04 · median 0.07 | 0.70 median · 1.00 worst · 81/81 frames over 0.1 | PASS | 1 | 60 credits |
+| city | LTX-Video 13B 0.9.7: depth IC-LoRA / distilled | with | **0/2 pass** · 162/162 under 0.65 · 162/162 (relative bar) · worst -0.41 · median 0.19 | 0.60 median · 0.93 worst · 162/162 frames over 0.1 | 2 FAIL | 2 | $0.452 |
+| city | LTX-Video 13B 0.9.7: depth IC-LoRA / distilled | without | **0/2 pass** · 162/162 under 0.65 · 162/162 (relative bar) · worst -0.12 · median 0.07 | 0.69 median · 0.76 worst · 162/162 frames over 0.1 | 2 PASS | 2 | $0.114 |
+| city | Seedance 2.5 Flash (Runway): v2v edit / i2v | with | **0/1 pass** · 63/81 under 0.65 · 47/81 (relative bar) · worst 0.01 · median 0.55 | 0.93 median · 1.00 worst · 81/81 frames over 0.1 | FAIL | 1 | 131 credits |
+| city | Seedance 2.5 Flash (Runway): v2v edit / i2v | without | **0/1 pass** · 80/81 under 0.65 · 80/81 (relative bar) · worst -0.10 · median 0.06 | 0.44 median · 0.67 worst · 78/81 frames over 0.1 | PASS | 1 | 100 credits |
+| city | Topaz Proteus x2 of the local WAN clip | with | **0/2 pass** · 91/162 under 0.65 · 58/162 (relative bar) · worst 0.35 · median 0.64 | 0.00 median · 1.00 worst · 52/162 frames over 0.1 | 1 FAIL, 1 PASS | 2 | 2 credits |
+| city | Topaz Proteus x2 of the local WAN clip | without | **0/2 pass** · 99/162 under 0.65 · 60/162 (relative bar) · worst 0.35 · median 0.63 | 0.00 median · 1.00 worst · 54/162 frames over 0.1 | 1 FAIL, 1 PASS | 2 | none sent |
+| city | WAN 2.2 Fun Control 14B, 4-step LoRA (local) | with | **0/2 pass** · 98/162 under 0.65 · 60/162 (relative bar) · worst 0.35 · median 0.63 | 0.01 median · 1.00 worst · 55/162 frames over 0.1 | 1 FAIL, 1 PASS | 2 | this machine |
+| city | WAN 2.2 Fun Control 14B, 4-step LoRA (local) | without | **0/2 pass** · 162/162 under 0.65 · 160/162 (relative bar) · worst -0.20 · median 0.05 | 0.72 median · 0.77 worst · 158/162 frames over 0.1 | 2 PASS | 2 | this machine |
+| island, *old pack* | Aleph 2.0 v2v / Gen-4.5 i2v (Runway) | with | **0/1 pass** · 81/81 under 0.65 · 81/81 (relative bar) · worst 0.05 · median 0.08 | 1.00 median · 1.00 worst · 41/41 frames over 0.1 | PASS | 1 | 140 credits |
+| island, *old pack* | Aleph 2.0 v2v / Gen-4.5 i2v (Runway) | without | **0/1 pass** · 81/81 under 0.65 · 79/81 (relative bar) · worst 0.05 · median 0.11 | 0.00 median · 0.00 worst · 0/41 frames over 0.1 | PASS | 1 | 60 credits |
+| island | LTX-Video 13B 0.9.7: depth IC-LoRA / distilled | with | **0/2 pass** · 162/162 under 0.65 · 162/162 (relative bar) · worst 0.12 · median 0.21 | 1.00 median · 1.00 worst · 82/82 frames over 0.1 | 2 PASS | 2 | $0.413 |
+| island | LTX-Video 13B 0.9.7: depth IC-LoRA / distilled | without | **0/2 pass** · 162/162 under 0.65 · 162/162 (relative bar) · worst -0.00 · median 0.07 | 1.00 median · 1.00 worst · 82/82 frames over 0.1 | 2 PASS | 2 | $0.107 |
+| island | Topaz Proteus x2 of the local WAN clip | with | **0/2 pass** · 162/162 under 0.65 · 67/162 (relative bar) · worst 0.23 · median 0.33 | 1.00 median · 1.00 worst · 82/82 frames over 0.1 | 2 PASS | 2 | 2 credits |
+| island | Topaz Proteus x2 of the local WAN clip | without | **0/2 pass** · 162/162 under 0.65 · 68/162 (relative bar) · worst 0.23 · median 0.33 | 1.00 median · 1.00 worst · 82/82 frames over 0.1 | 2 PASS | 2 | none sent |
+| island | WAN 2.2 Fun Control 14B, 4-step LoRA (local) | with | **0/2 pass** · 162/162 under 0.65 · 66/162 (relative bar) · worst 0.24 · median 0.33 | 1.00 median · 1.00 worst · 82/82 frames over 0.1 | 2 PASS | 2 | this machine |
+| island | WAN 2.2 Fun Control 14B, 4-step LoRA (local) | without | **0/2 pass** · 162/162 under 0.65 · 157/162 (relative bar) · worst 0.02 · median 0.05 | 1.00 median · 1.00 worst · 82/82 frames over 0.1 | 2 PASS | 2 | this machine |
 <!-- /bench-table -->
 
 **The island rows, run again from a fresh pack.** Six of the seven island records were run again from the pack the `control`
 command writes now, the island under its sky; Runway's pair was not (why, and the commands, are below the sheets), and its two rows
-keep the *old pack* mark. Against the old pack's readings, in brackets:
-- WAN 2.2 Fun Control 14B: with control 66 of 162 frames under their bar, median 0.33 (61, 0.32); without it 157 of 162, median
-  0.05 (160, 0.12). The side without control reads lower than before: from the new first frame it hardly moves off the ridge.
-- LTX-Video 13B: with control median 0.21 (0.24), without it 0.07 (0.07); all 162 frames under their bar on both sides, as before.
-  Its side without control is made from the text alone, so the same seeds drew the same clips and read the same as before.
-- Topaz x2: 67 frames under with the upscale and 68 without it, median 0.33 on both (61 and 61, 0.32).
-- On all three, every island frame is still under 0.65 on both sides, and no run passed the gate. Every side now reads the sky lit
-  (1.00), because the pack's own sky is lit: on the island the sky diagnostic says nothing about the model.
+keep the *old pack* mark. Every island frame is under 0.65 on both sides, on every model, as it was from the old pack, and no run
+passed the gate. Under the relative bar, against the old pack's readings in brackets:
+- WAN 2.2 Fun Control 14B: with control 66 of 162 frames under the relative bar, median 0.33 (61, 0.32); without it 157 of 162,
+  median 0.05 (160, 0.12). The side without control reads lower than before: from the new first frame it hardly moves off the ridge.
+- LTX-Video 13B: with control median 0.21 (0.24), without it 0.07 (0.07); all 162 frames under the relative bar on both sides, as
+  before. Its side without control is made from the text alone, so the same seeds drew the same clips and read the same as before.
+- Topaz x2: 67 frames under the relative bar with the upscale and 68 without it, median 0.33 on both (61 and 61, 0.32).
+- Every side now reads the sky lit (1.00), because the pack's own sky is lit: on the island the sky diagnostic says nothing about
+  the model.
 
-**"Frames under their bar" is not the gate's 0.65.** The table's code (`shapeCell` in `src/bench.ts`) counts each record's
+**Two counts of frames under, 0.65 first.** The gate judges every frame by 0.65 (`gates.shape.failedFrames` in each
+`bench.json`), and the table gives that count first. The second count, marked *relative bar*, is each record's
 `failedFramesRelative`: frame k is held to min(0.65, own_k − 0.10), own_k being the pack's own render's reading of that frame
 ([the bar against the pack's own reading](#the-bar-against-the-packs-own-reading)), and at 832x480 that is under 0.65 on many
-frames. Read against 0.65 on every frame, the same records (`gates.shape.failedFrames` in each `bench.json`) give:
+frames, so it is the looser count. The local model's 98 of 162 frames under 0.65 with control are 46 and 52 on its two seeds.
 
-| scene | model | frames under 0.65, with control | without control |
-|---|---|---|---|
-| city | WAN 2.2 Fun Control 14B (local) | 98/162 (46 and 52) | 162/162 |
-| city | Aleph 2.0 / Gen-4.5 (Runway) | 62/81 | 81/81 |
-| city | Seedance 2.5 Flash (Runway) | 63/81 | 80/81 |
-| city | LTX-Video 13B | 162/162 | 162/162 |
-| city | Topaz x2 of the local clip | 91/162 | 99/162 |
-| island | WAN 2.2 Fun Control 14B (local) | 162/162 | 162/162 |
-| island, *old pack* | Aleph 2.0 / Gen-4.5 (Runway) | 81/81 | 81/81 |
-| island | LTX-Video 13B | 162/162 | 162/162 |
-| island | Topaz x2 of the local clip | 162/162 | 162/162 |
+**The Seedance rows live in `bench/city/runway-s1/`.** The folder is named after the adapter (`runway`) and the seed, not the
+model: Runway's adapter runs two pairs, Aleph 2.0 with Gen-4.5 (`bench/city/runway-aleph-s1/`) and Seedance 2.5 Flash on both
+sides (`bench/city/runway-s1/`, `--set models=seedance`). The record's `label` names the model, and the folder keeps its name.
 
 No run of the bench has every frame over either bar. **The 30 runs are not 30 generations.** Eight of them are the Topaz rows:
 four are x2 upscales of the local model's with-control clips (sent to Topaz), and the four "without" sides are those same local
@@ -72,8 +66,8 @@ are a video model's output.
 
 Both sides are read by the gates every pass here uses:
 - the [shape gate](#the-shape-gate): does the clip keep the pack's geometry edges? A run passes when every frame reaches its bar.
-  The cell gives the runs that passed of N, the frames under their bar of all frames, the worst frame and the median of the runs'
-  medians;
+  The cell gives the runs that passed of N, the frames under 0.65 of all frames and then under the relative bar, the worst frame
+  and the median of the runs' medians;
 - the sky diagnostic: the share of the pixels the pack calls sky that the clip lights up. It judges nothing, and it reads the model's
   invention only where the pack's own sky is dark, as the city's is: the island's flight has a sky of its own, so both sides of
   every island record run from the fresh pack read it lit;
@@ -114,32 +108,33 @@ Two of the pairs compare two models, not one model with a switch:
 
 **What the table says, model by model.** Every row is one run per seed, on one machine or one provider, and no run passed the shape
 gate.
-- **WAN 2.2 Fun Control 14B (local).** Control kept far more of the geometry on both scenes and both seeds (frames under their
-  own bar of 81, with control against without; seed 1, then seed 2):
-  - city: 29 against 80, then 31 against 80; median 0.63 against 0.05, then 0.62 against 0.05. Under 0.65: 46 against 81, then
-    52 against 81;
-  - island: 38 against 79, then 28 against 78; median 0.33 against 0.05, then 0.34 against 0.05. Under 0.65: 81 against 81 on
-    both seeds.
+- **WAN 2.2 Fun Control 14B (local).** Control kept far more of the geometry on both scenes and both seeds (frames of 81, with
+  control against without; seed 1, then seed 2):
+  - city: under 0.65, 46 against 81, then 52 against 81; under the relative bar, 29 against 80, then 31 against 80; median 0.63
+    against 0.05, then 0.62 against 0.05;
+  - island: under 0.65, 81 against 81 on both seeds; under the relative bar, 38 against 79, then 28 against 78; median 0.33
+    against 0.05, then 0.34 against 0.05.
 
   Without control the model flies its own way from the first frame; on the island it hardly leaves the ridge. With it, the city
   clip failed the flicker gate on seed 1 and passed it on seed 2.
 - **LTX-Video 13B (Replicate).** The depth IC-LoRA raised the median on both seeds: on the city from 0.05 to 0.21, then from 0.08 to
-  0.17; on the island from 0.08 to 0.18, then from 0.05 to 0.25. Every frame stayed under its bar on both sides, and the city with
+  0.17; on the island from 0.08 to 0.18, then from 0.05 to 0.25. Every frame stayed under 0.65 (and under the relative bar) on both sides, and the city with
   control failed the flicker gate on both seeds. On the city it holds the layout through the first half and ends as one large sphere.
 - **Aleph 2.0 / Gen-4.5 (Runway).** The two scenes went opposite ways:
-  - **City:** Aleph kept the pack's layout frame for frame and painted an aurora into the empty sky: 43 of 81 frames under their
-    own bar (62 under 0.65), median 0.57. Gen-4.5 from the first frame read 81 under, median 0.07.
+  - **City:** Aleph kept the pack's layout frame for frame and painted an aurora into the empty sky: 62 of 81 frames under 0.65
+    (43 under the relative bar), median 0.57. Gen-4.5 from the first frame read 81 under on both counts, median 0.07.
   - **Island (the old pack, not run again):** Aleph did not edit the input. It drew the prompt's island from scratch, a pull-back
-    over a sea that the pack does not have: 81 under, median 0.08. The prompt describes a shot, and Aleph followed it over the video.
+    over a sea that the pack does not have: 81 under on both counts, median 0.08. The prompt describes a shot, and Aleph followed it over the video.
 
   Aleph answered the 81 frames it was sent at 16 fps with 81 frames labelled 24 fps, frame k being frame k of the input. Read by time,
   the first reading ran out at frame 54 and gave 66 under, median 0.05. The record is the same task read again frame for frame
   (`--set task=`), with no new generation.
-- **Seedance 2.5 Flash (Runway), city.** With control: 47 under their own bar (63 under 0.65), median 0.55, flicker FAIL. Without: 80 under, median 0.06. The edit
+- **Seedance 2.5 Flash (Runway), city.** With control: 63 under 0.65 (47 under the relative bar), median 0.55, flicker FAIL. Without: 80 under on both counts, median 0.06. The edit
   came back 4.7 s long, so its last 6 frames are held, and it lights the sky (0.93).
-- **Topaz.** The upscale kept the geometry it was given. Frames under, before and after: 29 and 29 on the city, 39 and 39 on the
-  island (seed 1); 31 and 29 on the city, 29 and 28 on the island (seed 2). The medians moved by 0.02 at most. It neither repairs the
-  frames that failed nor breaks new ones, beyond a frame or two either way.
+- **Topaz.** The upscale kept the geometry it was given. Frames under 0.65, before and after: 47 and 43 on the city, then 52 and
+  48 (seed 1, then seed 2); 81 and 81 on the island on both seeds. Under the relative bar: 29 and 29 on the city, 39 and 39 on the
+  island (seed 1); 31 and 29 on the city, 29 and 28 on the island (seed 2). The medians moved by 0.02 at most. No count rose:
+  under 0.65 the city's fell by four frames on each seed, under the relative bar by two at most.
 
 **So did control help?** On the shape reading, yes:
 - for every model on the city, on every seed it was run with;
@@ -233,26 +228,26 @@ reads no model and needs no key. The loop itself (`plan`, `step`, `pick`, `stitc
 [STEER.md](STEER.md).
 
 <!-- steer-table -->
-9 clips, each made once with one seed (a steered clip: one seed a trial). **The shape median is the gate's median correlation over a step's new frames against the whole pack (the bar is 0.65); the seam is the mean difference in levels from the frame a step starts on to its first new frame, beside it in brackets the median difference between neighbouring frames inside the step; the thirds are the shape median over the clip's first, middle and last third of its frames, whatever its steps, beside each in brackets its frames under their bar.** One clip a mode is not a measure of a model: it says what these clips did.
+9 clips, each made once with one seed (a steered clip: one seed a trial). **The shape median is the gate's median correlation over a step's new frames against the whole pack (the bar is 0.65); the seam is the mean difference in levels from the frame a step starts on to its first new frame, beside it in brackets the median difference between neighbouring frames inside the step; the thirds are the shape median over the clip's first, middle and last third of its frames, whatever its steps, beside each in brackets its frames under the relative bar.** The gate holds every frame to 0.65; the relative bar holds each frame to the lower of 0.65 and the pack's own reading of it less 0.10, a looser count, given second. One clip a mode is not a measure of a model: it says what these clips did.
 
 **Clips of 81 frames.**
 
-| scene | model | mode | step 1: shape · seam (motion) | step 2: shape · seam (motion) | step 3: shape · seam (motion) | step 4: shape · seam (motion) | step 5: shape · seam (motion) | thirds: shape (frames under) | clip: frames under their bar · median | flicker | jobs | price |
+| scene | model | mode | step 1: shape · seam (motion) | step 2: shape · seam (motion) | step 3: shape · seam (motion) | step 4: shape · seam (motion) | step 5: shape · seam (motion) | thirds: shape (frames under the relative bar) | clip: frames under 0.65 · under the relative bar · median | flicker | jobs | price |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| city | LTX-Video 13B 0.9.7 depth IC-LoRA | one shot, with control | 0.35 · - (13.8) | 0.24 · 27.9 (19.3) | 0.26 · 14.8 (22.5) | -0.04 · 53.3 (49.0) | -0.34 · 3.4 (0.3) | 0.34 (27) · 0.24 (27) · -0.33 (27) | 81/81 · 0.21 | FAIL | 1 | $0.222 |
-| city | LTX-Video 13B 0.9.7 depth IC-LoRA | steps of 16, no selection | 0.23 · - (13.6) | 0.22 · 73.6 (17.6) | 0.23 · 64.3 (26.3) | 0.03 · 66.5 (53.1) | -0.44 · 47.1 (0.5) | 0.23 (27) · 0.20 (27) · -0.43 (27) | 81/81 · 0.19 | FAIL | 5 | $0.178 |
-| city | LTX-Video 13B 0.9.7 depth IC-LoRA | steps of 16, the gates pick | 0.23 · - (13.6) · s1 of 3 | 0.22 · 73.6 (17.6) · s1 of 3 | 0.17 · 56.0 (20.0) · s2 of 3 | 0.13 · 67.5 (45.7) · s2 of 3 | -0.32 · 37.2 (1.0) · s2 of 3 | 0.23 (27) · 0.17 (27) · -0.32 (27) | 81/81 · 0.17 | FAIL | 15 | $0.565 |
-| city | WAN 2.2 Fun Control 14B | one shot, with control | 0.61 · - (13.9) | 0.56 · 29.8 (23.8) | 0.66 · 22.5 (26.2) | 0.62 · 28.2 (30.0) | 0.90 · 5.7 (2.2) | 0.58 (15) · 0.64 (10) · 0.89 (4) | 29/81 · 0.63 | FAIL | 1 | this machine, 11 min |
-| city | WAN 2.2 Fun Control 14B | steps of 16, no selection | 0.61 · - (15.4) | 0.43 · 23.7 (18.5) | 0.33 · 12.3 (15.0) | 0.25 · 8.6 (10.7) | 0.70 · 3.8 (1.1) | 0.53 (17) · 0.31 (27) · 0.69 (8) | 52/81 · 0.49 | PASS | 5 | this machine, 48 min |
-| city | WAN 2.2 Fun Control 14B | steps of 16, the gates pick | 0.63 · - (14.9) · s2 of 3 | 0.44 · 27.2 (20.9) · s3 of 3 | 0.41 · 13.9 (19.3) · s3 of 3 | 0.33 · 12.9 (14.3) · s1 of 3 | 0.71 · 3.9 (1.2) · s1 of 3 | 0.56 (15) · 0.39 (27) · 0.70 (8) | 50/81 · 0.49 | PASS | 15 | this machine, 109 min |
+| city | LTX-Video 13B 0.9.7 depth IC-LoRA | one shot, with control | 0.35 · - (13.8) | 0.24 · 27.9 (19.3) | 0.26 · 14.8 (22.5) | -0.04 · 53.3 (49.0) | -0.34 · 3.4 (0.3) | 0.34 (27) · 0.24 (27) · -0.33 (27) | 81/81 under 0.65 · 81/81 (relative bar) · median 0.21 | FAIL | 1 | $0.222 |
+| city | LTX-Video 13B 0.9.7 depth IC-LoRA | steps of 16, no selection | 0.23 · - (13.6) | 0.22 · 73.6 (17.6) | 0.23 · 64.3 (26.3) | 0.03 · 66.5 (53.1) | -0.44 · 47.1 (0.5) | 0.23 (27) · 0.20 (27) · -0.43 (27) | 81/81 under 0.65 · 81/81 (relative bar) · median 0.19 | FAIL | 5 | $0.178 |
+| city | LTX-Video 13B 0.9.7 depth IC-LoRA | steps of 16, the gates pick | 0.23 · - (13.6) · s1 of 3 | 0.22 · 73.6 (17.6) · s1 of 3 | 0.17 · 56.0 (20.0) · s2 of 3 | 0.13 · 67.5 (45.7) · s2 of 3 | -0.32 · 37.2 (1.0) · s2 of 3 | 0.23 (27) · 0.17 (27) · -0.32 (27) | 81/81 under 0.65 · 81/81 (relative bar) · median 0.17 | FAIL | 15 | $0.565 |
+| city | WAN 2.2 Fun Control 14B | one shot, with control | 0.61 · - (13.9) | 0.56 · 29.8 (23.8) | 0.66 · 22.5 (26.2) | 0.62 · 28.2 (30.0) | 0.90 · 5.7 (2.2) | 0.58 (15) · 0.64 (10) · 0.89 (4) | 46/81 under 0.65 · 29/81 (relative bar) · median 0.63 | FAIL | 1 | this machine, 11 min |
+| city | WAN 2.2 Fun Control 14B | steps of 16, no selection | 0.61 · - (15.4) | 0.43 · 23.7 (18.5) | 0.33 · 12.3 (15.0) | 0.25 · 8.6 (10.7) | 0.70 · 3.8 (1.1) | 0.53 (17) · 0.31 (27) · 0.69 (8) | 61/81 under 0.65 · 52/81 (relative bar) · median 0.49 | PASS | 5 | this machine, 48 min |
+| city | WAN 2.2 Fun Control 14B | steps of 16, the gates pick | 0.63 · - (14.9) · s2 of 3 | 0.44 · 27.2 (20.9) · s3 of 3 | 0.41 · 13.9 (19.3) · s3 of 3 | 0.33 · 12.9 (14.3) · s1 of 3 | 0.71 · 3.9 (1.2) · s1 of 3 | 0.56 (15) · 0.39 (27) · 0.70 (8) | 59/81 under 0.65 · 50/81 (relative bar) · median 0.49 | PASS | 15 | this machine, 109 min |
 
 **Clips of 177 frames.**
 
-| scene | model | mode | shape by step | seams: median · worst (motion) | thirds: shape (frames under) | clip: frames under their bar · median | flicker | jobs | price |
+| scene | model | mode | shape by step | seams: median · worst (motion) | thirds: shape (frames under the relative bar) | clip: frames under 0.65 · under the relative bar · median | flicker | jobs | price |
 |---|---|---|---|---|---|---|---|---|---|
-| city | WAN 2.2 Fun Control 14B | steps of 80, no selection | 0.61 0.60 0.77 | 9.0 · 14.6 (13.6) | 0.62 (10) · 0.59 (29) · 0.77 (16) | 55/177 · 0.61 | PASS | 3 | this machine, 19 min |
-| city | WAN 2.2 Fun Control 14B | steps of 80, the gates pick | 0.62 0.66 0.87 (s2 s3 s1 of 3) | 9.5 · 16.3 (14.1) | 0.63 (10) · 0.61 (13) · 0.87 (10) | 33/177 · 0.64 | PASS | 9 | this machine, 51 min |
-| city | WAN 2.2 Fun Control 14B | steps of 16, the gates pick | 0.65 0.60 0.52 0.50 0.30 0.33 0.38 0.13 0.57 0.63 0.63 (s2 s3 s2 s2 s3 s3 s3 s1 s3 s2 s1 of 3) | 9.6 · 28.3 (10.4) | 0.55 (31) · 0.33 (59) · 0.63 (59) | 149/177 · 0.52 | PASS | 33 | this machine, 123 min |
+| city | WAN 2.2 Fun Control 14B | steps of 80, no selection | 0.61 0.60 0.77 | 9.0 · 14.6 (13.6) | 0.62 (10) · 0.59 (29) · 0.77 (16) | 111/177 under 0.65 · 55/177 (relative bar) · median 0.61 | PASS | 3 | this machine, 19 min |
+| city | WAN 2.2 Fun Control 14B | steps of 80, the gates pick | 0.62 0.66 0.87 (s2 s3 s1 of 3) | 9.5 · 16.3 (14.1) | 0.63 (10) · 0.61 (13) · 0.87 (10) | 92/177 under 0.65 · 33/177 (relative bar) · median 0.64 | PASS | 9 | this machine, 51 min |
+| city | WAN 2.2 Fun Control 14B | steps of 16, the gates pick | 0.65 0.60 0.52 0.50 0.30 0.33 0.38 0.13 0.57 0.63 0.63 (s2 s3 s2 s2 s3 s3 s3 s1 s3 s2 s1 of 3) | 9.6 · 28.3 (10.4) | 0.55 (31) · 0.33 (59) · 0.63 (59) | 164/177 under 0.65 · 149/177 (relative bar) · median 0.52 | PASS | 33 | this machine, 123 min |
 <!-- /steer-table -->
 
 **The three modes.** One clip, the city of the bench (81 frames at 16 fps), cut into five steps of 16 new frames (step 1 is frames 0
@@ -282,34 +277,34 @@ on Replicate takes no start frame (`describe().steps.start` is false), so each o
 and the seam is whatever the model draws at the joint.
 
 **What the records say.** Steering exists and has been measured, on one scene; the records do not show that it gains anything.
-- **The 81-frame clip, one job of either model: the steps gave no gain.** On WAN, one shot left 29 of 81 frames under their bar
-  (clip median 0.63, [record](steer/city/comfy-wan-one-shot/steer.json)), steps of 16 with no selection 52 of 81 (0.49,
-  [record](steer/city/comfy-wan-steps/steer.json)), and steps of 16 with the gates' pick of three a step 50 of 81 (0.49,
-  [record](steer/city/comfy-wan-picked/steer.json)). Stepping lost geometry step after step, shape medians 0.61, 0.43, 0.33, 0.25 over
+- **The 81-frame clip, one job of either model: the steps gave no gain.** On WAN, one shot left 46 of 81 frames under 0.65 (29
+  under the relative bar; clip median 0.63, [record](steer/city/comfy-wan-one-shot/steer.json)), steps of 16 with no selection 61 of
+  81 (52 under the relative bar; 0.49, [record](steer/city/comfy-wan-steps/steer.json)), and steps of 16 with the gates' pick of
+  three a step 59 of 81 (50 under the relative bar; 0.49, [record](steer/city/comfy-wan-picked/steer.json)). Stepping lost geometry step after step, shape medians 0.61, 0.43, 0.33, 0.25 over
   steps 1 to 4 with no selection and 0.63, 0.44, 0.41, 0.33 with the pick, where one shot holds 0.56 to 0.66; the pick did not stop the
   fall. Step 5 is the far view, which reads high in every mode (0.70 to 0.90) and, as the chapter below found, cannot tell a wrong
   picture from a right one. Both stepped clips passed the flicker gate and the one-shot clip failed it. Wall time: 2,855 s with no
   selection, 6,556 s with the pick (each record's `wallTimeS`).
-- **LTX-Video, the same clip.** Every frame of all three clips is under its bar (81 of 81), clip medians 0.21, 0.19 and 0.17
+- **LTX-Video, the same clip.** Every frame of all three clips is under 0.65 and under the relative bar (81 of 81), clip medians 0.21, 0.19 and 0.17
   ([one shot](steer/city/replicate-one-shot/steer.json), [steps](steer/city/replicate-steps/steer.json),
   [the pick](steer/city/replicate-picked/steer.json)). It takes no start frame, so every joint is a cut: seams of 37 to 74 levels.
-- **The whole flight, 177 frames, longer than a job (WAN only).** Here the picked clip reads better: 33 of 177 frames under their bar
-  against 55 with no selection, clip median 0.64 against 0.61 ([picked](steer/city-177/comfy-wan-picked-80/steer.json),
-  [no selection](steer/city-177/comfy-wan-steps-80/steer.json)); by window 0.62, 0.66, 0.87 against 0.61, 0.60, 0.77, and thirds with
-  10, 13 and 10 frames under against 10, 29 and 16. One clip a mode cannot separate that from seed noise: it is one seed series, the
+- **The whole flight, 177 frames, longer than a job (WAN only).** Here the picked clip reads better: 92 of 177 frames under 0.65
+  against 111 with no selection (33 against 55 under the relative bar), clip median 0.64 against 0.61
+  ([picked](steer/city-177/comfy-wan-picked-80/steer.json), [no selection](steer/city-177/comfy-wan-steps-80/steer.json)); by window
+  0.62, 0.66, 0.87 against 0.61, 0.60, 0.77, and thirds with 10, 13 and 10 frames under the relative bar against 10, 29 and 16. One clip a mode cannot separate that from seed noise: it is one seed series, the
   records keep only the trial each step locked, and from the second window on the picked clip starts each window on another frame
   than the clip without selection does.
-- **The third mode on the whole flight, steps of 16 with the gates' pick, reads worst of the three**: 149 of 177 frames under their
-  bar, clip median 0.52 ([record](steer/city-177/comfy-wan-picked-16/steer.json)), against 55 and 33 for the model's window joined end
-  to end. It lost geometry step after step, as on the 81-frame clip: shape medians 0.65, 0.60, 0.52, 0.50 over steps 1 to 4, then 0.30
+- **The third mode on the whole flight, steps of 16 with the gates' pick, reads worst of the three**: 164 of 177 frames under 0.65
+  (149 under the relative bar), clip median 0.52 ([record](steer/city-177/comfy-wan-picked-16/steer.json)), against 111 and 92 (55
+  and 33 under the relative bar) for the model's window joined end to end. It lost geometry step after step, as on the 81-frame clip: shape medians 0.65, 0.60, 0.52, 0.50 over steps 1 to 4, then 0.30
   to 0.38, and 0.13 at step 8 (flight frames 112 to 128; the worst frame, 122, reads 0.00). From step 3 on every new frame is under
-  its bar, the far view too: the last third reads 0.63 with all 59 of its frames under, where the two window clips read 0.77 (16
-  under) and 0.87 (10 under). Seams: median 9.6 levels, worst 28.3 (step 5). It passed the flicker gate. Thirty-three jobs, 7,403 s
+  the relative bar, and so under 0.65, the far view too: the last third reads 0.63 with all 59 of its frames under, where the two
+  window clips read 0.77 (16 under the relative bar) and 0.87 (10 under). Seams: median 9.6 levels, worst 28.3 (step 5). It passed the flicker gate. Thirty-three jobs, 7,403 s
   of wall time, against 1,110 s and 3,032 s for the two window clips. It is one clip on one seed series, like the others: it says
   what this clip did, not that steps of 16 lose more on every flight.
 
 The flight's last third is the far view, where the gate reads high whatever is drawn, so drift there is read by the frames under
-their bar, not by the median. The short clip spreads 81 frames over the 180-frame flight (2.2 flight frames to a frame), while the
+the bar, not by the median. The short clip spreads 81 frames over the 180-frame flight (2.2 flight frames to a frame), while the
 whole flight goes one flight frame to a frame, so the two tables do not compare frame for frame.
 
 ![The city, LTX-Video: the pack's frame at the end of each step, then one shot, steps, the gates' pick](steer/city/sheet-replicate.jpg)

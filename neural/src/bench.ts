@@ -20,7 +20,7 @@ import { contactSheet, sheetPng } from './contact.ts';
 import { FFMPEG } from './control.ts';
 import type { FlickerNumbers, ShapeNumbers, SkyNumbers } from './contract.ts';
 import { framePath, readControlPack } from './pack.ts';
-import { PASS_FPS, runPass, type PassJournal } from './pass.ts';
+import { PASS_FPS, runPass, underText, type PassJournal } from './pass.ts';
 
 export const ARMS = ['with', 'without'] as const;
 export type Arm = (typeof ARMS)[number];
@@ -228,7 +228,7 @@ export async function runBench(opts: BenchOptions): Promise<BenchRecord> {
     });
     sides[arm] = sideOf(journal);
     const s = journal.record.gates.shape;
-    say(`bench: ${arm}: shape ${s.status}, ${s.failedFramesRelative ?? s.failedFrames} of ${s.frames} under, worst ${s.worstCorrelation}${journal.cost ? `; cost ${journal.cost.amount} ${journal.cost.unit}` : ''}`);
+    say(`bench: ${arm}: shape ${s.status}, ${underText([s])}, worst ${s.worstCorrelation}${journal.cost ? `; cost ${journal.cost.amount} ${journal.cost.unit}` : ''}`);
   }
   const info = (await adapterOf(opts.adapter, { ...(opts.adapterConfig ?? {}), control: 'on' })).describe();
   const read = await readControlPack(opts.pack);
@@ -292,13 +292,14 @@ const median = (xs: readonly number[]): number => {
 };
 const f2 = (x: number): string => x.toFixed(2);
 
-/** A row's shape cell: runs that passed of N, frames under their bar of all frames, the worst frame of all, the median of the medians. */
+/**
+ * A row's shape cell: runs that passed of N, frames under the gate's 0.65 of all frames and then under the relative bar, the worst
+ * frame of all, the median of the medians.
+ */
 export function shapeCell(sides: readonly BenchSide[]): string {
   const sh = sides.map((s) => s.gates.shape);
   const passed = sh.filter((s) => s.status === 'PASS').length;
-  const under = sh.reduce((n, s) => n + (s.failedFramesRelative ?? s.failedFrames), 0);
-  const frames = sh.reduce((n, s) => n + s.frames, 0);
-  return `**${passed}/${sh.length} pass** · ${under}/${frames} frames under · worst ${f2(Math.min(...sh.map((s) => s.worstCorrelation)))} · median ${f2(median(sh.map((s) => s.medianCorrelation)))}`;
+  return `**${passed}/${sh.length} pass** · ${underText(sh)} · worst ${f2(Math.min(...sh.map((s) => s.worstCorrelation)))} · median ${f2(median(sh.map((s) => s.medianCorrelation)))}`;
 }
 
 export function skyCell(sides: readonly BenchSide[]): string {
@@ -365,9 +366,9 @@ export function benchTable(records: readonly BenchRecord[], retired: ReadonlySet
   const runs = [...rows.values()].reduce((n, r) => n + r.sides.length, 0);
   const anyOld = sorted.some((r) => r.old);
   const lines = [
-    `${runs} runs from ${records.length} records. **N is the number of runs in the row; each is one run of one clip with one seed, on one machine for the local model and on the provider's for the hosted ones.** One run a clip is not a measure of a model: it says what these runs did, not what the model does.${anyOld ? ' A scene marked *old pack* was read from a pack no command writes any more: its rows are not to be read against the others until its pairs are run again from a fresh pack.' : ''}`,
+    `${runs} runs from ${records.length} records. **N is the number of runs in the row; each is one run of one clip with one seed, on one machine for the local model and on the provider's for the hosted ones.** One run a clip is not a measure of a model: it says what these runs did, not what the model does. The gate holds every frame to 0.65; the relative bar holds each frame to the lower of 0.65 and the pack's own reading of it less 0.10, a looser count, given second.${anyOld ? ' A scene marked *old pack* was read from a pack no command writes any more: its rows are not to be read against the others until its pairs are run again from a fresh pack.' : ''}`,
     '',
-    '| scene | model | control | shape gate (pass/N · frames under their bar · worst · median) | sky lit share (not judged) | flicker | N | price |',
+    '| scene | model | control | shape gate (pass/N · frames under 0.65 · under the relative bar · worst · median) | sky lit share (not judged) | flicker | N | price |',
     '|---|---|---|---|---|---|---|---|',
     ...sorted.map((r) => `| ${r.old ? `${r.scene}, *old pack*` : r.scene} | ${r.label} | ${r.arm} | ${shapeCell(r.sides)} | ${skyCell(r.sides)} | ${flickerCell(r.sides)} | ${r.sides.length} | ${priceCell(r.sides, r.where)} |`),
   ];

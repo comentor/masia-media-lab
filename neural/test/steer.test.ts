@@ -232,14 +232,14 @@ describe('a steered clip on three discs', () => {
     expect(steered.thirds).toHaveLength(3);
     const table = steerTable([steered, rec]).split('\n');
     expect(table[2]).toBe('**Clips of 17 frames.**');
-    expect(table[4]).toBe('| scene | model | mode | step 1: shape · seam (motion) | step 2: shape · seam (motion) | step 3: shape · seam (motion) | step 4: shape · seam (motion) | thirds: shape (frames under) | clip: frames under their bar · median | flicker | jobs | price |');
+    expect(table[4]).toBe('| scene | model | mode | step 1: shape · seam (motion) | step 2: shape · seam (motion) | step 3: shape · seam (motion) | step 4: shape · seam (motion) | thirds: shape (frames under the relative bar) | clip: frames under 0.65 · under the relative bar · median | flicker | jobs | price |');
     expect(table[6]).toMatch(/^\| discs \| fake \| one shot, with control \| /);
     expect(table[7]).toMatch(/^\| discs \| fake \| steps of 4, no selection \| .* \| this machine, \d+ min \|$/);
     // a longer clip, with more steps than fit as columns: one cell for the steps' shapes, one for the seams, under a table of its own
     const long = { ...steered, mode: 'picked' as const, trials: 3, pack: { ...steered.pack, frames: 41 }, steps: [...steered.steps, ...steered.steps] };
     const both = steerTable([long, steered]).split('\n');
     expect(both.filter((l) => l.startsWith('**Clips of '))).toEqual(['**Clips of 17 frames.**', '**Clips of 41 frames.**']);
-    expect(both).toContain('| scene | model | mode | shape by step | seams: median · worst (motion) | thirds: shape (frames under) | clip: frames under their bar · median | flicker | jobs | price |');
+    expect(both).toContain('| scene | model | mode | shape by step | seams: median · worst (motion) | thirds: shape (frames under the relative bar) | clip: frames under 0.65 · under the relative bar · median | flicker | jobs | price |');
     expect(both.at(-1)).toMatch(/^\| discs \| fake \| steps of 4, the gates pick \| (\d\.\d\d ){7}\d\.\d\d \((s1 ){7}s1 of 3\) \| \d+\.\d · \d+\.\d \(\d+\.\d\) \| /);
   });
 });

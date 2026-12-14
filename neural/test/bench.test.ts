@@ -22,7 +22,7 @@ import { benchRecords, benchTable, recordProblems, RETIRED_PACKS, runBench, TABL
 import { FFMPEG } from '../src/control.ts';
 import { beautyVideo, controlOf, fitClip, maxCostOf, resampleIndexes, targetOf } from '../src/hosted.ts';
 import { grey8Png, readControlPack, writeControlPack, type PackInput } from '../src/pack.ts';
-import { runPass } from '../src/pass.ts';
+import { runPass, underText } from '../src/pass.ts';
 import { loadWorkflow, restyleRequest, withoutControl, type RestyleSpec, MODEL_FILES, NEGATIVE_PROMPT, PROMPT, SAMPLING } from '../src/workflow.ts';
 import { REQUIRE_RENDER } from './env.ts';
 
@@ -203,10 +203,10 @@ describe.skipIf(why !== null)('a bench with the fake adapter', () => {
     const table = benchTable(found.map((f) => f.record));
     const lines = table.split('\n');
     expect(lines[0]).toMatch(/^3 runs from 2 records\. \*\*N is the number of runs in the row; each is one run of one clip with one seed/);
-    expect(lines[2]).toBe('| scene | model | control | shape gate (pass/N · frames under their bar · worst · median) | sky lit share (not judged) | flicker | N | price |');
+    expect(lines[2]).toBe('| scene | model | control | shape gate (pass/N · frames under 0.65 · under the relative bar · worst · median) | sky lit share (not judged) | flicker | N | price |');
     expect(lines.slice(4)).toHaveLength(2);
-    expect(lines[4]).toMatch(/^\| discs \| fake \| with \| \*\*2\/2 pass\*\* · 0\/18 frames under · worst 0\.\d\d · median 0\.\d\d \| .* \| 2 SKIP \| 2 \| this machine \|$/);
-    expect(lines[5]).toMatch(/^\| discs \| fake \| without \| \*\*0\/1 pass\*\* · [1-9]\/9 frames under · /);
+    expect(lines[4]).toMatch(/^\| discs \| fake \| with \| \*\*2\/2 pass\*\* · 0\/18 under 0\.65(?: · 0\/18 \(relative bar\))? · worst 0\.\d\d · median 0\.\d\d \| .* \| 2 SKIP \| 2 \| this machine \|$/);
+    expect(lines[5]).toMatch(/^\| discs \| fake \| without \| \*\*0\/1 pass\*\* · [1-9]\/9 under 0\.65(?: · [1-9]\/9 \(relative bar\))? · /);
   });
 
   it('marks the rows read from a pack no command writes any more, and says what the mark means', async () => {
@@ -659,5 +659,29 @@ describe.skipIf(why !== null)('comfy-wan without control, against a fake ComfyUI
     } finally {
       await fake.close();
     }
+  });
+});
+
+describe('frames under: the gate\'s 0.65 first, the relative bar second and named', () => {
+  const shape = (failedFrames: number, failedFramesRelative: number | null) => ({ frames: 81, bar: 0.65, failedFrames, failedFramesRelative });
+
+  it('gives the count against 0.65 first and the looser count after it, marked as the relative bar', () => {
+    expect(underText([shape(61, 52)])).toBe('61/81 under 0.65 · 52/81 (relative bar)');
+  });
+
+  it('sums the runs of a row, and a run with no relative count adds its count against 0.65 to the relative one', () => {
+    expect(underText([shape(46, 29), shape(52, 31)])).toBe('98/162 under 0.65 · 60/162 (relative bar)');
+    expect(underText([shape(46, 29), shape(52, null)])).toBe('98/162 under 0.65 · 81/162 (relative bar)');
+  });
+
+  it('says nothing of a relative bar when no reading has one', () => {
+    expect(underText([shape(3, null)])).toBe('3/81 under 0.65');
+  });
+
+  it('reads the published records so: the city WAN pair, with control, is 98 of 162 under 0.65 and 60 under the relative bar', async () => {
+    const found = await benchRecords(join(import.meta.dirname, '..', 'bench'));
+    const wan = found.filter((f) => f.record.scene === 'city' && f.path.startsWith('city/comfy-wan-'));
+    expect(wan).toHaveLength(2);
+    expect(underText(wan.map((f) => f.record.sides.with!.gates.shape))).toBe('98/162 under 0.65 · 60/162 (relative bar)');
   });
 });
