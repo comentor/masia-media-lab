@@ -1,0 +1,116 @@
+{
+  "kind": "steer-drift",
+  "version": 1,
+  "scene": "city",
+  "mode": "one-shot",
+  "label": "LTX-Video 13B 0.9.7 depth IC-LoRA",
+  "adapter": "replicate",
+  "where": "provider",
+  "fps": 16,
+  "stepFrames": 16,
+  "trials": null,
+  "floor": null,
+  "pack": {
+    "engine": "city-control-pack",
+    "contentHash": "592eadac8e88bb4697150c02d739b134d2b9f5c9a3f9558eced2b8ea64d77104",
+    "frames": 81,
+    "width": 1248,
+    "height": 704
+  },
+  "steps": [
+    {
+      "id": "step-1",
+      "places": [
+        0,
+        16
+      ],
+      "shapeMedian": 0.3534,
+      "under": 17,
+      "frames": 17,
+      "seam": null,
+      "motion": 13.8223
+    },
+    {
+      "id": "step-2",
+      "places": [
+        16,
+        32
+      ],
+      "shapeMedian": 0.2376,
+      "under": 16,
+      "frames": 16,
+      "seam": 27.9335,
+      "motion": 19.3105
+    },
+    {
+      "id": "step-3",
+      "places": [
+        32,
+        48
+      ],
+      "shapeMedian": 0.26,
+      "under": 16,
+      "frames": 16,
+      "seam": 14.7657,
+      "motion": 22.4644
+    },
+    {
+      "id": "step-4",
+      "places": [
+        48,
+        64
+      ],
+      "shapeMedian": -0.0441,
+      "under": 16,
+      "frames": 16,
+      "seam": 53.2541,
+      "motion": 48.9517
+    },
+    {
+      "id": "step-5",
+      "places": [
+        64,
+        80
+      ],
+      "shapeMedian": -0.3357,
+      "under": 16,
+      "frames": 16,
+      "seam": 3.3647,
+      "motion": 0.3269
+    }
+  ],
+  "clip": {
+    "shape": {
+      "status": "FAIL",
+      "frames": 81,
+      "bar": 0.65,
+      "ownMargin": 0.1,
+      "failedFrames": 81,
+      "failedFramesRelative": 81,
+      "worstCorrelation": -0.3377,
+      "worstFrame": 159,
+      "medianCorrelation": 0.2132,
+      "reads": "depth+masks"
+    },
+    "flicker": {
+      "status": "FAIL",
+      "windows": 4,
+      "flickeringWindows": 0,
+      "strongestLevels": 0,
+      "pops": 3
+    }
+  },
+  "jobs": 1,
+  "cost": {
+    "amount": 0.2223,
+    "unit": "usd",
+    "basis": "predict_time 145.8 s x the H100 price, $0.001525/s"
+  },
+  "wallTimeS": 424.9,
+  "source": "the control bench's run with control, seed 1 (ltx-video-13b-0.9.7+iclora-depth): not made again",
+  "notes": [
+    "replicate prediction kd77fpqr4hrp40d2e7nsz6xb08 (lucataco/ltx-video-iclora, version 4cb7ff7f0a3c)",
+    "the clip came back 1664x896 at 24 fps; scaled to cover and cut from the middle to 1248x704 and sampled at 16 fps"
+  ],
+  "ranAt": "2026-12-14T05:00:53.763Z"
+}

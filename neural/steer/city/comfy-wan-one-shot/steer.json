@@ -1,0 +1,111 @@
+{
+  "kind": "steer-drift",
+  "version": 1,
+  "scene": "city",
+  "mode": "one-shot",
+  "label": "WAN 2.2 Fun Control 14B",
+  "adapter": "comfy-wan",
+  "where": "this machine",
+  "fps": 16,
+  "stepFrames": 16,
+  "trials": null,
+  "floor": null,
+  "pack": {
+    "engine": "city-control-pack",
+    "contentHash": "497915b0da79f74976b78a41758b24cf779e9b4b1987996ee4e2ce882161cea8",
+    "frames": 81,
+    "width": 832,
+    "height": 480
+  },
+  "steps": [
+    {
+      "id": "step-1",
+      "places": [
+        0,
+        16
+      ],
+      "shapeMedian": 0.6131,
+      "under": 5,
+      "frames": 17,
+      "seam": null,
+      "motion": 13.9295
+    },
+    {
+      "id": "step-2",
+      "places": [
+        16,
+        32
+      ],
+      "shapeMedian": 0.5629,
+      "under": 13,
+      "frames": 16,
+      "seam": 29.8077,
+      "motion": 23.7591
+    },
+    {
+      "id": "step-3",
+      "places": [
+        32,
+        48
+      ],
+      "shapeMedian": 0.6571,
+      "under": 3,
+      "frames": 16,
+      "seam": 22.5427,
+      "motion": 26.2395
+    },
+    {
+      "id": "step-4",
+      "places": [
+        48,
+        64
+      ],
+      "shapeMedian": 0.6163,
+      "under": 8,
+      "frames": 16,
+      "seam": 28.2009,
+      "motion": 29.9639
+    },
+    {
+      "id": "step-5",
+      "places": [
+        64,
+        80
+      ],
+      "shapeMedian": 0.8974,
+      "under": 0,
+      "frames": 16,
+      "seam": 5.7368,
+      "motion": 2.1806
+    }
+  ],
+  "clip": {
+    "shape": {
+      "status": "FAIL",
+      "frames": 81,
+      "bar": 0.65,
+      "ownMargin": 0.1,
+      "failedFrames": 46,
+      "failedFramesRelative": 29,
+      "worstCorrelation": 0.3649,
+      "worstFrame": 119,
+      "medianCorrelation": 0.6318,
+      "reads": "depth+masks"
+    },
+    "flicker": {
+      "status": "FAIL",
+      "windows": 4,
+      "flickeringWindows": 0,
+      "strongestLevels": 0,
+      "pops": 1
+    }
+  },
+  "jobs": 1,
+  "cost": null,
+  "wallTimeS": 630.9,
+  "source": "the control bench's run with control, seed 1 (wan2.2-fun-control-14b+lightx2v-4steps): not made again",
+  "notes": [
+    "control from the pack's depth; reference: its first frame"
+  ],
+  "ranAt": "2026-12-14T02:22:58.670Z"
+}
