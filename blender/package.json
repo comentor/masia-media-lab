@@ -8,6 +8,18 @@
   "engines": {
     "node": ">=22"
   },
+  "mediaLab": {
+    "viewer": {
+      "kind": "blender",
+      "scenes": [
+        "island"
+      ],
+      "generators": [
+        "island"
+      ],
+      "frame": "src/frame.ts"
+    }
+  },
   "exports": {
     ".": "./src/index.ts",
     "./assets": "./src/assets.ts",

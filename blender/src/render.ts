@@ -3,9 +3,9 @@
  * with `pack` (the city's pack format: beauty, depth, normals, ids, camera.json and manifest.json; see src/pack.ts).
  */
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, rename, rm } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
-import { parseFlightFrames, type FlightFrames } from '@masia-media-lab/spec';
+import { FlightFramesSchema, FlightKeysSchema, RECORD_FPS, parseFlightFrames, sampleFlightKeys, type FlightFrames } from '@masia-media-lab/spec';
 import { fetchAsset, readManifest, repoRoot, sha256File } from './assets.ts';
 import { dockerRunArgs, dockerStatus, ensureImage, hostUser, imageTag, run, SCENE_DIR, type Mount } from './docker.ts';
 import { packLens, packSceneSchema, writePack, type PackWritten } from './pack.ts';
@@ -45,6 +45,26 @@ export interface RenderResult {
 
 export class RenderSetupError extends Error {}
 
+/**
+ * A path file's frames: frames as they are, or keys (what the explorer's "Save to scene" keeps, or a hand-written path) sampled
+ * at RECORD_FPS. Keys must name their lens on a key (`fovDeg`); their `shiftY` goes to every frame.
+ */
+export function framesOfPathJson(json: unknown): { path: FlightFrames; sampled: boolean } {
+  if (FlightFramesSchema.safeParse(json).success) return { path: parseFlightFrames(json), sampled: false };
+  const keys = FlightKeysSchema.safeParse(json);
+  if (!keys.success) {
+    try {
+      parseFlightFrames(json);
+    } catch (e) {
+      throw new RenderSetupError(`${(e as Error).message} (nor flight keys: ${keys.error.issues[0]?.message ?? 'not keys'})`);
+    }
+  }
+  const doc = keys.data!;
+  const lens = doc.keys.find((k) => k.fovDeg !== undefined)?.fovDeg;
+  if (lens === undefined) throw new RenderSetupError('flight keys must name their lens: give the first key a fovDeg');
+  return { path: sampleFlightKeys(doc, RECORD_FPS, lens), sampled: true };
+}
+
 /** The frame indices a render covers (all of them, a range or a list), checked against the path. */
 export function frameSelection(path: FlightFrames, o: Pick<RenderOptions, 'from' | 'to' | 'only'>): number[] {
   const n = path.frames.length;
@@ -68,7 +88,7 @@ export async function render(o: RenderOptions): Promise<RenderResult> {
   const scene = SCENES[o.scene];
   if (!scene) throw new RenderSetupError(`unknown scene ${String(o.scene)}; known: ${Object.keys(SCENES).join(', ')}`);
   const pathFile = resolve(o.path);
-  const path = parseFlightFrames(JSON.parse(await readFile(pathFile, 'utf8')));
+  const { path, sampled } = framesOfPathJson(JSON.parse(await readFile(pathFile, 'utf8')));
   if (path.scene !== o.scene) throw new RenderSetupError(`${pathFile} is a path of the scene "${path.scene}", not "${o.scene}"`);
   const idx = frameSelection(path, o);
   const mp4 = /\.mp4$/i.test(o.out);
@@ -102,10 +122,13 @@ export async function render(o: RenderOptions): Promise<RenderResult> {
   const outDir = mp4 ? `${resolve(o.out)}.frames` : resolve(o.out);
   await mkdir(outDir, { recursive: true });
   if (o.pack) await rm(join(outDir, '.raw'), { recursive: true, force: true });
+  // keys go into the container as the frames they sample to: the scene script reads frames
+  const framesFile = sampled ? join(outDir, '.flight-frames.json') : pathFile;
+  if (sampled) await writeFile(framesFile, JSON.stringify(path));
   const mounts: Mount[] = [
     { src: SCENE_DIR, dst: '/scene', readonly: true },
     { src: world, dst: '/world/world.glb', readonly: true },
-    { src: pathFile, dst: '/path/flight.json', readonly: true },
+    { src: framesFile, dst: '/path/flight.json', readonly: true },
     { src: outDir, dst: '/out' },
   ];
   const threads = o.threads ?? Math.max(1, Math.round(o.cpus));

@@ -2,7 +2,8 @@
  * corepack pnpm --filter @masia-media-lab/blender render -- --scene island --path <flight.json> --out <dir|file.mp4>
  *     [--from N --to N | --only 0,100,...] [--size 1280x720] [--samples 64] [--gpu] [--cpus 6] [--memory 6g] [--threads N] [--pack]
  *
- * --path defaults to the film's own flight of the scene (island/flights/film.json). The image is built on the first run.
+ * --path defaults to the film's own flight of the scene (island/flights/film.json); flight keys (a recording, km) are sampled at
+ * 30 fps. The image is built on the first run.
  * --pack makes --out a control pack (beauty, depth, normals, ids, camera.json, manifest.json; see src/pack.ts).
  */
 import { parseArgs } from 'node:util';

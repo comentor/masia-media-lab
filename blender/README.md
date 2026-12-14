@@ -31,7 +31,7 @@ are kept for the next run.
 | option | default | |
 |---|---|---|
 | `--scene` | `island` | the only scene |
-| `--path` | `island/flights/film.json` | a flight path of the scene (`FlightFramesSchema` of [`spec`](../spec/README.md)) |
+| `--path` | `island/flights/film.json` | a flight path of the scene, in the film world's frame (km): frames (`FlightFramesSchema` of [`spec`](../spec/README.md)) as they are, or flight keys (`FlightKeysSchema`, a recording) sampled at 30 fps with the lens of their first key that names one |
 | `--out` | (required) | a folder of `frame_NNNN.png` (NNNN = the frame's index in the path) and `render.json`, or a file ending in `.mp4` (H.264, CRF 18, at the path's fps) |
 | `--from` `--to`, `--only` | the whole path | a range, or a list such as `0,100,450` (PNG only) |
 | `--size` | `1280x720` | the film was 1920x1080 |

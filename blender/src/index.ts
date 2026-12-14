@@ -3,3 +3,4 @@ export * from './assets.ts';
 export * from './project.ts';
 export * from './docker.ts';
 export * from './render.ts';
+export * from './frame.ts';
