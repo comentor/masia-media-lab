@@ -34,7 +34,8 @@ The city and the island run as 3D viewers in the browser with nothing to install
 Not a product and not a service: there is no hosted anything, no account and no API behind this. Not a model: no weights
 are trained, fine-tuned or shipped here, and [`dataset/`](dataset/) is a four-clip sample of what paired control data
 looks like, not a training set. Not the code that made the published film: that is private, and the island and the city
-here are miniatures that share the production rules and numbers, not its code or its look. Not a finished creative
+here are miniatures that share the production rules and numbers, not its look. Of that code only the city's camera flight
+is here, ported from the film's own flight code by the same author; the rest was written for this repository. Not a finished creative
 application: the editor is experimental, holds one film on one machine and has no undo. Neural video generation is the
 least explored part — twenty-one runs of one local model family on one machine, and a bench of thirty runs that adds three
 hosted models and an upscaler (eight of the thirty are the upscaler's rows: four upscales of the local model's clips and four
@@ -182,7 +183,7 @@ The editor grew out of these experiments and is one practical way into the code,
 </tr>
 <tr>
 <td>Scene 8. A deterministic browser render: the motion is code; the stills it moves (the truck, the street layers, the passengers, the thought bubbles) are the only thing an image model made.</td>
-<td>Scene 12's sphere city: a still from the private production engine, not a frame of the cut. The miniature in <a href="city/"><code>city/</code></a> shares its rules and numbers, not its code.</td>
+<td>Scene 12's sphere city: a still from the private production engine, not a frame of the cut. The miniature in <a href="city/"><code>city/</code></a> shares its rules and numbers; of the engine's code it carries only the camera flight, ported by the same author.</td>
 <td>The editor. Three prompts split a scene, move one and give one a second more; the model calls typed tools. An edited recording: the waits are sped up 3×.</td>
 </tr>
 </table>
@@ -216,7 +217,7 @@ repository (its local-worker adapter has, through ComfyUI, from the neural chapt
 | Part | Where it lives | State |
 |---|---|---|
 | Masia's production tools | Masia's private repository | Made the published film: the 12 scene harnesses, the studio tools over Postgres, the Blender island pipeline and 3.3 GB of island render data. The docs describe them and cite their private paths (`apps/...`, `tools/...`); none of that code is here. |
-| The public packages | `spec`, `tools`, `player`, `export`, `gates`, `gen`, `sound`, `island`, `city`, `sphere`, `pickup`, `comic-flip`, `papyrus`, `neural`, `dataset`, `evals`, `site` | New code written for this repository. It rebuilds the production ideas at a smaller scale, runs from a clone, and its tests run offline. `island` and `city` ship runnable miniatures and their 3D viewers, not the film-scale renders. |
+| The public packages | `spec`, `tools`, `player`, `export`, `gates`, `gen`, `sound`, `island`, `city`, `sphere`, `pickup`, `comic-flip`, `papyrus`, `neural`, `dataset`, `evals`, `site` | Written for this repository, except the city's camera flight (`city/src/flight.ts`), ported from the film's own flight code by the same author. It rebuilds the production ideas at a smaller scale, runs from a clone, and its tests run offline. `island` and `city` ship runnable miniatures and their 3D viewers, not the film-scale renders. |
 | The experimental editor | [`editor/`](editor/) | A local page and an MCP server over the public packages. One film, one machine, no accounts, no undo. |
 | Masia's private studio | Masia's private repository | Still runs its earlier copy of the tools. Moving it onto this core through a `FilmStore` adapter over its Postgres tables is planned; it does not run on it today. |
 
@@ -274,7 +275,8 @@ what is not (the model clips and the voice are not).
 - The lore film's footage is streamed from an author-hosted URL (`media.masia.to`); the procedural demos need no network.
 - The editor holds one film on one machine, has no undo, and runs tool calls one at a time. Making a scene longer plays on
   into the next scene's footage, which then plays twice.
-- The island and the city are miniatures that share the production rules and numbers, not the production code or look. The
+- The island and the city are miniatures that share the production rules and numbers, not the look; of the production code
+  only the city's camera flight is here, ported by the same author. The
   island's seam weld (run R4c) was never made the default world. The film island in the island viewer is a 2.65 MB model
   baked by the private pipeline and downloaded from `media.masia.to`; this repository does not build it.
 - Pixel identity of the city is claimed for software GL with the Chromium that Playwright 1.60 installs. CI checks five frames

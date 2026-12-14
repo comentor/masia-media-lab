@@ -86,7 +86,8 @@ The grono is framed from `gronoAir` times its distance: 1.35 in `zoomout` (423 m
 `dandelions` is the wide view: the whole city's spread in the frame with room round it; `max` is nine times the city's distance, the
 last view of the zoom-out.
 
-The film's law (`zoomout` and `short`), which `flight.ts` takes from the film's flight and does not change:
+The film's law (`zoomout` and `short`). The camera flight is the one part of this package ported from the film's own code, by
+the same author; the rest of the package was written here. `flight.ts` keeps the flight as it was ported:
 
 - **Time is laid out in ln D.** Each fly-out between two stops is a cubic Hermite in ln D with slow ends, and all fly-outs
   share one mean zoom speed (`cruise`); a beat keeps a quarter of it (`BEAT_PACE`). The distance through the rungs is a
@@ -163,11 +164,11 @@ claim about how it feels; the renders below are for that. Three things the table
   at both ends of it (slopes 1.26 and 1.60 against 1.00) and shallower in the middle (0.78), where the index therefore advances 1.28 times faster than a linear one. The peak turn is in that leg (2.05 s of 6 s),
   and it is 1.25, 1.28 and 1.30 times the first law's at the three lengths. The two indices never differ by more than 0.09 of a rung; it is their slope that differs.
   What was not found: whether the film's own six-rung ladder has the same bulge (its flight measures 18 degrees a second here, so it does no harm there), and a better index for a short ladder like
-  this one (none was tried). The index is the film's, read against its code line by line, so this is the film's law on a short four-rung ladder and not a porting difference.
+  this one (none was tried). The index is the film's (it came with the ported flight), so this is the film's law on a short four-rung ladder and not a porting difference.
   A film's `city` layer and the example fly the first law and are as smooth as they were: 12 s at 18.6 degrees a second, not 25.4.
-- `short` is a faithful port, and it is not offered in the viewer. The floor has the film's own "up", the radial of the eye, a quarter turn from the other rungs'. The
+- `short` is the film's flight as ported, and it is not offered in the viewer. The floor has the film's own "up", the radial of the eye, a quarter turn from the other rungs'. The
   frame rolls to it in under a second after the node: the twist is 183 degrees a second at the peak (the frame rolls 37 degrees in all over the flight), and the
-  turn is 87 degrees a second there (2.9 degrees a frame). The `up` handling was read against the film's line by line and does the same (one hemisphere, a blend of the stops'
+  turn is 87 degrees a second there (2.9 degrees a frame). The `up` handling came with the ported flight and does what the film's does (one hemisphere, a blend of the stops'
   "up", the orbit about it); the film's tests bound the look at 3 degrees a frame and the change of "up" in fixtures whose "up" never changes, so nothing there bounds this
   roll, and I found nothing in them that says how the film shows it. So this is how the film's law behaves on this city's floor, and a viewer
   that offers a named flight should not hand out 183 degrees a second: `FlightVariant.inViewer` is false for `short`, `?flight=short` is taken as an unknown name, and the bake,
@@ -412,7 +413,7 @@ and `frame(flightS)` calls `drawAt`, the function `drawFrame` calls too.
 ## Not done / known gaps
 
 - The miniature is not the engine: no flora, no light orchestra, no focus dimming, one fixed detail level. It shares the
-  rule and the numbers, not the code or the look. The flights are the film's law and the film's timings, not its frames: nobody laid a render of the zoom-out beside a render of the film's.
+  rule and the numbers, not the look; of the engine's code only the camera flight is here, ported by the same author. The flights are the film's law and the film's timings, not its frames: nobody laid a render of the zoom-out beside a render of the film's.
 - Pixel identity is claimed for software GL (SwiftShader) with the Chromium that Playwright 1.60 installs; `--gpu` is for speed.
   The same holds for the viewer's exact-frame hash: on a GPU it is that GPU's bytes, not the bake's.
 - The geometry hash is pinned for that Chromium and for node, not for every browser: a system Edge 159 gave
