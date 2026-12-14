@@ -11,10 +11,11 @@ the [island](../island/README.md). Every frame comes with its depth in metres, i
 drawn from the same geometry in the same instant. The sheet above is the middle frame of each clip, side by side.
 
 The island clips in `sample/`, and the island half of the sheet, were drawn before the island's flight got its sky
-([the island's README](../island/README.md#the-sky-the-flight-is-flown-under)), so their frames still have the dark ground over
-the horizon. The command above draws them again — it needs a Chromium and nothing else, no model and no key — and it rewrites the
+([the island's README](../island/README.md#the-sky-the-flight-is-flown-under)), so `island-0000`'s frames still have the dark
+ground over the horizon (`island-0001`, drawn again under the sky, comes out the same bytes). The command above draws them again — it needs a Chromium and nothing else, no model and no key — and it rewrites the
 city's clips with them, so run it on the machine that made the sample: a different Chromium answers with different bytes for the
-same scene (measured here: every clip's frames differ byte for byte, with the city's picture unchanged to the eye).
+same scene (measured once, its record not kept: every clip's frames differ byte for byte, with the city's picture unchanged to
+the eye; on the Chromium named in the card the city's clips come out byte for byte the sample's, [record](records/sample-2026-12-14.json)).
 
 **What it is not:** photographs, or anything close to them. These are two stylised procedural worlds, the scene stands still
 while only the camera moves, and there are no people, weather, noise or lens effects.
@@ -120,24 +121,29 @@ The command is the same with bigger numbers, for example:
 pnpm --filter @masia-media-lab/dataset gen -- --world city,island --clips 500 --seed 1 --frames 48 --size 640x360 --out <dir>
 ```
 
-None was made here. Timings from the sample run (Apple M4 Max, Chromium 148.0.7778.96 on software GL, one clip at a time,
-16 frames at 256x144):
+None was made here. Timings of the sample command run again on 2026-12-14 (Apple M4 Max, Chromium 148.0.7778.96 on software
+GL, one clip at a time, 16 frames at 256x144; [record](records/sample-2026-12-14.json)):
 
 | clip | plan (node) | render and write |
 |---|---|---|
-| city, the whole city from 16 to 40 km | 0.06 s | 12.8 s |
-| city, a node of a layer | 0.06 s | 7.2 s |
-| island, a point of land (×2) | 1.3 s | 2.7 to 2.8 s |
+| city, the whole city from 16 to 40 km | 0.07 s | 13.3 s |
+| city, a node of a layer | 0.07 s | 9.2 s |
+| island, a point of land (×2) | 1.4 s | 2.8 to 3.3 s |
 
-On the island, planning is mostly the 1.3 s it takes to build the island's world. In the city, rendering is software
+On the island, planning is mostly the 1.4 s it takes to build the island's world. In the city, rendering is software
 shading of 1.4 million triangles per frame. `--gpu` uses hardware GL, which is faster, but the bytes then belong to that
-GPU. At 256x144 a clip is 1.0 to 1.9 MB, and the sample's 6.37 MB splits into frames 2.27 MB, normals 2.15 MB, depth
-1.66 MB, masks 0.14 MB and JSON 0.16 MB.
+GPU. At 256x144 a clip is 1.1 to 2.0 MB, and the sample's 6,691,600 bytes (6.69 MB; `gen` prints it as "6.37 MB", counting
+2^20 bytes to the MB) split into frames 2.38 MB, normals 2.26 MB, depth 1.74 MB, masks 0.15 MB, and JSON and the card 0.17 MB:
+the sizes of the files in `sample/`.
 
 ## Reproducing
 
-The same command writes the same bytes. Two runs of the sample command wrote `manifest.jsonl` with sha256
-`a09de7996973c245c785b98293bd0a0fc44fd380ac350cf040679f3c95f7b7b6`, which is the one the card states. A byte-for-byte match
+The same command writes the same bytes for the same code. Two runs of the sample command, at the commit that made the sample
+(7db5962), wrote `manifest.jsonl` with sha256 `a09de7996973c245c785b98293bd0a0fc44fd380ac350cf040679f3c95f7b7b6`, which is
+the one the card states (the author's runs; the sample is what they kept). On today's code, with the same Chromium and zlib,
+the command writes `0f482f679389ce6168c27c26d30d39830fa61593309a661ad18b38f85be68643` ([record](records/sample-2026-12-14.json)):
+the city clips and `island-0001` are the sample's byte for byte, and only `island-0000`'s 16 frames differ, because the island
+is now flown under its sky (island 967af13). The committed sample is that command at 7db5962 until it is drawn again. A byte-for-byte match
 needs the same renderer and the same compressor: the Chromium build (on software GL, SwiftShader) and Node's zlib (in
 `meta.json` `render.zlib`). Another browser build or GPU draws frames that differ in a few low bits, and another zlib packs
 the same pixels into other bytes. `verify` passes either way.
@@ -161,6 +167,6 @@ the same pixels into other bytes. `verify` passes either way.
 | `src/gen.ts`, `src/seal.ts`, `src/datacard.ts` | the command: write each clip, hash it, write the manifest and the card |
 | `src/verify.ts`, `src/camera.ts`, `src/thresholds.ts`, `src/verify-cli.ts` | `verify` and the reprojection maths |
 | `src/sheet.ts` | the contact sheet above |
-| `sample/`, `media/` | the four clips (6.37 MB) and the sheet |
+| `sample/`, `media/` | the four clips and their card (6.69 MB), and the sheet |
 
 MIT, like the rest of the repository.

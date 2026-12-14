@@ -25,7 +25,8 @@ if (out.ok) console.log(validate(out.spec), out.changes);
 
 A film as one JSON document, validated by zod, plus the pure functions that edit it. The same 12-scene lore film that runs
 268.484 s on masia.to is `examples/lore-12.json` here: 81 narration sentences, 12 camera moves, 12 transitions, no pixels, and the
-voice of the film's narrator as published: one take a scene in English and Ukrainian, in German for 3 of the 12 scenes.
+voice of the film's narrator as published: one take a scene in English and Ukrainian, in German for 3 of the 12 scenes (s02, s10,
+s11). The text is English and Ukrainian for all 81 sentences and German for the 22 sentences of those three scenes.
 `pnpm test` runs 208 tests offline, including a split at every sentence boundary of both examples (all results validate and keep
 the runtime to the millisecond).
 
@@ -70,10 +71,11 @@ The contract is additive from the first push: new ops, new optional fields, new 
   across the seam. This package, and the tools over it, only **describe and check** the layer: drawing it takes the `player/` and `city/` packages of the source repository,
   which are not published. A player without the city draws a placeholder card (see [`player/`](../player/README.md)), and the export stops instead of rendering one.
   `validate` reports an error, and `layerAdd`/`layerSet` refuse, a flight whose holds, stops and final take more than half of `flightS` (`CITY_MIN_FLY_SHARE`), and warn when a layer
-  starts after the flight has ended or plays past it (the camera then holds its last view). Why half, as measured on one machine: the zoom out never stepped backwards with 46% of the
+  starts after the flight has ended or plays past it (the camera then holds its last view). Why half, as measured on one machine in one study whose record was not kept: the zoom out never stepped backwards with 46% of the
   flight left to fly out in, or more (seeds 1 to 12 at 2 s and 6 s, each timing in turn taking all it may; at exactly half also seeds 1 to 3 at 30 s and 60 s, which is longer than the 20 s a flight may now be), and it did step back with 45%
   (every seed at 6 s, by 0.002 in the logarithm of the distance, and up to 0.03 at 30 s and 60 s) and with 42% (by 0.07 at 2 s and 0.13 at 6 s). Half is a round number four points above
-  the lowest share found clean, not a proof for other seeds and lengths; `city/test/fly-share.test.ts` repeats part of it.
+  the lowest share found clean, not a proof for other seeds and lengths. `city/test/fly-share.test.ts` repeats part of it on every run: at exactly half,
+  seeds 1 to 8 at 2 s and 6 s and seeds 1 and 2 at 20 s fly out without stepping back, and at 42% the spec refuses seed 1 at 6 s, which steps back in the three ways that spend the time on stops.
 - **Scene engines.** `sphere`, `island`, `pickup`, `comic-flip` and `papyrus` are generator ids too: each is a package of its own that registers the zod schema of ALL its
   params with `registerEngineParams(id, schema)` (every field with the film's default; numbers, strings and booleans only, since `params` is flat). `engineParams(id)` gives
   that schema, or one made from `GENERATOR_DEFS` for the built-in generators (`city` among them), or nothing: then any scalar is taken unchecked.

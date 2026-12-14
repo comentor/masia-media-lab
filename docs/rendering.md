@@ -6,7 +6,10 @@ encode is checked against a number before it is published. This page maps each t
 number that bounds it. The scene harnesses are described in [`examples/lore-film/README.md`](../examples/lore-film/README.md).
 
 > **Not runnable from this clone.** Paths below that start with `apps/`, `packages/` or `tools/` are paths in the private Masia
-> repository. They say where each piece lives; the engine you can run here is the one in this repository's packages.
+> repository, and so are the bare script names (`story-film-cadence.ts`, `scene8-render.mjs`, `scene11-render.mjs`,
+> `render-flight-cracks.mjs`) and the code names `STORY_FILM_FPS`, `STORY_CUT_LADDER`, `alphaFromLuma` and `ydifCadence`. They say where each piece lives; the
+> engine you can run here is the one in this repository's packages. The one path below that is in this repository is
+> `examples/lore-film/scripts/make-media.mjs`.
 
 | Tool | Renders | Where it runs | Bound by |
 |---|---|---|---|

@@ -92,7 +92,7 @@ fetch | push | build | render`. `build/` makes the Blender 5.2 scene; `render.py
 render; `comp.py` runs 11 steps (`00-render` to `10-look8`) and is bit-exact on x86-64 (8 of 8 key frames,
 0 px differ); `meter/` and `derive/` hold the meters and derived data. Cost, final K18 run: 88.41 s per
 frame render (92.12 s wall), 82,906 s render wall (23.0 h), post 4.74 s per frame on 3 workers (4,265 s),
-87,200.6 s in total. The earlier K2 bench, 47.6 s per frame, was a copy of the old chain at 256 spp.
+87,171 s together (the author's run; its log is not in this repository). The earlier K2 bench, 47.6 s per frame, was a copy of the old chain at 256 spp.
 
 ## Seam meter and look engine
 
@@ -376,21 +376,21 @@ pass now sets a scene background aside while it draws, because a background over
 terrain it came from, worked out in node from the world and the route. It follows the rule the city's render tests use: it skips when Chromium is missing
 and fails instead of skipping when `MML_REQUIRE_RENDER` is set, which is how CI runs it. `test/sha256.test.ts` and `test/classes.test.ts` are pure and run anywhere.
 
-| Claim | How it is shown | Measured in one run (six frames, 640x360) |
+| Claim | How it is shown | Measured (six frames, 640x360) |
 |---|---|---|
-| The pack is reproducible | two runs into fresh directories: the frames they share are equal byte for byte, and the manifest's hashes match the bytes; a frame does not depend on which others were drawn | content hash `8ff7273432f12a98` in two runs on one machine, for the six frames above; the test compares the runs with each other and pins no hash, as the hash is the GL stack's as much as the code's |
+| The pack is reproducible | two runs into fresh directories: the frames they share are equal byte for byte, and the manifest's hashes match the bytes; a frame does not depend on which others were drawn | content hash `35999626e13c5ecd` in two runs on one machine, for the six frames above, every file equal ([record](records/control-pack-2026-12-14.json)); the test compares the runs with each other and pins no hash, as the hash is the GL stack's as much as the code's |
 | The camera is the route's | `camera.json` against `cameraAt` at each frame's time; the matrix puts the eye at the origin and the target straight ahead | equal to within 5 mm |
 | Depth means metres | a pixel unprojected with its own depth lands on the terrain (or the sea) within two depth codes along the ray, times 1.5, plus half a metre | land: median 0.02 to 0.46 m off, 99th percentile 0.1 to 1.7 m, worst 3.6 m, in the pull-out, where the ground is tens of kilometres away and one depth code is metres; the worst land pixel of a frame uses 0.15 to 0.60 of what the bound allows |
 | The sea is flat at 5 m | the same unprojection, over the sea's pixels | median under 0.25 m off at every range; the 1st and 99th percentiles are within 5.4 m at 10 to 120 km, where one depth code is about 1 to 14 m |
 | Depth and ids agree | every pixel with an id has a depth inside near..far; the sky has neither depth nor normal | 0 sky pixels wrong |
 | Normals are unit | length within 3 codes of 1 | bounded by the test only |
-| Normals are the shading normals | land normals against the mesh's vertex normals interpolated at the pixel's ground point | median 0.004 to 0.07 degrees, 99th percentile at most 0.41, worst 1.4 |
-| The sea's normal is up | in the world, the sea's normals against +Y | under 0.001 degree on the first pack measured, before the sea was cut |
+| Normals are the shading normals | land normals against the mesh's vertex normals interpolated at the pixel's ground point | median 0.004 to 0.07 degrees, 99th percentile at most 0.41, worst 1.4 ([record](records/control-pack-2026-12-14.json)); the largest of each is the pull-out frame 702, which the test does not draw: over the test's four frames the median is at most 0.015, the 99th percentile at most 0.11 |
+| The sea's normal is up | in the world, the sea's normals against +Y | under 0.001 degree in every frame with sea in it ([record](records/control-pack-2026-12-14.json)) |
 | Ids are a legend | every pixel is a value the legend names, and `blendedPixels` is 0 | 0 |
-| Ids are registered | the id of a land pixel is the id of the terrain triangle its unprojected position is in | 0 to 0.04 % of land pixels differ, which is what a depth code across a triangle's edge does |
-| Each beat shows what it is named for | the approach has sea and sky, the forest beat forest ids, the seam beat the seam, the summit bare ground | the least is the approach's sea, about 70,000 pixels; the test asks for 500 |
+| Ids are registered | the id of a land pixel is the id of the terrain triangle its unprojected position is in | 0 to 0.04 % of land pixels differ, which is what a depth code across a triangle's edge does; 0.04 % is frame 702, the test's four frames are at most 0.009 % ([record](records/control-pack-2026-12-14.json)) |
+| Each beat shows what it is named for | the approach has sea and sky, the forest beat forest ids, the seam beat the seam, the summit bare ground | the approach's sea is 70,415 pixels ([record](records/control-pack-2026-12-14.json)); the test asks for 500 |
 
-The tests assert bounds around these, several times what a run measured, not the figures. Where a depth figure is in metres it is a bound on the pack
+Figures without a record link come from one earlier run, and its record was not kept. The tests assert bounds around these, several times what a run measured, not the figures. Where a depth figure is in metres it is a bound on the pack
 agreeing with the world; it is not a claim about any model.
 
 ### Limits
@@ -409,8 +409,8 @@ agreeing with the world; it is not a claim about any model.
 - **Depth has a fixed relative step**, 0.010 to 0.012 % of z per code: millimetres near the ground, metres 30 km out. That is the encoding, not the world.
 - **`--weld paste` shows the seam.** The default flies the weld, where the seam is not something a picture shows; with the paste the same route shows it as a cliff with a
   saw-tooth edge in the beauty and the normals, and the ids and the camera differ slightly (the route is built over its own ground).
-- **Size and time.** About 0.7 MB a frame at 640x360 (beauty 146 KB, depth 74 KB, normals 482 KB, ids 2 KB, averaged over the six frames) and 2.4 MB at 1280x720 (the seam frame, one frame); the whole 720-frame flight at 1280x720 has not been written, so its size is not measured. Measured in the page on one desktop with software GL: 0.2 to 0.4 s a
-  frame at 640x360 and 0.55 to 0.65 s at 1280x720.
+- **Size and time.** About 0.72 MB a frame at 640x360 (beauty 150 KB, depth 76 KB, normals 494 KB, ids 2.5 KB, averaged over the six frames) and 2.47 MB at 1280x720 (the seam frame, one frame), [record](records/control-pack-2026-12-14.json); the whole 720-frame flight at 1280x720 has not been written, so its size is not measured. In the page on one desktop with software GL, in that record: 0.13 to 0.19 s a
+  frame at 640x360 after the first (0.46 s, with the page's warm-up) and 0.70 s for the one frame at 1280x720.
 
 ## Not done / known gaps
 

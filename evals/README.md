@@ -17,10 +17,25 @@ the other two are summed up under it.
 Before the run, one task (`scene-set-longer`) ran once on its own to check the runner: it passed, cost $0.164 with a
 cold cache, and is not part of these numbers.
 
-Two more live runs of the same 38 tasks followed on 2026-12-14, with the same runner and model and the `ask-caption` check
-fixed (case 1 below): 38 / 38 each, $2.48 and $2.33, a median of 8.4 s and 9.1 s and of 3 tool calls a task
+Two more live runs followed on 2026-12-14 at 00:55 and 01:01 UTC, with the same runner, model and 38 task ids: 38 / 38
+each, $2.48 and $2.33, a median of 8.4 s and 9.1 s and of 3 tool calls a task
 ([`runs/2026-12-14T005549Z-claude-cli/`](runs/2026-12-14T005549Z-claude-cli/summary.md),
-[`runs/2026-12-14T010107Z-claude-cli/`](runs/2026-12-14T010107Z-claude-cli/summary.md)). The rest of this page reads the first run.
+[`runs/2026-12-14T010107Z-claude-cli/`](runs/2026-12-14T010107Z-claude-cli/summary.md)). They did not run on the film
+or the checks of the first:
+
+- The first run (2026-12-13, 23:15 UTC) ran on `lore-12` before commit `a15184c`. That commit put the engines' layers and
+  artifacts into all 12 scenes of `lore-12` and took the `setup` step (which added the city layer) out of the
+  `city-flight` task, since the film now has that layer.
+- After the first run, commit `463cc4e` loosened the `asks` check (a request for the missing choice now counts as a
+  question back; case 1 below) and let three answer patterns accept a curly apostrophe (`refuse-no-scene`,
+  `sentence-fix`, `trap-conditional`).
+- The second and third runs came after both commits; they were committed in `c4b753d`, on top of `f4eb9fb`.
+
+None of the three met the films as they are now: since then `lore-12` has taken the narrator's published takes
+(`f0253d3`), the island's redrawn control sheet (`9aa7ab0`) and the sphere's params for scenes 3 and 4 (`f7cf093`), and
+`hello-film` a voiceover and two effects (`dadf4a7`). A `results.json` does not record the commit it ran on or a hash of
+the task set; the order above is read from the run times against the commit times. The rest of this page reads the first
+run.
 
 ## Run it
 
@@ -155,7 +170,8 @@ machine was busy with other jobs during the run, so those two times say nothing 
 ### What one run does not show
 
 Three runs of one model, started at 23:15, 00:55 and 01:01 UTC. On 38 tasks one task is 2.6 points of pass rate. The runs passed 37,
-38 and 38 (the one fail was the judge's check, fixed before the second run), cost $2.60, $2.48 and $2.33, and took a median of
+38 and 38 (the one fail was the judge's check, loosened before the second run, which also ran on a film with more layers:
+[above](#can-a-model-be-trusted-to-edit-a-film)), cost $2.60, $2.48 and $2.33, and took a median of
 9.3, 8.4 and 9.1 s a task; three runs are too few to say how much a fourth would differ. The tasks were
 written alongside the tools and their descriptions, on three small demo films. The API runner (the
 editor's own loop on the Messages API) was not run live; CI runs the same loop on the recorded answers.
@@ -176,6 +192,8 @@ editor's own loop on the Messages API) was not run live; CI runs the same loop o
   [What one run does not show](#what-one-run-does-not-show).
 - The tasks are scored against the spec after the fact by checks written beside them; one of those checks was itself
   wrong in the first run.
+- A run's `results.json` names neither the commit it ran on nor a hash of the task set, so which film and which checks a
+  run met can only be read from its time against the commit log.
 - The six sound tasks and the nine neural and keyframe tools have recorded answers or nothing; no live run has met them.
 - Only the Claude Code runner has been exercised live. The `api` runner has run against a scripted client in tests, not
   against the live API.

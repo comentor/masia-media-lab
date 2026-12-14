@@ -14,15 +14,16 @@ pnpm --filter @masia-media-lab/site test          # the browser test below, abou
 pnpm --filter @masia-media-lab/site shots         # remakes the two card pictures (then run `pnpm site` again)
 ```
 
-`pnpm site` writes (sizes from one build here):
+`pnpm site` writes (sizes in KiB, 1,024 bytes, which the build's own listing labels KB; the page's files are the committed
+ones, the two viewers' from one build here, its record not kept):
 
 ```
 site/dist/
-  index.html, site.css      3.3 KB, 2.6 KB   the index (site/page/)
-  media/city.jpg            123.1 KB         card pictures (site/page/media/)
-  media/island.jpg          77.3 KB
-  city/                     583.6 KB         city/dist/viewer/: index.html, viewer.css, viewer.js
-  island/                   676.8 KB         island/dist/viewer/: index.html, viewer.css, main.js, worker.js
+  index.html, site.css      3.3 KiB, 2.6 KiB the index (site/page/)
+  media/city.jpg            128.6 KiB        card pictures (site/page/media/)
+  media/island.jpg          77.3 KiB
+  city/                     583.6 KiB        city/dist/viewer/: index.html, viewer.css, viewer.js
+  island/                   676.8 KiB        island/dist/viewer/: index.html, viewer.css, main.js, worker.js
 ```
 
 | file | what it does |
