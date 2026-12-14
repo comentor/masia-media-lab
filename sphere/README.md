@@ -106,11 +106,14 @@ can draw new params by `apply` alone.
 
 `lore-12.patch.json` holds the sphere layer's params for scenes 3 and 4: `FILM_SCENES.s03` and `.s04`, nothing else.
 `pnpm --filter @masia-media-lab/sphere lore-patch` writes it from `FILM_SCENES`, and `-- --check` fails when it is stale. To put it
-in the film spec:
+in the film spec, from the root of the repository (the path is read from the folder the command is run in):
 
 ```
-pnpm --filter @masia-media-lab/sphere lore-patch -- --apply ../spec/examples/lore-12.json
+pnpm --filter @masia-media-lab/sphere lore-patch -- --apply spec/examples/lore-12.json
 ```
+
+`spec/examples/lore-12.json` carries it: its builder (`pnpm --filter @masia-media-lab/spec gen:lore-12`) reads `FILM_SCENES` too,
+and gives the same bytes as the patch.
 
 This replaces the `params` of the layer with id `sphere` (generator `sphere`) in s03 and s04 and leaves the rest of the file
 byte for byte as it was, including its indent and its `\u` escapes. It stops if a scene or the layer is missing or draws

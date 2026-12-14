@@ -680,9 +680,10 @@
             "ejectAtS": -1,
             "slowmo": 1,
             "camTarget": "subject",
-            "camDist": 75,
-            "camDistFrom": 900,
-            "camMoveS": 22,
+            "camDist": 160,
+            "camDistFrom": 5000,
+            "camMoveS": 25.84,
+            "camMoveEase": "linear",
             "camAz": -40,
             "camAzRate": 1.2,
             "camEl": 10
@@ -996,7 +997,13 @@
           "id": "sphere",
           "kind": "procedural",
           "generator": "sphere",
-          "params": {}
+          "params": {
+            "openS": 0.3,
+            "ejectAtS": 0.25,
+            "releaseM": 45,
+            "camAz": -28,
+            "camDist": 52
+          }
         }
       ],
       "camera": {
