@@ -602,7 +602,7 @@ video at a different speed. The gate speaks for the first stretch of the clip: f
 failed, except frame 0, which is the reference. It cannot speak for the far view at the end, where a wrong picture scores 0.76 to 0.93.
 What failed is the middle of the flight, among the spheres.
 
-## What is not verified
+## Not done / known gaps
 
 - **The ComfyUI version and the GPU model were not recorded.** The nodes the graph needs (`Wan22FunControlToVideo`, `LoadVideo`,
   `GetVideoComponents`) were there on the machine used, so which release has them is not known here.
@@ -629,7 +629,7 @@ What failed is the middle of the flight, among the spheres.
 
 ## Tests
 
-`pnpm --filter @masia-media-lab/neural test` runs 178 tests in three files.
+`pnpm --filter @masia-media-lab/neural test` runs 195 tests in four files.
 
 - **`test/units.test.ts`, 83 tests; needs nothing.** Which flight frames a clip is made of, the depth-to-control map, the graph's placeholders against the request, the contact sheet and which moments it shows, the controls' makers, the command lines' refusals, and `--frames-dir`'s refusals.
 - **`test/pipeline.test.ts`, 80 tests.** A real pack at 1280x704 from Chromium, the dry run through the ComfyUI dialect against the fake worker, exit codes, the gate on controls, and frames supplied from disk scored against a kept pack with no worker. It takes a minute and a half on the machine above, and seven and a half on a shared one under load.
@@ -643,6 +643,7 @@ What failed is the middle of the flight, among the spheres.
   - the `pass` command;
   - `comfy-wan` against gen's fake ComfyUI, which must get one job and then `POST /free`. This test needs ffmpeg;
   - a model plugged in as one file, against a recorded service: refused without its key, run with it, the key kept out of `run.json` and `job.json`, and a job that fails.
+- **`test/keyframes.test.ts`, 17 tests; about 10 s.** The contract in [`KEYFRAMES.md`](KEYFRAMES.md) on a board of three moving discs: a keyframe planned on the pack frame at its time, candidates read by the shape gate, an approval locked to the sha256 of its bytes (a picture changed on disk is refused), a segment that will not run until both its ends are approved, the seam gate on the first and last frame, stitching to the sum of the segments' frames less one a seam, approving another picture for a middle keyframe making exactly its two neighbouring segments stale, a new prompt doing the same, the board drawn as one sheet, an image model plugged in as one file against a recorded service with its key kept off the board, and the command's exit codes (a refusal 2, a failed check 1).
 
 `src/` holds:
 - `control.ts`: depth to control video;

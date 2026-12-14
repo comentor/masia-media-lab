@@ -1,5 +1,9 @@
 # @masia-media-lab/spec - FilmSpec v1
 
+A whole film as one JSON document that zod validates, plus the pure functions that edit it: a player, an exporter and an
+editor all read the same file, so they cannot disagree about what second 93.2 shows. Every edit is an op that returns a
+new spec and a list of what moved.
+
 ```bash
 npm install @masia-media-lab/spec zod   # once the first release is out; until then, from a clone
 ```
@@ -17,21 +21,12 @@ const out = sceneAdd(film, { durMs: 4000, title: 'Opening' }, { expectedDraftVer
 if (out.ok) console.log(validate(out.spec), out.changes);
 ```
 
-## Lab history (before the first npm release)
-
-The contract is additive from the first push: new ops, new optional fields, new refusal codes. Nothing below was removed or renamed.
-
-- **0.2.0**: the rest of the ops (frames, camera, character, bed, split, renumber, relay, layers, narration), `OPS` registry with
-  `runOp` and `opJsonSchema`, `splitCamera`, `rewriteAddress`, `examples/lore-12.json`. `lore-short.json` re-paced to 29.4 s.
-  New refusal codes `NOT_PICTURE`, `CUES_ILLEGAL`, `LAYER_ILLEGAL`; new change kinds `layer.set`, `layer.remove`, `sentences.set`.
-- **0.1.0**: schema, `validate`, derived time, camera model, generator registry, scene ops, `lore-short.json`.
-
 ## What it is
 
 A film as one JSON document, validated by zod, plus the pure functions that edit it. The same 12-scene lore film that runs
 268.484 s on masia.to is `examples/lore-12.json` here: 81 narration sentences, 12 camera moves, 12 transitions, no pixels, and the
 voice of the film's narrator as published: one take a scene in English and Ukrainian, in German for 3 of the 12 scenes.
-`pnpm test` runs 193 tests offline, including a split at every sentence boundary of both examples (all results validate and keep
+`pnpm test` runs 208 tests offline, including a split at every sentence boundary of both examples (all results validate and keep
 the runtime to the millisecond).
 
 Why data: a player, an exporter and an editor all read the same file, so they cannot disagree about what second 93.2 shows.
@@ -45,6 +40,15 @@ pnpm --filter @masia-media-lab/spec typecheck
 node spec/scripts/build-lore-short.mjs   # regenerate the procedural example (29.4 s, no media); Node 22.18+ strips the types
 node spec/scripts/build-lore-12.mjs      # regenerate the 12-scene structure
 ```
+
+## Lab history (before the first npm release)
+
+The contract is additive from the first push: new ops, new optional fields, new refusal codes. Nothing below was removed or renamed.
+
+- **0.2.0**: the rest of the ops (frames, camera, character, bed, split, renumber, relay, layers, narration), `OPS` registry with
+  `runOp` and `opJsonSchema`, `splitCamera`, `rewriteAddress`, `examples/lore-12.json`. `lore-short.json` re-paced to 29.4 s.
+  New refusal codes `NOT_PICTURE`, `CUES_ILLEGAL`, `LAYER_ILLEGAL`; new change kinds `layer.set`, `layer.remove`, `sentences.set`.
+- **0.1.0**: schema, `validate`, derived time, camera model, generator registry, scene ops, `lore-short.json`.
 
 ## The model
 
@@ -159,7 +163,7 @@ The three edge cases below come from the production tools that edited the real f
    layer, character span or transition, and otherwise refuses with the number that would fit (`RELAY_NOT_ABSORBABLE`). The bed is film-global: the plan reports it unmoved
    instead of editing it. Also ported: `scenesOrder` refuses half a permutation, and `sceneSet` refuses a duration below recorded material.
 
-## Limits
+## Not done / known gaps
 
 - The spec holds no media metadata, so `frameRetime` with `fitToVoice` needs `sourceDurationMs` from the caller.
 - Splitting an eased camera span re-eases each half: position and zoom are continuous at the cut, speed is not (linear spans are exact).

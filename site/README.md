@@ -74,3 +74,12 @@ deployment runs at a time; a newer push waits for it rather than cancelling it. 
 
 It needs the repository's Pages source set to GitHub Actions (Settings, Pages). While Pages is not enabled, the deploy job
 stops at `configure-pages` with a message that says so.
+
+## Not done / known gaps
+
+- The site is the index and the two 3D viewers only; no other package has a page here.
+- `site/dist/` is built, not committed, and GitHub Pages serves it from the workflow. Nothing checks the published site
+  after a deploy except the browser test on the built folder.
+- The viewers compute their worlds in JavaScript in the visitor's browser, so a geometry hash or a frame hash a page
+  quotes is that browser's, not a promise across browsers.
+- The index has no search, no dark/light switch of its own and no mobile-specific layout beyond what the stylesheet does.

@@ -159,3 +159,13 @@ editor's own loop on the Messages API) was not run live; CI runs the same loop o
 - `src/`: the checks, the runners, the run loop and the report. `bin/tee-claude.mjs` copies Claude Code's stream to a log
   so the token counts of its final `result` event can be read.
 - `runs/<time>-claude-cli/`: the live run these numbers come from.
+
+## Not done / known gaps
+
+- One run, one model, 38 tasks: not a benchmark. What a single run does not show is spelled out in
+  [What one run does not show](#what-one-run-does-not-show).
+- The tasks are scored against the spec after the fact by checks written beside them; one of those checks was itself
+  wrong in this run.
+- Only the Claude Code runner has been exercised live. The `api` runner has run against a scripted client in tests, not
+  against the live API.
+- Nothing here measures whether an edit was a *good* edit: the scores say the spec changed as the task asked.

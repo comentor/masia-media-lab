@@ -78,7 +78,7 @@ file; the engine and the wheel are code and carry no hash.
 ## Tests
 
 ```
-pnpm --filter @masia-media-lab/pickup test        # 21 tests, 2 files, under 2 s here (1.61 to 1.72 s, three runs)
+pnpm --filter @masia-media-lab/pickup test        # 22 tests, 2 files, under 2 s here (1.61 to 1.72 s, three runs)
 pnpm --filter @masia-media-lab/pickup typecheck
 ```
 
@@ -103,7 +103,7 @@ drawPickup(ctx, frame, assets);                                                 
 
 `params.page` picks scene 8 or 9; the layer time runs from the start of that page.
 
-## Limits
+## Not done / known gaps
 
 - **Simplified against the film.** The turn signal is a steady glow at the two lamps (no lamp mask); the warm glow of
   the town is one soft-light gradient over the far layer; the wiper is two lines drawn only while its gag plays (no glass

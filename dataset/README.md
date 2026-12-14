@@ -136,7 +136,7 @@ needs the same renderer and the same compressor: the Chromium build (on software
 `meta.json` `render.zlib`). Another browser build or GPU draws frames that differ in a few low bits, and another zlib packs
 the same pixels into other bytes. `verify` passes either way.
 
-## Limits
+## Not done / known gaps
 
 - The worlds are stylised and procedural: a city of spheres, tubes and discs in space, and an island terrain with
   flat-coloured land cover. A model trained only on this learns these looks.

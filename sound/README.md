@@ -75,7 +75,7 @@ gave byte-identical files. The nine files (seven takes, two effects) are 840 KB.
 second run. The rendered film (615 frames in 7.3 s) passed `gates check` (6 pass, 2 skipped: seam and sidecar) and
 `gates sound` (5 pass; `voice-over-bed` skipped, the film has no bed).
 
-## Limits
+## Not done / known gaps
 
 - One open local voice model, English voices only. Kokoro's phonemizer is espeak-ng (GPL-3.0), which `kokoro-onnx` loads at
   run time; nothing of it is in this repository. The licences are in [`NOTICE`](../NOTICE).

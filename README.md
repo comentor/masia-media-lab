@@ -2,11 +2,84 @@
 
 [![CI](https://github.com/comentor/masia-media-lab/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/comentor/masia-media-lab/actions/workflows/ci.yml)
 
+A film is one JSON file that code draws every frame of, so a video model can be handed the exact depth, normals, object
+ids and camera of a shot instead of guessing them, and then be scored against that same geometry.
+
+![The editor at 1440x900: twelve scenes on the left, scene s04 drawn by its sphere engine in the preview, the scene's layers and timeline, the inspector with the engine's param groups, and a prompt box under the timeline](docs/media/studio/1440-dark-first-screen.jpg)
+
+The editor on the 12-scene lore film. Every scene is an engine with typed params; a prompt or a field edit calls the same
+typed tool and the preview redraws. `pnpm i && pnpm dev` opens this page.
+
+## Three numbers, and where they are written down
+
+| Number | What was run | The record |
+|---|---|---|
+| **2 of 21 model runs passed the shape gate** | a local Wan 2.2 Fun Control model (5B, then the 14B pair) restyling a city flight under depth or edge control, scored frame by frame against the pack's own geometry | [`neural/README.md`](neural/README.md#the-live-runs) |
+| **0 of 180 frames differed across three renders** | the 6 s city flight baked three times on one machine (software GL, the Chromium Playwright 1.60 installs); the viewer's exact frames matched the bake's PNG hashes 7 of 7 | [`city/README.md`](city/README.md#determinism) |
+| **37 of 38 film-editing tasks passed, $2.60, median 9.3 s a task** | one live run on 2026-12-13: a model typing into the editor's prompt box, its spec scored afterwards | [`evals/runs/2026-12-13T231558Z-claude-cli/results.json`](evals/runs/2026-12-13T231558Z-claude-cli/results.json) |
+
+Every number in this repository is from a run that is written down somewhere in it. Where a number is a bound a test
+asserts rather than something measured, the package README says so.
+
+The city and the island run as 3D viewers in the browser with nothing to install:
+**[comentor.github.io/masia-media-lab](https://comentor.github.io/masia-media-lab/)**.
+
+## What this is not
+
+Not a product and not a service: there is no hosted anything, no account and no API behind this. Not a model: no weights
+are trained, fine-tuned or shipped here, and [`dataset/`](dataset/) is a four-clip sample of what paired control data
+looks like, not a training set. Not the code that made the published film: that is private, and the island and the city
+here are miniatures that share the production rules and numbers, not its code or its look. Not a finished creative
+application: the editor is experimental, holds one film on one machine and has no undo. Neural video generation is the
+least explored part — one local model family, twenty-one runs, one machine — and the deterministic half, which is the
+built and tested half, is what the rest of this repository is about.
+
+## Run it
+
+Node 22 or newer and pnpm 10. Nothing below needs a key, a GPU or an account.
+
+```bash
+pnpm i
+pnpm dev --demo hello-film              # start here: the editor on a 20.5 s procedural film, no network
+pnpm dev                                # the editor on the 12-scene lore film; footage streams from media.masia.to
+pnpm dev --demo lore-short              # a 29 s procedural film
+pnpm test                               # every package, offline (export and gates need ffmpeg, below)
+```
+
+The editor opens at http://localhost:4310 and starts playing. Three suggested prompts sit under the preview; clicking one
+runs it through the same typed tools a field edit calls. [`editor/README.md`](editor/README.md) is the tour of the page.
+
+The export, the gates and the city render need `ffmpeg` and `ffprobe` on `PATH` (with libx264). The export and the city render
+also need Playwright's Chromium: `pnpm --filter @masia-media-lab/export exec playwright install chromium`, once.
+
+```bash
+pnpm film render examples/hello-film/hello-film.json --out examples/hello-film/out/hello-film.mp4 --loudness=-14
+pnpm film render examples/city-flight/city-flight.json --out examples/city-flight/out/city-flight.mp4   # the city as a layer of a film
+cd gates && pnpm gates check ../examples/hello-film/out/hello-film.mp4 && pnpm gates sound ../examples/hello-film/hello-film.json && cd ..
+
+pnpm --filter @masia-media-lab/city dev        # the city viewer -> http://127.0.0.1:5180/
+pnpm --filter @masia-media-lab/island dev      # the island viewer -> http://localhost:5180/ (same port: one at a time)
+pnpm --filter @masia-media-lab/city render     # the 40 s seeded city flight, 1,200 frames -> city/out/ (add -- --flight mini for the 6 s one)
+pnpm --filter @masia-media-lab/island demo     # the terrain weld and its seam meter -> island/out/
+pnpm --filter @masia-media-lab/sphere dev      # the home sphere and its capsule -> http://127.0.0.1:5181/
+pnpm --filter @masia-media-lab/pickup dev      # scenes 8 and 9, with every gag on a slider -> http://127.0.0.1:5184/
+pnpm --filter @masia-media-lab/comic-flip dev  # scene 10, the panels that turn over -> http://127.0.0.1:5190/viewer/
+pnpm --filter @masia-media-lab/papyrus dev     # scene 11, the letter stones -> http://127.0.0.1:5191/viewer/
+pnpm --filter @masia-media-lab/gen demo        # a capped, resumable generation run against a fake provider
+pnpm neural:run -- --dry --out neural/out/dry  # a city flight's depth control video, a fake ComfyUI and the shape gate: the wiring, no model
+```
+
+CI runs the tests on Ubuntu (Node 22 and 24) and on Windows (all but the export, the gates and the browser tests of the city and island viewers, the control packs, the neural chapter and the site),
+plus a secret scan.
+
+## What a video model is handed
+
 Deterministic 3D can hand a video model what it would otherwise have to guess. For every frame of a camera flight this
 repository writes the frame itself, the depth of every pixel, the normals, an object mask and the camera, all computed by
-code and checked against known geometry. The model is left with the last pass only, and its output can be scored against exact
-shape. That half is built and tested here. One local model has consumed it, in several runs that the [neural chapter](neural/README.md)
-lists: the shape gate failed nineteen of twenty-one runs, and two passed it (the same settings, two seeds).
+code and checked against known geometry. The model is left with the last pass only, and its output can be scored against
+exact shape. That half is built and tested here. One local model has consumed it, in several runs that the
+[neural chapter](neural/README.md) lists: the shape gate failed nineteen of twenty-one runs, and two passed it (the same
+settings, two seeds).
 
 ![The frame, depth, normals and ids at four frames of the city flight (the first 6 s miniature, `--flight mini`)](city/media/05-control-pack.jpg)
 
@@ -22,6 +95,51 @@ route over the miniature, and the same route writes an island control pack of th
 Around that: a player in which every frame is a pure function of `t`, a film as one validated JSON spec that an agent edits
 through typed tools, capped and logged generation, and gates that pass or fail a finished mp4.
 
+## The film, scene by scene
+
+The 4:28 lore film is [`spec/examples/lore-12.json`](spec/examples/lore-12.json): twelve scenes, 81 narration sentences,
+no pixels. Ten of the twelve carry a scene engine — a package whose frame is a pure function of flat, typed params and
+`t`, with the film's own values as its defaults — over the scene's still. The frames below are one frame of each scene as
+the spec plays it ([`docs/media/scenes/`](docs/media/scenes/)); the artifact count is what the scene's `artifacts` list
+holds, the narrator's takes included.
+
+| # | Frame | Engine | Layers · artifacts | What the params turn | Not reproduced against the film |
+|---|---|---|---|---|---|
+| **s01** Toots<br>11.2 s | <img src="docs/media/scenes/scene-01.jpg" width="150"> | none | 2 · 3 (1 picture, 2 takes) | the seeded `starfield` over the still: `count`, `seed`, `twinkle`, `drift`, `color` | everything but the stars. The cut's own picture here is a model-generated clip; the still stands in for it, and no engine redraws it |
+| **s02** Left turns<br>16.8 s | <img src="docs/media/scenes/scene-02.jpg" width="150"> | none | 3 · 4 (1 picture, 3 takes) | `starfield`, and `traffic`: `count`, `lanes`, `speed`, `radius`, the band it fills (`top`, `bottom`) | the highway itself. Same as s01: the still is the cut's frame, the two generators are what moves |
+| **s03** Bam<br>25.8 s | <img src="docs/media/scenes/scene-03.jpg" width="150"> | [`sphere`](sphere/) | 4 · 6 (2 engines, 2 skins, 2 takes) | 28 params in 6 groups: `subject`, the opening (`open`, `eject`, `hatch`), `roll`/`rollRate`/`rollAxis`, `heat`, `charge`, `skin`, the camera (`camDist` from `camDistFrom` over `camMoveS`, `camAz`, `camEl`, `camFov`), `slowmo` | the cut of s03 to s06 was made from frames of another engine and a video model. This engine poses the bodies; the look is not the cut's |
+| **s04** The button<br>19.3 s | <img src="docs/media/scenes/scene-04.jpg" width="150"> | [`sphere`](sphere/) | 4 · 6 | the same schema; s04 is its defaults, so the nest opens and the capsule leaves on the rails at `slowmo: 10` | as s03 |
+| **s05** Missing pieces<br>18.2 s | <img src="docs/media/scenes/scene-05.jpg" width="150"> | [`sphere`](sphere/) | 4 · 6 | the capsule alone, burning (`heat: 1`) and rolling at `rollRate` 2.4 rad/s | the fall, the snow ground and the trail belong to other layers and are not in this package |
+| **s06** Signal lost<br>25.4 s | <img src="docs/media/scenes/scene-06.jpg" width="150"> | [`sphere`](sphere/) | 4 · 6 | the same capsule rolling slowly and cooling (`heat: 0`) | as s05 |
+| **s07** Aurora<br>31.5 s | <img src="docs/media/scenes/scene-07.jpg" width="150"> | [`island`](island/) | 2 · 7 (2 engines, 3 pictures, 2 takes) | `seed`, `weld` (`paste`, `crossfade` or `weld`), `startS`, `speed` — the flight second a layer second maps to | the film island: a 2.65 MB model baked by a private Blender pipeline (900 frames at 256 spp + OIDN, 88.41 s a frame, 23.0 h) from 3.3 GB of data. The layer flies a procedural miniature that shares the rules and the seam numbers, not the look |
+| **s08** Human chaos<br>28.2 s | <img src="docs/media/scenes/scene-08.jpg" width="150"> | [`pickup`](pickup/) | 2 · 32 (30 files, 2 takes) | `page` (8 or 9), `speedPxS`, road bumps and body bounce, doll bob and lean, prop springs, `bubbleFlowMs`, the lead of a gag before its word, the freeze, and `gagsOff` to drop any gag | simplified: the turn signal is a steady glow, the town's warmth one gradient, the wiper two lines, the tape two plain strips, and a new bubble picture fades instead of the film's pigment wipe. Street lamps, lit windows, the puddle splash, arm inertia and the sound are left out; the road picture does not bend |
+| **s09** Heart<br>20.3 s | <img src="docs/media/scenes/scene-09.jpg" width="150"> | [`pickup`](pickup/) | 2 · 32 | the same engine with `page: 9`, plus `stripEnterMs` and `stripOvershootPx` for the comic strips that slide in | as s08; the hole the strips leave is filled with a still picture rather than the live character layer |
+| **s10** How I help<br>24.9 s | <img src="docs/media/scenes/scene-10.jpg" width="150"> | [`comic-flip`](comic-flip/) | 2 · 25 (22 files, 3 takes) | `lang`, each panel's word and whether it flips, the wave (`wave.ms`, `flipMs`, `anchor`, `order`, centre), the Gosper tiling (`lattice.*`) and which pieces turn at all (`diff.*`) | the "after" pictures are frames of the H.264 cut, not the original paintings. The film was cut on the Ukrainian narration with `wave.anchor: "end"`; the defaults here start each wave on its English word, so the flips land at other moments than in the published English cut |
+| **s11** The brief<br>27.1 s | <img src="docs/media/scenes/scene-11.jpg" width="150"> | [`papyrus`](papyrus/) | 2 · 15 (12 files, 3 takes) | `lang` and the phrase, the moments of the glow, bump, sheet and puzzle (`tl.<lang>.*`), the break-up of the start frame, the rollers and sheet, the glass puzzle, the stones (size, layout, spin) and when each stops (`settle.*`), the hallelujah | the stones are flat-shaded convex polygons drawn by a software raster from the GLB's geometry — no WebGL and none of the GLB's material, so not the film's look. The sheet is a frame of the cut, and the scene's sound is not here |
+| **s12** Masia City<br>19.9 s | <img src="docs/media/scenes/scene-12.jpg" width="150"> | [`city`](city/) | 2 · 8 (2 engines, 4 pictures, 2 takes) | `seed`, `flightS`, where in the flight the layer starts, and the four timings inside it (`holdS`, `gronoS`, `nodeS`, `finalS`) | the production engine is private: no flora, no light orchestra, no focus dimming, one fixed detail level. The in-between frames of the cut come from RIFE. A film layer can only fly the miniature flight: the spec has no field for the 40 s zoom-out, and adding one would touch the spec, the player and the tool |
+
+Scenes 1 and 2 have no engine on purpose: nothing in this repository rebuilds a model-generated clip, so the published
+frame is what plays and the generators only move over it. Open any of them with
+`pnpm dev` and the scene's layers, artifacts and params are the panels on the right.
+
+## Make a film
+
+A film is a file, so making one is a sequence of pure edits to it. The short version, on the example that needs no
+network:
+
+```bash
+pnpm i
+pnpm dev --demo hello-film     # scenes, layers, engine params, sound and keyframes, on one page
+pnpm film render examples/hello-film/hello-film.json --out out/hello-film.mp4 --loudness=-14
+cd gates && pnpm gates check ../out/hello-film.mp4 && cd ..
+```
+
+Everything the page does is a call to one of the 45 typed tools, so the same film can be built from a script, an agent or
+an MCP client instead. [`docs/making-a-film.md`](docs/making-a-film.md) walks the whole way — empty file, scenes and
+layers, an engine and its params, voice takes, effects and a bed, keyframes and a neural pass, the gates, the export —
+with the real output of every command that runs without a GPU, an API key or a network, and a marker on every one that
+does need them.
+
 ## Where it comes from
 
 Media engineering experiments by Eugene, made while building [Masia](https://masia.to), an AI family assistant that is in
@@ -30,8 +148,7 @@ working on Masia, that interest turned into a fictional world with its own lore:
 space city of spheres. Some of it went into the product. Masia's 4.5-minute story film was made with the private versions of
 these tools. Eugene directed the work and AI coding agents wrote most of the code ([Authorship](#authorship)).
 
-This repository is a set of experiments, not a finished creative application. The editor in it grew out of them and is one
-practical way into the code, not the point of the repository.
+The editor grew out of these experiments and is one practical way into the code, not the point of the repository.
 
 <table>
 <tr>
@@ -68,7 +185,7 @@ Watch the [full English cut](https://media.masia.to/landing-video/story/cut-en.2
 | Procedural 3D environments | An island: real elevation (Copernicus GLO-30, USGS 3DEP) pasted into a synthetic terrain inside a Gosper outline, with a meter for the seams; a seeded city of 99,360 spheres flown by a camera path. Both ship as miniatures with 3D viewers: the island's draws the seam meter on the terrain, the city's draws any frame of the flight as the city render does, to the byte in the same Chromium on the same GL. The city is also a layer of a film: a `city` layer in the spec (seed, flight length, where in the flight it starts), drawn by the player from the city's own stage code and retuned by a typed tool ([`examples/city-flight`](examples/city-flight/)) | [`island/`](island/), [`city/`](city/), [viewers](https://comentor.github.io/masia-media-lab/) |
 | Exact geometry as control signals for a video model | Per frame of the city flight: the frame, 16-bit depth that decodes to metres, view-space normals, an id mask with a legend, and the camera, with depth and normals checked against the analytic sphere at two frames of the 6 s miniature flight and the ids against the camera's projection ([contact sheet](city/media/05-control-pack.jpg)). One local model family has consumed it (Wan 2.2 Fun Control through ComfyUI, the 5B and then the 14B pair, twenty-one runs on one machine, all on seed 1 but the last), and the shape gate failed nineteen of them and was passed twice, by one set of settings on two seeds. The 5B runs read 13 to 47 of 81 frames under the bar, the worst always at flight frame 119, in the middle of the flight where the model painted blobs over the spheres; drawing the geometry's edges as the control instead of its depth read best there (17 under, median 0.82). The 14B runs read 0 to 42 under, the worst frame at flight frame 63, 65, 110, 119 or 125, and what they changed most was how the frames look: the reference image decided it, not the prompt. One run (run 18, 3 under) has a blue sky where its reference has a black one, which an edge gate cannot see, so the shape gate is necessary and not sufficient. The two runs that pass (run 20: the same request with a reference from the middle of the flight, 0 under, worst frame 0.655 against a bar of 0.65; run 21: the same on a second seed, which is another city, 0 under, worst frame 0.680) passed with a reference chosen after run 18 failed, and by eye they have a dark hole where an opening should glow and brown dust through the dense middle. The control video, the ComfyUI workflow, the gate and the runs are in [`neural/`](neural/README.md#the-live-runs); from the second run on, the client ran end to end (upload, queue, poll, fetch of the 81 frames, encode, gate) The island has the same pack over a scripted flight, checked against its own terrain ([README](island/README.md#the-control-pack)); the island pack has not been fed to a model. | [`city/`](city/README.md#the-control-pack), [`island/`](island/README.md#the-control-pack), [`neural/`](neural/) |
 | Compositing and camera movement | Layered scenes with painted plates, baked clips, live painters and per-frame occluders. The film's 12 scene harnesses are documented scene by scene; their code is private | [`examples/lore-film`](examples/lore-film/) |
-| Structured editing that an agent can drive | A film as one validated JSON spec; 40 typed tools over a prompt box, scripts or MCP; dry runs and version checks | [`spec/`](spec/), [`tools/`](tools/), [`editor/`](editor/) |
+| Structured editing that an agent can drive | A film as one validated JSON spec; 45 typed tools over a prompt box, scripts or MCP; dry runs and version checks | [`spec/`](spec/), [`tools/`](tools/), [`editor/`](editor/) |
 | Generation and automatic evaluation of the output | Capped, resumable, logged generation: a dollar cap, a content-addressed cache and a call log (model outputs themselves do not reproduce); eight PASS/FAIL gates over a finished mp4 | [`gen/`](gen/), [`gates/`](gates/) |
 | Scene engines a layer plays | Scenes 3 to 12 as engines with typed params and a frame that is a pure function of the params and `t`, each with the list of files it is made of: the home sphere (3 to 6), the island flight (7), the pickup drive (8, 9), the comic page that turns over (10), the brief in letter stones (11), the city (12). The 12-scene spec plays them as layers over each scene's still ([one frame of each](docs/media/scenes/)) | [`sphere/`](sphere/), [`island/`](island/), [`pickup/`](pickup/), [`comic-flip/`](comic-flip/), [`papyrus/`](papyrus/), [`city/`](city/) |
 | Paired control data | The clean frame, depth, normals and object mask of each frame of the procedural worlds, as a sample set | [`dataset/`](dataset/) |
@@ -91,36 +208,6 @@ repository (its local-worker adapter has, through ComfyUI, from the neural chapt
 
 Every image and video here is a frame or an excerpt of the published film, a still from the production tools, a render made by
 the code in this repository, or a screen recording of the editor or the city viewer.
-
-## Run it
-
-Node 22 or newer and pnpm 10.
-
-```bash
-pnpm i && pnpm dev                      # the editor on the lore film; footage streams from media.masia.to
-pnpm dev --demo hello-film              # a 20.5 s procedural film with a voiceover, no network
-pnpm dev --demo lore-short              # a 29 s procedural film
-pnpm test                               # every package, offline: no network, API key or GPU (export and gates need ffmpeg, below)
-```
-
-The export, the gates and the city render need `ffmpeg` and `ffprobe` on `PATH` (with libx264). The export and the city render
-also need Playwright's Chromium: `pnpm --filter @masia-media-lab/export exec playwright install chromium`, once.
-
-```bash
-pnpm film render examples/hello-film/hello-film.json --out examples/hello-film/out/hello-film.mp4 --loudness=-14
-pnpm film render examples/city-flight/city-flight.json --out examples/city-flight/out/city-flight.mp4   # the city as a layer of a film
-cd gates && pnpm gates check ../examples/hello-film/out/hello-film.mp4 && pnpm gates sound ../examples/hello-film/hello-film.json && cd ..
-
-pnpm --filter @masia-media-lab/city dev        # the city viewer -> http://127.0.0.1:5180/
-pnpm --filter @masia-media-lab/island dev      # the island viewer -> http://localhost:5180/ (same port: one at a time)
-pnpm --filter @masia-media-lab/city render     # the 40 s seeded city flight, 1,200 frames -> city/out/ (add -- --flight mini for the 6 s one)
-pnpm --filter @masia-media-lab/island demo     # the terrain weld and its seam meter -> island/out/
-pnpm --filter @masia-media-lab/gen demo        # a capped, resumable generation run against a fake provider
-pnpm neural:run -- --dry --out neural/out/dry  # a city flight's depth control video, a fake ComfyUI and the shape gate: the wiring, no model
-```
-
-CI runs the tests on Ubuntu (Node 22 and 24) and on Windows (all but the export, the gates and the browser tests of the city and island viewers, the control packs, the neural chapter and the site),
-plus a secret scan.
 
 ## The editor
 

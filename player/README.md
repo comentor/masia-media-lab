@@ -14,7 +14,7 @@ Rendered by `pnpm --filter @masia-media-lab/export film still spec/examples/lore
 ```
 pnpm install
 pnpm --filter @masia-media-lab/player dev        # dev page with a scrubber: plays spec/examples/lore-short.json
-pnpm --filter @masia-media-lab/player test       # 149 tests, no browser, no network
+pnpm --filter @masia-media-lab/player test       # 160 tests (1 skips without a browser), no network
 pnpm --filter @masia-media-lab/player typecheck
 ```
 
@@ -146,3 +146,15 @@ layer is irregular when the picture jolts at least once a second and a jolt chan
 `src/time` (clocks, camera, transitions, retime, cadence) and `src/gen` are DOM-free and run in Node
 (`@masia-media-lab/player/engine`); `src/render` draws; `src/player.ts` owns the canvas and assets; `src/capture.ts` is the page
 API the export drives; `src/dev` is the dev page.
+
+## Not done / known gaps
+
+- Text is rasterized by the browser: the same film on another machine or another Chromium build may lay a caption out
+  differently. Pixel identity is claimed for the pinned Playwright Chromium on a software canvas.
+- `renderAt` is synchronous, so a video frame that has not been decoded yet is not waited for: `prepare(t)` has to be
+  called first. A film driven by a clock the player does not own can therefore draw a stale video frame.
+- The character is a placeholder glyph, not the product's animated one.
+- An engine layer whose package is missing draws a placeholder card instead of the engine; the export stops rather than
+  encode one.
+- The dev page serves the repository read-only for a spec's relative paths. It is a development server bound to
+  loopback, not a thing to run anywhere else.

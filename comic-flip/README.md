@@ -87,7 +87,7 @@ frame at 221.533 s). The "after" pictures are frames of the H.264 cut, not the o
 
 ## Tests
 
-`pnpm --filter @masia-media-lab/comic-flip test`: 21 tests. The same t twice gives the same bytes; no piece turns before its
+`pnpm --filter @masia-media-lab/comic-flip test`: 22 tests. The same t twice gives the same bytes; no piece turns before its
 panel's word (in all three languages); outside the windows nothing moves; the last frame is the "after" of every turning piece;
 the schema refuses an unknown language and unknown keys; every artifact file matches its sha256 and size.
 
@@ -99,3 +99,13 @@ moments.
 A procedural layer with generator `comic-flip` and the scene's `artifacts` from `artifacts.json`. The host decodes the images to
 RGBA and parses the data files, keyed by artifact id (`ComicFlipInputs`), then calls `comicFlipFrame(inputs, layer.params, t)`
 or, for many frames, `prepareComicFlip` once and `renderComicFlip(prep, t)` per frame.
+
+## Not done / known gaps
+
+- **The panel pictures are frames of the H.264 cut**, not the original paintings, so the colours and the grain are the
+  cut's.
+- **The flips are not the published English cut's.** The film was made on the Ukrainian narration with `wave.anchor`
+  "end"; the defaults here bind each wave to its English word and start on it, which lands the panels at other moments.
+- The scene's sound is not here, and neither is the live character layer: Masia's box is a still picture.
+- `diff.levels` and `diff.frac` decide which pieces turn by comparing pictures, so a panel whose "after" differs only in
+  a way those two numbers miss will not turn.

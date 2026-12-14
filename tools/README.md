@@ -72,3 +72,17 @@ the same tools; `tools/test/film-store.test.ts` is the contract it has to keep.
 
 The tools are the ones described in [`editor/`](../editor/), and the packages are versioned with
 [changesets](../docs/releasing.md).
+
+## Not done / known gaps
+
+- No npm release yet: use the package from a clone until the one-time setup in [`docs/releasing.md`](../docs/releasing.md)
+  is done. Until 1.0 any minor release may change an op or a tool, so pin exact versions.
+- The tools edit one film through one `FilmStore` at a time. There is no undo: the change log records what happened, it
+  does not revert it. Calls are meant to run one at a time; two concurrent writers are refused by the version check
+  rather than merged.
+- `studio_city_flight_set` and the scene edits (layers, engine params, camera keys, sentences, artifacts) are new here
+  and have no production counterpart, so they have not been used on a real film at the scale the ported ops have.
+- The tools describe and check a `city` or engine layer; drawing it takes the `player/` and the engine's package, which
+  are not published to npm.
+- A database-backed `FilmStore` is a port with a contract test (`tools/test/film-store.test.ts`) and no implementation
+  here.

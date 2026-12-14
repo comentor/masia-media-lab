@@ -2,7 +2,7 @@
 
 The film's generation scripts shared one design: named stages, a dollar cap (`--max-usd`), a JSON log of every call and
 evidence sheets. This package rebuilds that design as a small tested library (new code, not the original scripts),
-with a content-addressed cache and keyed, resumable stages. 174 tests cover it and need no network, API key or GPU.
+with a content-addressed cache and keyed, resumable stages. 177 tests cover it and need no network, API key or GPU.
 The offline demo is the whole idea in one run (abridged output; it also writes a PNG evidence sheet per take):
 
 ```
@@ -19,7 +19,7 @@ $ pnpm --filter @masia-media-lab/gen demo
 Run it yourself (Node 22 or newer, from the repo root):
 
 ```
-pnpm --filter @masia-media-lab/gen test        # 174 tests, fake provider, no network
+pnpm --filter @masia-media-lab/gen test        # 177 tests, fake provider, no network
 pnpm --filter @masia-media-lab/gen typecheck
 pnpm --filter @masia-media-lab/gen demo        # writes gen-demo/: generation-log.json, state.json, evidence sheets
 pnpm --filter @masia-media-lab/gen cli plan --source-fps 24 --frames 25 --target-fps 24 --duration 10 --rate 0.1
@@ -146,7 +146,7 @@ exact `tau`. Timestamps are the last 1/90000 tick strictly before the instant.
 - A hosted interpolation model: it returned 410 (gone) on 2026-10-04. Bakes moved to a local GPU worker.
 - A uniform x-N bake: misses the export grid (above). Parallel jobs in one process on the old runner shared a tmp dir.
 
-## Limits
+## Not done / known gaps
 
 Cost estimates are exact only for per-second models; the table in `prices.ts` was read off the providers' pages in
 autumn 2026 and must be rechecked. An unpriced model refuses to run unless the request quotes a price. `framesOfClip` needs

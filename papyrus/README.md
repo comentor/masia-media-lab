@@ -103,7 +103,7 @@ original painting.
 
 ## Tests
 
-`pnpm --filter @masia-media-lab/papyrus test`: 23 tests. The same t twice gives the same bytes; frame 0 is the start frame and
+`pnpm --filter @masia-media-lab/papyrus test`: 24 tests. The same t twice gives the same bytes; frame 0 is the start frame and
 comic-flip's last frame byte for byte, and nothing moves before the first piece flies; the phases come in order; the last stone
 stops exactly at `settle.lastEndMs` on face 0 and no stone turns more than 45° between two frames at 25 fps; the GLB gives
 twelve faces; each language's phrase lays out as the film did (one row in English and Ukrainian, two in German) and no two
@@ -113,7 +113,7 @@ file matches its sha256 and size, under 15 MB together.
 `pnpm --filter @masia-media-lab/papyrus frames -- --ffmpeg <ffmpeg> --out <dir> [--lang uk] [--at 0,2.2,...]` draws a contact
 sheet of eight moments.
 
-## Not here
+## Not done / known gaps
 
 - The look of the film's stones: they are drawn by the software raster as flat-shaded convex polygons from the GLB's
   geometry (no WebGL, no material of the GLB). A three.js view of the same state (`papyrusState`) is not made.

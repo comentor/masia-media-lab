@@ -28,7 +28,7 @@ pnpm --filter @masia-media-lab/export film cut export/out/x.mp4 [--out DIR] [--r
 pnpm --filter @masia-media-lab/export film still spec/examples/lore-short.json --at 26.6 --out out/frame.png
 pnpm --filter @masia-media-lab/export film hash spec/examples/lore-short.json --at 1.5 --at 1.5
 pnpm --filter @masia-media-lab/export film cadence --clip-fps 24 --film-fps 30
-pnpm --filter @masia-media-lab/export test                                  # 71 tests, needs the browser and ffmpeg
+pnpm --filter @masia-media-lab/export test                                  # 72 tests, needs the browser and ffmpeg 5+
 ```
 
 `render` also takes `--scale K` (canvas size as a multiple of the spec's, so `--scale 1.5` turns 720p into 1080p),
@@ -143,7 +143,7 @@ published frames: the clips and harness layers are not here, and the spec carrie
 silent. As an extrapolation, not a measurement: at the 7.5 frames/s of the excerpt above, 16,110 frames take about
 36 minutes of capture on this machine.
 
-## Limits
+## Not done / known gaps
 
 - Text is rasterized by the browser, so frames follow the installed fonts and the Chromium build. Identical on one
   machine; not promised across machines. Playwright is pinned to 1.60.0 for that reason.

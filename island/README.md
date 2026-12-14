@@ -394,3 +394,15 @@ agreeing with the world; it is not a claim about any model.
   saw-tooth edge in the beauty and the normals, and the ids and the camera differ slightly (the route is built over its own ground).
 - **Size and time.** About 0.7 MB a frame at 640x360 (beauty 146 KB, depth 74 KB, normals 482 KB, ids 2 KB, averaged over the six frames) and 2.4 MB at 1280x720 (the seam frame, one frame); the whole 720-frame flight at 1280x720 has not been written, so its size is not measured. Measured in the page on one desktop with software GL: 0.2 to 0.4 s a
   frame at 640x360 and 0.55 to 0.65 s at 1280x720.
+
+## Not done / known gaps
+
+- **The miniature is not the film island.** The 3.3 GB package that rebuilt scene 7 (900 frames at 256 spp + OIDN,
+  88.41 s a frame, 23.0 h) stays private; what runs from a clone is a TypeScript miniature that shares the rules and the
+  seam numbers. The film island in the viewer is a 2.65 MB model downloaded from `media.masia.to` and baked by that
+  private pipeline; this repository does not build it.
+- **The weld was never made the default world** of the film: run R4c is a measured result, not something the published
+  frames used.
+- **No model has consumed the island control pack** from this repository: nothing has been conditioned on it and nothing
+  scored against it. The limits of the pack itself are under [The control pack](#limits).
+- The forest is a cold field, not placed trees; the sea is a flat plane with no waves.

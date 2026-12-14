@@ -409,7 +409,7 @@ and `frame(flightS)` calls `drawAt`, the function `drawFrame` calls too.
 - **A film frame is the bake's frame.** One scene, a `city` layer with no params and a still camera, rendered by the export at 1280x720, gave PNG bytes identical to this package's bake for frames
   0, 30, 60, 90, 120, 150 and 179 (7 of 7, one run, one machine, on the first miniature); a fresh browser gave the same bytes again. `export/test/city-layer.test.ts` asserts it for frames 0, 90 and 150, against the bake of `--flight mini`, since a bare layer flies the miniature and the bake plays the zoom-out unless told. It ran, and passed, on both Ubuntu jobs of an earlier CI run of this branch (Node 22 and 24, with `MML_REQUIRE_RENDER` set, so it could not skip), before the film's law was added; it passed again here on the Windows machine after the first law was restored (one run), and the branch has not been through CI since. The Windows CI job does not run the export tests. A caption, another layer or a moving scene camera changes the pixels of course; only the city's own part is the bake's.
 
-## Limits
+## Not done / known gaps
 
 - The miniature is not the engine: no flora, no light orchestra, no focus dimming, one fixed detail level. It shares the
   rule and the numbers, not the code or the look. The flights are the film's law and the film's timings, not its frames: nobody laid a render of the zoom-out beside a render of the film's.

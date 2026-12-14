@@ -23,3 +23,9 @@ pnpm film still examples/hello-film/hello-film.json --at 12 --out examples/hello
 [`hello-film.json`](hello-film.json) is the whole film. Open it in the editor with the steps in [`../README.md`](../README.md).
 `pnpm --filter @masia-media-lab/example-hello-film test` checks that it validates, keeps its three captions, voices every sentence
 with a take that fits, and that every sound file has the size and SHA-256 the film records.
+
+## Not done / known gaps
+
+- The voice is a stock voice of a local speech model, not a performance; the two effects are generated from a seed.
+- The film is 20.5 s of generators and captions: no video layer, no engine layer, no music bed.
+- The render numbers above are from one machine, one run.

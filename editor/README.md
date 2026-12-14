@@ -275,7 +275,7 @@ the `--demo` seeding, the retiming plan of the demo video, a snapshot of the too
 `film.json` as a preview and a write; it skips when no Chromium or Edge starts). `scripts/smoke-page.ts` drives the built page in a real browser
 (manual check); `scripts/record-demo.ts` and `scripts/encode-demo.ts` make the video (see Demo).
 
-## Limits
+## Not done / known gaps
 
 - The UI is experimental. The page edits titles, durations, pauses, order, parking, the character's span, shelving, every layer
   (window, depth, opacity, blend, fit, engine params, text, video rate), camera keys, sentences and artifacts; the bed is edited by tools only. There is no undo button: the Activity tab records, it does not revert.

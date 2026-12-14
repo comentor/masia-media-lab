@@ -1,6 +1,8 @@
 # gates
 
-Evaluation chapter of masia-media-lab. `gates check film.mp4` measures a finished video with ffmpeg and judges it by eight gates. On the published 4:28 cut (1080p60, 16 109 frames) it takes about 95 s on a shared dev machine and passes 8 of 8. Each gate is a pure function over a measured series; 191 tests cover them (the eight, the shape gate and the voice gates below) on ffmpeg-generated fixtures and need nothing but ffmpeg (no keys, no GPU, no network).
+Evaluation chapter of masia-media-lab. `gates check film.mp4` measures a finished video with ffmpeg and judges it by eight gates. On the published 4:28 cut (1080p60, 16 109 frames) it takes about 95 s on a shared dev machine and passes 8 of 8. Each gate is a pure function over a measured series; 194 tests cover them (the eight, the shape gate and the voice gates below) on ffmpeg-generated fixtures and need nothing but ffmpeg (no keys, no GPU, no network).
+
+**ffmpeg 5 or newer.** The loudness pass runs `ebur128=peak=true` and on ffmpeg 4.4 (macOS, measured 2026-12-14) that filter prints its summary and then ends with `Error reinitializing filters!` and exit 1, which every caller reads as a failure: 17 of the 194 tests fail there, and so do `gates check` and `gates sound --master` on any real file. The gates that do not measure sound are unaffected.
 
 ## Why gates
 
@@ -12,7 +14,7 @@ The film has twelve scenes from different engines: a 2D comic harness, a page of
 
 ```sh
 pnpm install
-pnpm --filter @masia-media-lab/gates test                  # 191 tests, about 7 s
+pnpm --filter @masia-media-lab/gates test                  # 194 tests, about 80 s with ffmpeg on this machine
 cd gates
 base=https://media.masia.to/landing-video/story
 for f in 1080p.mp4 720p.mp4 540p.mp4 json; do curl -sSfO "$base/cut-en.2026-11-21c.$f"; done   # 410 MB
@@ -268,7 +270,7 @@ failed against the truth, not against another model's opinion of the picture. Wh
 look: whether the frame is the prompt, and whether the clip is coherent in time apart from where its edges are. The edge F1 these evaluations
 use is here too (`-v`: recall and precision within 0.5 % of the width) and does not judge, for the reason under "Why that measure".
 
-## What it does not do
+## Not done / known gaps
 
 - Cadence cannot judge mostly-still pages (coverage in `-v`: page 5 40 %, page 6 34 %, page 10 11 %) and cannot tell generated jitter from a hitch. Hence the 3 sigma default and `--strict-cadence`; page 9 is the case where they disagree.
 - Flicker reads whole-frame luma. Per-pixel shimmer needs a per-pixel flow meter.
