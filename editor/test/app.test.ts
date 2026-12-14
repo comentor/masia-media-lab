@@ -7,21 +7,28 @@ import {
   bytesText,
   cameraKeyAt,
   clock,
+  framesUnder,
   isPictureSrc,
   layerWhat,
   mediaUrl,
   momentAt,
   moveId,
+  neuralPair,
+  neuralRunPassed,
   newCameraKey,
+  paramChangesSince,
   paramValueOf,
   pickLang,
   sceneThumb,
   secText,
   seconds,
+  shortModels,
   startOf,
   timecode,
   topFirst,
 } from '../app/model';
+import type { NeuralRun } from '@masia-media-lab/spec';
+import type { LogEntry } from '@masia-media-lab/studio-tools';
 import { IDLE_RUN, reduceRun, type RunView } from '../app/run-view';
 import type { RunEvent } from '../src/llm/loop';
 import { film, seedSpan } from './helpers';
@@ -185,5 +192,93 @@ describe('studio shell helpers', () => {
     expect(mid.tMs).toBe(3_350);
     expect(mid.zoom).toBeGreaterThan(1);
     expect(mid.zoom).toBeLessThan(1.18);
+  });
+});
+
+describe('neural pass helpers', () => {
+  const shape = (failed: number, worst: number, relative: number | null = null) => ({
+    status: (relative ?? failed) === 0 ? ('PASS' as const) : ('FAIL' as const),
+    frames: 81,
+    bar: 0.65,
+    ownMargin: relative === null ? null : 0.1,
+    failedFrames: failed,
+    failedFramesRelative: relative,
+    worstCorrelation: worst,
+    worstFrame: 40,
+    medianCorrelation: 0.8,
+    reads: 'depth+masks' as const,
+  });
+  const run = (id: string, model: string, seed: number, control: string | undefined, failed: number, worst: number): NeuralRun => ({
+    id,
+    model,
+    seed,
+    video: `runs/${id}.mp4`,
+    ...(control !== undefined ? { control } : {}),
+    gates: { shape: shape(failed, worst) },
+  });
+
+  it('counts the frames under their own bar when the run read it, and passes a run on shape and flicker, never on the sky', () => {
+    expect(framesUnder({ gates: { shape: shape(5, 0.6) } })).toBe(5);
+    expect(framesUnder({ gates: { shape: shape(5, 0.6, 0) } })).toBe(0);
+    expect(neuralRunPassed({ gates: { shape: shape(0, 0.7) } })).toBe(true);
+    expect(neuralRunPassed({ gates: { shape: shape(3, 0.6) } })).toBe(false);
+    const flicker = (status: 'PASS' | 'FAIL' | 'SKIP') => ({ status, windows: 4, flickeringWindows: status === 'FAIL' ? 1 : 0, strongestLevels: 1.2, pops: 0 });
+    expect(neuralRunPassed({ gates: { shape: shape(0, 0.7), flicker: flicker('FAIL') } })).toBe(false);
+    expect(neuralRunPassed({ gates: { shape: shape(0, 0.7), flicker: flicker('SKIP') } })).toBe(true);
+    const sky = { framesRead: 81, medianShare: 0.9, worstShare: 1, worstFrame: 3, framesOver: 81 };
+    expect(neuralRunPassed({ gates: { shape: shape(0, 0.7), sky } })).toBe(true);
+  });
+
+  it('pairs a steered run with the run made without control, the same model and seed first', () => {
+    const big = 'wan-fun-control-14b';
+    const small = 'wan-fun-control-5b';
+    const runs = [run('r1', small, 1, 'edges', 2, 0.6), run('r2', big, 2, 'edges', 0, 0.7), run('r3', big, 1, 'depth', 4, 0.6), run('r4', big, 1, 'none', 30, 0.4), run('r5', big, 2, undefined, 1, 0.6)];
+    // r2 is the best steered run, but r3 is the one with r4's model and seed.
+    expect(neuralPair(runs)).toEqual({ steered: runs[2], bare: runs[3], same: true });
+    // Without a twin, the best of each, said to differ.
+    expect(neuralPair([runs[0]!, runs[1]!, run('r6', big, 9, 'none', 12, 0.5)])).toMatchObject({ steered: { id: 'r2' }, bare: { id: 'r6' }, same: false });
+    // A run that does not say what steered it is no side of a pair; one kind alone is no pair.
+    expect(neuralPair([runs[4]!, runs[3]!])).toBeNull();
+    expect(neuralPair([runs[0]!, runs[1]!])).toBeNull();
+    expect(neuralPair([])).toBeNull();
+  });
+
+  it('cuts model names to what tells them apart', () => {
+    expect([...shortModels(['wan2.2-fun-control-14b', 'wan2.2-fun-control-5b', 'wan2.2-fun-control-14b'])]).toEqual([
+      ['wan2.2-fun-control-14b', '14b'],
+      ['wan2.2-fun-control-5b', '5b'],
+    ]);
+    expect([...shortModels(['fake', 'fake'])]).toEqual([['fake', 'fake']]);
+    expect(shortModels(['a-1', 'a-1x']).get('a-1x')).toBe('1x');
+  });
+
+  it('reads from the change log the engine params a scene changed after a version', () => {
+    const entry = (to: number, paths: string[], mode: LogEntry['mode'] = 'write'): LogEntry => ({
+      id: `e${to}`,
+      at: '2026-12-14T10:00:00.000Z',
+      actor: 'test',
+      tool: 'studio_engine_params_set',
+      args: {},
+      mode,
+      message: '',
+      version: { from: to - 1, to },
+      changes: paths.map((path) => ({ path, op: 'set' as const, before: 0, after: 1 })),
+      truncated: 0,
+    });
+    const log = [
+      entry(9, ['scenes[s04].layers[sphere].params.tone']),
+      entry(10, ['scenes[s04].layers[sphere].params.charge', 'draft.version']),
+      entry(11, ['scenes[s03].layers[sphere].params.charge']),
+      entry(12, ['scenes[s04].layers[sphere].params.charge', 'scenes[s04].layers[sky].params', 'scenes[s04].title']),
+      entry(13, ['scenes[s04].layers[sphere].params.camAz'], 'refused'),
+      entry(14, ['scenes[s04].layers[ball].generator']),
+    ];
+    expect(paramChangesSince(log, 's04', 9)).toEqual([
+      { name: 'sky.params', version: 12 },
+      { name: 'sphere.charge', version: 12 },
+      { name: 'ball.generator', version: 14 },
+    ]);
+    expect(paramChangesSince(log, 's04', 14)).toEqual([]);
+    expect(paramChangesSince([], 's04', 0)).toEqual([]);
   });
 });

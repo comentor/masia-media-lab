@@ -1,5 +1,6 @@
 /** Pure helpers the components share; no React in here, so they are unit-tested in node. */
-import { resolveTime, roundTo, sampleCamera, sceneSpans, totalDurationMs, type FilmSpec, type Layer, type Scene, type Sentence } from '@masia-media-lab/spec';
+import { resolveTime, roundTo, sampleCamera, sceneSpans, totalDurationMs, type FilmSpec, type Layer, type NeuralRun, type Scene, type Sentence } from '@masia-media-lab/spec';
+import type { LogEntry } from '@masia-media-lab/studio-tools';
 
 export { sceneSpans, totalDurationMs };
 
@@ -169,3 +170,66 @@ export function newCameraKey(scene: Scene): { tMs: number; x: number; y: number;
   const at = sampleCamera(scene.camera, tMs);
   return { tMs, x: roundTo(at.x, 0.001), y: roundTo(at.y, 0.001), zoom: roundTo(at.zoom, 0.001) };
 }
+
+// ── neural passes ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Frames of a run under their bar: under each frame's own bar when the run read it, else under the fixed bar (what the gate counts). */
+export const framesUnder = (run: Pick<NeuralRun, 'gates'>): number => run.gates.shape.failedFramesRelative ?? run.gates.shape.failedFrames;
+
+/** A run passes when its shapes held and its flicker did not fail; the sky is read, never judged (neural/README.md). */
+export const neuralRunPassed = (run: Pick<NeuralRun, 'gates'>): boolean => run.gates.shape.status === 'PASS' && run.gates.flicker?.status !== 'FAIL';
+
+/** Better first: fewer frames under the bar, then the higher worst-frame correlation. */
+const better = (a: NeuralRun, b: NeuralRun): number => framesUnder(a) - framesUnder(b) || b.gates.shape.worstCorrelation - a.gates.shape.worstCorrelation;
+
+const steered = (r: NeuralRun): boolean => r.control !== undefined && r.control !== 'none';
+
+/**
+ * The two runs to compare: one steered by the pack and one made without control (`control: "none"`). A pair with the same model and
+ * seed is preferred (then the difference is the control alone, `same: true`); among those, the best steered run. Null without both kinds.
+ */
+export function neuralPair(runs: readonly NeuralRun[]): { steered: NeuralRun; bare: NeuralRun; same: boolean } | null {
+  const bare = runs.filter((r) => r.control === 'none');
+  const led = runs.filter(steered);
+  if (bare.length === 0 || led.length === 0) return null;
+  const twins = led
+    .flatMap((s) => bare.filter((b) => b.model === s.model && b.seed === s.seed).map((b) => ({ steered: s, bare: b })))
+    .sort((x, y) => better(x.steered, y.steered) || better(x.bare, y.bare));
+  if (twins[0]) return { ...twins[0], same: true };
+  return { steered: [...led].sort(better)[0]!, bare: [...bare].sort(better)[0]!, same: false };
+}
+
+/** Model names cut to what tells them apart (`wan2.2-fun-control-14b`, `wan2.2-fun-control-5b` → `14b`, `5b`); one model keeps its name. */
+export function shortModels(models: readonly string[]): Map<string, string> {
+  const names = [...new Set(models)];
+  const out = new Map(names.map((m) => [m, m] as [string, string]));
+  if (names.length < 2) return out;
+  let prefix = names[0]!;
+  for (const m of names) while (!m.startsWith(prefix)) prefix = prefix.slice(0, -1);
+  const cut = Math.max(...['-', '_', '/', '.', ' ', ':'].map((c) => prefix.lastIndexOf(c))) + 1;
+  for (const m of names) out.set(m, m.slice(cut) || m);
+  return out;
+}
+
+const PARAM_PATH = /^scenes\[([^\]]+)\]\.layers\[([^\]]+)\]\.(params|generator)(?:\.([^.[\]]+))?$/;
+
+/**
+ * The engine params of a scene the change log shows changed after draft `version` (what a control pack rendered at that version does
+ * not know): `layer.param`, or `layer.params` when the whole set was added or removed, or `layer.generator`; each once, at its last
+ * version. Only what the log still holds: an empty list does not mean nothing changed.
+ */
+export function paramChangesSince(log: readonly LogEntry[], sceneId: string, version: number): { name: string; version: number }[] {
+  const out = new Map<string, number>();
+  for (const e of log) {
+    if (e.mode !== 'write' || e.version.to <= version) continue;
+    for (const c of e.changes) {
+      const m = PARAM_PATH.exec(c.path);
+      if (!m || m[1] !== sceneId) continue;
+      out.set(`${m[2]}.${m[4] ?? m[3]}`, e.version.to);
+    }
+  }
+  return [...out].map(([name, v]) => ({ name, version: v })).sort((a, b) => a.version - b.version || (a.name < b.name ? -1 : 1));
+}
+
+/** A hash cut for a person to compare by eye. */
+export const shortHash = (h: string): string => h.slice(0, 12);

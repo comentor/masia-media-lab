@@ -187,6 +187,8 @@ kbd { font: 500 var(--st-t-11)/1 var(--st-font); color: inherit; opacity: 0.8; }
 .scn[aria-selected="true"] .scn-tt { font-weight: 500; }
 .scn-meta { grid-column: 2; color: var(--st-ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .scn-flags { grid-column: 3; grid-row: 1 / 3; display: flex; align-items: center; gap: 6px; color: var(--st-ink-3); }
+.scn-neural { display: inline-flex; align-items: center; gap: 3px; }
+.scn-neural .ic { width: 12px; height: 12px; }
 .scn-more { visibility: hidden; }
 .scn:hover .scn-more, .scn:focus-within .scn-more, .scn-more:has([aria-expanded="true"]) { visibility: visible; }
 .scn .pop { top: 100%; }
@@ -238,7 +240,7 @@ kbd { font: 500 var(--st-t-11)/1 var(--st-font); color: inherit; opacity: 0.8; }
 @media (max-width: 1279px) { .tc-film { display: none; } }
 
 /* ── Timeline (the selected scene; the film overview on top) ── */
-.tl { display: grid; grid-template-columns: var(--lane-hw) minmax(0, 1fr); align-content: start; position: relative; background: var(--st-plane-1); border-top: 1px solid var(--st-line); user-select: none; max-height: 204px; overflow-y: auto; overflow-x: hidden; }
+.tl { display: grid; grid-template-columns: var(--lane-hw) minmax(0, 1fr); align-content: start; position: relative; background: var(--st-plane-1); border-top: 1px solid var(--st-line); user-select: none; max-height: 232px; overflow-y: auto; overflow-x: hidden; }
 .lh { height: var(--st-lane); display: flex; align-items: center; gap: 5px; padding: 0 var(--st-8); color: var(--st-ink-2); font-size: var(--st-t-11); border-right: 1px solid var(--st-line); border-bottom: 1px solid color-mix(in oklch, var(--st-line) 55%, transparent); white-space: nowrap; overflow: hidden; min-width: 0; background: var(--st-plane-1); }
 .lh .ic { width: 12px; height: 12px; color: var(--st-ink-3); }
 .lh .nm { overflow: hidden; text-overflow: ellipsis; }
@@ -287,6 +289,8 @@ button.barx { text-align: left; }
 .sgm.fresh { background: var(--st-plane-2); box-shadow: inset 0 0 0 1px var(--st-line-2); }
 .sgm.stale { color: var(--st-stale); box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--st-stale) 60%, transparent); background: repeating-linear-gradient(135deg, var(--st-stale-soft) 0 4px, transparent 4px 8px); font-weight: 600; }
 .sgm.waiting { box-shadow: none; border: 1px dashed var(--st-line-2); line-height: 12px; color: var(--st-ink-3); }
+.sgm.ready { box-shadow: inset 0 0 0 1px var(--st-line-2); color: var(--st-ink-2); }
+.sgm.fail { color: var(--st-fail); background: var(--st-fail-soft); font-weight: 600; }
 .lh .sub { color: var(--st-ink-3); font-size: var(--st-t-11); }
 
 /* ── Dock (prompt · activity) ── */
@@ -482,9 +486,11 @@ table.runs { width: 100%; border-collapse: collapse; font-variant-numeric: tabul
 .runs td.id { color: var(--st-ink); font-weight: 500; }
 .runs tr.pick td { background: var(--st-accent-soft); }
 .runs tr.pick td:first-child { border-radius: var(--st-r-s) 0 0 var(--st-r-s); } .runs tr.pick td:last-child { border-radius: 0 var(--st-r-s) var(--st-r-s) 0; }
-.radio { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--st-edge); display: inline-grid; place-items: center; margin-left: 4px; vertical-align: middle; }
-.radio[aria-checked="true"] { box-shadow: inset 0 0 0 1.5px var(--st-accent); }
-.radio[aria-checked="true"]::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--st-accent); }
+.radio { width: 14px; height: 14px; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--st-edge); display: inline-grid; place-items: center; margin-left: 4px; vertical-align: middle; }
+.radio:hover { box-shadow: inset 0 0 0 1.5px var(--st-ink-2); }
+.radio[aria-checked="true"], .radio[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--st-accent); cursor: default; }
+.radio[aria-checked="true"]::after, .radio[aria-pressed="true"]::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--st-accent); }
+.np .pf-msg { margin: var(--st-6) 0 0; }
 .radio:disabled { opacity: 0.45; }
 .legend { color: var(--st-ink-3); margin-top: var(--st-8); line-height: 16px; }
 

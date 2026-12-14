@@ -3,13 +3,33 @@
  * layer's fields and its engine's params), Artifacts, Neural, Camera and Narration. Every edit goes through `onTool`, the same tools
  * the prompt and an MCP client use; a field whose edit is refused says why under itself and keeps what was typed.
  */
-import { useEffect, useState } from 'react';
-import type { Artifact, CameraKey, FilmSpec, Layer, Scene } from '@masia-media-lab/spec';
+import { useEffect, useMemo, useState } from 'react';
+import { sceneParamsHash, type Artifact, type CameraKey, type FilmSpec, type Layer, type NeuralPass, type NeuralRun, type Scene } from '@masia-media-lab/spec';
+import type { LogEntry } from '@masia-media-lab/studio-tools';
 import type { EngineSchema, Hello, ParamSchema, ToolAnswer } from './api';
 import { NumInput, RemoveButton, Row, Seg, SelectInput, TextInput } from './fields';
 import { Icon, kindIcon } from './icons';
 import { Menu } from './Menu';
-import { artifactUsersOf, basenameOf, bytesText, cameraKeyAt, isPictureSrc, langName, layerWhat, mediaUrl, newCameraKey, paramValueOf, secText, topFirst } from './model';
+import {
+  artifactUsersOf,
+  basenameOf,
+  bytesText,
+  cameraKeyAt,
+  framesUnder,
+  isPictureSrc,
+  langName,
+  layerWhat,
+  mediaUrl,
+  neuralPair,
+  neuralRunPassed,
+  newCameraKey,
+  paramChangesSince,
+  paramValueOf,
+  secText,
+  shortHash,
+  shortModels,
+  topFirst,
+} from './model';
 
 export type RunTool = (name: string, args: Record<string, unknown>, opts?: { quiet?: boolean }) => Promise<ToolAnswer>;
 export type InspectorTab = 'layers' | 'artifacts' | 'neural' | 'camera' | 'narration';
@@ -737,28 +757,297 @@ function NarrationTab({ spec, scene, onTool }: { spec: FilmSpec; scene: Scene; o
   );
 }
 
-// ── neural (the pass and its runs come with the next change; until then it says what is there) ──────────────────────
-function NeuralTab({ scene }: { scene: Scene }): React.ReactElement {
-  const passes = scene.neural ?? [];
+// ── neural: the passes, their runs with the gates' numbers, the pair with and without control, a pack out of date ──────
+const PASS_HINT = 'pnpm --filter @masia-media-lab/neural pass -- --pack <pack dir> --adapter fake --out <run dir> --json';
+
+function ShapeGate({ run }: { run: NeuralRun }): React.ReactElement {
+  const s = run.gates.shape;
+  const ok = s.status === 'PASS';
+  const under = framesUnder(run);
+  const bar = s.failedFramesRelative !== null ? `their own bar (the pack's own reading less ${s.ownMargin})` : `the bar ${s.bar}`;
+  const tip = `Shape ${ok ? 'passed' : 'failed'}: worst frame ${s.worstCorrelation.toFixed(3)} (frame ${s.worstFrame}), median ${s.medianCorrelation.toFixed(3)}; ${under} of ${s.frames} frames under ${bar}; reads ${s.reads}.`;
   return (
-    <div className="insp-body" role="tabpanel" id="insp-neural" aria-labelledby="itab-neural">
-      <div className="sec-h">
-        <h3>Neural</h3>
-        <span className="meta">{passes.length} passes</span>
+    <span className={`gate ${ok ? 'pass' : 'fail'}`} title={tip}>
+      <Icon name={ok ? 'check' : 'x'} small />
+      {s.worstCorrelation.toFixed(3)}
+    </span>
+  );
+}
+
+function FlickerGate({ run }: { run: NeuralRun }): React.ReactElement {
+  const f = run.gates.flicker;
+  if (!f) return <span className="gate diag" title="Flicker was not read for this run.">—</span>;
+  if (f.status === 'SKIP') return <span className="gate diag" title="Flicker skipped: the clip is shorter than the gate's 2 s window.">skip</span>;
+  const ok = f.status === 'PASS';
+  const tip = `Flicker ${ok ? 'passed' : 'failed'}: ${f.flickeringWindows} of ${f.windows} windows flicker, strongest ${f.strongestLevels} levels, ${f.pops} pops.`;
+  return (
+    <span className={`gate ${ok ? 'pass' : 'fail'}`} title={tip}>
+      <Icon name={ok ? 'check' : 'x'} small />
+      {f.strongestLevels.toFixed(1)}
+    </span>
+  );
+}
+
+function SkyReading({ run }: { run: NeuralRun }): React.ReactElement {
+  const k = run.gates.sky;
+  if (!k || k.medianShare === null) return <span className="gate diag" title={k ? `Sky lit: no sky in the ${k.framesRead} frames read.` : 'Sky lit was not read for this run.'}>—</span>;
+  const worst = k.worstShare !== null ? `, worst ${k.worstShare.toFixed(2)}${k.worstFrame !== null ? ` at frame ${k.worstFrame}` : ''}` : '';
+  const tip = `Sky lit, reported and never judged: median share ${k.medianShare.toFixed(2)}${worst}; ${k.framesOver} of ${k.framesRead} frames over.`;
+  return (
+    <span className={`gate diag${k.framesOver > 0 ? ' over' : ''}`} title={tip}>
+      {k.medianShare.toFixed(2)}
+    </span>
+  );
+}
+
+/** One side of the pair: the run, its frames under the bar out of the frames read, its shape gate. */
+function Side({ label, run }: { label: string; run: NeuralRun }): React.ReactElement {
+  return (
+    <div className="vs">
+      <div className="k" title={`${label} · ${run.id} · ${run.model} · seed ${run.seed}`}>
+        {label} · {run.id}
       </div>
-      {passes.length === 0 ? (
+      <div className="big">
+        <span>
+          {framesUnder(run)} <small>/ {run.gates.shape.frames}</small>
+        </span>
+        <ShapeGate run={run} />
+      </div>
+      <div className="cap">frames under the bar</div>
+    </div>
+  );
+}
+
+function PassView({ scene, pass, now, log, onTool }: { scene: Scene; pass: NeuralPass; now: string; log: readonly LogEntry[]; onTool: RunTool }): React.ReactElement {
+  const [refused, setRefused] = useState<{ run: string; message: string; failed: boolean } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const stale = pass.packRendered !== undefined && pass.packRendered.paramsHash !== now;
+  const changes = stale ? paramChangesSince(log, scene.id, pass.packRendered?.draftVersion ?? 0) : [];
+  const pair = neuralPair(pass.runs);
+  const short = shortModels(pass.runs.map((r) => r.model));
+  const bars = [...new Set(pass.runs.map((r) => r.gates.shape.bar))];
+  const picked = pass.runs.find((r) => r.id === pass.pick);
+  const shownBy = picked ? scene.layers.find((l) => l.kind === 'video' && l.src === picked.video) : undefined;
+
+  const pick = (run: NeuralRun, acceptFailed = false): void =>
+    void onTool('studio_neural_pick', { scene: scene.id, pass: pass.id, run: run.id, ...(acceptFailed ? { acceptFailed: true } : {}) }, { quiet: true }).then((a) =>
+      setRefused(a.success ? null : { run: run.id, message: a.message, failed: run.gates.shape.status === 'FAIL' }),
+    );
+  const copy = (): void =>
+    void navigator.clipboard?.writeText(now).then(
+      () => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1500);
+      },
+      () => setCopied(false),
+    );
+
+  return (
+    <section className="np" aria-label={`Neural pass ${pass.id}`} data-testid={`neural-${pass.id}`}>
+      <div className="np-h">
+        <h3>Pass {pass.id}</h3>
+        <span className="mono" title="Adapter: the video model's host">
+          {pass.adapter}
+        </span>
+        <span className="meta">
+          · pack {pass.controlPack} · {pass.runs.length} {pass.runs.length === 1 ? 'run' : 'runs'}
+        </span>
+        <span className="sp" />
+        {stale ? (
+          <span className="tag stale">
+            <Icon name="clock" small />
+            stale
+          </span>
+        ) : null}
+      </div>
+
+      {stale ? (
+        <div className="banner" role="status">
+          <Icon name="clock" />
+          <div>
+            <b>The control pack is older than the scene</b>
+            <p>
+              It was rendered from other engine params{pass.packRendered?.draftVersion !== undefined ? ` (draft v${pass.packRendered.draftVersion})` : ''}
+              {changes.length > 0 ? (
+                <>
+                  ; changed since:{' '}
+                  {changes.map((c, i) => (
+                    <span key={c.name}>
+                      {i > 0 ? ', ' : ''}
+                      <span className="mono">{c.name}</span> at v{c.version}
+                    </span>
+                  ))}
+                </>
+              ) : null}
+              . Every run here follows the older picture.
+            </p>
+            <p>
+              Render the pack again from the scene, run the model on it and attach it with <span className="mono">packRendered.paramsHash</span> <span className="mono">{shortHash(now)}</span>.{' '}
+              <button type="button" className="link" onClick={copy}>
+                {copied ? 'Copied' : 'Copy the params hash'}
+              </button>
+            </p>
+          </div>
+        </div>
+      ) : pass.packRendered === undefined ? (
+        <div className="banner plain" role="note">
+          <Icon name="info" />
+          <div>
+            <p>
+              This pass does not say which params its pack was rendered from (<span className="mono">packRendered</span>), so the editor cannot tell whether it is out of date.
+            </p>
+          </div>
+        </div>
+      ) : null}
+
+      {pass.runs.length === 0 ? (
         <div className="empty">
-          <b>No neural pass on this scene</b>
-          <p>A neural pass turns the scene's control pack into video, one run per model and seed, and checks each run against the pack.</p>
+          <b>No runs yet</b>
+          <p>Run the video model over the pack, then add the record it prints with studio_neural_run_add:</p>
+          <pre>{PASS_HINT}</pre>
         </div>
       ) : (
-        passes.map((p) => (
-          <p key={p.id} className="note">
-            {p.id} · {p.adapter} · {p.runs.length} runs{p.pick ? ` · picked ${p.pick}` : ''}
+        <>
+          {pair ? (
+            <>
+              <div className="versus">
+                <Side label={`With ${pair.steered.control}`} run={pair.steered} />
+                <Side label="Without control" run={pair.bare} />
+              </div>
+              <p className="vs-cap">
+                {pair.same
+                  ? `Same model (${pair.steered.model}) and seed ${pair.steered.seed}: the control is the only difference.`
+                  : `Different model or seed (${pair.steered.model} seed ${pair.steered.seed}, ${pair.bare.model} seed ${pair.bare.seed}): compare with care.`}
+              </p>
+            </>
+          ) : (
+            <p className="vs-cap">No pair to compare: a run made without control (control "none") with the same model and seed as a steered one shows what the pack adds.</p>
+          )}
+          <table className="runs" aria-label={`Runs of pass ${pass.id}`}>
+            <colgroup>
+              <col style={{ width: 22 }} />
+              <col style={{ width: 30 }} />
+              <col style={{ width: 38 }} />
+              <col style={{ width: 46 }} />
+              <col style={{ width: 32 }} />
+              <col style={{ width: 60 }} />
+              <col />
+              <col />
+            </colgroup>
+            <thead>
+              <tr>
+                <th>
+                  <span className="vh">Pick</span>
+                </th>
+                <th>Run</th>
+                <th>Model</th>
+                <th>Control</th>
+                <th className="r">Seed</th>
+                <th className="r">
+                  Shape<small>{bars.length === 1 ? `≥ ${bars[0]}` : 'own bars'}</small>
+                </th>
+                <th className="r">
+                  Flicker<small>levels</small>
+                </th>
+                <th className="r">
+                  Sky<small>lit</small>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {pass.runs.map((r) => {
+                const on = r.id === pass.pick;
+                return (
+                  <tr key={r.id} className={on ? 'pick' : undefined}>
+                    <td>
+                      <button
+                        type="button"
+                        className="radio"
+                        aria-pressed={on}
+                        aria-label={`Pick run ${r.id}`}
+                        title={on ? `Run ${r.id} is picked` : `Pick run ${r.id}: it goes on the timeline as a video layer`}
+                        onClick={() => (on ? undefined : pick(r))}
+                      />
+                    </td>
+                    <td className="id" title={r.id}>
+                      {r.id}
+                    </td>
+                    <td title={r.model}>{short.get(r.model)}</td>
+                    <td title={r.control === undefined ? 'Not recorded' : undefined}>{r.control ?? '—'}</td>
+                    <td className="r">{r.seed}</td>
+                    <td className="r">
+                      <ShapeGate run={r} />
+                    </td>
+                    <td className="r">
+                      <FlickerGate run={r} />
+                    </td>
+                    <td className="r">
+                      <SkyReading run={r} />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {refused ? (
+            <p className="pf-msg" role="alert">
+              <span>{refused.message}</span>
+              {refused.failed ? (
+                <button type="button" className="link" onClick={() => pick(pass.runs.find((r) => r.id === refused.run)!, true)}>
+                  Show it anyway
+                </button>
+              ) : null}
+            </p>
+          ) : null}
+          <p className="legend">
+            {picked ? (
+              shownBy ? (
+                <>
+                  Picked run {picked.id} is on the timeline as layer <span className="mono">{shownBy.id}</span>.
+                </>
+              ) : (
+                <>
+                  Picked run {picked.id} is not on the timeline: no video layer plays <span className="mono">{picked.video}</span>.
+                </>
+              )
+            ) : (
+              'No run picked: pick one to put it on the timeline as a video layer.'
+            )}{' '}
+            A run passes when its shapes hold and it does not flicker{pass.runs.some((r) => !neuralRunPassed(r)) ? `; ${pass.runs.filter((r) => !neuralRunPassed(r)).length} here do not` : ''}.
           </p>
-        ))
+        </>
       )}
-    </div>
+    </section>
+  );
+}
+
+function NeuralTab({ scene, log, onTool }: { scene: Scene; log: readonly LogEntry[]; onTool: RunTool }): React.ReactElement {
+  const passes = scene.neural ?? [];
+  const now = useMemo(() => sceneParamsHash(scene), [scene]);
+  if (passes.length === 0) {
+    return (
+      <div className="insp-body" role="tabpanel" id="insp-neural" aria-labelledby="itab-neural">
+        <div className="empty">
+          <b>No neural pass on this scene</b>
+          <p>A neural pass renders the scene through a video model, steered by a control pack (depth, edges, masks) drawn from its engines. Each run is measured against the pack; the one you pick goes on the timeline as a video layer.</p>
+          <p>Make one with the neural command, then record it with studio_neural_attach and studio_neural_run_add:</p>
+          <pre>{PASS_HINT}</pre>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <>
+      <div className="insp-body" role="tabpanel" id="insp-neural" aria-labelledby="itab-neural">
+        {passes.map((p) => (
+          <PassView key={p.id} scene={scene} pass={p} now={now} log={log} onTool={onTool} />
+        ))}
+      </div>
+      <div className="insp-doc">
+        <b>Gates</b>
+        <p>Shape: frame edges against the pack, worst frame shown. Flicker: strongest luma swing in 2 s. Sky lit: only reported.</p>
+      </div>
+    </>
   );
 }
 
@@ -785,9 +1074,11 @@ interface Props {
   missing: ReadonlySet<string>;
   /** A mark a tab carries (the Neural tab's out-of-date dot). */
   tabMark?: (tab: InspectorTab) => React.ReactNode;
+  /** The change log: what changed since a control pack was rendered. */
+  log?: readonly LogEntry[];
 }
 
-export function Inspector({ spec, scene, hello, onTool, tab, onTab, layerId, onPickLayer, localMs, missing, tabMark }: Props): React.ReactElement {
+export function Inspector({ spec, scene, hello, onTool, tab, onTab, layerId, onPickLayer, localMs, missing, tabMark, log = [] }: Props): React.ReactElement {
   if (!scene) {
     return (
       <aside className="insp" aria-label="Inspector" data-testid="inspector">
@@ -865,7 +1156,7 @@ export function Inspector({ spec, scene, hello, onTool, tab, onTab, layerId, onP
       </div>
       {tab === 'layers' ? <LayersTab spec={spec} scene={scene} hello={hello} layerId={layerId} onPickLayer={onPickLayer} onTool={onTool} /> : null}
       {tab === 'artifacts' ? <ArtifactsTab scene={scene} engines={engines} missing={missing} onTool={onTool} /> : null}
-      {tab === 'neural' ? <NeuralTab scene={scene} /> : null}
+      {tab === 'neural' ? <NeuralTab scene={scene} log={log} onTool={onTool} /> : null}
       {tab === 'camera' ? <CameraTab scene={scene} localMs={localMs} onTool={onTool} /> : null}
       {tab === 'narration' ? <NarrationTab spec={spec} scene={scene} onTool={onTool} /> : null}
     </aside>

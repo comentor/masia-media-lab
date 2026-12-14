@@ -4,12 +4,14 @@
  * call — the same tools the prompt and an MCP client use — and lands in the activity log.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { neuralPackStale } from '@masia-media-lab/spec';
 import { audioAt } from '../src/footage';
 import { callStudioTool, resetDemo, stopRun, useEditorState, useToasts, type ToolAnswer } from './api';
 import { Dock } from './Dock';
 import { FootageAudio } from './footage-audio';
 import { Icon } from './icons';
 import { Inspector, type InspectorTab, type RunTool } from './Inspector';
+import { keyframesLane } from './Keyframes';
 import { Menu } from './Menu';
 import { momentAt, sceneSpans, startOf, timecode, totalDurationMs } from './model';
 import { SceneList } from './SceneList';
@@ -231,6 +233,9 @@ export function App(): React.ReactElement {
   );
 
   const scene = useMemo(() => spec?.scenes.find((s) => s.id === selected), [spec, selected]);
+  /** The scenes with a neural pass whose control pack was rendered from other params than the scene has now. */
+  const stalePacks = useMemo(() => new Set((spec?.scenes ?? []).filter((s) => (s.neural ?? []).some((p) => neuralPackStale(s, p))).map((s) => s.id)), [spec]);
+  const keyframes = useMemo(() => (scene ? [keyframesLane(scene)] : []), [scene]);
   if (!spec) return <Boot connected={connected} />;
 
   const span = scene ? sceneSpans(spec).find((s) => s.sceneId === scene.id) : undefined;
@@ -335,6 +340,18 @@ export function App(): React.ReactElement {
         onReorder={(order) => void onTool('studio_scenes_order', { order })}
         onPark={(id, parked) => void onTool('studio_scene_park', { scene: id, parked })}
         onAdd={() => void onTool('studio_scene_add', { durMs: 5000, ...(selected ? { after: selected } : {}) })}
+        flags={(s) => {
+          const passes = s.neural ?? [];
+          if (passes.length === 0) return null;
+          const runs = passes.reduce((n, p) => n + p.runs.length, 0);
+          const stale = stalePacks.has(s.id);
+          return (
+            <span className="scn-neural" title={`${passes.length} neural ${passes.length === 1 ? 'pass' : 'passes'}, ${runs} ${runs === 1 ? 'run' : 'runs'}${stale ? '; the control pack is out of date' : ''}`}>
+              <Icon name="neural" small />
+              {stale ? <span className="dot stale" aria-label="Control pack out of date" /> : null}
+            </span>
+          );
+        }}
       />
 
       <main className="center">
@@ -385,6 +402,7 @@ export function App(): React.ReactElement {
             setSelected(id);
           }}
           onPickLayer={pickLayer}
+          extra={keyframes}
         />
         <Dock hello={hello} run={run} log={log} />
       </main>
@@ -400,6 +418,8 @@ export function App(): React.ReactElement {
         onPickLayer={pickLayer}
         localMs={localMs}
         missing={missing}
+        log={log}
+        tabMark={(t) => (t === 'neural' && scene && stalePacks.has(scene.id) ? <span className="dot stale" title="The control pack is out of date" /> : null)}
       />
     </div>
   );
