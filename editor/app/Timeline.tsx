@@ -1,10 +1,10 @@
 /**
  * The timeline: the whole film on one row (a click puts the playhead anywhere in it; its head picks the language the preview speaks),
- * then the selected scene at full width — its ruler, one lane per layer (top of the stack first), Masia, the narration, the sound
- * tracks of the film's one sound timeline, the camera keys and whatever lanes the caller adds.
+ * then the selected scene at full width — its ruler, one lane per layer (top of the stack first), Masia, the narration (drag a
+ * sentence's edge to retime it), the sound tracks of the film's one sound timeline, the camera keys and whatever lanes the caller adds.
  */
 import { sceneSpans, totalDurationMs, type AudioTimeline, type AudioTrackKind, type FilmSpec, type Layer, type Scene } from '@masia-media-lab/spec';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { Icon, kindIcon } from './icons';
 import { basenameOf, langName, pickLang, topFirst } from './model';
 import { SoundLanes, type VoicePick } from './SoundLanes';
@@ -20,6 +20,8 @@ export interface TimelineSound {
   open: boolean;
   onOpen: (open: boolean) => void;
   onPickVoice: (pick: VoicePick) => void;
+  /** A sentence's edge was dragged: the edit, through the same tool the model uses; false when it was refused. */
+  onSentenceTime: (sceneId: string, sentenceId: string, time: { startMs: number } | { endMs: number }) => Promise<boolean>;
 }
 
 interface Props {
@@ -35,6 +37,11 @@ interface Props {
   /** Layers hidden in the preview (the eye in the stack): their bars are dimmed. */
   hiddenLayers?: ReadonlySet<string>;
 }
+
+/** Sentence edges move in steps of this many ms. */
+const EDGE_STEP_MS = 10;
+/** The shortest a sentence gets by a drag, ms. */
+const EDGE_MIN_MS = 100;
 
 function barText(layer: Layer): string {
   if (layer.kind === 'procedural') return layer.generator ?? 'engine';
@@ -58,6 +65,9 @@ export function Timeline({ spec, scene, tMs, selectedLayer, onSeek, onPickLayer,
   const pct = (ms: number): string => `${Math.max(0, Math.min(100, (ms / dur) * 100))}%`;
   const local = span && tMs >= span.startMs && tMs < span.pauseEndMs ? Math.min(dur, tMs - span.startMs) : null;
   const scrubbing = useRef(false);
+  /** A sentence edge being dragged: where it is now, scene ms (the film keeps the old time until the edit is written). */
+  const [drag, setDrag] = useState<{ sentenceId: string; edge: 'startMs' | 'endMs'; ms: number; moved: boolean } | null>(null);
+  const dragBox = useRef<DOMRect | null>(null);
   const lang = sound?.lang ?? spec.languages[0] ?? 'en';
 
   /** Film time under the pointer on the film row. */
@@ -76,7 +86,7 @@ export function Timeline({ spec, scene, tMs, selectedLayer, onSeek, onPickLayer,
   };
   const scrub = {
     onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
-      if ((e.target as HTMLElement).closest('button, input, select')) return;
+      if ((e.target as HTMLElement).closest('button, input, select, [data-edge]')) return;
       scrubbing.current = true;
       e.currentTarget.setPointerCapture(e.pointerId);
       seekLocal(e);
@@ -95,6 +105,31 @@ export function Timeline({ spec, scene, tMs, selectedLayer, onSeek, onPickLayer,
   const layers = scene ? topFirst(scene.layers) : [];
   const keys = scene?.camera.keys ?? [];
   const edge = (ms: number): string => (ms <= 0 ? ' edge0' : ms >= dur ? ' edge1' : '');
+
+  /** A drag on one edge of a sentence's bar: it follows the pointer, and on release the edge is set by `studio_sentence_set`. */
+  const edgeDrag = (sentenceId: string, which: 'startMs' | 'endMs', from: number, other: number) => ({
+    'data-edge': which,
+    onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
+      e.stopPropagation();
+      e.preventDefault();
+      dragBox.current = (e.currentTarget.closest('.lb') as HTMLElement | null)?.getBoundingClientRect() ?? null;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      setDrag({ sentenceId, edge: which, ms: from, moved: false });
+    },
+    onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
+      const box = dragBox.current;
+      if (!box || drag?.sentenceId !== sentenceId || drag.edge !== which) return;
+      let ms = Math.round((((e.clientX - box.left) / box.width) * dur) / EDGE_STEP_MS) * EDGE_STEP_MS;
+      ms = which === 'startMs' ? Math.max(0, Math.min(other - EDGE_MIN_MS, ms)) : Math.min(dur, Math.max(other + EDGE_MIN_MS, ms));
+      if (ms !== drag.ms) setDrag({ ...drag, ms, moved: true });
+    },
+    onPointerUp: () => {
+      const d = drag;
+      dragBox.current = null;
+      if (!d || !d.moved || d.ms === from || !scene || !sound) return setDrag(null);
+      void sound.onSentenceTime(scene.id, sentenceId, which === 'startMs' ? { startMs: d.ms } : { endMs: d.ms }).finally(() => setDrag(null));
+    },
+  });
 
   return (
     <div className="tl" data-testid="timeline" style={local !== null ? ({ ['--ph' as string]: String(local / dur) } as React.CSSProperties) : undefined}>
@@ -181,10 +216,18 @@ export function Timeline({ spec, scene, tMs, selectedLayer, onSeek, onPickLayer,
           {scene.sentences.map((s) => {
             const own = s.text[lang];
             const text = own ?? pickLang(s.text, spec.languages);
-            const tip = `${s.id} · ${(s.startMs / 1000).toFixed(2)}–${(s.endMs / 1000).toFixed(2)} s · ${own === undefined ? `no ${langName(lang)} text; ` : ''}${text}`;
+            const startMs = drag?.sentenceId === s.id && drag.edge === 'startMs' ? drag.ms : s.startMs;
+            const endMs = drag?.sentenceId === s.id && drag.edge === 'endMs' ? drag.ms : s.endMs;
+            const tip = `${s.id} · ${(startMs / 1000).toFixed(2)}–${(endMs / 1000).toFixed(2)} s · ${own === undefined ? `no ${langName(lang)} text; ` : ''}${text}`;
             return (
-              <span key={s.id} className={`barx nar${own === undefined ? ' other' : ''}`} style={{ left: pct(s.startMs), width: `calc(${pct(s.endMs)} - ${pct(s.startMs)} - 2px)` }} title={tip}>
+              <span key={s.id} className={`barx nar${own === undefined ? ' other' : ''}${drag?.sentenceId === s.id ? ' drag' : ''}`} style={{ left: pct(startMs), width: `calc(${pct(endMs)} - ${pct(startMs)} - 2px)` }} title={tip}>
                 <span className="nar-t">{text}</span>
+                {sound ? (
+                  <>
+                    <i className="nar-e l" title={`Drag: when ${s.id} starts`} {...edgeDrag(s.id, 'startMs', s.startMs, s.endMs)} />
+                    <i className="nar-e r" title={`Drag: when ${s.id} ends`} {...edgeDrag(s.id, 'endMs', s.endMs, s.startMs)} />
+                  </>
+                ) : null}
               </span>
             );
           })}

@@ -3,13 +3,29 @@
  * layer's fields and its engine's params), Artifacts, Neural, Camera and Narration. Every edit goes through `onTool`, the same tools
  * the prompt and an MCP client use; a field whose edit is refused says why under itself and keeps what was typed.
  */
-import { useEffect, useMemo, useState } from 'react';
-import { sceneParamsHash, type Artifact, type CameraKey, type FilmSpec, type Layer, type NeuralPass, type NeuralRun, type Scene } from '@masia-media-lab/spec';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  pickedSceneTake,
+  pickedTake,
+  sceneParamsHash,
+  sceneTakeAt,
+  sceneTakeStale,
+  takeStale,
+  type Artifact,
+  type CameraKey,
+  type FilmSpec,
+  type Layer,
+  type NeuralPass,
+  type NeuralRun,
+  type Scene,
+  type VoiceTakeMade,
+} from '@masia-media-lab/spec';
 import type { LogEntry } from '@masia-media-lab/studio-tools';
 import type { EngineSchema, Hello, ParamSchema, ToolAnswer } from './api';
 import { NumInput, RemoveButton, Row, Seg, SelectInput, TextInput } from './fields';
 import { Icon, kindIcon } from './icons';
 import { Menu } from './Menu';
+import type { VoicePick } from './SoundLanes';
 import {
   artifactUsersOf,
   basenameOf,
@@ -706,10 +722,192 @@ function CameraTab({ scene, localMs, onTool }: { scene: Scene; localMs: number |
   );
 }
 
-// ── narration ─────────────────────────────────────────────────────────────────────────────────────────────────────
-function NarrationTab({ spec, scene, onTool }: { spec: FilmSpec; scene: Scene; onTool: RunTool }): React.ReactElement {
+// ── narration: the lines, their words in every language, and the voice takes that read them ─────────────────────────
+const dateText = (iso: string): string => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
+};
+const timeText = (iso: string): string => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+
+/** Who made a take: its voice, then what made it and with which model. */
+const takeWho = (made: VoiceTakeMade): string => [made.voice, made.adapter, made.model].filter((x, i, all) => x && all.indexOf(x) === i).join(' · ');
+
+/** When a take was made: as the take says, else when the change log saw it added; null when neither knows. */
+function takeWhen(made: VoiceTakeMade, log: readonly LogEntry[], path: string): string | null {
+  if (made.at) return dateText(made.at);
+  const e = [...log].reverse().find((x) => x.mode === 'write' && x.tool === 'studio_voice_take_add' && x.changes.some((c) => c.op === 'add' && (c.path === path || path.startsWith(`${c.path}.`) || path.startsWith(`${c.path}[`))));
+  return e ? `${dateText(e.at)} ${timeText(e.at)}` : null;
+}
+
+/** One take heard at a time, from where its speech starts, for as long as the take is: [the take playing, start or stop one]. */
+function useListen(): [string | null, (key: string, src: string, fromMs: number, durMs: number) => void] {
+  const [playing, setPlaying] = useState<string | null>(null);
+  const el = useRef<HTMLAudioElement | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const stop = (): void => {
+    el.current?.pause();
+    clearTimeout(timer.current);
+    setPlaying(null);
+  };
+  useEffect(
+    () => () => {
+      el.current?.pause();
+      clearTimeout(timer.current);
+    },
+    [],
+  );
+  const toggle = (key: string, src: string, fromMs: number, durMs: number): void => {
+    const again = playing === key;
+    stop();
+    if (again) return;
+    const a = (el.current ??= new Audio());
+    a.src = `${mediaUrl(src)}#t=${(fromMs / 1000).toFixed(3)}`;
+    a.onended = stop;
+    setPlaying(key);
+    void a.play().then(
+      () => {
+        timer.current = setTimeout(stop, durMs + 100);
+      },
+      () => setPlaying(null),
+    );
+  };
+  return [playing, toggle];
+}
+
+interface TakeView {
+  /** `<lang>/<take>` for a scene take, `<lang>/<sentence>/<take>` for a sentence's. */
+  key: string;
+  id: string;
+  lang: string;
+  sentenceId?: string;
+  src?: string;
+  fromMs: number;
+  durMs: number;
+  made: VoiceTakeMade;
+  picked: boolean;
+  stale: boolean;
+  /** Its path in the change log, `scenes[<scene>].voice.<lang>.takes[<take>]` (a sentence's take: `.sentences[<sentence>]` before `.voice`); the call that added it added this path or one that holds it. */
+  path: string;
+}
+
+const takeKey = (lang: string, takeId: string, sentenceId?: string): string => (sentenceId ? `${lang}/${sentenceId}/${takeId}` : `${lang}/${takeId}`);
+
+function TakeRow({ t, sceneId, sel, when, listening, onListen, onTool }: { t: TakeView; sceneId: string; sel: boolean; when: string | null; listening: boolean; onListen: () => void; onTool: RunTool }): React.ReactElement {
+  const [refused, answer] = useAnswer();
+  const args = { scene: sceneId, ...(t.sentenceId ? { sentence: t.sentenceId } : {}), lang: t.lang, take: t.id };
+  return (
+    <div className={`take${sel ? ' sel' : ''}`} data-take={t.key}>
+      <span className="take-m">
+        <span className="take-h">
+          <span className="mono">{t.id}</span>
+          <span className="who">{takeWho(t.made)}</span>
+          {t.picked ? <span className="tag accent">plays</span> : null}
+          {t.stale ? (
+            <span className="tag stale" title="The take reads other words than the text has now">
+              stale
+            </span>
+          ) : null}
+        </span>
+        <span className="take-d">
+          {when ?? 'date not recorded'} · {(t.durMs / 1000).toFixed(2)} s
+        </span>
+      </span>
+      <span className="take-a">
+        <button type="button" className="ibtn sm" aria-label={`${listening ? 'Stop' : 'Listen to'} take ${t.id}`} title={listening ? 'Stop' : 'Listen to this take'} disabled={!t.src} onClick={onListen}>
+          <Icon name={listening ? 'stop' : 'play'} small />
+        </button>
+        <button type="button" className="ibtn sm" aria-pressed={t.picked} aria-label={`Pick take ${t.id}`} title={t.picked ? 'This take plays' : 'Make this take the one that plays'} onClick={() => answer(onTool('studio_voice_take_pick', args, { quiet: true }))}>
+          <Icon name="check" small />
+        </button>
+        <RemoveButton label="Remove" onConfirm={() => answer(onTool('studio_voice_take_remove', args, { quiet: true }))} />
+      </span>
+      {refused ? (
+        <span className="pf-msg take-msg" role="alert">
+          <span>{refused}</span>
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** A sentence's text in one language: written by `studio_sentence_set`; a refusal stays under the field. */
+function SentenceText({ sceneId, sentenceId, lang, value, onTool }: { sceneId: string; sentenceId: string; lang: string; value: string; onTool: RunTool }): React.ReactElement {
+  const [refused, answer] = useAnswer();
+  return (
+    <Row
+      wide
+      label={langName(lang)}
+      control={(id) => <TextInput id={id} name={`${sentenceId} ${lang}`} value={value} bad={refused !== null} onCommit={(v) => answer(onTool('studio_sentence_set', { scene: sceneId, sentence: sentenceId, text: { [lang]: v } }, { quiet: true }))} />}
+      msg={
+        refused ? (
+          <span className="pf-msg" role="alert">
+            <span>{refused}</span>
+          </span>
+        ) : null
+      }
+    />
+  );
+}
+
+function SentenceTime({ sceneId, sentenceId, startMs, endMs, onTool }: { sceneId: string; sentenceId: string; startMs: number; endMs: number; onTool: RunTool }): React.ReactElement {
+  const [refused, answer] = useAnswer();
+  const set = (args: Record<string, unknown>): void => answer(onTool('studio_sentence_set', { scene: sceneId, sentence: sentenceId, ...args }, { quiet: true }));
+  return (
+    <Row
+      label="Time"
+      control={(id) => (
+        <span className="pair">
+          <NumInput id={id} name="sentence start" seconds unit="s" value={startMs} bad={refused !== null} onCommit={(v) => set({ startMs: v })} />
+          <NumInput name="sentence end" seconds unit="s" value={endMs} bad={refused !== null} onCommit={(v) => set({ endMs: v })} />
+        </span>
+      )}
+      msg={
+        refused ? (
+          <span className="pf-msg" role="alert">
+            <span>{refused} Drag an edge on the timeline, or type the time again.</span>
+          </span>
+        ) : null
+      }
+    />
+  );
+}
+
+function NarrationTab({ spec, scene, lang, log, pick, onTool }: { spec: FilmSpec; scene: Scene; lang: string; log: readonly LogEntry[]; pick: (VoicePick & { n: number }) | null; onTool: RunTool }): React.ReactElement {
   const [open, setOpen] = useState<string | null>(null);
-  const langs = [...new Set([...spec.languages, ...scene.sentences.flatMap((s) => Object.keys(s.text))])];
+  const [playing, listen] = useListen();
+  const langs = [...new Set([lang, ...spec.languages, ...scene.sentences.flatMap((s) => Object.keys(s.text))])];
+  const srcOf = (artifact: string): string | undefined => (scene.artifacts ?? []).find((a) => a.id === artifact)?.src;
+  const selKey = pick ? takeKey(pick.lang, pick.takeId, pick.takeSentenceId) : null;
+
+  // a voice clip picked on the timeline: open its sentence, and bring its take into view
+  useEffect(() => {
+    if (!pick) return;
+    if (pick.sentenceId) setOpen(pick.sentenceId);
+    const t = setTimeout(() => document.querySelector(`[data-take="${CSS.escape(takeKey(pick.lang, pick.takeId, pick.takeSentenceId))}"]`)?.scrollIntoView({ block: 'nearest' }), 0);
+    return () => clearTimeout(t);
+  }, [pick?.n]);
+
+  const sceneTakes: TakeView[] = langs.flatMap((l) => {
+    const v = scene.voice?.[l];
+    const playsNow = pickedSceneTake(scene, l);
+    return (v?.takes ?? []).map((t) => ({
+      key: takeKey(l, t.id), id: t.id, lang: l, fromMs: t.speechStartMs, durMs: t.durMs, made: t.made, picked: t.id === playsNow?.id,
+      stale: sceneTakeStale(scene, l, t), path: `scenes[${scene.id}].voice.${l}.takes[${t.id}]`, ...(srcOf(t.artifact) ? { src: srcOf(t.artifact)! } : {}),
+    }));
+  });
+  const row = (t: TakeView): React.ReactElement => (
+    <TakeRow
+      key={t.key}
+      t={t}
+      sceneId={scene.id}
+      sel={t.key === selKey}
+      when={takeWhen(t.made, log, t.path)}
+      listening={playing === t.key}
+      onListen={() => t.src && listen(t.key, t.src, t.fromMs, t.durMs)}
+      onTool={onTool}
+    />
+  );
+
   return (
     <div className="insp-body" role="tabpanel" id="insp-narration" aria-labelledby="itab-narration">
       <div className="sec-h">
@@ -718,6 +916,28 @@ function NarrationTab({ spec, scene, onTool }: { spec: FilmSpec; scene: Scene; o
           {scene.sentences.length} lines · {langs.map(langName).join(', ')}
         </span>
       </div>
+      {sceneTakes.length > 0 ? (
+        <div className="takes" aria-label="Takes of the whole scene">
+          <div className="takes-h">
+            <b>Whole scene</b>
+            <span className="meta">one file for every line; plays instead of the line takes in its language</span>
+          </div>
+          {langs.map((l) => {
+            const rows = sceneTakes.filter((t) => t.lang === l);
+            if (rows.length === 0) return null;
+            const t = pickedSceneTake(scene, l);
+            return (
+              <div key={l} className="takes-l">
+                <span className="takes-lang">
+                  {langName(l)}
+                  {t ? <span className="meta"> · from {secText(sceneTakeAt(scene, t))} s</span> : null}
+                </span>
+                {rows.map(row)}
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
       {scene.sentences.length === 0 ? (
         <div className="empty">
           <b>Silent scene</b>
@@ -725,8 +945,7 @@ function NarrationTab({ spec, scene, onTool }: { spec: FilmSpec; scene: Scene; o
         </div>
       ) : null}
       {scene.sentences.map((s) => {
-        const set = (args: Record<string, unknown>): void => void onTool('studio_sentence_set', { scene: scene.id, sentence: s.id, ...args }, { quiet: true });
-        const text = s.text[langs[0] ?? 'en'] ?? Object.values(s.text)[0] ?? '';
+        const text = s.text[lang] ?? s.text[langs.find((l) => s.text[l] !== undefined) ?? ''] ?? '';
         const range = `${secText(s.startMs)}–${secText(s.endMs)}`;
         if (open !== s.id) {
           return (
@@ -736,20 +955,40 @@ function NarrationTab({ spec, scene, onTool }: { spec: FilmSpec; scene: Scene; o
             </button>
           );
         }
+        const lineTakes = langs.flatMap((l) => {
+          const playsNow = pickedTake(s, l);
+          return (s.voice?.[l]?.takes ?? []).map(
+            (t): TakeView => ({
+              key: takeKey(l, t.id, s.id), id: t.id, lang: l, sentenceId: s.id, fromMs: 0, durMs: t.durMs, made: t.made, picked: t.id === playsNow?.id,
+              stale: takeStale(s, l, t), path: `scenes[${scene.id}].sentences[${s.id}].voice.${l}.takes[${t.id}]`, ...(srcOf(t.artifact) ? { src: srcOf(t.artifact)! } : {}),
+            }),
+          );
+        });
         return (
           <div key={s.id} className="sent-edit">
-            <Row
-              label="Time"
-              control={(id) => (
-                <span className="pair">
-                  <NumInput id={id} name="sentence start" seconds unit="s" value={s.startMs} onCommit={(startMs) => set({ startMs })} />
-                  <NumInput name="sentence end" seconds unit="s" value={s.endMs} onCommit={(endMs) => set({ endMs })} />
-                </span>
-              )}
-            />
-            {langs.map((lang) => (
-              <Row key={lang} wide label={langName(lang)} control={(id) => <TextInput id={id} name={`${s.id} ${lang}`} value={s.text[lang] ?? ''} onCommit={(v) => set({ text: { [lang]: v } })} />} />
+            <SentenceTime sceneId={scene.id} sentenceId={s.id} startMs={s.startMs} endMs={s.endMs} onTool={onTool} />
+            {langs.map((l) => (
+              <SentenceText key={l} sceneId={scene.id} sentenceId={s.id} lang={l} value={s.text[l] ?? ''} onTool={onTool} />
             ))}
+            <div className="takes" aria-label={`Takes of ${s.id}`}>
+              <div className="takes-h">
+                <b>Line takes</b>
+                <span className="meta">{lineTakes.length === 0 ? 'none yet · studio_voice_take_add' : `${lineTakes.length}`}</span>
+              </div>
+              {langs.map((l) => {
+                const rows = lineTakes.filter((t) => t.lang === l);
+                if (rows.length === 0) return null;
+                return (
+                  <div key={l} className="takes-l">
+                    <span className="takes-lang">
+                      {langName(l)}
+                      {pickedSceneTake(scene, l) ? <span className="meta"> · silent: the whole-scene take plays</span> : null}
+                    </span>
+                    {rows.map(row)}
+                  </div>
+                );
+              })}
+            </div>
             <div className="acts">
               <span className="mono">{s.id}</span>
               <span className="sp" style={{ flex: 1 }} />
@@ -1083,12 +1322,16 @@ interface Props {
   tabMark?: (tab: InspectorTab) => React.ReactNode;
   /** The change log: what changed since a control pack was rendered. */
   log?: readonly LogEntry[];
+  /** The language the preview speaks (the timeline's pick): the Narration tab shows its text first. */
+  lang?: string;
+  /** A voice clip picked on the timeline, for the Narration tab to open. */
+  voicePick?: (VoicePick & { n: number }) | null;
   /** Layers hidden in the preview, and the eye that hides one. */
   hiddenLayers?: ReadonlySet<string>;
   onToggleLayer?: (layerId: string) => void;
 }
 
-export function Inspector({ spec, scene, hello, onTool, tab, onTab, layerId, onPickLayer, localMs, missing, tabMark, log = [], hiddenLayers, onToggleLayer }: Props): React.ReactElement {
+export function Inspector({ spec, scene, hello, onTool, tab, onTab, layerId, onPickLayer, localMs, missing, tabMark, log = [], lang, voicePick = null, hiddenLayers, onToggleLayer }: Props): React.ReactElement {
   if (!scene) {
     return (
       <aside className="insp" aria-label="Inspector" data-testid="inspector">
@@ -1168,7 +1411,7 @@ export function Inspector({ spec, scene, hello, onTool, tab, onTab, layerId, onP
       {tab === 'artifacts' ? <ArtifactsTab scene={scene} engines={engines} missing={missing} onTool={onTool} /> : null}
       {tab === 'neural' ? <NeuralTab scene={scene} log={log} onTool={onTool} /> : null}
       {tab === 'camera' ? <CameraTab scene={scene} localMs={localMs} onTool={onTool} /> : null}
-      {tab === 'narration' ? <NarrationTab spec={spec} scene={scene} onTool={onTool} /> : null}
+      {tab === 'narration' ? <NarrationTab key={scene.id} spec={spec} scene={scene} lang={lang ?? spec.languages[0] ?? 'en'} log={log} pick={voicePick} onTool={onTool} /> : null}
     </aside>
   );
 }

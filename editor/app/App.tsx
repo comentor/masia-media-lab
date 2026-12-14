@@ -14,6 +14,7 @@ import { keyframesLane } from './Keyframes';
 import { Menu } from './Menu';
 import { mediaUrl, momentAt, sceneSpans, startOf, timecode, totalDurationMs } from './model';
 import { SceneList } from './SceneList';
+import type { VoicePick } from './SoundLanes';
 import { MONITOR_KEY, monitorTimeline, parseMonitor, setTrack, type Monitor } from './sound-lanes';
 import { Stage } from './Stage';
 import { applyTheme, type Theme } from './theme';
@@ -103,6 +104,8 @@ export function App(): React.ReactElement {
   const [lang, setLang] = useState<string | null>(null);
   const [monitor, setMonitor] = useState<Monitor>(() => parseMonitor(globalThis.localStorage?.getItem(MONITOR_KEY)));
   const [soundOpen, setSoundOpen] = useState(() => globalThis.localStorage?.getItem(SOUND_OPEN_KEY) !== '0');
+  /** The voice clip picked on the timeline, for the Narration tab to open (`n` tells two picks of the same clip apart). */
+  const [voicePick, setVoicePick] = useState<(VoicePick & { n: number }) | null>(null);
   /** Layers hidden in the preview, `<scene>/<layer>`: the page's own view, never the film. */
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
   const audio = useMemo(() => new AudioMix(() => new Audio(), mediaUrl, setBlocked), []);
@@ -444,7 +447,11 @@ export function App(): React.ReactElement {
                   onMonitor: (kind, change) => setMonitor((m) => setTrack(m, kind, change)),
                   open: soundOpen,
                   onOpen: setSoundOpen,
-                  onPickVoice: () => setTab('narration'),
+                  onPickVoice: (pick) => {
+                    setVoicePick((v) => ({ ...pick, n: (v?.n ?? 0) + 1 }));
+                    setTab('narration');
+                  },
+                  onSentenceTime: async (sceneId, sentence, time) => (await onTool('studio_sentence_set', { scene: sceneId, sentence, ...time })).success,
                 }
               : undefined
           }
@@ -464,6 +471,8 @@ export function App(): React.ReactElement {
         localMs={localMs}
         missing={missing}
         log={log}
+        lang={voiceLang}
+        voicePick={voicePick && voicePick.sceneId === scene?.id ? voicePick : null}
         hiddenLayers={hiddenHere}
         onToggleLayer={toggleLayer}
         tabMark={(t) => (t === 'neural' && scene && stalePacks.has(scene.id) ? <span className="dot stale" title="The control pack is out of date" /> : null)}

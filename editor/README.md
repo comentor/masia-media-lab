@@ -146,6 +146,18 @@ monitor, and it never reaches the film, so the export does not hear it. An empty
 (`studio_voice_take_add`, `studio_sfx_add`, `studio_layer_add`, `studio_bed_set`). The language select in the timeline's head picks
 the voice the preview plays and the language of the narration text; the picture does not change with it.
 
+## Editing the voice
+
+Click a Voice clip and the Narration tab opens on what was under the pointer: the sentence, its text in each language, and the
+takes, the one clicked marked. A take row says who made it (adapter and voice), when (the take's `made.at`, else the change log's
+entry for the call that added it), its length, whether it is the one that plays and whether it is stale. Listen plays it from its
+file, Pick calls `studio_voice_take_pick`, Remove asks once and calls `studio_voice_take_remove`. A take of the whole scene sits in
+its own block above the sentences, and a sentence under it says it is silent while that take plays. The text fields, the start and
+end fields and dragging a sentence's edge on the Narration lane (10 ms steps) all call `studio_sentence_set`. Every change is the
+call a model would make, a preview and then the write; a refusal shows the tool's sentence under the field, and for a drag, which
+has no field, in a notice. The eye beside a layer in the Layers tab hides it from the preview only; the film keeps it, and its bar
+on the timeline fades.
+
 ## The loop
 
 ```mermaid
