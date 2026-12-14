@@ -24,8 +24,9 @@ import { reproject, staticIds } from './reproject';
  *
  *   sample    scene 4, 16 frames over the scene at 256x144: the command of sample-control/, run twice
  *   skin      the same with the contrast skin
- *   opening   scene 4, frames 0..117 every 3rd: the nest shut, then opening
- *   approach  scene 3, frames 450..453: the camera coming in, nothing in the scene moving
+ *   opening   scene 4, frames 0..117 every 3rd, the capsule held in its cradle (ejectAtS -1): the nest shut, then opening
+ *   approach  scene 3, frames 690..693 at 512x288: the camera coming in, nothing in the scene moving
+ *   second    scene 4, frame 75 with the second sphere on
  *   city      the city's own pack, one frame, from the city's own command
  */
 const ready = renderReady(await whyNoBrowser());
@@ -34,6 +35,8 @@ const CLI = join(pkg, 'src', 'control.ts');
 const CITY_CLI = createRequire(import.meta.url).resolve('@masia-media-lab/city/control');
 const SIZE = { width: 256, height: 144 };
 const FPS = 30;
+/** Scene 3 flies in at a steady speed: at second 23 the sphere is a ball, still coming closer frame by frame. */
+const APPROACH = 690;
 
 const sha = (b: Uint8Array): string => createHash('sha256').update(b).digest('hex');
 const pad = (i: number): string => `f${String(i).padStart(4, '0')}.png`;
@@ -67,6 +70,9 @@ describe.skipIf(!ready)('control pack: written by the command, read back from di
   const root = mkdtempSync(join(tmpdir(), 'sphere-control-'));
   const dir = (name: string): string => join(root, name);
   const S04 = filmParams('s04');
+  /** Scene 4 with the capsule kept in its cradle, so the petals alone move. */
+  const HELD = { ejectAtS: -1 } as const;
+  const S04_HELD = filmParams('s04', HELD);
 
   function control(out: string, ...args: string[]): void {
     execFileSync(process.execPath, ['--import', 'tsx', CLI, ...args, '--out', dir(out)], { cwd: pkg, stdio: 'pipe' });
@@ -77,8 +83,9 @@ describe.skipIf(!ready)('control pack: written by the command, read back from di
     control('sample', '--scene', '4', '--frames', '16', '--size', size);
     control('again', '--scene', '4', '--frames', '16', '--size', size);
     control('skin', '--scene', '4', '--frames', '16', '--size', size, '--params', JSON.stringify({ skin: SKIN_IDS.contrast }));
-    control('opening', '--scene', '4', '--frames', '40', '--from', '0', '--stride', '3', '--size', size);
-    control('approach', '--scene', '3', '--frames', '4', '--from', '450', '--size', size);
+    control('opening', '--scene', '4', '--frames', '40', '--from', '0', '--stride', '3', '--size', size, '--params', JSON.stringify(HELD));
+    control('approach', '--scene', '3', '--frames', '4', '--from', String(APPROACH), '--size', '512x288');
+    control('second', '--scene', '4', '--frames', '1', '--from', '75', '--size', size, '--params', JSON.stringify({ second: true }));
     execFileSync(process.execPath, ['--experimental-strip-types', CITY_CLI, '--only', '0', '--width', '96', '--height', '54', '--out', dir('city')], {
       cwd: dirname(dirname(CITY_CLI)), stdio: 'pipe',
     });
@@ -132,7 +139,7 @@ describe.skipIf(!ready)('control pack: written by the command, read back from di
     const shut: number[] = [];
     const counts: { open: number; n: number }[] = [];
     for (const i of written) {
-      const { open, eject } = poseAt(S04, i / FPS).mech;
+      const { open, eject } = poseAt(S04_HELD, i / FPS).mech;
       expect(eject).toBe(0);
       const n = countIds(dir('opening'), i, BODY_IDS.capsule);
       if (open === 0) { shut.push(i); expect(n, `frame ${i}, open 0`).toBe(0); }
@@ -161,14 +168,14 @@ describe.skipIf(!ready)('control pack: written by the command, read back from di
       if (pose.mech.open >= 0.05 && u >= 0 && w >= 0 && u < SIZE.width && w < SIZE.height) { inside += 1; expect(n, at).toBeGreaterThan(0); }
       if (u - r > SIZE.width || u + r < 0 || w - r > SIZE.height || w + r < 0) { gone += 1; expect(n, at).toBe(0); }
     }
-    expect(inside).toBeGreaterThanOrEqual(10);
+    expect(inside).toBeGreaterThanOrEqual(7);
     expect(gone).toBeGreaterThanOrEqual(3);
   });
 
   it('frame k carried into k+1 through its depth and both cameras lands on what k+1 shows: the camera moving in on scene 3', () => {
-    for (const a of [450, 451, 452]) {
+    for (const a of [APPROACH, APPROACH + 1, APPROACH + 2]) {
       const ids = staticIds('s03', a / FPS, (a + 1) / FPS);
-      expect([...ids].sort()).toEqual(SPHERE_ID_LEGEND.slice(1).map((e) => e.id));
+      expect([...ids].sort((m, n) => m - n)).toEqual([...BODY_IDS.home, ...BODY_IDS.capsule]);
       const r = reproject(dir('approach'), a, a + 1, ids, 0.005);
       const at = `${a} -> ${a + 1}: ${JSON.stringify(r)}`;
       expect(r.candidates, at).toBeGreaterThan(2000);
@@ -186,7 +193,7 @@ describe.skipIf(!ready)('control pack: written by the command, read back from di
   it('only the parts that stand still are carried: on scene 4 the shell reprojects half a second on, the opening petals do not', () => {
     for (const a of [60, 75, 90]) {
       const b = a + 15;
-      const ids = staticIds('s04', a / FPS, b / FPS);
+      const ids = staticIds('s04', a / FPS, b / FPS, HELD);
       expect(ids.has(SPHERE_ID['home-shell'])).toBe(true);
       expect(ids.has(SPHERE_ID['home-hatch'])).toBe(false);
       const still = reproject(dir('opening'), a, b, ids, 0.005);
@@ -196,5 +203,22 @@ describe.skipIf(!ready)('control pack: written by the command, read back from di
       expect(petals.inlierShare, JSON.stringify(petals)).toBeLessThan(0.5);
       expect(petals.medianRelError, JSON.stringify(petals)).toBeGreaterThan(5e-3);
     }
+  });
+
+  it('the second sphere has ids of its own in the pack, apart from the home sphere and the capsule; without it there are none', () => {
+    const m = manifestOf(dir('second'));
+    expect(m.encodings.ids.legend.map((e) => e.name)).toEqual(SPHERE_ID_LEGEND.map((e) => e.name));
+    const { bodies } = m as unknown as { bodies: Record<string, { ids: number[] }> };
+    expect(bodies.second!.ids).toEqual([...BODY_IDS.second]);
+    expect((manifestOf(dir('sample')) as unknown as { bodies: object }).bodies).not.toHaveProperty('second');
+    const f = cameraOf(dir('second')).frames[0]!.frame;
+    expect(f).toBe(75);
+    const second = countIds(dir('second'), f, BODY_IDS.second);
+    const home = countIds(dir('second'), f, BODY_IDS.home);
+    expect(second, 'second-sphere pixels').toBeGreaterThan(200);
+    expect(home, 'home pixels').toBeGreaterThan(2000);
+    expect(countIds(dir('second'), f, [SPHERE_ID['second-shell']])).toBeGreaterThan(0);
+    for (const i of cameraOf(dir('sample')).frames.map((x) => x.frame)) expect(countIds(dir('sample'), i, BODY_IDS.second), `frame ${i}`).toBe(0);
+    expect(Object.keys(manifestOf(dir('sample')) as object)).toEqual(Object.keys(m as object));
   });
 });

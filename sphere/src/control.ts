@@ -1,8 +1,8 @@
 /**
  * The sphere's control pack: per frame of a film scene, the signals a video model could be conditioned on and a model's output
  * scored against. It is the city's pack (`@masia-media-lab/city/control-run`: the same files, encodings and manifest conventions)
- * with the sphere's scene in it: beauty, 16-bit log depth in metres, view-space normals, an id mask of the parts of both spheres,
- * and the camera. Nothing here calls a model or a network.
+ * with the sphere's scene in it: beauty, 16-bit log depth in metres, view-space normals, an id mask of the parts of every sphere
+ * (the home sphere, the capsule and, when `second` is on, the second sphere), and the camera. Nothing here calls a model or a network.
  *
  *   pnpm --filter @masia-media-lab/sphere control -- --scene 4 --frames 16 --size 256x144 --out <dir>
  *   ... control -- --scene 3 --frames 81 --from 300 --stride 2 --out <dir>      81 frames from frame 300, every 2nd
@@ -27,6 +27,7 @@ import { cliOf, runPack } from '@masia-media-lab/city/control-run';
 import { BODY_IDS, SPHERE_ID_LEGEND } from './control-ids';
 import type { SphereControlInfo } from './control-page';
 import { dims } from './model';
+import { secondPlacement } from './pose';
 import { FILM_SCENE_IDS, FILM_SCENES, filmParams, type FilmSceneId, type SphereParamsInput } from './params';
 import { skinDataUrl } from './session';
 
@@ -93,8 +94,8 @@ export function framesOf(c: FrameChoice, total: number): readonly number[] | nul
 
 /** The moments the contact sheet shows, in layer seconds: the start, and what the scene is about. */
 export const SHEET_SECONDS: Readonly<Record<FilmSceneId, readonly number[]>> = {
-  s03: [0, 11, 17, 25], // the camera comes in from 900 m to 75 m over 22 s, the nest shut
-  s04: [0, 3.5, 6.5, 14], // shut; petals half open; open, the capsule still docked; the capsule off the rails
+  s03: [0, 14, 20, 25], // the camera flies in from 5 km to 160 m over the whole scene, the nest shut: a dot, then a ball
+  s04: [0, 2.5, 6.5, 12], // shut; petals half open; open, the capsule on its rails; the capsule let go
   s05: [0, 6, 12, 18], // the capsule alone, burning and rolling
   s06: [0, 8, 16, 25], // the capsule alone, cooling, rolling slowly
 };
@@ -173,6 +174,9 @@ export async function runSpherePack(argv: readonly string[] = process.argv.slice
       bodies: {
         home: { ids: BODY_IDS.home, centre: [0, 0, 0], radius: d.R, what: 'the home sphere: its centre is the origin of world space' },
         capsule: { ids: BODY_IDS.capsule, radius: d.cr, what: "the capsule: its centre is poseAt(params, t).ball.centre (pose.ts), the origin when it is drawn alone" },
+        ...(info.params.second && info.params.subject !== 'capsule'
+          ? { second: { ids: BODY_IDS.second, centre: secondPlacement(info.params), radius: d.R * info.params.secondScale, what: 'the second sphere (`second` on): it stands still, at secondPlacement(params) (pose.ts)' } }
+          : {}),
       },
       sheet: { frames: info.beats.map((b) => b.frameAt), what: 'the frames --contact shows: the written frames nearest to the moments of SHEET_SECONDS (control.ts)' },
     }),

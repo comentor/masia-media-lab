@@ -3,7 +3,7 @@ import { chromium, type Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { join } from 'node:path';
 import { SOFTWARE_GL } from '@masia-media-lab/city/gl-flags';
-import { filmParams, SKIN_IDS } from '../src/params';
+import { SKIN_IDS } from '../src/params';
 import { openSession, sha256, skinDataUrl } from '../src/session';
 import { renderReady, whyNoBrowser } from './render-env';
 
@@ -45,7 +45,7 @@ describe.skipIf(!ready)('world: a film layer draws the render\'s frame', () => {
       [layer, skinDataUrl(SKIN_IDS.contrast), W, H, times] as const);
     const world = urls.map((u) => sha256(Buffer.from(u.slice(u.indexOf(',') + 1), 'base64')));
 
-    const s = await openSession({ width: W, height: H, params: { ...filmParams('s04'), ...layer } });
+    const s = await openSession({ width: W, height: H, params: layer });
     try {
       for (const [i, t] of times.entries()) expect(world[i], `t=${t}`).toBe((await s.frame(t)).sha);
     } finally {

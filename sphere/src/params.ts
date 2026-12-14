@@ -1,7 +1,9 @@
 /**
  * Every knob of the sphere layer, in one zod schema. A film layer's `params` is flat (number, string or boolean), so every knob
  * here is one of those; the schema checks a whole `params` object or a patch of it, fills the defaults, and is the only place a
- * default lives. The defaults are the film's scene 4 ("The button"); `FILM_SCENES` holds what scenes 3, 5 and 6 change.
+ * default lives. The defaults are the film timings as the package first drew scene 4 ("The button"): a layer that sets none of
+ * the nest's and capsule's knobs moves them by those timings, and its frames are the same bytes as before the knobs below grew.
+ * A layer that sets them is moved by its own values. `FILM_SCENES` holds what each of the four scenes sets over the defaults.
  *
  * Time: every motion knob counts in WORLD seconds, w = (t + timeOffsetMs / 1000) / slowmo, where t is the layer-local second.
  * With slowmo 10 one second of the film is a tenth of a second of the world.
@@ -17,6 +19,9 @@ export type Subject = (typeof SUBJECTS)[number];
 
 /** Skin tone: one age for every scute, or scutes of different ages (seeded by `seed`). */
 export const TONES = ['uniform', 'patina'] as const;
+
+/** How the camera's move in eases (`camMoveEase`). */
+export const CAM_EASES = ['log', 'linear'] as const;
 
 /** What the camera looks at. */
 export const CAM_TARGETS = ['subject', 'nest', 'ball'] as const;
@@ -39,7 +44,9 @@ export const sphereParamsSchema = z
     ejectAtS: startAt(0.65, 'World second the capsule starts to travel toward 1; -1 keeps `eject` as it is.'),
     ejectS: duration(1.2, 'World seconds the capsule takes from `eject` to 1 (smootherstep).'),
     releaseM: z.number().min(0).max(1000).default(33.8).describe('How far the released capsule flies along the rim at eject = 1, metres (release speed x a quarter turn of the home sphere: 16.6 m/s x 2.03 s).'),
-    hatch: unit(0, "Capsule's top hatch: 0 closed, 1 open (110 degrees)."),
+    hatch: unit(0, "Capsule's top hatch at the start: 0 closed, 1 open (110 degrees)."),
+    hatchAtS: startAt(-1, 'World second the top hatch starts to open toward 1; -1 (the film) keeps `hatch` as it is.'),
+    hatchS: duration(0.5, 'World seconds the top hatch takes from `hatch` to 1 (smootherstep).'),
     roll: z.number().min(-10_000).max(10_000).default(0).describe('Capsule roll angle at the start, radians, about `rollAxis`.'),
     rollRate: z.number().min(-100).max(100).default(0).describe('Roll speed, radians per world second.'),
     rollAxis: z.number().min(-7).max(7).default(0).describe("Azimuth of the roll axis in the capsule's own horizontal plane, radians (0: its +Z, the pilot's right)."),
@@ -48,10 +55,19 @@ export const sphereParamsSchema = z
     seed: z.number().int().min(0).max(4_294_967_295).default(1).describe('Seed of the patina: the same seed ages the same scutes.'),
     charge: unit(0.06, "Glow of the capsule's amber seams (its heart's charge)."),
     heat: unit(0, 'Re-entry glow of the capsule: an orange skin and a halo (scene 5).'),
+    second: z.boolean().default(false).describe('A second home sphere in the scene: the same model and skin, placed by the knobs below. Off in the film.'),
+    secondDist: z.number().min(0).max(100_000).default(160).describe("Centre of the home sphere to the second's centre, metres (the home sphere is 33.02 m across). The defaults of the placement put it behind the home sphere, right of it in the cameras of scenes 3 and 4."),
+    secondAz: z.number().min(-720).max(720).default(119).describe("Where the second sphere stands, degrees around the home sphere's axis: 0 straight out of the nest, 90 along the rim (where the capsule flies)."),
+    secondEl: z.number().min(-89).max(89).default(-7).describe("Where the second sphere stands, degrees above the home sphere's equator."),
+    secondScale: z.number().min(0.05).max(20).default(1).describe('Size of the second sphere against the home sphere: 1 is the same 33.02 m.'),
+    secondSpin: z.number().min(-720).max(720).default(-50).describe("Rotation phase of the second sphere about its own axis, degrees: 0 turns its nest the way the home sphere's faces (+Z), -90 turns it to face back at the home sphere when it stands at az 90."),
+    secondNest: z.boolean().default(true).describe('The second sphere has its own nest (four petals, rails, cradle; no capsule in it); off: a whole skin.'),
+    secondOpen: unit(0, "The second sphere's nest petals: 0 closed, 1 open. Held; no ramp."),
     camTarget: z.enum(CAM_TARGETS).default('nest').describe("'subject': the centre of what is drawn. 'nest': the nest's mouth on the home sphere. 'ball': the capsule, wherever it is."),
     camDist: z.number().min(1).max(100_000).default(42).describe('Eye to target, metres.'),
     camDistFrom: z.number().min(0).max(100_000).default(0).describe('Eye to target at world second 0 when the camera moves in (scene 3), metres; 0 = no move.'),
-    camMoveS: z.number().min(0).max(3600).default(0).describe('World seconds of the move from `camDistFrom` to `camDist` (smootherstep in log distance).'),
+    camMoveS: z.number().min(0).max(3600).default(0).describe('World seconds of the move from `camDistFrom` to `camDist` (smootherstep, in log distance or in distance: `camMoveEase`).'),
+    camMoveEase: z.enum(CAM_EASES).default('log').describe("How the move eases: 'log' (smootherstep in log distance: the size on screen grows evenly) or 'linear' (smootherstep in distance: a fly-in at a steady speed, far away for long, then close fast)."),
     camAz: z.number().min(-720).max(720).default(28).describe("Camera azimuth around the home sphere's axis, degrees; 0 faces the nest."),
     camAzRate: z.number().min(-360).max(360).default(0).describe('Azimuth drift, degrees per world second.'),
     camEl: z.number().min(-89).max(89).default(14).describe('Camera elevation above the equator, degrees.'),
@@ -68,7 +84,7 @@ export type SphereParams = z.output<typeof sphereParamsSchema>;
 export type SphereParamsInput = z.input<typeof sphereParamsSchema>;
 export type SphereKnob = keyof SphereParams;
 
-/** Every knob at its film default (scene 4). */
+/** Every knob at its default: the timings the package first drew scene 4 with (a layer with no params gets these). */
 export const SPHERE_DEFAULTS: SphereParams = Object.freeze(sphereParamsSchema.parse({}));
 
 /** Parse and fill a layer's params; throws a zod error naming the knob on a bad value (e.g. `open: 2`). */
@@ -98,16 +114,19 @@ export interface FilmScene {
 }
 
 /**
- * What each scene sets. Scene 4 is the defaults. The timings are chosen for this package (the cut was made from frames of a
- * private engine and a video model); the durations are the scenes' own.
+ * What each scene sets. The timings and cameras of scenes 3 and 4 are matched to the public cut (`media/film-vs-engine-s03.jpg`,
+ * `-s04.jpg`): scene 3 flies in at a steady speed from 5 km, so the sphere stays a dot for half the shot and fills a third of the
+ * frame height at the end; scene 4 holds the home sphere on the left with the nest on its right, opens the petals from second 1
+ * to 4 of the shot, starts the capsule on its rails at second 2.5, has it at the mouth at 6 and lets it go by 9.5. The film shows no second home sphere, so
+ * `second` stays off. Scenes 5 and 6 are chosen for this package; the durations are the scenes' own (`spec/examples/lore-12.json`).
  */
 export const FILM_SCENES: Readonly<Record<FilmSceneId, FilmScene>> = {
   s03: {
     title: 'Bam',
     durS: 25.84,
-    params: { openAtS: -1, ejectAtS: -1, slowmo: 1, camTarget: 'subject', camDist: 75, camDistFrom: 900, camMoveS: 22, camAz: -40, camAzRate: 1.2, camEl: 10 },
+    params: { openAtS: -1, ejectAtS: -1, slowmo: 1, camTarget: 'subject', camDist: 160, camDistFrom: 5000, camMoveS: 25.84, camMoveEase: 'linear', camAz: -40, camAzRate: 1.2, camEl: 10 },
   },
-  s04: { title: 'The button', durS: 19.28, params: {} },
+  s04: { title: 'The button', durS: 19.28, params: { openS: 0.3, ejectAtS: 0.25, releaseM: 45, camAz: -28, camDist: 52 } },
   s05: {
     title: 'Missing pieces',
     durS: 18.16,
@@ -155,3 +174,52 @@ export function knobDefs(): Record<string, KnobDef> {
   }
   return out;
 }
+
+/** How an editor groups and names the knobs. Every knob of the schema has one entry (a test holds the two together). */
+export interface KnobUi {
+  readonly group: string;
+  readonly label: string;
+}
+
+export const KNOB_GROUPS = ['What is drawn', 'Nest and capsule', 'Capsule', 'Second sphere', 'Skin', 'Camera', 'Time'] as const;
+
+export const SPHERE_KNOB_UI: Readonly<Record<Exclude<SphereKnob, 'timeOffsetMs'>, KnobUi & { readonly group: (typeof KNOB_GROUPS)[number] }>> = {
+  subject: { group: 'What is drawn', label: 'Subject' },
+  bg: { group: 'What is drawn', label: 'Background' },
+  open: { group: 'Nest and capsule', label: 'Petals open' },
+  openAtS: { group: 'Nest and capsule', label: 'Open at' },
+  openS: { group: 'Nest and capsule', label: 'Open over' },
+  eject: { group: 'Nest and capsule', label: 'Eject' },
+  ejectAtS: { group: 'Nest and capsule', label: 'Eject at' },
+  ejectS: { group: 'Nest and capsule', label: 'Eject over' },
+  releaseM: { group: 'Nest and capsule', label: 'Release distance' },
+  hatch: { group: 'Nest and capsule', label: 'Hatch' },
+  hatchAtS: { group: 'Nest and capsule', label: 'Hatch at' },
+  hatchS: { group: 'Nest and capsule', label: 'Hatch over' },
+  roll: { group: 'Capsule', label: 'Roll' },
+  rollRate: { group: 'Capsule', label: 'Roll rate' },
+  rollAxis: { group: 'Capsule', label: 'Roll axis' },
+  charge: { group: 'Capsule', label: 'Charge' },
+  heat: { group: 'Capsule', label: 'Heat' },
+  second: { group: 'Second sphere', label: 'Second sphere' },
+  secondDist: { group: 'Second sphere', label: 'Distance' },
+  secondAz: { group: 'Second sphere', label: 'Around' },
+  secondEl: { group: 'Second sphere', label: 'Above' },
+  secondScale: { group: 'Second sphere', label: 'Scale' },
+  secondSpin: { group: 'Second sphere', label: 'Spin phase' },
+  secondNest: { group: 'Second sphere', label: 'Own nest' },
+  secondOpen: { group: 'Second sphere', label: 'Its petals open' },
+  skin: { group: 'Skin', label: 'Skin' },
+  tone: { group: 'Skin', label: 'Tone' },
+  seed: { group: 'Skin', label: 'Patina seed' },
+  camTarget: { group: 'Camera', label: 'Look at' },
+  camDist: { group: 'Camera', label: 'Distance' },
+  camDistFrom: { group: 'Camera', label: 'Distance from' },
+  camMoveS: { group: 'Camera', label: 'Move over' },
+  camMoveEase: { group: 'Camera', label: 'Move ease' },
+  camAz: { group: 'Camera', label: 'Azimuth' },
+  camAzRate: { group: 'Camera', label: 'Azimuth drift' },
+  camEl: { group: 'Camera', label: 'Elevation' },
+  camFov: { group: 'Camera', label: 'Field of view' },
+  slowmo: { group: 'Time', label: 'Slow motion' },
+};

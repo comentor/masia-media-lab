@@ -4,8 +4,9 @@
  * sphere's meshes. No three.js, no browser: a test holds the scene to it in node.
  *
  * One id per part that moves on its own or that a mask is wanted for: the home sphere's shell, its hatch (the four nest petals),
- * the nest under them and the rails; the capsule's shell and its top hatch. `BODY_IDS` groups them by sphere, so a mask of one
- * whole body is the union of its ids.
+ * the nest under them and the rails; the capsule's shell and its top hatch; the second sphere's shell, hatch, nest and rails, each
+ * an id of its own, so a mask tells the two home spheres apart. `BODY_IDS` groups them by sphere, so a mask of one whole body is
+ * the union of its ids. The second sphere's ids come after the others: a pack without it keeps the ids it had.
  */
 import type { IdTables } from '@masia-media-lab/city/passes';
 import type { Subject } from './params';
@@ -26,6 +27,10 @@ export const SPHERE_ID_LEGEND = [
   { id: 4, name: 'home-rails', color: 0x9aa7b4, what: 'the two telescoping rails: the sleeves, both knees and the sled' },
   { id: 5, name: 'capsule-shell', color: 0xe8531f, what: "the capsule's skin, its amber seams, its inner face, the bottom hatch (which never opens) and the cut edges of both hatches" },
   { id: 6, name: 'capsule-hatch', color: 0x00e5d0, what: "the capsule's top hatch, outer and inner face: the one part of the capsule that opens" },
+  { id: 7, name: 'second-shell', color: 0x7b4fd6, what: "the second sphere's skin (`second` on): all 32 x 20 scutes, or all but the four its own nest takes" },
+  { id: 8, name: 'second-hatch', color: 0xb8e04a, what: "the second sphere's hatch: its four nest petals (`secondOpen`), each its outer skin, underside and hinge pin" },
+  { id: 9, name: 'second-nest', color: 0xd9468f, what: "inside the second sphere's nest: the cut edge, the well, the cradle ring, the glow and the lit seam over its shut nest" },
+  { id: 10, name: 'second-rails', color: 0x4a6b8a, what: "the second sphere's two rails, folded: the sleeves, both knees and the sled" },
 ] as const satisfies readonly SphereLegendEntry[];
 
 export type SphereIdName = (typeof SPHERE_ID_LEGEND)[number]['name'];
@@ -36,6 +41,7 @@ export const SPHERE_ID: Readonly<Record<SphereIdName, number>> = Object.fromEntr
 export const BODY_IDS = {
   home: [SPHERE_ID['home-shell'], SPHERE_ID['home-hatch'], SPHERE_ID['home-nest'], SPHERE_ID['home-rails']],
   capsule: [SPHERE_ID['capsule-shell'], SPHERE_ID['capsule-hatch']],
+  second: [SPHERE_ID['second-shell'], SPHERE_ID['second-hatch'], SPHERE_ID['second-nest'], SPHERE_ID['second-rails']],
 } as const;
 
 const PETALS = [0, 1, 2, 3] as const;
@@ -64,6 +70,17 @@ export const SPHERE_ID_OF_OBJECT: Readonly<Record<string, number>> = {
   'capsule-hatch-rims': SPHERE_ID['capsule-shell'],
   'capsule-hatch-top': SPHERE_ID['capsule-hatch'],
   'capsule-hatch-top-back': SPHERE_ID['capsule-hatch'],
+  'second-skin': SPHERE_ID['second-shell'],
+  ...Object.fromEntries(PETALS.flatMap((i) => ['skin', 'under', 'hinge'].map((k) => [`second-petal-${i}-${k}`, SPHERE_ID['second-hatch']]))),
+  'second-nest-socket': SPHERE_ID['second-nest'],
+  'second-nest-well': SPHERE_ID['second-nest'],
+  'second-nest-cradle': SPHERE_ID['second-nest'],
+  'second-nest-glow': SPHERE_ID['second-nest'],
+  'second-nest-seams': SPHERE_ID['second-nest'],
+  'second-rail-sleeves': SPHERE_ID['second-rails'],
+  'second-rail-knee1': SPHERE_ID['second-rails'],
+  'second-rail-knee2': SPHERE_ID['second-rails'],
+  'second-sled': SPHERE_ID['second-rails'],
 };
 
 /** The halo is drawn in beauty and never in a pass: additive, no depth write, so it occludes nothing and leaves the pixel to the sky id. */

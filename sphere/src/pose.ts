@@ -1,7 +1,8 @@
 /**
  * `poseAt(params, t)`: where every moving part is at layer second t. A pure function of its two arguments: no clock, no timer, no
  * randomness. The mechanism itself is one function, `mechanism(open, eject, hatch)`; time only decides the three numbers that go
- * into it (a start value and, from a world second on, a smootherstep ramp to 1).
+ * into it (a start value and, from a world second on, a smootherstep ramp to 1). The second sphere, when there is one, is the
+ * same mechanism held at its own petals, under a placement of its own (`secondPlacement`).
  */
 import { add, mul, norm, type Vec3 } from '@masia-media-lab/city/vec3';
 import { EM, ET, N0, hatchHinge, petalHinges, type Hinge } from './geometry';
@@ -98,6 +99,25 @@ export interface CameraPose {
   readonly distance: number;
 }
 
+/** The second sphere: where it stands, how it is turned and scaled, and its own nest held at `secondOpen`. */
+export interface SecondPose {
+  readonly centre: Vec3;
+  /** Turn about its own axis (+Y), the spin phase. */
+  readonly quat: Quat;
+  readonly scale: number;
+  /** Its own mechanism: the petals at `secondOpen`, the rails folded, no capsule. */
+  readonly mech: Mechanism;
+  /** Radius of its bounding sphere (petals and rails out), metres. */
+  readonly radius: number;
+}
+
+/** Where the second sphere stands: `secondDist` from the home sphere's centre, `secondAz` around its axis, `secondEl` up. */
+export function secondPlacement(p: Pick<SphereParams, 'secondDist' | 'secondAz' | 'secondEl'>): Vec3 {
+  const az = p.secondAz * DEG;
+  const el = p.secondEl * DEG;
+  return mul([Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)], p.secondDist);
+}
+
 export interface SpherePose {
   /** Layer second and world second (w = (t + timeOffsetMs/1000) / slowmo). */
   readonly t: number;
@@ -106,6 +126,8 @@ export interface SpherePose {
   readonly mech: Mechanism;
   /** The capsule in scene coordinates, or null when it is not drawn ('city'). */
   readonly ball: { readonly centre: Vec3; readonly quat: Quat } | null;
+  /** The second sphere, or null when there is none (`second` off, or the capsule drawn alone). */
+  readonly second: SecondPose | null;
   readonly roll: number;
   readonly heat: number;
   readonly charge: number;
@@ -128,7 +150,7 @@ export const HALO_PER_R = 1.45;
 export function poseAt(p: SphereParams, tS: number): SpherePose {
   const t = tS + p.timeOffsetMs / 1000;
   const w = t / p.slowmo;
-  const mech = mechanism(ramp(p.open, p.openAtS, p.openS, w), ramp(p.eject, p.ejectAtS, p.ejectS, w), p.hatch, p.releaseM);
+  const mech = mechanism(ramp(p.open, p.openAtS, p.openS, w), ramp(p.eject, p.ejectAtS, p.ejectS, w), ramp(p.hatch, p.hatchAtS, p.hatchS, w), p.releaseM);
   const roll = p.roll + p.rollRate * w;
   const rollAxis: Vec3 = [Math.sin(p.rollAxis), 0, Math.cos(p.rollAxis)];
   const rollQ = quatAxisAngle(rollAxis, roll);
@@ -137,13 +159,24 @@ export function poseAt(p: SphereParams, tS: number): SpherePose {
     : { centre: mech.ballCentre, quat: quatMul(NEST_QUAT, rollQ) };
 
   const { d } = fixed();
+  const second: SecondPose | null = p.second && p.subject !== 'capsule'
+    ? {
+      centre: secondPlacement(p),
+      quat: quatAxisAngle(EM, p.secondSpin * DEG),
+      scale: p.secondScale,
+      mech: mechanism(p.secondOpen, 0, 0, 0),
+      radius: (p.secondNest ? d.rRelease + d.T : d.R) * p.secondScale,
+    }
+    : null;
   const nestMouth = mul(N0, d.R);
   const target: Vec3 = p.subject === 'capsule' ? [0, 0, 0]
     : p.camTarget === 'ball' && ball ? ball.centre
     : p.camTarget === 'nest' ? nestMouth
     : [0, 0, 0];
   const distance = p.camDistFrom > 0 && p.camMoveS > 0
-    ? Math.exp(Math.log(p.camDistFrom) + (Math.log(p.camDist) - Math.log(p.camDistFrom)) * smootherstep(w / p.camMoveS))
+    ? p.camMoveEase === 'linear'
+      ? p.camDistFrom + (p.camDist - p.camDistFrom) * smootherstep(w / p.camMoveS)
+      : Math.exp(Math.log(p.camDistFrom) + (Math.log(p.camDist) - Math.log(p.camDistFrom)) * smootherstep(w / p.camMoveS))
     : p.camDist;
   const az = (p.camAz + p.camAzRate * w) * DEG;
   const el = p.camEl * DEG;
@@ -153,11 +186,12 @@ export function poseAt(p: SphereParams, tS: number): SpherePose {
   const bodies: { c: Vec3; r: number }[] = [];
   if (p.subject !== 'capsule') bodies.push({ c: [0, 0, 0], r: d.rRelease + d.T });
   if (ball) bodies.push({ c: ball.centre, r: d.cr * HALO_PER_R });
+  if (second) bodies.push({ c: second.centre, r: second.radius });
   const gaps = bodies.map((b) => Math.hypot(position[0] - b.c[0], position[1] - b.c[1], position[2] - b.c[2]));
   const nearest = Math.min(...gaps.map((g, i) => g - (bodies[i] as { r: number }).r));
   const farthest = Math.max(...gaps.map((g, i) => g + (bodies[i] as { r: number }).r));
   return {
-    t, w, subject: p.subject, mech, ball, roll, heat: p.heat, charge: p.charge,
+    t, w, subject: p.subject, mech, ball, second, roll, heat: p.heat, charge: p.charge,
     camera: { position, target, up: EM, fovDeg: p.camFov, near: Math.max(0.05, 0.8 * nearest), far: farthest * 1.05, distance },
   };
 }

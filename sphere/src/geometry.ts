@@ -241,6 +241,18 @@ export interface HomeArrays {
   readonly nestSeams: Arrays;
 }
 
+/** The home sphere's skin with no nest cut in it: every one of its 32 x 20 scutes (a second sphere without a nest of its own). */
+export function wholeSkinArrays(d: Dims, tone: ToneOf): Arrays {
+  const skin = emptyArrays();
+  for (let row = 0; row < HOME.rows; row += 1) {
+    for (let col = 0; col < HOME.cols; col += 1) {
+      const rect = { phi0: col * d.dPhi, dPhi: d.dPhi, theta0: row * d.dTheta, dTheta: d.dTheta };
+      pushBand(skin, d.R, rect, { segW: HOME_SEG, segH: HOME_SEG, tiles: UV_TILES.home, color: tone(col, row) });
+    }
+  }
+  return skin;
+}
+
 export function homeArrays(d: Dims, tone: ToneOf): HomeArrays {
   const tiles = UV_TILES.home;
   const skin = emptyArrays();

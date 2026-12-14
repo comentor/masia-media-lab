@@ -25,7 +25,8 @@
     "sheet": "tsx src/render.ts --sheet",
     "bake:skin": "tsx src/bake-skin-cli.ts",
     "skin:contrast-source": "tsx src/contrast-source.ts",
-    "control": "tsx src/control.ts"
+    "control": "tsx src/control.ts",
+    "lore-patch": "tsx src/lore-patch.ts"
   },
   "dependencies": {
     "@masia-media-lab/city": "workspace:*",
