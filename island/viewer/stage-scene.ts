@@ -8,7 +8,7 @@ import { cellIds } from "../src/classes.ts";
 import { ISLAND_FLIGHT, type IslandFlight, islandFlight } from "../src/flight.ts";
 import { hashGridBytes } from "../src/grid.ts";
 import { DEFAULT_WORLD, type VariantName, buildWorld } from "../src/world.ts";
-import { BG, Miniature, WATER_KM, fogFor, lightLevel, makeLights } from "./miniature.ts";
+import { Miniature, SKY, WATER_KM, fogFor, lightLevel, makeLights } from "./miniature.ts";
 import { type ViewPayload, viewPayload } from "./payload.ts";
 import { sha256Hex } from "./sha256.ts";
 
@@ -45,10 +45,10 @@ export function islandScene(seed: number, weld: VariantName): IslandScene {
   const heightsHash = sha256Hex(hashGridBytes(world.height[weld])).slice(0, 16);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(BG);
+  scene.background = new THREE.Color(SKY);
   // The viewer's fog, for the same subject (the land's half diagonal), in metres.
   const { near, far } = fogFor(mini.radius * M_PER_KM);
-  scene.fog = new THREE.Fog(BG, near, far);
+  scene.fog = new THREE.Fog(SKY, near, far);
   const lights = makeLights();
   lightLevel(lights, false);
   scene.add(...lights.all);

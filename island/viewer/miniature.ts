@@ -1,7 +1,9 @@
 /**
  * The miniature as a three.js scene part: the terrain's mesh (one piece, or one piece per id for the control pack), the
  * water, one material, the two lights and the fog. The viewer (`scene.ts`) and the control pack's page (`control-page.ts`)
- * both build what they draw from here, so the picture in the viewer and the pack's beauty frame are the same scene.
+ * both build what they draw from here, so the picture in the viewer and the pack's beauty frame are the same scene, in
+ * everything but what stands behind it: the viewer inspects the miniature in a dark room (`BG`), the flight is flown under a
+ * sky (`SKY`).
  *
  * The miniature is in km, as the viewer holds it (x east, y up, z south). The pack scales the whole `group` by 1000 and so
  * works in metres; nothing else in this file knows about the difference.
@@ -14,7 +16,15 @@ import { WATER_M, type VariantName } from "../src/world.ts";
 import { type TerrainFrame, buildTerrain, gridPoint, heightKm, landIndexById, writeHeights } from "./mesh.ts";
 import type { ViewPayload } from "./payload.ts";
 
+/** The viewer's ground: the dark room the miniature is inspected in. The flight does not use it; see `SKY`. */
 export const BG = 0x0f1115;
+/**
+ * The sky the flight is flown under: the colour of every pixel where nothing solid is, in the control pack's beauty frames and
+ * in the film's island layer (`stage-scene.ts` paints the background and the fog with it, so the sea and the far land fade into
+ * the haze they would fade into in air). The viewer's dark ground would put a black band over the top of every frame the camera
+ * takes above the horizon, which is the first half of the film's pull-back and whatever a model is given of it.
+ */
+export const SKY = 0x9fb6c9;
 /** Light: one warm key from the west-north-west, a cool sky fill. Flat ground in the key's light shows about its own colour. */
 const KEY = 0.95 * Math.PI;
 const FILL = 0.55 * Math.PI;

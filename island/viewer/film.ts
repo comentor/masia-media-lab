@@ -8,7 +8,7 @@ import * as THREE from "three";
 import { FOV_DEG } from "../src/flight.ts";
 import { type IslandParams, islandParams } from "../src/params.ts";
 import { flightSecond } from "../src/scene.ts";
-import { BG } from "./miniature.ts";
+import { SKY } from "./miniature.ts";
 import { type IslandScene, islandScene } from "./stage-scene.ts";
 
 export type LayerParams = Readonly<Record<string, number | string | boolean>>;
@@ -50,7 +50,7 @@ function rendererOf(width: number, height: number): THREE.WebGLRenderer {
   renderer.setPixelRatio(1);
   renderer.setSize(width, height, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.setClearColor(BG);
+  renderer.setClearColor(SKY);
   shared = { renderer, width, height };
   return renderer;
 }

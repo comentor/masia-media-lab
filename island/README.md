@@ -303,11 +303,12 @@ was made from.
 ![beauty, depth, normals and ids at the six beats of the flight](media/control-pack.jpg)
 
 The six beats of the flight at 640x360, as `--contact` writes them (the beauty, then depth stretched per tile, normals, ids). Sky is black in depth
-and ids and grey (the zero normal) in normals. The seam beat's id row is mostly orange because the seam is a wide band of the ground, not a line.
+and ids and grey (the zero normal) in normals, and in beauty it is the sky the flight is flown under (`SKY` in `viewer/miniature.ts`, `#9fb6c9`), which
+the fog fades the far sea and the far land into. The seam beat's id row is mostly orange because the seam is a wide band of the ground, not a line.
 
 | In `<out>/` | What |
 |---|---|
-| `beauty/f0346.png` | the miniature as the viewer draws it, at the flight's camera: 8-bit sRGB, antialiased, the viewer's lights and fog |
+| `beauty/f0346.png` | the miniature at the flight's camera: 8-bit sRGB, antialiased, the viewer's meshes, lights and fog, under the flight's sky |
 | `depth/f0346.png` | 16-bit grey, linear eye-space depth in metres, log-encoded between that frame's own near and far; code 0 is no geometry |
 | `normals/f0346.png` | 16-bit RGB, view-space unit normal; the zero vector is no geometry |
 | `ids/f0346.png` | 8-bit indexed, no antialiasing: the palette index of a pixel is its id in the legend |
@@ -340,6 +341,22 @@ view on all of it. The ground is one surface: a border between two land ids is a
 change of what the ground is called, not an edge in the geometry. Only sky/sea/land borders are real edges, and a reader who treats an id border
 as a geometry edge will find edges that are not there. Each id is its own piece of the terrain mesh (a triangle takes the id its corners share, else its first corner's), so the id
 of a pixel is the id of the triangle under it; the sea is its own object.
+
+### The sky the flight is flown under
+
+```
+pnpm --filter @masia-media-lab/island control -- --out out/band --only 598,640,718 --width 832 --height 480
+```
+
+![the same three frames of the pull-back, drawn on the viewer's dark ground and under the sky](media/pack-sky.jpg)
+
+Frames 598, 640 and 718 of the flight (the film's pull-back from the ridge to the whole island), left as the pack drew them until
+now, right as it draws them since. The scene's background and fog were the viewer's dark ground, so every pixel where nothing
+solid stands came out near-black: a band over 28 per cent of frame 598, 23 of 610 and 9 of 640, gone by 680, where the camera is
+high enough to see only sea. The knob is `SKY` in `viewer/miniature.ts`; `stage-scene.ts` paints the background and the fog with
+it, and `test/control-pack.test.ts` asks that every pixel the ids call sky is lit (luma 177 now, 17 before, against a bar of 96).
+The viewer (`pnpm --filter @masia-media-lab/island dev`, http://localhost:5180/) keeps the dark ground: it is a room to inspect
+the miniature in, not a sky to fly it under.
 
 ### What is shared with the city
 
