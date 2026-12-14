@@ -33,8 +33,9 @@ or the checks of the first:
 
 None of the three met the films as they are now: since then `lore-12` has taken the narrator's published takes
 (`f0253d3`), the island's redrawn control sheet (`9aa7ab0`) and the sphere's params for scenes 3 and 4 (`f7cf093`), and
-`hello-film` a voiceover and two effects (`dadf4a7`). A `results.json` does not record the commit it ran on or a hash of
-the task set; the order above is read from the run times against the commit times. The rest of this page reads the first
+`hello-film` a voiceover and two effects (`dadf4a7`). The three runs were made before a `results.json` recorded its
+`provenance` (below), so theirs hold no commit, tree state or task-set hash; the order above is read from the run times
+against the commit times. The rest of this page reads the first
 run.
 
 ## Run it
@@ -51,6 +52,18 @@ Options: `--only id,id` (some tasks), `--model <name>` (default `claude-opus-5-5
 go, default `evals/.work`). Every run writes `runs/<time>-<runner>/results.json` (every task: pass or fail and why, each
 check, every tool call in order with its input and answer, the last answer, tokens, price, time) and `summary.md` (the
 tables below). `--report runs/<dir>` rewrites `summary.md` from a `results.json`.
+
+A `results.json` also records where the run came from, taken before the run writes anything (`provenance`,
+`src/provenance.ts`):
+
+- `commit`: `git rev-parse HEAD`;
+- `clean`: whether `git status --porcelain` was empty, and `dirty`, the first 20 paths that made it not; untracked files
+  under the run's own output folders do not count, a changed tracked file there does;
+- `taskSetHash`: sha256 over the sorted paths and bytes of every file under `tasks/` and of each starting film the tasks
+  use (the whole task set, also under `--only`); one changed byte in either changes it;
+- `gitNote`: why `commit` and `clean` are null, when git could not say (not a repository, no git).
+
+The three runs in `runs/` predate the field and have none of it.
 
 A live run stops at the first answer that says the account is out of its allowance and marks the rest as not run.
 
@@ -193,9 +206,9 @@ editor's own loop on the Messages API) was not run live; CI runs the same loop o
   [What one run does not show](#what-one-run-does-not-show).
 - The tasks are scored against the spec after the fact by checks written beside them; one of those checks was itself
   wrong in the first run.
-- A run's `results.json` names neither the commit it ran on nor a hash of the task set, so which film and which checks a
-  run met can only be read from its time against the commit log.
-- The six sound tasks and the nine neural and keyframe tools have recorded answers or nothing; no live run has met them.
+- The three recorded runs predate `provenance`: which film and which checks each met is read from its time against the
+  commit log. A run made now records its commit, tree state and task-set hash.
+- The six sound tasks and the twelve neural, keyframe and steer tools have recorded answers or nothing; no live run has met them.
 - Only the Claude Code runner has been exercised live. The `api` runner has run against a scripted client in tests, not
   against the live API.
 - Nothing here measures whether an edit was a *good* edit: the scores say the spec changed as the task asked.
