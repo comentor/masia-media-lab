@@ -1,12 +1,12 @@
 import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, rm, stat, writeFile, chmod, mkdir, open, readdir } from 'node:fs/promises';
-import { tmpdir, userInfo } from 'node:os';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   KeyError,
-  accessEntries,
+  accessList,
   PROJECT_ROOT,
   PROVIDERS,
   deleteKey,
@@ -44,19 +44,40 @@ const tempKeepsNoRights = posix
       const probe = await mkdtemp(join(tmpdir(), 'mml-keys-probe-'));
       try {
         await writeFile(join(probe, 'p'), '');
-        return (await accessEntries(join(probe, 'p'))).length === 0;
+        return (await accessList(join(probe, 'p'))) === 'D:NO_ACCESS_CONTROL';
       } finally {
         await rm(probe, { recursive: true, force: true });
       }
     })();
 
-/** On Windows: the file's access list is one entry, full control, for the user running the test. */
+/** The security id of the user running the test, asked of whoami here, apart from the package's own asking. */
+const userSid = posix
+  ? ''
+  : (/"(S-1-[0-9-]+)"\s*$/m.exec((await promisify(execFile)(join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'whoami.exe'), ['/user', '/fo', 'csv', '/nh'])).stdout)?.[1] ?? 'no security id');
+// SDDL writes the computer's own administrator account (its id ends in -500) as LA
+const user = userSid.endsWith('-500') ? `(?:${userSid}|LA)` : userSid;
+
+/** An access list that inherits nothing and is one entry, full control, for the user running the test. */
+const userAlone = new RegExp(`^D:P[A-Z]*\\(A;;FA;;;${user}\\)$`);
+
+/**
+ * On Windows: the file's access list, compared by security id (the same in every language of Windows), inherits nothing and is
+ * one entry, full control, for the user running the test; no SYSTEM, no Administrators group.
+ */
 async function toUserAloneOnWindows(path: string): Promise<void> {
   if (posix) return;
-  const entries = await accessEntries(path);
-  expect(entries).toHaveLength(1);
-  // `MACHINE\user:(F)`, or `DOMAIN\user:(F)`
-  expect(entries[0]!.toLowerCase().endsWith(`\\${userInfo().username.toLowerCase()}:(f)`), entries[0]).toBe(true);
+  expect(await accessList(path)).toMatch(userAlone);
+}
+
+/** Who owns a file, as an SDDL owner (`O:S-1-5-21-…`), which icacls does not save: read by PowerShell through .NET. */
+async function ownerOf(path: string): Promise<string> {
+  const sections = '[System.Security.AccessControl.AccessControlSections]::Owner';
+  const { stdout } = await promisify(execFile)(
+    'powershell.exe',
+    ['-NoProfile', '-NonInteractive', '-Command', `[System.IO.File]::GetAccessControl($env:MML_ACL_FILE, ${sections}).GetSecurityDescriptorSddlForm(${sections})`],
+    { windowsHide: true, env: { ...process.env, MML_ACL_FILE: path } },
+  );
+  return stdout.trim();
 }
 
 describe('the providers', () => {
@@ -118,10 +139,38 @@ describe('the store', () => {
     await saveKey(file, 'ANTHROPIC_API_KEY', ANTHROPIC);
     // Everyone (S-1-1-0) may read it
     await icacls(file, '/grant', '*S-1-1-0:(R)');
-    expect(await accessEntries(file)).toHaveLength(2);
+    expect(await accessList(file)).toContain('(A;;FR;;;WD)');
     await saveKey(file, 'REPLICATE_API_TOKEN', REPLICATE);
     await toUserAloneOnWindows(file);
   });
+
+  it('on Windows, also in a folder that hands down no entries, where a new file gets SYSTEM or the Administrators group written on it', async () => {
+    if (posix) return;
+    const folder = join(dir, 'config', 'masia-media-lab');
+    await mkdir(folder, { recursive: true });
+    // inheritance off, then every entry removed by id (icacls keeps the ones it stops inheriting as the folder's own on the CI
+    // runner, the user's own handed-down one among them), then one for the user that is not handed down
+    await icacls(folder, '/inheritance:r');
+    const all = [...new Set([...(await accessList(folder)).matchAll(/;;;([^)]+)\)/g)].map((m) => m[1]!))];
+    if (all.length > 0) await icacls(folder, '/remove', ...all.map((who) => `*${who}`));
+    await icacls(folder, '/grant:r', `*${userSid}:(F)`);
+    expect(await accessList(folder)).toMatch(userAlone);
+    // what Windows then gives a new file there: the entries of the process's own default list, written on the file, not inherited
+    const probe = join(folder, 'probe');
+    await writeFile(probe, '');
+    expect(await accessList(probe)).toMatch(/\(A;;[A-Z]+;;;(SY|BA)\)/);
+    await rm(probe);
+    await saveKey(file, 'ANTHROPIC_API_KEY', ANTHROPIC);
+    await toUserAloneOnWindows(file);
+    expect(await readKeys(file)).toEqual({ ANTHROPIC_API_KEY: ANTHROPIC });
+  });
+
+  // PowerShell, the one tool here that reads a file's owner, takes seconds to start on the CI runner: the time is its start, not the save's
+  it('on Windows, the file belongs to the user (a file an elevated administrator makes would belong to the Administrators group)', async () => {
+    if (posix) return;
+    await saveKey(file, 'ANTHROPIC_API_KEY', ANTHROPIC);
+    expect(await ownerOf(file)).toMatch(new RegExp(`^O:${user}$`));
+  }, 30_000);
 
   it('replaces a file another program holds open (a reader, a virus scanner) once it lets go', async () => {
     await saveKey(file, 'ANTHROPIC_API_KEY', ANTHROPIC);

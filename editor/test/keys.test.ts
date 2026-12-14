@@ -94,7 +94,7 @@ describe('the Keys endpoints', () => {
     expect(before.file).toContain('keys.json');
 
     const saved = await post('/api/keys', { env: 'ANTHROPIC_API_KEY', value: KEY });
-    expect(saved.status).toBe(200);
+    expect(saved.status, saved.text).toBe(200);
     expect(saved.text).not.toContain(KEY);
     expect(JSON.parse(saved.text).providers[0]).toMatchObject({ id: 'anthropic', state: 'file', mask: `••••${KEY.slice(-4)}`, saved: true });
     expect(JSON.parse(await readFile(file, 'utf8')).keys).toEqual({ ANTHROPIC_API_KEY: KEY });
@@ -138,7 +138,8 @@ describe('the Keys endpoints', () => {
     expect((await fetch(url('/api/keys'), { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ env: 'ANTHROPIC_API_KEY', value: KEY }) })).status).toBe(415);
     await expect(stat(file)).rejects.toThrow();
     // and the page's own request is let through
-    expect((await post('/api/keys', { env: 'ANTHROPIC_API_KEY', value: KEY }, { origin: url(''), 'sec-fetch-site': 'same-origin' })).status).toBe(200);
+    const same = await post('/api/keys', { env: 'ANTHROPIC_API_KEY', value: KEY }, { origin: url(''), 'sec-fetch-site': 'same-origin' });
+    expect(same.status, same.text).toBe(200);
   });
 
   it('listens on the loopback interface only', async () => {
@@ -178,12 +179,14 @@ describe('the Keys endpoints', () => {
       pickRunner: (key) => (key ? { runner: held } : { runner: null, offHelp: 'off: no key' }),
       log: (line) => logged.push(line),
     });
-    expect((await post('/api/keys', { env: 'ANTHROPIC_API_KEY', value: KEY })).status).toBe(200);
+    const first = await post('/api/keys', { env: 'ANTHROPIC_API_KEY', value: KEY });
+    expect(first.status, first.text).toBe(200);
     expect(JSON.parse((await post('/api/prompt', { prompt: 'make scene 2 shorter' })).text)).toMatchObject({ ok: true });
     const refused = await post('/api/keys/delete', { env: 'ANTHROPIC_API_KEY' });
     expect(refused.status).toBe(409);
     expect(JSON.parse(refused.text)).toEqual({ ok: false, help: 'Stop the running prompt first, then change the Anthropic key.' });
-    expect((await post('/api/keys', { env: 'RUNWAY_API_KEY', value: RUNWAY })).status).toBe(200);
+    const runway = await post('/api/keys', { env: 'RUNWAY_API_KEY', value: RUNWAY });
+    expect(runway.status, runway.text).toBe(200);
     finish();
     await expect.poll(async () => (await post('/api/keys/delete', { env: 'ANTHROPIC_API_KEY' })).status).toBe(200);
     expect((await hello())['llm']).toMatchObject({ configured: false });

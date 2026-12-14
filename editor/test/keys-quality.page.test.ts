@@ -131,6 +131,15 @@ describe('the picture quality', () => {
     const stage = page.getByTestId('stage');
     await stage.waitFor();
     const quality = page.getByTestId('quality');
+    // the film plays by itself once its first picture is up, and the HUD names the cut's rung only while a scene that draws the
+    // cut is under the playhead: stopped at the start, the playhead stays in the first scene (the one whose cut is turned on
+    // below) however long a slow machine takes. Without this, a run that took more than the first scene's 11 s read the HUD in
+    // the second scene, whose cut is parked.
+    await page.getByRole('button', { name: 'Go to start' }).click();
+    const stopped = async (): Promise<void> => {
+      expect(await page.getByRole('button', { name: 'Play', exact: true }).count(), 'the film is not playing').toBe(1);
+      expect(await page.locator('.transport .clock').innerText()).toMatch(/^film 00:00\.00 /);
+    };
 
     // as the editor opens the lore film: each scene draws its own published layers, the cut parked on top of each. The scenes'
     // clips are one file each, so the control says so and offers no rung; the parked cut is not streamed at a bigger one
@@ -144,6 +153,7 @@ describe('the picture quality', () => {
     await expect.poll(() => canvasHeight(page), { timeout: 30_000 }).toBe(RUNG_INFO[screen].height);
     await expect.poll(() => pictures(seen).includes('540p'), { timeout: 30_000 }).toBe(true);
     await expect.poll(() => stage.getAttribute('aria-busy'), { timeout: 30_000 }).toBe('false');
+    await stopped();
     expect(await hud(page)).not.toContain('footage');
     expect(pictures(seen).filter((r) => r !== '540p')).toEqual([]);
 
@@ -166,6 +176,7 @@ describe('the picture quality', () => {
     mark = seen.length;
     await quality.selectOption('1080p');
     await page.locator('.stage-note', { hasText: 'The 1080p picture could not be opened: the 540p one is shown.' }).waitFor({ timeout: 30_000 });
+    await stopped();
     expect(await hud(page)).toContain('footage 540p');
     expect(pictures(seen.slice(mark))).toContain('1080p');
     expect(pictures(seen.slice(mark))).toContain('540p');
@@ -209,7 +220,10 @@ describe('the Keys panel', () => {
 
     await page.getByLabel('Anthropic key').fill(KEY);
     await page.getByTestId('key-anthropic').getByRole('button', { name: 'Save' }).click();
-    await page.getByTestId('key-anthropic-state').filter({ hasText: `saved ••••${KEY.slice(-4)}` }).waitFor();
+    // a refused save says why in the row: the test shows that sentence rather than only a wait that ran out
+    const refusal = page.getByTestId('key-anthropic').locator('.pk-msg.bad');
+    await Promise.race([page.getByTestId('key-anthropic-state').filter({ hasText: `saved ••••${KEY.slice(-4)}` }).waitFor(), refusal.waitFor()]);
+    expect(await refusal.count(), (await refusal.allInnerTexts()).join(' ')).toBe(0);
     expect(await page.getByLabel('Anthropic key').inputValue()).toBe('');
     expect(await page.content()).not.toContain(KEY);
     expect(JSON.parse(await readFile(keysFile, 'utf8')).keys).toEqual({ ANTHROPIC_API_KEY: KEY });

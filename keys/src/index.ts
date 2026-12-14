@@ -160,31 +160,71 @@ function currentUserSid(): Promise<string> {
   return userSid;
 }
 
-/** The entries of a file's access list as icacls lists them (`NAME:(perms)`, one an entry); none on a drive that keeps no lists. */
-export async function accessEntries(file: string): Promise<string[]> {
-  const { stdout } = await run(system32('icacls.exe'), [file], { windowsHide: true, env: toolEnv() });
-  // the first line starts with the file's path; an entry is the one place a name meets `:(` (a path has `:\`, never `:(`)
-  return stdout
-    .split(/\r?\n/)
-    .map((line, i) => (i === 0 ? line.slice(file.length) : line).trim())
-    .filter((line) => line.includes(':('));
+/** icacls on one file; a failure is told with what icacls said. */
+async function icacls(file: string, args: string[]): Promise<void> {
+  try {
+    await run(system32('icacls.exe'), [file, ...args, '/q'], { windowsHide: true, env: toolEnv() });
+  } catch (err) {
+    const said = `${(err as { stdout?: string }).stdout ?? ''} ${(err as { stderr?: string }).stderr ?? ''}`.replace(/\s+/g, ' ').trim();
+    throw new KeyError(`The keys file ${file} could not be made readable by your user alone, so it was not written: icacls ${args[0]} failed (${said || (err as Error).message}).`);
+  }
 }
 
 /**
- * Cuts a file's access list on Windows to the user alone: the inherited entries removed (SYSTEM and the Administrators group with
- * them), one entry with full control for the user's security id. Refused on a drive that keeps no access lists, where icacls
- * answers as if it had worked: the list is read back.
+ * A file's access list in the security descriptor language, as icacls saves it: `D:` and its flags (P: protected, inherits
+ * nothing), then one `(type;flags;rights;;;who)` an entry, `who` a security id or its short name (SY for SYSTEM, BA for the
+ * Administrators group, WD for Everyone). `D:NO_ACCESS_CONTROL` on a drive that keeps no lists. The same in every language of Windows.
+ */
+export async function accessList(file: string): Promise<string> {
+  const saved = `${file}.${randomBytes(4).toString('hex')}.acl`;
+  try {
+    await icacls(file, ['/save', saved]);
+    const dacl = (await readFile(saved)).toString('utf16le').replace(/^\uFEFF/, '').split(/\r?\n/).find((line) => line.startsWith('D:'));
+    if (!dacl) throw new KeyError(`icacls saved no access list for ${file}.`);
+    return dacl;
+  } finally {
+    await rm(saved, { force: true });
+  }
+}
+
+/** The entries of an access list (`D:PAI(A;;FA;;;SY)(…)`) as `[type, flags, rights, …, who]`. */
+const entriesOf = (dacl: string): string[][] => [...dacl.matchAll(/\(([^()]*)\)/g)].map((m) => m[1]!.split(';'));
+
+/** Whether an entry's `who` is the user of this security id (SDDL writes the computer's own administrator, id ending in -500, as LA). */
+const isUser = (who: string | undefined, sid: string): boolean => who === sid || (who === 'LA' && sid.endsWith('-500'));
+
+/** Whether an access list is the one this package sets: inherits nothing, one entry, full control, for this security id. */
+function isUserAlone(dacl: string, sid: string): boolean {
+  const flags = /^D:([A-Z]*)/.exec(dacl)?.[1] ?? '';
+  const entries = entriesOf(dacl);
+  return flags.includes('P') && entries.length === 1 && entries[0]!.length === 6 && entries[0]![0] === 'A' && entries[0]![1] === '' && entries[0]![2] === 'FA' && isUser(entries[0]![5], sid);
+}
+
+/**
+ * Cuts a file's access list on Windows to the user alone, by security id (the same in every language): the file belongs to the
+ * user (a file an elevated administrator makes belongs to the Administrators group), inherits nothing, and has one entry, full
+ * control for the user; every other entry is removed, the file's own too: a new file in a folder that hands down nothing gets
+ * SYSTEM and the Administrators group written on it, and icacls on some machines keeps the entries it stops inheriting as the
+ * file's own. An administrator can still take the file over, as root can elsewhere. The list
+ * is read back, and refused on a drive that keeps none (FAT, exFAT), where icacls answers as if it had worked.
  */
 async function toUserAlone(file: string): Promise<void> {
   const sid = await currentUserSid();
-  await run(system32('icacls.exe'), [file, '/inheritance:r', '/grant:r', `*${sid}:(F)`, '/q'], { windowsHide: true, env: toolEnv() });
-  const entries = await accessEntries(file);
-  if (entries.length !== 1 || !entries[0]!.endsWith(':(F)')) {
+  await icacls(file, ['/inheritance:r', '/grant:r', `*${sid}:(F)`]);
+  await icacls(file, ['/setowner', `*${sid}`]);
+  let dacl = await accessList(file);
+  if (dacl === 'D:NO_ACCESS_CONTROL') {
     throw new KeyError(
-      entries.length === 0
-        ? `The keys file ${file} is on a drive that keeps no access rights (FAT or exFAT): anyone on this computer could read it, so it was not written. Leave MML_KEYS_FILE unset, or point it at a folder on an NTFS drive.`
-        : `The keys file ${file} could not be made readable by your user alone, so it was not written.`,
+      `The keys file ${file} is on a drive that keeps no access rights (FAT or exFAT): anyone on this computer could read it, so it was not written. Leave MML_KEYS_FILE unset, or point it at a folder on an NTFS drive.`,
     );
+  }
+  const others = [...new Set(entriesOf(dacl).map((e) => e[5]).filter((who): who is string => !!who && !isUser(who, sid)))];
+  if (others.length > 0) {
+    await icacls(file, ['/remove', ...others.map((who) => `*${who}`)]);
+    dacl = await accessList(file);
+  }
+  if (!isUserAlone(dacl, sid)) {
+    throw new KeyError(`The keys file ${file} could not be made readable by your user alone, so it was not written: its access list is ${dacl}, your security id ${sid}.`);
   }
 }
 

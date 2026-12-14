@@ -63,9 +63,11 @@ describe('the inspector in a browser', () => {
     const layerOf = async () => (await b.spec()).scenes[0]!.layers.find((l) => l.id === 'stars-near')!;
     await expect.poll(async () => (await layerOf()).opacity, { timeout: 15_000 }).toBe(0.35);
     expect(await b.version()).toBe(1);
-    // the page took the model's path: a preview first, then the write with its planHash
-    const log = await b.store.readLog(10);
-    expect(log.filter((e) => e.tool === 'studio_layer_set').map((e) => e.mode)).toEqual(['preview', 'write']);
+    // the page took the model's path: a preview first, then the write with its planHash (its log line is appended after the film
+    // file is written, so it is waited for as the file was)
+    await expect
+      .poll(async () => (await b.store.readLog(10)).filter((e) => e.tool === 'studio_layer_set').map((e) => e.mode), { timeout: 15_000 })
+      .toEqual(['preview', 'write']);
     // and the page shows what the file says now
     await expect.poll(() => layer.getByRole('button', { name: /stars-near/ }).textContent(), { timeout: 10_000 }).toContain('0.35');
     expect(errors).toEqual([]);
