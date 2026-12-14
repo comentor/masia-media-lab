@@ -12,7 +12,7 @@ pnpm i && pnpm dev
 The page opens on the film and plays it. The first call downloads a 35 KB word-timing file; the video itself streams from its
 host as it plays. Three suggested prompts sit under the preview, and clicking one runs it.
 
-![The first screen: the lore film playing its real footage, the scenes, the timeline, the three suggested prompts](docs/first-screen.jpg)
+![The first screen at 1440x900: the scene list, scene s04 drawn by its sphere engine, the scene's timeline, the inspector with its layers and the engine's param groups, and the three suggested prompts](../docs/media/studio/1440-dark-first-screen.jpg)
 
 ## What you see in the first minute
 
@@ -41,21 +41,48 @@ and `PORT` is not set, the next free one is used) and opens by itself when start
 
 ## The inspector
 
-`pnpm --filter @masia-media-lab/editor dev`, then http://localhost:4310 (add `--demo lore-short` for the film in these frames).
+`pnpm --filter @masia-media-lab/editor dev`, then http://localhost:4310.
 
 <table><tr>
-<td><img src="media/inspector-1440.jpg" width="620" alt="At 1440x900: scene s03 with its sphere layer open in the inspector, the params as fields, and the scene's two artifacts under it"></td>
-<td><img src="media/inspector-390.jpg" width="190" alt="At 390x844: the same layer and artifacts in one column, every control 44 px tall"></td>
+<td><img src="../docs/media/studio/1440-light-engine-params.jpg" width="560" alt="At 1440x900, light theme: scene s04 with its sphere layer open in the inspector, the layer's time, opacity, blend and depth, then the engine's params under their groups, the changed ones marked"></td>
+<td><img src="../docs/media/studio/1024-dark-artifacts.jpg" width="400" alt="At 1024x768, dark theme: the scene list folded to thumbnails, and the Artifacts tab with one card per artifact: kind, size, short hash, the layer that uses it, and the files that did not load"></td>
 </tr></table>
 
-Scene s03 with an added `sphere` layer open: its params are typed fields (the `model` and `skin` selects offer only the scene's
-artifacts of the right kind), and under it are the scene's artifacts with a thumbnail, the size and the layer that uses each.
+Scene s04 with its `sphere` layer open: its params are typed fields (the `model` and `skin` selects offer only the scene's
+artifacts of the right kind). The Artifacts tab lists the scene's artifacts as cards: kind, size, short hash with a copy button,
+the layer that uses each, and a file that did not load says so under its card. At 1024 px the scene list folds to thumbnails.
 A field shows the param's `title`, `unit` and `group` when its schema carries them (the key stays the field's accessible name):
 the fields sit under their groups, a group with a changed param opens by itself and counts its changes, and ↺ next to a changed
 param puts back the film's value, named in its tooltip. Change a field and press Enter: the page calls the tool a model would (`studio_engine_params_set`
-here), first as a preview, then for real with the preview's planHash, and the change log shows both calls. The sphere's schema
-was registered for these frames with `registerEngineParams`; in `pnpm dev` the built-in generators show theirs, and an engine
-with no schema gets plain name/value fields marked unchecked.
+here), first as a preview, then for real with the preview's planHash, and the Activity tab shows both calls. An engine that
+registers a params schema (`registerEngineParams`) gets these fields; an engine with no schema gets plain name/value fields
+marked unchecked.
+
+## Neural passes and keyframes
+
+![At 1440x900, dark theme: the Neural tab of s04 with a stale control pack, the run with edges beside the run without control, the runs table with its gate readings, and the keyframes lane under the timeline](../docs/media/studio/1440-dark-neural-stale.jpg)
+
+The Neural tab shows what the scene's `neural` field records and nothing else: per pass its adapter, control pack and runs.
+When a pass has a run made with control and one made without it, the two sit side by side (the same model and seed when such
+a pair exists) with the frames under the shape bar out of all frames read. The table lists every run with its shape reading (the
+worst frame against its bar), its flicker (the strongest swing, in levels) and the share of lit sky (reported, never judged). The
+radio picks a run: the page calls `studio_neural_pick`, and a run that failed the shape gate is refused with the tool's own
+sentence and a "Show it anyway" that repeats the call with `acceptFailed: true`.
+
+A pass whose `packRendered.paramsHash` differs from the scene's current `sceneParamsHash` is stale: the scene row, the tab and a
+banner say so, the banner lists the params changed since that draft version (read from the change log) and offers the current
+hash to copy for the next `studio_neural_attach`. The page renders no pack and runs no model; that is the neural package's
+command, and the tab of a scene with no pass shows it.
+
+The keyframes lane under the timeline draws the scene's `keyframes` track: approved keyframes with a lock, candidates as a stack
+with their count, and each segment between two keyframes as current (with its seam), stale (its inputs changed since its run),
+waiting for a keyframe, ready to run, unpicked or failed. A scene with no track shows "None", and its tooltip gives the command
+that plans one.
+
+![At 1024x768, light theme: picking run r2, which failed the shape gate, is refused under the runs table with the tool's sentence and a Show it anyway link](../docs/media/studio/1024-light-neural-refused.jpg)
+
+The s04 pass and track in these frames were fed to the page for the screenshots. The films shipped here carry no neural pass and
+no keyframes, and their Neural tab says so.
 
 ## Who answers the prompt box
 
@@ -73,6 +100,11 @@ is not on PATH. The Claude Code session keeps one conversation going between pro
 split made one prompt earlier) and the page shows each prompt's turns and cost when it finishes. "Reset the demo film" (the ⋯ menu in the bar) starts that
 conversation over together with the film, so the model never answers from turns about a film that is gone. With a key, each
 prompt starts a fresh conversation: the model reads the current film through its tools but does not see earlier prompts.
+
+![At 1440x900, light theme: a run that stopped shows under the prompt as "The run stopped" with the reason, Retry and Edit prompt; a refused field edit shows its reason under the field in the inspector](../docs/media/studio/1440-light-prompt-error.jpg)
+
+A run that stops says so where it was asked, under the prompt, with the reason and Retry; a field edit the tool refuses keeps
+the typed value, marks the field and says why under it, with Revert.
 
 ## Real footage
 
@@ -183,8 +215,8 @@ Claude Code's own.
 
 ## Tests
 
-`pnpm --filter @masia-media-lab/studio-tools --filter @masia-media-lab/editor test` runs 307 tests in 29 files (162 in the tools
-package, 145 in the editor) with no key, no network and no GPU: every tool (happy path, dry run
+`pnpm --filter @masia-media-lab/studio-tools --filter @masia-media-lab/editor test` runs 343 tests in 32 files (185 in the tools
+package, 158 in the editor) with no key, no network and no GPU: every tool (happy path, dry run
 then apply, stale `expectedDraftVersion`, stale `planHash`), the same tools on the 12-scene film (268.484 s), the `FilmStore`
 contract against both stores plus the file store's lock and two-writer race, the footage mapping (scene to segment, split on a
 word boundary, audio source at a time, against a synthetic sidecar and against the real one when it is cached), the audio
