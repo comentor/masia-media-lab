@@ -265,13 +265,31 @@ export function withoutReference(workflow: Json): Json {
   return graph as unknown as Json;
 }
 
+/**
+ * The same graph with no control video: the conditioning node's `control_video` is left unconnected (an optional input of
+ * `Wan22FunControlToVideo`, as `ref_image` is, in the node definitions of a live ComfyUI) and the LoadVideo and GetVideoComponents that
+ * fed it are dropped, so nothing is uploaded for it and the clip comes from the prompt and the reference alone. The "without" side of a
+ * control bench (`bench.ts`). Pure: the graph it is given is not changed.
+ */
+export function withoutControl(workflow: Json): Json {
+  const graph = structuredClone(workflow) as unknown as Graph;
+  const conditioning = Object.values(graph).filter((n) => n.class_type === 'Wan22FunControlToVideo');
+  const node = conditioning[0];
+  if (conditioning.length !== 1 || !node) throw new Error('control off: the graph has no single Wan22FunControlToVideo to take the control video away from');
+  if (linkedNode(node.inputs['control_video'] ?? null) === null) throw new Error('control off: the conditioning node of the graph has no control video');
+  delete node.inputs['control_video'];
+  dropUnused(graph); // the LoadVideo and its GetVideoComponents are read by nothing now
+  return graph as unknown as Json;
+}
+
 /** Why guidance or LoRA strength for the high-noise model is refused when the start leaves that model out. */
 export const HIGH_NOT_USED = '--cfg-high and --lora-strength-high are for the high-noise model, which this --init and --denoise do not use: they start in the low-noise model\'s half of the steps';
 
 /** The graph a request sends: the template, without its reference when `noReference`, with the LoRAs when asked, and started from the beauty frames when `init` is given. Pure. */
-export function restyleGraph(spec: Pick<RestyleSpec, 'lightning' | 'steps' | 'noReference' | 'cfgHigh' | 'cfgLow' | 'loraStrengthHigh' | 'loraStrengthLow'>, workflow: Json, init?: { readonly denoise: number }): Json {
+export function restyleGraph(spec: Pick<RestyleSpec, 'lightning' | 'steps' | 'noReference' | 'noControl' | 'cfgHigh' | 'cfgLow' | 'loraStrengthHigh' | 'loraStrengthLow'>, workflow: Json, init?: { readonly denoise: number }): Json {
   if (init && initStartStep(spec.steps, init.denoise) >= switchStep(spec.steps) && (spec.cfgHigh !== undefined || spec.loraStrengthHigh !== undefined)) throw new Error(HIGH_NOT_USED);
-  const bare = spec.noReference ? withoutReference(workflow) : workflow;
+  const referenced = spec.noReference ? withoutReference(workflow) : workflow;
+  const bare = spec.noControl ? withoutControl(referenced) : referenced;
   const sampled = withSamplerCfg(bare, { ...(spec.cfgHigh !== undefined ? { high: spec.cfgHigh } : {}), ...(spec.cfgLow !== undefined ? { low: spec.cfgLow } : {}) });
   const graph = spec.lightning
     ? withLightning(sampled, { ...(spec.loraStrengthHigh !== undefined ? { high: spec.loraStrengthHigh } : {}), ...(spec.loraStrengthLow !== undefined ? { low: spec.loraStrengthLow } : {}) })
@@ -312,6 +330,8 @@ export interface RestyleSpec {
   readonly cfgLow?: number;
   /** No reference image: the graph leaves `ref_image` unconnected (`withoutReference`) and the request carries no picture for it. */
   readonly noReference?: boolean;
+  /** No control video: the graph leaves `control_video` unconnected (`withoutControl`) and the request carries no video for it. */
+  readonly noControl?: boolean;
 }
 
 /** Start from the beauty frames: the window's beauty video, and the share of the denoising done on it. */
@@ -327,8 +347,9 @@ export interface RestyleInit {
  * video (a third upload) and denoise that share of the way. `ref` is null exactly when `spec.noReference`: the graph has no reference
  * and nothing is uploaded for it.
  */
-export function restyleRequest(spec: RestyleSpec, workflow: Json, ref: Artifact | null, control: Artifact, window?: number, init?: RestyleInit): GenRequest {
+export function restyleRequest(spec: RestyleSpec, workflow: Json, ref: Artifact | null, control: Artifact | null, window?: number, init?: RestyleInit): GenRequest {
   if ((ref === null) !== (spec.noReference === true)) throw new Error(ref === null ? 'no reference picture was given for a graph that has a reference: set noReference' : 'a reference picture was given for a graph that has none (noReference)');
+  if ((control === null) !== (spec.noControl === true)) throw new Error(control === null ? 'no control video was given for a graph that has one: set noControl' : 'a control video was given for a graph that has none (noControl)');
   const suffix = window === undefined ? '' : `-w${window}`;
   const model = spec.model ?? '5b';
   const pair = model === '14b';
@@ -361,6 +382,6 @@ export function restyleRequest(spec: RestyleSpec, workflow: Json, ref: Artifact 
       filename_prefix: `neural/seed${spec.seed}${suffix}`,
       ...(init && !pair ? { denoise: init.denoise } : {}), // the 14B graph starts at a step it was built with, not at a denoise it is given
     },
-    inputs: { ...(ref ? { ref_image: ref } : {}), control_video: control, ...(init ? { init_video: init.video } : {}) },
+    inputs: { ...(ref ? { ref_image: ref } : {}), ...(control ? { control_video: control } : {}), ...(init ? { init_video: init.video } : {}) },
   };
 }
