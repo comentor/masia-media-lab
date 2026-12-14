@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { FilmSpec } from '@masia-media-lab/spec';
 import lore12 from '@masia-media-lab/spec/examples/lore-12.json';
 import {
+  CUT_LAYER_ID,
   DEFAULT_RUNG,
   FOOTAGE_RUNGS,
   RUNG_INFO,
@@ -13,10 +14,12 @@ import {
   cutUrl,
   footageFilm,
   isPictureQuality,
+  namesCut,
   pictureRung,
   playsCut,
   rungFor,
   rungOfUrl,
+  sceneShowsCut,
   soundSource,
   withRung,
 } from '../src/footage';
@@ -91,12 +94,40 @@ describe("the page's copy of the film at a rung", () => {
     const before = JSON.stringify(film);
     const at = withRung(film, '1080p');
     expect(JSON.stringify(film)).toBe(before);
-    for (const scene of at.scenes) expect(scene.layers.find((l) => l.kind === 'video')?.src).toBe(cutUrl('1080p'));
+    for (const scene of at.scenes) expect(scene.layers.find((l) => l.id === CUT_LAYER_ID)?.src).toBe(cutUrl('1080p'));
+    // the scenes' own published clips are one file each: no rung of theirs to move to
+    const own = (f: FilmSpec): string[] => f.scenes.flatMap((s) => s.layers.filter((l) => l.kind === 'video' && l.id !== CUT_LAYER_ID).map((l) => l.src!));
+    expect(own(film).length).toBeGreaterThan(0);
+    expect(own(at)).toEqual(own(film));
+    expect(own(film).every((src) => rungOfUrl(src) === null)).toBe(true);
     expect(at.scenes.map((s) => s.layers.map((l) => l.id))).toEqual(film.scenes.map((s) => s.layers.map((l) => l.id)));
     expect(withRung(at, '540p')).toEqual(film);
     // the rung the film already names: the same object, no new player for nothing
     expect(withRung(film, '540p')).toBe(film);
-    expect(playsCut(film)).toBe(true);
+  });
+});
+
+describe('what the quality setting applies to', () => {
+  it('is the cut only where it is on the screen: parked under the published layers, it has nothing to pick', () => {
+    const film = footage();
+    // the lore film as the editor opens it: every scene draws its own published layers, the cut parked on top of each
+    expect(film.scenes.every((s) => s.layers.find((l) => l.id === CUT_LAYER_ID)?.parked === true)).toBe(true);
+    expect(film.scenes.some(sceneShowsCut)).toBe(false);
+    expect(playsCut(film)).toBe(false);
+    expect(namesCut(film)).toBe(true);
+    // the film without the footage has no cut at all: no control
+    expect(namesCut(structuredClone(lore12) as FilmSpec)).toBe(false);
     expect(playsCut(structuredClone(lore12) as FilmSpec)).toBe(false);
+
+    // Turn on the cut of one scene (what the inspector's button writes): the setting picks its rung there, and only there
+    const on = structuredClone(film);
+    const s04 = on.scenes.find((s) => s.id === 's04')!;
+    delete s04.layers.find((l) => l.id === CUT_LAYER_ID)!.parked;
+    expect(on.scenes.filter(sceneShowsCut).map((s) => s.id)).toEqual(['s04']);
+    expect(playsCut(on)).toBe(true);
+
+    // a parked scene, or a cut hidden from the preview, is not on the screen
+    expect(sceneShowsCut({ ...s04, parked: true })).toBe(false);
+    expect(playsCut({ ...on, scenes: on.scenes.map((s) => ({ ...s, layers: s.layers.filter((l) => l.id !== CUT_LAYER_ID) })) })).toBe(false);
   });
 });

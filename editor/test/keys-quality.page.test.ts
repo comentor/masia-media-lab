@@ -1,12 +1,13 @@
 /**
- * The Keys panel and the preview's picture quality in a real browser, with no network: the published cut's rungs are answered
- * by the test from the repository's own trailer clip (or refused, to see the fallbacks), and the keys are made up at each run.
+ * The Keys panel and the preview's picture quality in a real browser, with no network: the published cut's rungs and the scenes'
+ * own clips are answered by the test from the repository's own trailer clip (a rung may be refused, to see the fallbacks), the
+ * film is the lore film as the editor opens it (the scenes' published layers, the cut parked on top), and the keys are made up
+ * at each run.
  *
  * Needs a Chromium; see ./browser for when the test skips.
  */
 import { randomInt } from 'node:crypto';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Browser, Page, Route } from 'playwright-core';
@@ -14,11 +15,12 @@ import type { FilmSpec } from '@masia-media-lab/spec';
 import lore12 from '@masia-media-lab/spec/examples/lore-12.json';
 import { PACKAGE_DIR } from '../src/config';
 import { attachDevPage, lateMiddleware } from '../src/dev';
-import { RUNG_INFO, footageFilm, pictureRung, rungOfUrl, type FootageRung } from '../src/footage';
+import { CUT_LAYER_ID, RUNG_INFO, footageFilm, pictureRung, rungOfUrl, type FootageRung } from '../src/footage';
 import type { PromptRunner } from '../src/llm/runner';
 import { createEditorServer, type EditorServer } from '../src/server';
 import { REQUIRE_RENDER, launch } from './browser';
 import { bench, syntheticCue, type Bench } from './helpers';
+import { keysTestRoot } from '../../keys/test/where.ts';
 
 const KEY = `recorded-anthropic-key-${randomInt(1000, 10000)}`;
 
@@ -44,7 +46,7 @@ beforeAll(async () => {
   const made = footageFilm(stills, syntheticCue(stills));
   if (!made.ok) throw new Error(made.reason);
   b = await bench(made.spec);
-  dir = await mkdtemp(join(tmpdir(), 'mml-editor-keys-page-'));
+  dir = await mkdtemp(join(keysTestRoot(), 'mml-editor-keys-page-'));
   keysFile = join(dir, 'masia-media-lab', 'keys.json');
   const late = lateMiddleware();
   const runner: PromptRunner = { mode: 'api', label: 'model-x', run: async () => undefined };
@@ -83,15 +85,24 @@ interface Seen {
   type: string;
 }
 
-/** A page on a Retina-class laptop screen and a fast network; every request to the media host is recorded and answered by `answer`. */
+/** A scene's own published clip (`.../scene/<sha256>.mp4`): one file, no rungs. */
+const SCENE_CLIP = /\/landing-video\/story\/scene\/[0-9a-f]{64}\.mp4$/;
+
+/**
+ * A page on a 14-inch Retina laptop's default screen (1512 × 982 at DPR 2) and a fast network; every request to the media host is
+ * recorded, the cut's rungs are answered by `answer`, the scenes' own clips from the trailer clip, and anything else (their
+ * pictures, the sound) refused.
+ */
 async function open(answer: (rung: FootageRung | null) => 'serve' | 'refuse'): Promise<{ page: Page; seen: Seen[] }> {
-  const page = await browser!.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+  const page = await browser!.newPage({ viewport: { width: 1512, height: 982 }, deviceScaleFactor: 2 });
   await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { downlink: 10, effectiveType: '4g', saveData: false }, configurable: true }));
   const seen: Seen[] = [];
   await page.route(/^https:\/\/media\.masia\.to\//, (route) => {
-    const rung = rungOfUrl(route.request().url());
+    const url = route.request().url();
+    const rung = rungOfUrl(url);
     seen.push({ rung, type: route.request().resourceType() });
-    return rung !== null && answer(rung) === 'serve' ? serveClip(route) : route.abort();
+    if (rung === null) return SCENE_CLIP.test(url) ? serveClip(route) : route.abort();
+    return answer(rung) === 'serve' ? serveClip(route) : route.abort();
   });
   await page.goto(srv.url);
   return { page, seen };
@@ -99,47 +110,86 @@ async function open(answer: (rung: FootageRung | null) => 'serve' | 'refuse'): P
 
 const hud = (page: Page): Promise<string> => page.getByTestId('stage-size').innerText();
 const pictures = (seen: Seen[]): Array<FootageRung | null> => seen.filter((s) => s.rung !== null && s.type !== 'media').map((s) => s.rung);
+const canvasHeight = (page: Page): Promise<number> => page.locator('canvas.film').evaluate((c) => (c as HTMLCanvasElement).height);
+/** The cut layer of the first scene as the film file has it now. */
+const cutInFile = async (): Promise<{ src: string; parked?: boolean }> => JSON.parse(await readFile(b.store.path, 'utf8')).scenes[0].layers.find((l: { id: string }) => l.id === CUT_LAYER_ID);
+
+/** Selects the first scene's cut in the stack and presses its Park / Turn on button; waits for the film file to say so. */
+async function toggleCut(page: Page, to: 'Park' | 'Turn on'): Promise<void> {
+  await page.getByTestId(`layer-${CUT_LAYER_ID}`).locator('button.lyr').click();
+  const detail = page.getByTestId('layer-detail');
+  await expect.poll(() => detail.getAttribute('data-layer'), { timeout: 15_000 }).toBe(CUT_LAYER_ID);
+  await detail.getByRole('button', { name: to, exact: true }).click();
+  await expect.poll(async () => (await cutInFile()).parked === true, { timeout: 15_000 }).toBe(to === 'Park');
+}
 
 describe('the picture quality', () => {
-  it('draws the rung the screen takes, and falls back to 540p, then to the stills, when a rung cannot be opened', async (ctx) => {
+  it('has nothing to pick while the scenes draw their own published clips, and picks the rung of the cut once it is turned on', async (ctx) => {
     if (!browser) ctx.skip(why ?? 'no browser');
     let refuse = new Set<FootageRung>();
     const { page, seen } = await open((rung) => (rung !== null && !refuse.has(rung) ? 'serve' : 'refuse'));
     const stage = page.getByTestId('stage');
     await stage.waitFor();
-    const cssHeight = await stage.evaluate((el) => el.clientHeight);
-    const auto = pictureRung({ pixelHeight: cssHeight * 2, downlinkMbps: 10, effectiveType: '4g' });
-    expect(auto, 'a 1440 × 900 screen at DPR 2 needs more than 540 pixels').not.toBe('540p');
+    const quality = page.getByTestId('quality');
 
-    // auto: the first picture asked for is that rung, the canvas is as tall, and nothing smaller is fetched for the picture
+    // as the editor opens the lore film: each scene draws its own published layers, the cut parked on top of each. The scenes'
+    // clips are one file each, so the control says so and offers no rung; the parked cut is not streamed at a bigger one
+    expect((await cutInFile()).parked).toBe(true);
+    await quality.waitFor();
+    expect(await quality.isDisabled()).toBe(true);
+    expect(await quality.locator('option').allInnerTexts()).toEqual(['As published']);
+    const cssHeight = await stage.evaluate((el) => el.clientHeight);
+    const screen = pictureRung({ pixelHeight: cssHeight * 2 });
+    // the canvas is as tall as the picture on the screen; the player opens the parked cut at the rung the film names, and no other
+    await expect.poll(() => canvasHeight(page), { timeout: 30_000 }).toBe(RUNG_INFO[screen].height);
+    await expect.poll(() => pictures(seen).includes('540p'), { timeout: 30_000 }).toBe(true);
+    await expect.poll(() => stage.getAttribute('aria-busy'), { timeout: 30_000 }).toBe('false');
+    expect(await hud(page)).not.toContain('footage');
+    expect(pictures(seen).filter((r) => r !== '540p')).toEqual([]);
+
+    // Turn on the cut of the first scene: the setting now picks its rung, auto first
+    const auto = pictureRung({ pixelHeight: cssHeight * 2, downlinkMbps: 10, effectiveType: '4g' });
+    // (720p: more than the smallest, and not the 1080p picked by hand below; the stage is laid out by the page, so this is checked)
+    expect(auto, `a 1512 × 982 screen at DPR 2 takes the middle rung (the stage is ${cssHeight} px tall)`).toBe('720p');
+    let mark = seen.length;
+    await toggleCut(page, 'Turn on');
+    await expect.poll(() => quality.isDisabled(), { timeout: 15_000 }).toBe(false);
+    // auto: the picture asked for is that rung, the canvas is as tall, and nothing smaller is fetched for the picture
     await page.waitForFunction((want) => document.querySelector('[data-testid=stage-size]')?.textContent?.includes(`footage ${want}`), auto, { timeout: 30_000 });
-    expect(pictures(seen)[0]).toBe(auto);
-    expect(pictures(seen)).not.toContain('540p');
-    expect(await page.locator('canvas.film').evaluate((c) => (c as HTMLCanvasElement).height)).toBe(RUNG_INFO[auto].height);
-    expect(await page.getByTestId('quality').locator('option:checked').innerText()).toBe(`Auto · ${auto}`);
+    expect(pictures(seen.slice(mark))[0]).toBe(auto);
+    expect(pictures(seen.slice(mark))).not.toContain('540p');
+    expect(await canvasHeight(page)).toBe(RUNG_INFO[auto].height);
+    expect(await quality.locator('option:checked').innerText()).toBe(`Auto · ${auto}`);
 
     // 1080p by hand, refused by the host: 540p is drawn and the stage says so
     refuse = new Set(['1080p']);
-    const mark = seen.length;
-    await page.getByTestId('quality').selectOption('1080p');
+    mark = seen.length;
+    await quality.selectOption('1080p');
     await page.locator('.stage-note', { hasText: 'The 1080p picture could not be opened: the 540p one is shown.' }).waitFor({ timeout: 30_000 });
     expect(await hud(page)).toContain('footage 540p');
     expect(pictures(seen.slice(mark))).toContain('1080p');
     expect(pictures(seen.slice(mark))).toContain('540p');
 
     // 540p by hand: the canvas is 540 tall, and the setting is the page's own, kept for the next visit
-    await page.getByTestId('quality').selectOption('540p');
+    await quality.selectOption('540p');
     await page.waitForFunction(() => (document.querySelector('canvas.film') as HTMLCanvasElement | null)?.height === 540, undefined, { timeout: 30_000 });
     expect(await page.evaluate(() => localStorage.getItem('mml-editor-quality'))).toBe('540p');
-    expect(JSON.parse(await readFile(b.store.path, 'utf8')).scenes[0].layers[0].src).toMatch(/\.540p\.mp4$/);
+    expect((await cutInFile()).src).toMatch(/\.540p\.mp4$/);
 
-    // the host refuses every rung: the stills on the scenes' shelves are drawn
+    // parked again: nothing to pick, and the canvas follows the screen, not the 540p held for the cut
+    await toggleCut(page, 'Park');
+    await expect.poll(() => quality.isDisabled(), { timeout: 15_000 }).toBe(true);
+    await expect.poll(() => canvasHeight(page), { timeout: 30_000 }).toBe(RUNG_INFO[screen].height);
+    expect(await hud(page)).not.toContain('footage');
+
+    // the host refuses every rung of the cut, turned on again: the stills on the scenes' shelves are drawn
     refuse = new Set(['540p', '720p', '1080p']);
-    await page.getByTestId('quality').selectOption('720p');
+    await toggleCut(page, 'Turn on');
+    await quality.selectOption('720p');
     await page.locator('.stage-note', { hasText: 'the stills are shown' }).waitFor({ timeout: 30_000 });
 
     await page.close();
-  }, 120_000);
+  }, 180_000);
 });
 
 describe('the Keys panel', () => {

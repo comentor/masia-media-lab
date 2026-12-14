@@ -85,8 +85,8 @@ export function pictureRung(s: ScreenAndNetwork): FootageRung {
 export const rungFor = (quality: PictureQuality, screen: ScreenAndNetwork): FootageRung => (quality === 'auto' ? pictureRung(screen) : quality);
 
 /**
- * The film as the preview draws it at `rung`: every layer playing the published cut plays it at that rung. Only the page's copy
- * changes: the film file keeps the rung it names.
+ * The film as the preview draws it at `rung`: every layer playing the published cut plays it at that rung (a parked one too, so
+ * the page opens one file of the cut, not two). Only the page's copy changes: the film file keeps the rung it names.
  */
 export function withRung(spec: FilmSpec, rung: FootageRung): FilmSpec {
   if (!spec.scenes.some((s) => s.layers.some((l) => l.kind === 'video' && l.src && atRung(l.src, rung) !== l.src))) return spec;
@@ -103,8 +103,21 @@ export function withRung(spec: FilmSpec, rung: FootageRung): FilmSpec {
 /** Where the preview's sound of a source comes from: the cut's smallest file (the same sound in every rung), any other source itself. */
 export const soundSource = (src: string): string => atRung(src, SOUND_RUNG);
 
-/** Whether the film plays the published cut anywhere: only then does the preview's quality pick a download. */
-export const playsCut = (spec: FilmSpec): boolean => spec.scenes.some((s) => s.layers.some((l) => l.kind === 'video' && l.src !== undefined && rungOfUrl(l.src) !== null));
+/** Whether a layer plays the published cut, at any rung, drawn or parked. */
+const isCut = (l: Scene['layers'][number]): boolean => l.kind === 'video' && l.src !== undefined && rungOfUrl(l.src) !== null;
+
+/**
+ * Whether a scene draws the published cut: a cut layer of it that is not parked, in a scene that is played. A scene that draws
+ * its own published layers with the cut parked on top (every lore scene, as the editor opens it) does not: what is on the screen
+ * there is the scene's own clips and pictures, each published as one file, with no rung to pick.
+ */
+export const sceneShowsCut = (scene: Scene): boolean => !scene.parked && scene.layers.some((l) => isCut(l) && !l.parked);
+
+/** Whether the preview draws the published cut anywhere: only then does the quality setting pick a download. */
+export const playsCut = (spec: FilmSpec): boolean => spec.scenes.some(sceneShowsCut);
+
+/** Whether the film has the published cut at all, drawn or parked: the page then shows the Quality control, and says when it has nothing to pick. */
+export const namesCut = (spec: FilmSpec): boolean => spec.scenes.some((s) => s.layers.some(isCut));
 
 /** The id of the video layer a footage scene carries, and of the still it replaced on the scene's shelf. */
 export const CUT_LAYER_ID = 'cut';

@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { audioTimeline, neuralPackStale } from '@masia-media-lab/spec';
-import { FOOTAGE_RUNGS, isPictureQuality, playsCut, type FootageRung, type PictureQuality } from '../src/footage';
+import { FOOTAGE_RUNGS, isPictureQuality, namesCut, playsCut, type FootageRung, type PictureQuality } from '../src/footage';
 import { callStudioTool, resetDemo, stopRun, useEditorState, useToasts, type ToolAnswer } from './api';
 import { AudioMix } from './audio-mix';
 import { Dock } from './Dock';
@@ -445,8 +445,8 @@ export function App(): React.ReactElement {
               The browser keeps the sound off until you click: click anywhere
             </span>
           ) : null}
-          {playsCut(spec) ? (
-            <label className="fld quality" title="The picture of the published cut the preview streams: auto takes the rung as tall as the picture on your screen that your network carries; 540p is the smallest download. The film file is not changed.">
+          {playsCut(shown) ? (
+            <label className="fld quality" title="The picture of the published cut the preview streams where the cut is turned on: auto takes the rung as tall as the picture on your screen that your network carries; 540p is the smallest download. A scene's own clips are published as one file each and are drawn as they are. The film file is not changed.">
               <span className="u">Quality</span>
               <select aria-label="Preview quality" data-testid="quality" value={quality} onChange={(e) => isPictureQuality(e.target.value) && setQuality(e.target.value)}>
                 <option value="auto">Auto{quality === 'auto' && drawnRung ? ` · ${drawnRung}` : ''}</option>
@@ -455,6 +455,14 @@ export function App(): React.ReactElement {
                     {r}
                   </option>
                 ))}
+              </select>
+            </label>
+          ) : namesCut(shown) ? (
+            // the cut is parked everywhere: what is on the screen is the scenes' own clips, one published file each, so nothing to pick
+            <label className="fld quality" title="The scenes draw their own published clips and pictures, each published as one file: the preview draws them as they are, so there is no quality to pick. The published cut, at 540p, 720p or 1080p, is parked: turn it on in a scene's layers and this setting picks its rung.">
+              <span className="u">Quality</span>
+              <select aria-label="Preview quality" data-testid="quality" value="published" disabled>
+                <option value="published">As published</option>
               </select>
             </label>
           ) : null}
