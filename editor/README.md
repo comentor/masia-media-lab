@@ -380,7 +380,8 @@ published link when a build fails), a snapshot of the tool list the model is giv
 the page in a real browser: a layer's opacity typed on the page reaches `film.json` as a preview and a write, a layer is parked
 and turned on, an artifact opens on a click and selects its layer, the Quality setting (nothing to pick while the cut is parked, the cut's rung once it is turned on, and the fallbacks) on rungs
 served from a local clip, the Keys dialog, and the island and city viewers fly two seconds by synthetic keys, record, stop and save a
-camera path into `film.json` (`test/fly.page.test.ts`; these skip when no Chromium or Edge starts). `test/render.test.ts` renders 0.2 s
+camera path into `film.json` (`test/fly.page.test.ts`; these skip when no Chromium or Edge starts, and the flight one, like the
+viewers' own browser tests, takes Playwright's Chromium alone, so it skips on the Windows CI job). `test/render.test.ts` renders 0.2 s
 of a city scene through `studio_scene_render` and the export (it skips without Chromium or ffmpeg, and fails then if
 `MML_REQUIRE_RENDER` is set). `scripts/smoke-page.ts` drives the built page in a real browser
 (manual check); `scripts/record-demo.ts` and `scripts/encode-demo.ts` make the video (see Demo).

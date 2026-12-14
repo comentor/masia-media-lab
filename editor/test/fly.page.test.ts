@@ -3,8 +3,9 @@
  * scene's engine layer, a person flies it by hand (here: keys held down, synthetic key presses), records two seconds, stops and
  * saves, and the film file then holds the path: the layer's `path` param names a data artifact whose keys move the way the camera
  * did. The viewers are built into a folder of the test's own; the save goes through the editor's own tool
- * (`studio_flight_keys_set`), so the ground check and the draft version apply. Needs a Chromium with WebGL (software GL); skips
- * without one unless MML_REQUIRE_RENDER is set.
+ * (`studio_flight_keys_set`), so the ground check and the draft version apply. Needs Playwright's Chromium with WebGL (software
+ * GL), as the viewers' own browser tests do, and no system browser stands in for it (`launch`); skips without it unless
+ * MML_REQUIRE_RENDER is set.
  */
 import { execFile } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -38,7 +39,7 @@ let srv: EditorServer;
 let repo: string;
 
 beforeAll(async () => {
-  const got = await launch(SOFTWARE_GL);
+  const got = await launch(SOFTWARE_GL, true);
   if (typeof got === 'string') {
     why = `no browser starts here (${got})`;
     if (process.env[REQUIRE_RENDER]) throw new Error(`${REQUIRE_RENDER} is set, so the page test may not skip, but ${why}.`);
@@ -108,10 +109,13 @@ describe('free flight in the viewers', () => {
     const last = path.keys.at(-1)!;
     expect(first.at).toBe(0);
     expect(last.at).toBeGreaterThanOrEqual(2);
-    // E held: up at 300 m/s; D held: to the right; together no faster than one key, so about 212 m/s each over two seconds
+    // E held: up; D held: to the right; together no faster than one key (300 m/s), so as far up as sideways. How far depends on
+    // how fast the page draws: a frame moves the camera by its own time but by 0.1 s at most (about 21 m each way), so two seconds
+    // of slow software-GL frames move it less than two seconds of fast ones, and one frame at least
     expect(first.eye[1]).toBeCloseTo(from[1]!, -1);
-    expect(last.eye[1] - first.eye[1]).toBeGreaterThan(300);
-    expect(Math.hypot(last.eye[0] - first.eye[0], last.eye[2] - first.eye[2])).toBeGreaterThan(300);
+    const rise = last.eye[1] - first.eye[1];
+    expect(rise).toBeGreaterThan(15);
+    expect(Math.hypot(last.eye[0] - first.eye[0], last.eye[2] - first.eye[2]) / rise).toBeCloseTo(1, 1);
     expect(errors).toEqual([]);
     await page.close();
   }, 240_000);
