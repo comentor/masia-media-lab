@@ -126,6 +126,9 @@ The contract is additive from the first push: new ops, new optional fields, new 
   marks. An artifact may name its waveform peaks (`peaks`: an `mml-peaks/1` JSON, see [`sound/`](../sound/README.md)) for an editor to draw.
 - **Paths.** `src` is resolved relative to the spec file. `lore-12.json` points at `../../examples/lore-film/media/scene-NN.jpg`, which is `<repo>/examples/lore-film/media/`
   from `spec/examples/`.
+- **Flight paths.** A flight path (`flightPathSchema`, `src/flight-path.ts`) is one camera apart from a film, frame by frame:
+  `{ version: 1, scene, fps, frames: [{ t, eye, look, fovDeg, shiftY? }] }`, `t` in seconds and strictly growing, `fovDeg` vertical, `shiftY` a share of the
+  frame height (plus looks up). The scene names the world whose frame `eye` and `look` are in; [`blender/`](../blender/README.md) renders one.
 - **Unknown keys** are dropped on read, so a newer writer does not break an older reader. `validate` returns named problems (40 kinds, error or warning) instead of one schema error.
 
 ## Ops
