@@ -12,6 +12,7 @@
     "neural": "node --experimental-strip-types src/cli.ts",
     "controls": "node --experimental-strip-types src/controls.ts",
     "pass": "node --experimental-strip-types src/pass-cli.ts",
+    "bench": "node --experimental-strip-types src/bench-cli.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
