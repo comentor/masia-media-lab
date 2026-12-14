@@ -2,7 +2,7 @@
 
 > **Status:** the loop runs on the fake model in the tests and on two real models. The city clip of the control bench (81 frames,
 > five steps of 16) was steered on LTX-Video 13B with its depth IC-LoRA (Replicate) and on WAN 2.2 Fun Control 14B (this machine),
-> with one trial a step and with three (WAN's with three is being made), and read against the bench's one-shot runs: the table and what it says are in the
+> with one trial a step and with three, and read against the bench's one-shot runs: the table and what it says are in the
 > [README](README.md#steering-a-clip-step-by-step). One clip a mode, one scene; the island has not been steered.
 
 A scene is not made again whole when one stretch of it goes wrong. It is made a step at a time: a step is a few frames that go on

@@ -155,7 +155,7 @@ reads no model and needs no key. The loop itself (`plan`, `step`, `pick`, `stitc
 [STEER.md](STEER.md).
 
 <!-- steer-table -->
-5 clips, each made once with one seed (a steered clip: one seed a trial). **The shape median is the gate's median correlation over a step's new frames against the whole pack (the bar is 0.65); the seam is the mean difference in levels from the frame a step starts on to its first new frame, beside it in brackets the median difference between neighbouring frames inside the step.** One clip a mode is not a measure of a model: it says what these clips did.
+6 clips, each made once with one seed (a steered clip: one seed a trial). **The shape median is the gate's median correlation over a step's new frames against the whole pack (the bar is 0.65); the seam is the mean difference in levels from the frame a step starts on to its first new frame, beside it in brackets the median difference between neighbouring frames inside the step.** One clip a mode is not a measure of a model: it says what these clips did.
 
 | scene | model | mode | step 1: shape · seam (motion) | step 2: shape · seam (motion) | step 3: shape · seam (motion) | step 4: shape · seam (motion) | step 5: shape · seam (motion) | clip: frames under their bar · median | flicker | jobs | price |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -164,6 +164,7 @@ reads no model and needs no key. The loop itself (`plan`, `step`, `pick`, `stitc
 | city | LTX-Video 13B 0.9.7 depth IC-LoRA | steps, the gates pick | 0.23 · - (13.6) · s1 of 3 | 0.22 · 73.6 (17.6) · s1 of 3 | 0.17 · 56.0 (20.0) · s2 of 3 | 0.13 · 67.5 (45.7) · s2 of 3 | -0.32 · 37.2 (1.0) · s2 of 3 | 81/81 · 0.17 | FAIL | 15 | $0.565 |
 | city | WAN 2.2 Fun Control 14B | one shot, with control | 0.61 · - (13.9) | 0.56 · 29.8 (23.8) | 0.66 · 22.5 (26.2) | 0.62 · 28.2 (30.0) | 0.90 · 5.7 (2.2) | 29/81 · 0.63 | FAIL | 1 | this machine |
 | city | WAN 2.2 Fun Control 14B | steps, no selection | 0.61 · - (15.4) | 0.43 · 23.7 (18.5) | 0.33 · 12.3 (15.0) | 0.25 · 8.6 (10.7) | 0.70 · 3.8 (1.1) | 52/81 · 0.49 | PASS | 5 | this machine |
+| city | WAN 2.2 Fun Control 14B | steps, the gates pick | 0.63 · - (14.9) · s2 of 3 | 0.44 · 27.2 (20.9) · s3 of 3 | 0.41 · 13.9 (19.3) · s3 of 3 | 0.33 · 12.9 (14.3) · s1 of 3 | 0.71 · 3.9 (1.2) · s1 of 3 | 50/81 · 0.49 | PASS | 15 | this machine |
 <!-- /steer-table -->
 
 **The three modes.** One clip, the city of the bench (81 frames at 16 fps), cut into five steps of 16 new frames (step 1 is frames 0
@@ -187,8 +188,14 @@ and the seam is whatever the model draws at the joint.
   below found, cannot tell a wrong picture from a right one. Frames under their bar: 52 of 81 stepped, 29 of 81 in one shot. The
   stepped clip passed the flicker gate and the one-shot clip failed it; its seams (24, 12, 9, 4 levels) fall with the motion inside
   the steps (19, 15, 11, 1).
-- **WAN, the gates' pick.** Not in the table yet: the clip is being made (step 1 is locked, on seed 2 of 3: shape 0.63 against
-  0.61 and 0.60).
+- **WAN, the gates' pick.** It did not stop the drift. The picked clip reads 0.63, 0.44, 0.41, 0.33 and 0.71 over the five steps,
+  against 0.61, 0.43, 0.33, 0.25 and 0.70 with no selection: the same fall from step 1 to step 4, higher by 0.08 at steps 3 and 4 and
+  by 0.02 or less elsewhere. Clip median 0.487 against 0.491, frames under their bar 50 of 81 against 52; both pass the flicker gate.
+  The three seeds of a step read within 0.05 of each other on every step (0.60 to 0.63 at step 1, 0.31 to 0.35 at step 4), and at
+  steps 3 and 4 all three trials read above the no-selection clip: the higher reading came with the start frames the earlier picks
+  left (seed 2 at step 1 by 0.015, seed 3 at step 2), not from the choice at those steps, and one clip a mode cannot tell that from
+  seed noise. Its seams (27, 14, 13, 4 levels) are higher than with no selection, as is the motion inside its steps (21, 19, 14, 1).
+  It took 6,556 s of GPU against 2,855 s.
 - **LTX-Video.** All three clips have every frame under its bar (81 of 81) and clip medians of 0.21 (one shot), 0.19 (steps) and 0.17
   (the gates' pick). Without a start frame every joint is a cut: seams of 47 to 74 levels with no selection, 37 to 74 with it, against a
   motion of 0.5 to 53 levels inside the steps. Three trials a step did not raise the shape: on step 1 the three seeds read 0.23, 0.17 and 0.11
@@ -201,6 +208,11 @@ and the seam is whatever the model draws at the joint.
 The city on LTX-Video, the last frame of each of the five steps (columns). Rows: the pack, one shot with control, steps with no
 selection, steps with the gates' pick. The two stepped rows share steps 1 and 2 (the same trial) and both end on towers the pack does
 not have. `pnpm steer -- sheet --pack <pack> --step 16 --row "one shot=<frames>" --row ... --out <file.jpg>` draws it.
+
+![The city, WAN 2.2 Fun Control 14B: the pack's frame at the end of each step, then one shot, steps, the gates' pick](steer/city/sheet-comfy-wan.jpg)
+
+The same on WAN 2.2 Fun Control 14B. The two stepped rows look alike and keep the pack's darkening; the one-shot clip brightens again
+at steps 4 and 5 with a cyan haze the pack does not have.
 
 **What this does not show.** One scene, one clip a mode, three seeds a step, on one machine for WAN and on Replicate for LTX-Video. It
 does not measure a model: a different seed series could reorder the rows. The island has not been steered. The floor (`plan --floor`)
@@ -855,7 +867,7 @@ What failed is the middle of the flight, among the spheres.
 
 ## Tests
 
-`pnpm --filter @masia-media-lab/neural test` runs 206 tests in four files.
+`pnpm --filter @masia-media-lab/neural test` runs 240 tests in six files.
 
 - **`test/units.test.ts`, 83 tests; needs nothing.** Which flight frames a clip is made of, the depth-to-control map, the graph's placeholders against the request, the contact sheet and which moments it shows, the controls' makers, the command lines' refusals, and `--frames-dir`'s refusals.
 - **`test/pipeline.test.ts`, 80 tests.** A real pack at 1280x704 from Chromium, the dry run through the ComfyUI dialect against the fake worker, exit codes, the gate on controls, and frames supplied from disk scored against a kept pack with no worker. It takes a minute and a half on the machine above, and seven and a half on a shared one under load.
@@ -875,6 +887,11 @@ What failed is the middle of the flight, among the spheres.
   - how an answer is fitted to the pack, by time or frame for frame;
   - `comfy-wan` with its control video left out, against the fake ComfyUI;
   - the bench on the `fake` adapter end to end: both sides, the record, the sheet, merging a side into a record, the table and the command.
+- **`test/keyframes.test.ts`, 17 tests.** The keyframes board on three discs and on a recorded image model: approvals locked to their
+  pictures, what a changed keyframe makes stale, the seam gate, the segments between approved ends and the command.
+- **`test/steer.test.ts`, 17 tests.** Steering on three discs with the `fake` adapter: the steps and what goes stale, the gates' pick
+  with and without a floor, a person's pick, the stitch, the step-by-step reading of a clip, the two models that take steps (their
+  requests, with no network and no GPU) and the command.
 
 `src/` holds:
 - `control.ts`: depth to control video;
@@ -886,4 +903,6 @@ What failed is the middle of the flight, among the spheres.
 - `cli.ts`;
 - `pack.ts`, `adapter.ts` with `adapters/`, `pass.ts`, `pass-cli.ts` and `contract.ts`: a pass over any engine's pack;
 - `hosted.ts`: what the hosted adapters share (the switch, the price limit, requests, fitting an answer to the pack);
-- `bench.ts` and `bench-cli.ts`: the control bench, its records and its table.
+- `bench.ts` and `bench-cli.ts`: the control bench, its records and its table;
+- `steer.ts`, `steer-board.ts`, `steer-drift.ts` and `steer-cli.ts`: steering a clip, its board, its records and its table
+  ([STEER.md](STEER.md)).
