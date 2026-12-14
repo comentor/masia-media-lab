@@ -61,7 +61,8 @@ The contract is additive from the first push: new ops, new optional fields, new 
   `1/(1+z)` (z 0 = focal plane, larger = farther); text layers are screen-locked. `sampleCamera` then `layerView`, so the browser and the encoder move a
   layer the same way.
 - **Procedural layers.** `starfield`, `gradient`, `gosper`, `traffic`, `solid`; `GENERATOR_DEFS` lists params, defaults and limits. A generator is a pure
-  function of (params, layer-local time, frame size). The reserved param `timeOffsetMs` is added to local time: a split scene keeps traffic moving
+  function of (params, layer-local time, frame size). The Gosper island's geometry is here too (`gosperCells`, `gosperBoundary`,
+  `gosperOutline`: integer Eisenstein arithmetic, the same outline on every machine): the player draws it and comic-flip tiles with it. The reserved param `timeOffsetMs` is added to local time: a split scene keeps traffic moving
   across the seam through it, so a player must honour it.
 - **The city layer.** `city` is one more generator, so it is validated, split and gated like the rest: `seed` (an integer), `flightS` (the length of the
   whole flight, 1 to 20 s: the camera path is planned when the film loads, which costs about 40 ms per second of flight, and a layer longer than its flight holds the last view)
@@ -85,6 +86,20 @@ The contract is additive from the first push: new ops, new optional fields, new 
 - **Artifacts.** `Scene.artifacts` lists the files a scene is made of: `{ id, kind, title, src, sha256?, bytes?, note? }`, kind one of `model`, `texture`, `sprite-pack`,
   `image`, `video`, `audio`, `data`, `engine`. A layer uses one by naming its id in a param (`params.model = "globe"`). `validate` names a duplicate artifact id, an
   artifact param that names no artifact of the scene, and one that names the wrong kind.
+- **Who uses an artifact.** `artifactUsers(scene, id, film?)` is the list the detach refusal and the tools' read go by; the editor's
+  Artifacts tab starts from it and adds what the server's engine schemas say (param defaults and `reads`), since the page registers
+  no engine. A user is:
+  - a layer whose param names the id, set in the layer or by the default of the engine's artifact param;
+  - an engine layer, for an `engine` artifact whose id, file or title names the layer's generator (the scene's only engine layer
+    when the file names none);
+  - an engine layer whose engine reads the artifact by itself, with no param naming it: an engine declares those ids with
+    `registerEngineReads(generator, ids)`, and `engineParamsJsonSchema` carries them as `reads` (the editor registers the data files of
+    pickup, comic-flip and papyrus and papyrus's glyph atlas this way);
+  - a neural pass or the keyframes, by their `controlPack`;
+  - a voice take, of a sentence or of the whole scene, and a sound effect, by their `artifact`;
+  - with the film given, its bed, for an `audio` artifact whose `src` is the bed's file.
+
+  Anything else is not a user: an artifact named by none of these is "not used in this scene" and can be detached.
 - **Neural passes.** `Scene.neural` records a video model run over a scene: `{ id, adapter, controlPack, packRendered?, runs: [{ id, model, seed, video, control?, gates: { shape, sky?, flicker? } }], pick? }`,
   each gate holding the numbers the checks read. `controlPack` is an artifact id and `pick` a run id; `validate` names either when it points nowhere. `control` says
   what steered a run (`depth`, `edges`, `masks`, or `none` for the run made without control as the other half of a pair to compare; another name is allowed).
@@ -135,7 +150,7 @@ input (the tests run them on deep-frozen films), and returns the same object wit
 | `engineParamsSet` | patch the params of a procedural layer, checked by its engine's schema; `null` puts a param back to its default; refuses `NOT_PROCEDURAL`, `PARAM_UNKNOWN` |
 | `cameraKeysSet` | change, add and remove camera keys, each named by its time (`CAMERA_KEY_UNKNOWN`) |
 | `sentenceSet` | one sentence: text per language, start, end |
-| `artifactAttach` `artifactDetach` `artifactsRead` (read) | the files of a scene; a detach is refused `ARTIFACT_IN_USE` (with the users) while a layer or a neural pass names it; the read lists who uses what and the params schema of the scene's engines |
+| `artifactAttach` `artifactDetach` `artifactsRead` (read) | the files of a scene; a detach is refused `ARTIFACT_IN_USE` (with the users) while it has any user (`artifactUsers`, above); the read lists who uses what and the params schema of the scene's engines |
 | `voiceTakeAdd` `voiceTakePick` `voiceTakeRemove` | the takes of a sentence, or without a sentence of the whole scene (a `src` attaches its artifact, a remove detaches it when unused) |
 | `sfxAdd` `sfxSet` `sfxRemove` `layerAudioSet` | the effects of a scene; the gain or mute of a video layer's sound |
 | `audioRead` (read) | `audioTimeline` with the state of every sentence (ok, missing, stale, too-long) and of every scene take |
