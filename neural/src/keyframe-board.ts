@@ -145,7 +145,7 @@ export async function planBoard(dir: string, o: PlanOptions): Promise<{ board: B
   const removed = track.keyframes.filter((k) => !times.includes(k.tMs)).map((k) => k.id);
   const base = { ...track, ...(o.model !== undefined ? { model: o.model } : {}), ...(o.prompt !== undefined ? { prompt: o.prompt } : {}), ...(o.controlPack !== undefined ? { controlPack: o.controlPack } : {}) };
   const { track: next, stale } = replan(base, keyframes);
-  const board: Board = { kind: 'keyframes', version: 1, pack: { dir: relative(resolve(dir), pack.dir) || '.', contentHash: pack.contentHash, engine: pack.engine, fps }, track: next };
+  const board: Board = { kind: 'keyframes', version: 1, pack: { dir: relative(resolve(dir), pack.dir).split('\\').join('/') || '.', contentHash: pack.contentHash, engine: pack.engine, fps }, track: next };
   await writeBoard(dir, board);
   return { board, added, removed, reset, stale };
 }
@@ -182,7 +182,8 @@ export async function propose(dir: string, keyframeId: string, o: ProposeOptions
     const seed = (o.seed ?? 1) + i;
     const id = unique(`${runner.id}-s${seed}`, [...taken, ...candidates.map((c) => c.id)]);
     const made = await runner.run(pack, kf.control.frame, { out: join(dir, 'candidates', kf.id, `${id}.job`), seed, fps: board.pack.fps, prompt, ...(o.progress ? { progress: o.progress } : {}) });
-    const image = join('candidates', kf.id, `${id}.png`);
+    // a record's path, the same on every machine: forward slashes
+    const image = ['candidates', kf.id, `${id}.png`].join('/');
     await writeFile(join(dir, image), made.image);
     const shape = await keyframeShape(pack, kf.control.frame, made.image, join(dir, 'gate-pack'));
     candidates.push({ id, image, sha256: sha(made.image), model: made.model, seed, prompt, gates: { shape } });

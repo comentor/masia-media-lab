@@ -111,7 +111,7 @@ describe('the prices and the settings of the hosted models', () => {
   });
 
   it('are three more files in the registry, each with the one key it reads', async () => {
-    expect(await adapterIds()).toEqual(['comfy-wan', 'fake', 'replicate', 'runway', 'topaz']);
+    expect(await adapterIds()).toEqual(['comfy-wan', 'fake', 'fake-ends', 'replicate', 'runway', 'topaz']);
     expect((await adapterOf('replicate')).describe()).toMatchObject({ needs: 'api-key', needsEnv: ['REPLICATE_API_TOKEN'], model: 'ltx-video-13b-0.9.7+iclora-depth' });
     expect((await adapterOf('replicate', { control: 'off' })).describe()).toMatchObject({ model: 'ltx-video-13b-0.9.7-distilled' });
     expect((await adapterOf('runway')).describe()).toMatchObject({ needsEnv: ['RUNWAY_API_KEY'], model: 'aleph2+edit' });
