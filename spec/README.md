@@ -155,11 +155,13 @@ The contract is additive from the first push: new ops, new optional fields, new 
   [`blender/`](../blender/README.md) renders. `flightSampler` gives the camera of keys at any second (cubic Hermite through every key, still at
   both ends), `sampleFlightKeys` the frames, and `simplifyFlight` the fewest keys whose curve keeps every frame within
   `FLIGHT_TOLERANCE`: 1% of the frame's eye-to-aim distance for the eye (at least 5 cm), 0.5 degrees of aim and 0.25 degrees of lens; keys
-  carry no lens shift. In a film the keys are a `data` artifact of the scene whose `src` is the JSON itself (`flightKeysDataUrl`), or a
+  carry one lens shift for the whole path (`shiftY`) when every frame has the same. In a film the keys are a `data` artifact of the scene whose `src` is the JSON itself (`flightKeysDataUrl`), or a
   file holding either form (`flightKeysFromJson`), named by the engine layer's `path` param; an empty `path` leaves the engine on its own
-  flight, as before. `src/fly.ts` is the hand-flown side, with no DOM in it: `FlyRig` (W A S D, E and Q, Shift, a drag to turn),
-  `FlightRecorder` (what the page drew, on a 30 fps grid, then `simplifyFlight`) and `saveFlightToScene` (the preview and apply of
-  `studio_flight_keys_set` that a viewer's "Save to scene" posts).
+  flight, as before. `src/fly.ts` is the hand-flown side, with no DOM in it: `FlyRig` (W A S D, E and Q, Shift, the arrows or a drag to turn),
+  `FlightRecorder` (what the page drew, on a 30 fps grid, then `simplifyFlight`), `saveFlightToScene` (the preview and apply of
+  `studio_flight_keys_set` that a viewer's "Save to scene" posts: an engine layer's path, in the engine's metres) and `saveViewToScene`
+  (the same through `studio_viewer_set`: keys in the film world's km become the camera path of the layer's own Blender viewer; the
+  island's World explorer saves this way).
 - **Paths.** `src` is resolved relative to the spec file. `lore-12.json` points at `../../examples/lore-film/media/scene-NN.jpg`, which is `<repo>/examples/lore-film/media/`
   from `spec/examples/`.
 - **Unknown keys** are dropped on read, so a newer writer does not break an older reader. `validate` returns named problems (40 kinds, error or warning) instead of one schema error.
