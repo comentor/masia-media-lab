@@ -23,6 +23,7 @@
     "@anthropic-ai/sdk": "^1.20.0",
     "@masia-media-lab/comic-flip": "workspace:*",
     "@masia-media-lab/island": "workspace:*",
+    "@masia-media-lab/keys": "workspace:*",
     "@masia-media-lab/papyrus": "workspace:*",
     "@masia-media-lab/pickup": "workspace:*",
     "@masia-media-lab/player": "workspace:*",

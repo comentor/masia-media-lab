@@ -22,6 +22,7 @@
     "@masia-media-lab/city": "workspace:*",
     "@masia-media-lab/gates": "workspace:*",
     "@masia-media-lab/gen": "workspace:*",
+    "@masia-media-lab/keys": "workspace:*",
     "@masia-media-lab/spec": "workspace:*"
   },
   "devDependencies": {

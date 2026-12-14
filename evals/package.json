@@ -17,6 +17,7 @@
     "@anthropic-ai/sdk": "^1.20.0",
     "@masia-media-lab/editor": "workspace:*",
     "@masia-media-lab/gates": "workspace:*",
+    "@masia-media-lab/keys": "workspace:*",
     "@masia-media-lab/spec": "workspace:*",
     "@masia-media-lab/studio-tools": "workspace:*",
     "tsx": "catalog:",

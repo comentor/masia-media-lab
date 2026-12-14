@@ -15,6 +15,9 @@
     "demo": "node --experimental-strip-types src/cli.ts demo",
     "cli": "node --experimental-strip-types src/cli.ts"
   },
+  "dependencies": {
+    "@masia-media-lab/keys": "workspace:*"
+  },
   "devDependencies": {
     "@types/node": "catalog:",
     "typescript": "catalog:",
