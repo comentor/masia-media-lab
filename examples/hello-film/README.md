@@ -3,7 +3,7 @@
 A 20.5 s film whose picture needs no media files. Everything on screen is drawn by the engine from one JSON file: a gradient sky,
 a seeded starfield, Gosper-island ridges, a seeded flock of dots, three scenes with camera moves, a dip and two crossfades, and
 three captions about how the spec works. Its sound is an English voiceover in a stock voice of a local speech model and two
-generated effects, recorded in the same file as takes and effects (`media/`, 840 KB; made as [`sound/`](../../sound/README.md) says).
+generated effects, recorded in the same file as takes and effects (`media/`, nine files, 830,476 bytes; made as [`sound/`](../../sound/README.md) says).
 
 ![Scene 2 at 12 s: the sun between two ridges, with its caption](still.png)
 

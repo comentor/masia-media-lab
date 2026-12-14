@@ -39,6 +39,11 @@ sidecar       PASS    12 pages, 741 word cues, spans 268484 ms (file 268483.3 ms
 PASS  (8 pass, 0 fail, 0 skipped)
 ```
 
+The output is from one run on the published files and is kept only as this block. The file is 268,483.3 ms long and holds
+16,109 frames; the sidecar's pages span 268,484 ms, the length the spec and [`export/`](../export/README.md#how-the-268-second-film-was-exported)
+count in, where `framesBefore(268484, 60)` is 16,110. The two lengths differ by 0.7 ms, and the frame counts by the one frame
+that the spec's length starts but the file does not hold.
+
 Exit 0 pass, 1 a gate failed, 2 bad usage or no ffmpeg. `--json` prints the verdicts, `-v --rules` adds each gate's particulars and the rule it judged by, `--only seam,loudness` runs some, `--strict` makes a skipped gate fail, `--no-sound` lets a silent film pass (loudness and silence are skipped). The rendered `examples/hello-film`, which carries a voiceover, passes `--expect-fps 30 --expect-duration 20.5` with 6 gates run and 2 skipped (seam and sidecar). A scene file against the one before it: `gates check scene11.mp4 --prev scene10.mp4 --seam-exact`.
 
 A measurement that could not be read fails, it does not pass or skip: frames whose luma or time ffmpeg's output did not give, a one-frame file, a loudness pass that printed no summary, a sidecar file that holds `null`. A file that does not say how long its sound is (a recording written to a pipe, headers that say 0 s) is not skipped either: the sound is measured and the length is taken from what was decoded; a length of 0 s counts as no length, so the media gate fails such a file too.

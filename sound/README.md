@@ -70,7 +70,7 @@ and the two effects were placed with `sfxAdd` (the whoosh at the start of scene 
 to start at 0.8 s: at 1.0 s the film opened on 1.04 s of quiet, over the silence gate's 1 s.
 
 Measured on an Apple M4 Max: the six takes took 5.3 to 5.4 s per run, model load included. Two runs into separate folders
-gave byte-identical files. The nine files (seven takes, two effects) are 840 KB. `film mix --loudness=-14` mixed the 20.5 s in
+gave byte-identical files. The nine files (seven takes, two effects) are 830,476 bytes ([`examples/hello-film/media/`](../examples/hello-film/media/)). `film mix --loudness=-14` mixed the 20.5 s in
 0.93 s: -22.5 LUFS before, +8.5 dB with the limiter holding the peaks, -14.1 LUFS and -1.8 dBTP after, the same SHA-256 on a
 second run. The rendered film (615 frames in 7.3 s) passed `gates check` (6 pass, 2 skipped: seam and sidecar) and
 `gates sound` (5 pass; `voice-over-bed` skipped, the film has no bed).

@@ -309,8 +309,9 @@ after the two button scenes", "Give scene 3 one more second and keep the film un
 preview, 3 writes), 5 + 4 + 3 turns, 23.6 s of waiting in total (8.1 s, 6.0 s, 9.6 s), $0.124 on `claude-sonnet-5-5`. The split
 cut at 11 290 ms inside a 400 ms silence, the Masia City scene moved with its footage, and the film went from 4:28.484 to 4:29.484.
 
-The video is edited, not live: the 55.7 s recording is shown as 60.8 s. Waiting for the model is sped up 3x (the "waiting, sped up
+The video is edited, not live: 55.7 s of recording (the log of that run; its timeline is not kept) is shown in a 61.28 s file. Waiting for the model is sped up 3x (the "waiting, sped up
 3x" badge), each tool call is held 2.4 to 5 s so it can be read, typing, the first four seconds and the final playback run at real
-speed. The full file is `docs/demo.mp4` (4.9 MB, 1440x900, no audio); the loop above is a 10 s cut of it (0.5 MB). After
+speed. The full file is `docs/demo.mp4` (5,144,017 bytes, 1440x900, no audio); the loop above, `docs/demo.webp`, is a 10.0 s cut of it
+(468,942 bytes). After
 `pnpm --filter @masia-media-lab/editor build`, `pnpm --filter @masia-media-lab/editor demo` records and encodes it again (needs the `claude` CLI, Edge or
 another Chromium browser via `MML_BROWSER`, ffmpeg and the network for the footage; spends about fifteen cents).
