@@ -14,7 +14,14 @@
     "./hash": "./src/hash.ts",
     "./rng": "./src/rng.ts",
     "./vec3": "./src/vec3.ts",
-    "./gl-flags": "./src/gl-flags.mjs"
+    "./gl-flags": "./src/gl-flags.mjs",
+    "./control": "./src/control.ts",
+    "./pack": "./src/pack.ts",
+    "./flight": "./src/flight.ts",
+    "./passes": "./src/passes.ts",
+    "./png": "./src/png.ts",
+    "./control-run": "./src/control-run.ts",
+    "./control-quant": "./src/control-quant.ts"
   },
   "scripts": {
     "test": "vitest run",
