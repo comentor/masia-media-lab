@@ -301,9 +301,12 @@ editor at http://localhost:4310/viewers/city/.
 1. Open the viewer from the editor: scene s12, "Open city viewer". The page then carries `?scene=s12&layer=city`, the layer a saved
    path goes to. Opened on its own, the same steps end in a download instead.
 2. Press the Fly tab (`?mode=fly` opens on it). The camera starts where the free orbit or the flight left it, and a beat marker puts it on
-   that rung. W, A, S and D move along the view, E and Q go straight up and down, Shift is five times faster, and a drag with the
-   primary button turns the camera (one finger on a trackpad is enough). The pace is the room the camera has: as many metres a second as
-   it is from the nearest surface (at least 2 m/s), so it crawls among the homes and speeds up in open space.
+   that rung. W, A, S and D move along the view, E and Q go straight up and down, Shift is five times faster, and the arrows (60 degrees a
+   second) or a drag with the primary button turn the camera (one finger on a trackpad is enough). The pace is the room the camera has: as many metres a second as
+   it is from the nearest surface (at least 2 m/s), so it crawls among the homes and speeds up in open space. H puts the camera back on
+   the flight's first frame. The line under the buttons gives the room, the speed in km/h and the heading (0 degrees is -z) with a compass
+   word. Nothing stops the camera at a surface; the 10 m floor is checked when a path is saved, below. The island's World explorer has
+   more (inertia, a brake, a floor, places, a map), which a city of spheres flown from a home to orbit does not need.
 3. Record (R) starts a recording; pressing it again stops it and simplifies the frames to camera keys. Save to scene sends them through
    `studio_flight_keys_set` (preview, then apply); off the editor, Save downloads them as `city-path-<seconds>s.json`.
 
@@ -314,7 +317,8 @@ sphere: `clearanceAt`, the check the flight's own planner uses), and names the s
 so the layer's timings (the holds, the near-stops) no longer apply to it: the layer's second, plus its `timeOffsetMs`, is the path's second.
 
 [`editor/test/fly.page.test.ts`](../editor/test/fly.page.test.ts) flies the viewer in Chromium on software GL: Fly, Record, two
-seconds of S and E held, R, Save, and the scene's layer has a path that rises and moves. A stale `city/dist/viewer/` has no Fly tab:
+seconds of S and E held, R, Save, and the scene's layer has a path that rises and moves; then the left arrow changes the heading the
+line shows, and H puts the camera back where Fly started. A stale `city/dist/viewer/` has no Fly tab:
 `pnpm --filter @masia-media-lab/city build:viewer` again. The free flight draws on requestAnimationFrame like the free mode; it is
 the viewer, not the bake.
 
