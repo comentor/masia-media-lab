@@ -1,5 +1,155 @@
 # neural: a model that is handed the control pack, and a gate that checks it kept the shapes
 
+## The control bench: the same model with the control pack and without it
+
+`pnpm bench -- table --dir bench --write README.md` (in `neural/`) writes the table below from the records in [`bench/`](bench/). It reads
+no model and needs no key.
+
+<!-- bench-table -->
+30 runs from 15 records. **N is the number of runs in the row; each is one run of one clip with one seed, on one machine for the local model and on the provider's for the hosted ones.** One run a clip is not a measure of a model: it says what these runs did, not what the model does.
+
+| scene | model | control | shape gate (pass/N · frames under their bar · worst · median) | sky lit share (not judged) | flicker | N | price |
+|---|---|---|---|---|---|---|---|
+| city | Aleph 2.0 v2v / Gen-4.5 i2v (Runway) | with | **0/1 pass** · 43/81 frames under · worst 0.18 · median 0.57 | 0.79 median · 0.96 worst · 81/81 frames over 0.1 | PASS | 1 | 140 credits |
+| city | Aleph 2.0 v2v / Gen-4.5 i2v (Runway) | without | **0/1 pass** · 81/81 frames under · worst -0.04 · median 0.07 | 0.70 median · 1.00 worst · 81/81 frames over 0.1 | PASS | 1 | 60 credits |
+| city | LTX-Video 13B 0.9.7: depth IC-LoRA / distilled | with | **0/2 pass** · 162/162 frames under · worst -0.41 · median 0.19 | 0.60 median · 0.93 worst · 162/162 frames over 0.1 | 2 FAIL | 2 | $0.452 |
+| city | LTX-Video 13B 0.9.7: depth IC-LoRA / distilled | without | **0/2 pass** · 162/162 frames under · worst -0.12 · median 0.07 | 0.69 median · 0.76 worst · 162/162 frames over 0.1 | 2 PASS | 2 | $0.114 |
+| city | Seedance 2.5 Flash (Runway): v2v edit / i2v | with | **0/1 pass** · 47/81 frames under · worst 0.01 · median 0.55 | 0.93 median · 1.00 worst · 81/81 frames over 0.1 | FAIL | 1 | 131 credits |
+| city | Seedance 2.5 Flash (Runway): v2v edit / i2v | without | **0/1 pass** · 80/81 frames under · worst -0.10 · median 0.06 | 0.44 median · 0.67 worst · 78/81 frames over 0.1 | PASS | 1 | 100 credits |
+| city | Topaz Proteus x2 of the local WAN clip | with | **0/2 pass** · 58/162 frames under · worst 0.35 · median 0.64 | 0.00 median · 1.00 worst · 52/162 frames over 0.1 | 1 FAIL, 1 PASS | 2 | 2 credits |
+| city | Topaz Proteus x2 of the local WAN clip | without | **0/2 pass** · 60/162 frames under · worst 0.35 · median 0.63 | 0.00 median · 1.00 worst · 54/162 frames over 0.1 | 1 FAIL, 1 PASS | 2 | none sent |
+| city | WAN 2.2 Fun Control 14B, 4-step LoRA (local) | with | **0/2 pass** · 60/162 frames under · worst 0.35 · median 0.63 | 0.01 median · 1.00 worst · 55/162 frames over 0.1 | 1 FAIL, 1 PASS | 2 | this machine |
+| city | WAN 2.2 Fun Control 14B, 4-step LoRA (local) | without | **0/2 pass** · 160/162 frames under · worst -0.20 · median 0.05 | 0.72 median · 0.77 worst · 158/162 frames over 0.1 | 2 PASS | 2 | this machine |
+| island | Aleph 2.0 v2v / Gen-4.5 i2v (Runway) | with | **0/1 pass** · 81/81 frames under · worst 0.05 · median 0.08 | 1.00 median · 1.00 worst · 41/41 frames over 0.1 | PASS | 1 | 140 credits |
+| island | Aleph 2.0 v2v / Gen-4.5 i2v (Runway) | without | **0/1 pass** · 79/81 frames under · worst 0.05 · median 0.11 | 0.00 median · 0.00 worst · 0/41 frames over 0.1 | PASS | 1 | 60 credits |
+| island | LTX-Video 13B 0.9.7: depth IC-LoRA / distilled | with | **0/2 pass** · 162/162 frames under · worst 0.12 · median 0.24 | 1.00 median · 1.00 worst · 82/82 frames over 0.1 | 2 PASS | 2 | $0.289 |
+| island | LTX-Video 13B 0.9.7: depth IC-LoRA / distilled | without | **0/2 pass** · 162/162 frames under · worst -0.00 · median 0.07 | 1.00 median · 1.00 worst · 82/82 frames over 0.1 | 2 PASS | 2 | $0.113 |
+| island | Topaz Proteus x2 of the local WAN clip | with | **0/2 pass** · 61/162 frames under · worst 0.27 · median 0.32 | 0.00 median · 0.00 worst · 0/82 frames over 0.1 | 2 PASS | 2 | 2 credits |
+| island | Topaz Proteus x2 of the local WAN clip | without | **0/2 pass** · 61/162 frames under · worst 0.27 · median 0.32 | 0.00 median · 0.00 worst · 0/82 frames over 0.1 | 2 PASS | 2 | none sent |
+| island | WAN 2.2 Fun Control 14B, 4-step LoRA (local) | with | **0/2 pass** · 61/162 frames under · worst 0.27 · median 0.32 | 0.00 median · 0.00 worst · 0/82 frames over 0.1 | 2 PASS | 2 | this machine |
+| island | WAN 2.2 Fun Control 14B, 4-step LoRA (local) | without | **0/2 pass** · 160/162 frames under · worst 0.09 · median 0.12 | 0.00 median · 0.00 worst · 0/82 frames over 0.1 | 2 PASS | 2 | this machine |
+<!-- /bench-table -->
+
+**What a row is.** One model, one scene, one side. Each record in `bench/<scene>/<model>-s<seed>/` is one clip run twice by
+`pnpm bench`, with the same prompt, seed, length and size:
+- **with**: the model is given the pack's motion (its depth, or its beauty frames as a video to follow);
+- **without**: the same model is given only what it can start from without control, the first frame or the text.
+
+Both sides are read by the gates every pass here uses:
+- the [shape gate](#the-shape-gate): does the clip keep the pack's geometry edges? A run passes when every frame reaches its bar.
+  The cell gives the runs that passed of N, the frames under their bar of all frames, the worst frame and the median of the runs'
+  medians;
+- the sky diagnostic: the share of the pack's empty sky that the clip lights up. It judges nothing;
+- the flicker gate.
+
+`sheet.jpg` beside each record shows five moments of the clip (start, quarter, middle, three quarters, end) in three columns: the
+pack's own frame, the side without control, the side with it.
+
+**The clips.** Two scenes, one clip each, 81 frames at 16 fps (5.06 s):
+- `city`: the city flight that the rest of this chapter runs, 81 of its 180 frames;
+- `island`: the island flight of [`island`](../island/), 81 of its frames 598 to 718 (the pull-back from the ridge to the whole island).
+  Its control pack is made with that package's `control` command.
+
+Every side was run with seed 1. The local model, LTX-Video and Topaz (on the local model's seed-2 clips) were run again with seed 2, so
+their rows have N = 2; Runway's rows have N = 1, because a second pair did not fit its budget. The seed is the model's: the pack, the
+prompt, the length and the size are the same for both seeds.
+The local model and the upscaler read the 832x480 packs. Runway reads them too, scaled up to 854x494 on the way in, because it refuses
+an input under 854x480. Replicate reads 1248x704 packs. Every answer is fitted back to its pack before the gates read it:
+- scaled to cover and cut from the middle;
+- sampled at 16 fps, or read frame for frame when a video-to-video answer has exactly the pack's frame count.
+
+Each record's notes say what came back.
+
+**The models, and why these.**
+
+| adapter | with control | without control | why this one |
+|---|---|---|---|
+| `comfy-wan` (this machine) | WAN 2.2 Fun Control 14B, the 4-step lightx2v LoRAs, the depth video and the first frame | the same graph with the control video left out; the first frame stays | the model this chapter was built on |
+| `replicate` | LTX-Video 13B 0.9.7 with Lightricks' depth IC-LoRA (`lucataco/ltx-video-iclora`), given the beauty frames; it makes its own depth from them | LTX-Video 13B 0.9.7 distilled (`lightricks/ltx-video-0.9.7-distilled`) from the text alone | of the video models on Replicate, this one takes a depth or edge control video. It takes no first frame, so neither side gets one |
+| `runway` | Aleph 2.0 (`aleph2`), Runway's own video-to-video model, on the beauty frames | Gen-4.5 (`gen4.5`), Runway's own image-to-video model, from the first frame, 5 s | Runway's own models. Aleph only edits a video, so the side without it is their image-to-video model |
+| `runway`, `--set models=seedance` | Seedance 2.5 Flash, video-to-video `edit` of the beauty frames | Seedance 2.5 Flash, image-to-video from the first frame, 5 s | one model on both sides: an edit mode, a seed, and image-to-video. Run on the city only, before Runway's own pair |
+| `topaz` | Proteus (`prob-4`) x2 upscale of the local model's with-control clip, scaled back down to the pack's size | the same clip, not sent | the third kind of row: does post-processing keep the geometry? "Without" is the clip before the upscale |
+
+Two of the pairs compare two models, not one model with a switch:
+- **Replicate:** the IC-LoRA deployment samples 7 steps at guidance 1 and the distilled one its own schedule at guidance 3, each at its
+  defaults.
+- **Runway:** Aleph 2.0 and Gen-4.5 are different models.
+
+**What the table says, model by model.** Every row is one run per seed, on one machine or one provider, and no run passed the shape
+gate.
+- **WAN 2.2 Fun Control 14B (local).** Control kept far more of the geometry on both scenes and both seeds (frames under the bar of
+  81, with control against without; seed 1, then seed 2):
+  - city: 29 against 80, then 31 against 80; median 0.63 against 0.05, then 0.62 against 0.05;
+  - island: 36 against 80, then 25 against 80; median 0.31 against 0.12, then 0.33 against 0.11.
+
+  Without control the model flies its own way from the first frame. With it, the city clip failed the flicker gate on seed 1 and
+  passed it on seed 2.
+- **LTX-Video 13B (Replicate).** The depth IC-LoRA raised the median on both seeds: on the city from 0.05 to 0.21, then from 0.08 to
+  0.17; on the island from 0.08 to 0.20, then from 0.05 to 0.29. Every frame stayed under its bar on both sides, and the city with
+  control failed the flicker gate on both seeds. On the city it holds the layout through the first half and ends as one large sphere.
+- **Aleph 2.0 / Gen-4.5 (Runway).** The two scenes went opposite ways:
+  - **City:** Aleph kept the pack's layout frame for frame and painted an aurora into the empty sky: 43 of 81 frames under, median 0.57.
+    Gen-4.5 from the first frame read 81 under, median 0.07.
+  - **Island:** Aleph did not edit the input. It drew the prompt's island from scratch, a pull-back over a sea that the pack does not
+    have: 81 under, median 0.08. The prompt describes a shot, and Aleph followed it over the video.
+
+  Aleph answered the 81 frames it was sent at 16 fps with 81 frames labelled 24 fps, frame k being frame k of the input. Read by time,
+  the first reading ran out at frame 54 and gave 66 under, median 0.05. The record is the same task read again frame for frame
+  (`--set task=`), with no new generation.
+- **Seedance 2.5 Flash (Runway), city.** With control: 47 under, median 0.55, flicker FAIL. Without: 80 under, median 0.06. The edit
+  came back 4.7 s long, so its last 6 frames are held, and it lights the sky (0.93).
+- **Topaz.** The upscale kept the geometry it was given. Frames under, before and after: 29 and 29 on the city, 36 and 36 on the
+  island (seed 1); 31 and 29 on the city, 25 and 25 on the island (seed 2). The medians moved by 0.02 at most. It neither repairs the
+  frames that failed nor breaks new ones.
+
+**So did control help?** On the shape reading, yes:
+- for every model on the city, on every seed it was run with;
+- for the local model and LTX-Video on the island, on both seeds;
+- not for Aleph 2.0 on the island, which did not follow its input.
+
+On the gate, no: nothing passed. One or two runs per seed and model are not a measure of a model.
+
+**Run it again without a key.** The records are the result: `pnpm bench -- table --dir bench` prints the table above from them.
+Each `bench.json` keeps both sides' gate readings, cost, time and notes, and no path of the machine it ran on.
+
+**Run it again with keys.** Each hosted model reads its key from the environment and nowhere else; without it the run stops before
+anything is sent. Every run is priced before it is sent and refused over `--set maxCost`:
+- Replicate: the price is the H100's per-second rate for the 5 minutes of work it is allowed;
+- Runway: the price is from the model's per-second rate;
+- Topaz: the price is the request's own estimate, before it is accepted.
+
+```bash
+# the packs: the city's (neural:run --dry writes it to <out>/prepared/pack) and the island's (island README, "control pack")
+pnpm neural:run -- --dry --seed 1 --size 832x480 --out /tmp/packs/city-832x480
+
+# local: a ComfyUI with the 14B pair and the 4-step LoRAs (see "Run it")
+pnpm bench -- --pack /tmp/packs/city-832x480/prepared/pack --adapter comfy-wan --scene city --out /tmp/bench/city/comfy-wan \
+  --record bench/city/comfy-wan-s1 --seed 1 --prompt "<the record's prompt>" --set model=14b --set lightning=true --set free=false
+
+# hosted: the same, with the model's key in the environment
+REPLICATE_API_TOKEN=... pnpm bench -- --pack <a 1248x704 pack> --adapter replicate --scene city --out <dir> --record bench/city/replicate-s1 --seed 1 --set maxCost=0.5 --timeout-min 15
+RUNWAY_API_KEY=...      pnpm bench -- --pack <an 832x480 pack> --adapter runway --scene city --out <dir> --record bench/city/runway-aleph-s1 --seed 1 --set maxCost=170
+TOPAZ_API_KEY=...       pnpm bench -- --pack <an 832x480 pack> --adapter topaz --scene city --out <dir> --record bench/city/topaz-s1 --seed 1 --set source=<the local with-control output.mp4> --set maxCost=3
+```
+
+Each record keeps its prompt (`prompt`). `--arm with|without` runs one side and keeps the other from the record already there.
+`--set models=seedance` asks Runway for the Seedance pair.
+
+What was spent: on Replicate $0.97 for eight sides, $0.47 on seed 1 and $0.50 on seed 2 (by each prediction's `predict_time`); on
+Runway 631 credits; on Topaz 4 credits. Each record's `cost` gives its own.
+
+![Five moments of the city clip: the pack, Gen-4.5 from the first frame, Aleph 2.0 on the pack's frames](bench/city/runway-aleph-s1/sheet.jpg)
+
+The city clip, Runway's pair. Left to right: the pack's frame, Gen-4.5 from the first frame (it flies into the cluster on its own
+path), and Aleph 2.0 on the pack's frames (the same layout, restyled, with an aurora where the pack's sky is empty).
+
+![Five moments of the island clip: the pack, the local model without control, and with it](bench/island/comfy-wan-s1/sheet.jpg)
+
+The island clip, the local model. Without control (middle) it pulls back to a whole island of its own. With control (right) it
+follows the pack's camera and ridge, with the cliffs smeared into streaks.
+
+## The chapter: a local model and the shape gate
+
 > **Status: run twenty-one times on two local models; the shape gate failed nineteen runs, and two runs passed it (the same settings, two seeds).** The first nine runs used a Wan 2.2 Fun Control 5B model in ComfyUI, which was given the
 > depth (or the edges) of a city flight and a reference frame, five times from noise and four times starting from the render itself, and made 81
 > frames. Between 13 and 47 of them fall under the bar, the worst always at flight frame 119 (0.09 to 0.45; the pack's own frames read 0.692 at
@@ -333,7 +483,7 @@ The city's packs read as they are.
 - no depth edge, so no line where a body passes in front of a part of itself;
 - no crease inside a body.
 
-A pass on such a pack says that the outlines held, not that the geometry did, and the record says which the gate read (`reads: masks` or `depth+masks`). For `comfy-wan`, the control video of such a pack is the outlines drawn white on black, where the city's is its depth. No pack without depth, and no pack of an engine other than the city, has been through a model yet.
+A pass on such a pack says that the outlines held, not that the geometry did, and the record says which the gate read (`reads: masks` or `depth+masks`). For `comfy-wan`, the control video of such a pack is the outlines drawn white on black, where the city's is its depth. The island's pack, which has depth, has been through four models in [the control bench](#the-control-bench-the-same-model-with-the-control-pack-and-without-it); no pack without depth has been through a model yet.
 
 **The adapter** (`src/adapter.ts`, `src/adapters/`) is the only part that changes with the model: one file, as below. `fake` answers with the pack's own frames, re-graded: 0.85 of the level, lifted by 12, with a grain of 6 levels drawn from the seed. The same pack and seed give the same bytes. `--shift-px n --shift-frames i,j` moves the picture off its shapes on those frames, for the gate to catch.
 
@@ -391,7 +541,7 @@ export default {
 } satisfies ModelAdapter<{ id: string; base: string }>;
 ```
 
-Run it with `EXAMPLE_VIDEO_KEY=... pnpm --filter @masia-media-lab/neural pass -- --pack <dir> --adapter example-cloud --out <dir>`, once the file is in `src/adapters/`. A model that takes the control video instead of the first frame makes it with `controlFramesOfPack` (`src/adapters/comfy-wan.ts`) and `encodeControlVideo` (`src/control.ts`). No hosted model is wired in yet, and none has been called.
+Run it with `EXAMPLE_VIDEO_KEY=... pnpm --filter @masia-media-lab/neural pass -- --pack <dir> --adapter example-cloud --out <dir>`, once the file is in `src/adapters/`. A model that takes the control video instead of the first frame makes it with `controlFramesOfPack` (`src/adapters/comfy-wan.ts`) and `encodeControlVideo` (`src/control.ts`). Three hosted models are wired in this way (`replicate`, `runway`, `topaz`; what they share is `src/hosted.ts`), and each has been called for [the control bench](#the-control-bench-the-same-model-with-the-control-pack-and-without-it).
 
 ## The live runs
 
@@ -615,7 +765,7 @@ What failed is the middle of the flight, among the spheres.
   the bar and a median of 0.820 there, against 17 of 81 and 0.822 here. The gate's reading was reproduced across the two machines; the pixels are not claimed to be the same.
 - The bar (0.65) is set from controls, and the pack's own frames clear it by 0.042 at their worst at 1280 (at 832 they do not clear it on 10 of 81 frames). A faithful model could fall under it
   on edge style alone; no run so far needed that margin to fail. The bar against the pack's own reading (0.10 below it) is a choice from one pack at two widths (see above), was not read at 640, and has been applied to saved frames, not to a live run's verdict: `gate.failedFramesRelative` is first written by a run made after it.
-- **A pass has not run a model.** `comfy-wan` has run against the fake ComfyUI only: the job, the frames back, `POST /free`. No live run went through the pass, so the flicker gate has not read a model's frames. The one-file interface has run `comfy-wan`, `fake` and the example above, the last against recorded answers only.
+- **The pass has run models once or twice a side.** The control bench's runs are passes: `comfy-wan` on this machine's ComfyUI and the three hosted adapters, with control and without, on two clips; Runway once a side, the others with two seeds. Their tests run on recorded answers and a fake ComfyUI, with no network. Two seeds are not a repeat, and the hosted models are not deterministic by contract.
 - The report from `--frames-dir` is the gate's reading of hand-copied frames. Its `request` section is the command's arguments, which on run 1
   were the defaults the live command used, not a record read back from the worker.
 - The tests that render the pack and encode the film need a Chromium and an ffmpeg with libx264. They skip on a machine without
@@ -629,7 +779,7 @@ What failed is the middle of the flight, among the spheres.
 
 ## Tests
 
-`pnpm --filter @masia-media-lab/neural test` runs 178 tests in three files.
+`pnpm --filter @masia-media-lab/neural test` runs 206 tests in four files.
 
 - **`test/units.test.ts`, 83 tests; needs nothing.** Which flight frames a clip is made of, the depth-to-control map, the graph's placeholders against the request, the contact sheet and which moments it shows, the controls' makers, the command lines' refusals, and `--frames-dir`'s refusals.
 - **`test/pipeline.test.ts`, 80 tests.** A real pack at 1280x704 from Chromium, the dry run through the ComfyUI dialect against the fake worker, exit codes, the gate on controls, and frames supplied from disk scored against a kept pack with no worker. It takes a minute and a half on the machine above, and seven and a half on a shared one under load.
@@ -643,6 +793,12 @@ What failed is the middle of the flight, among the spheres.
   - the `pass` command;
   - `comfy-wan` against gen's fake ComfyUI, which must get one job and then `POST /free`. This test needs ffmpeg;
   - a model plugged in as one file, against a recorded service: refused without its key, run with it, the key kept out of `run.json` and `job.json`, and a job that fails.
+- **`test/bench.test.ts`, 28 tests; about a minute.** The control bench and the three hosted models, with no network and no GPU:
+  - the prices, the settings and the switch;
+  - `replicate`, `runway` (both pairs, the upload, a task read again) and `topaz` against recorded answers, each refused without its key; `runway` and `topaz` also refused over `maxCost` before anything is billed;
+  - how an answer is fitted to the pack, by time or frame for frame;
+  - `comfy-wan` with its control video left out, against the fake ComfyUI;
+  - the bench on the `fake` adapter end to end: both sides, the record, the sheet, merging a side into a record, the table and the command.
 
 `src/` holds:
 - `control.ts`: depth to control video;
@@ -652,4 +808,6 @@ What failed is the middle of the flight, among the spheres.
 - `contact.ts`: the contact image;
 - `clips.ts` and `controls.ts`: the controls, and the command that measures them;
 - `cli.ts`;
-- `pack.ts`, `adapter.ts` with `adapters/`, `pass.ts`, `pass-cli.ts` and `contract.ts`: a pass over any engine's pack.
+- `pack.ts`, `adapter.ts` with `adapters/`, `pass.ts`, `pass-cli.ts` and `contract.ts`: a pass over any engine's pack;
+- `hosted.ts`: what the hosted adapters share (the switch, the price limit, requests, fitting an answer to the pack);
+- `bench.ts` and `bench-cli.ts`: the control bench, its records and its table.
