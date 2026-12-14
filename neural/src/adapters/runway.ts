@@ -4,7 +4,9 @@
  *
  *   control on    `POST /v1/video_to_video`, `mode: "edit"`: "edit modifies the input video in place" (the API reference); the input
  *                 is the pack's beauty frames as an mp4, so the camera move, the layout and the outlines are the pack's, and the prompt
- *                 says what to make of them. Edit takes `duration: "auto"` (the input's length) and no ratio; Runway renders it at 720p.
+ *                 says what to make of them. Edit takes `duration: "auto"` (the input's length) and no ratio; Runway renders it at 720p
+ *                 (an input up to 720p; the input guide). An input over 3.3 MB goes up first as an ephemeral upload (`POST /v1/uploads`,
+ *                 then a multipart POST of the file to the address it gives) and is sent as its `runway://` address.
  *   control off   `POST /v1/image_to_video`: the pack's first frame as the first frame (`position: "first"`), the same prompt, the same
  *                 seed, 5 s at 1280:720, the size the edit comes back at.
  *
@@ -19,14 +21,14 @@
  */
 import { join } from 'node:path';
 import type { AdapterConfig, ModelAdapter } from '../adapter.ts';
-import { addressOf, beautyVideo, checkPrice, controlOf, dataUri, download, firstFrame, fitClip, maxCostOf, requestJson, targetOf, type ControlSwitch, type Target } from '../hosted.ts';
+import { addressOf, beautyVideo, checkPrice, controlOf, dataUri, download, firstFrame, fitClip, HttpError, maxCostOf, requestJson, targetOf, type ControlSwitch, type Target } from '../hosted.ts';
 
 export const RUNWAY_URL = 'https://api.dev.runwayml.com';
 export const RUNWAY_VERSION = '2024-11-06';
 export const RUNWAY_MODEL = 'seedance2_5_flash';
 /** 720p rates of the model, credits a second (the pricing guide). */
 export const RATES = { output: 20, input: 10, minimum: 52 } as const;
-/** A data URI may be 5 MB encoded, so 3.3 MB of file (the input guide). */
+/** A data URI may be 5 MB encoded, so 3.3 MB of file (the input guide); a larger input is uploaded. `inlineMax` sets another. */
 export const DATA_URI_MAX = 3_300_000;
 export const OFF_SECONDS = 5;
 export const OFF_RATIO = '1280:720';
@@ -58,7 +60,9 @@ interface Task {
 }
 
 function configOf(config: AdapterConfig) {
-  return { control: controlOf('runway', config), url: addressOf('runway', config, 'url', RUNWAY_URL), max: maxCostOf('runway', config) };
+  const inlineMax = Math.min(DATA_URI_MAX, Number(config['inlineMax'] ?? DATA_URI_MAX));
+  if (!(inlineMax >= 0)) throw new Error(`runway: inlineMax is a number of bytes, 0 or more, got ${String(config['inlineMax'])}`);
+  return { control: controlOf('runway', config), url: addressOf('runway', config, 'url', RUNWAY_URL), max: maxCostOf('runway', config), inlineMax };
 }
 
 const headers = (env: Readonly<Record<string, string>>): Record<string, string> => ({
@@ -66,6 +70,20 @@ const headers = (env: Readonly<Record<string, string>>): Record<string, string> 
   'x-runway-version': RUNWAY_VERSION,
   'content-type': 'application/json',
 });
+
+/** A file as an input: a data URI when it is small enough, else an ephemeral upload's `runway://` address (valid for 24 hours). */
+async function videoInput(bytes: Uint8Array, name: string, c: ReturnType<typeof configOf>, env: Readonly<Record<string, string>>, signal: AbortSignal): Promise<string> {
+  if (bytes.length <= c.inlineMax) return dataUri(bytes, 'video/mp4');
+  const up = await requestJson<{ uploadUrl?: string; fields?: Record<string, string>; runwayUri?: string }>('runway: starting the upload', `${c.url}/v1/uploads`, { method: 'POST', headers: headers(env), body: JSON.stringify({ filename: name, type: 'ephemeral' }), signal });
+  if (!up.uploadUrl || !up.runwayUri) throw new Error('runway: the upload answered without an address to put the file to');
+  const form = new FormData();
+  for (const [k, v] of Object.entries(up.fields ?? {})) form.append(k, v);
+  form.append('file', new Blob([bytes], { type: 'video/mp4' }), name);
+  const res = await fetch(up.uploadUrl, { method: 'POST', body: form, signal });
+  if (!res.ok) throw new HttpError('runway: uploading the input video', res.status, await res.text().catch(() => ''));
+  await res.arrayBuffer().catch(() => undefined);
+  return up.runwayUri;
+}
 
 const runway: ModelAdapter<RunwayJob> = {
   id: 'runway',
@@ -91,9 +109,8 @@ const runway: ModelAdapter<RunwayJob> = {
     let body: Record<string, unknown>;
     if (c.control === 'on') {
       const video = await beautyVideo(pack, opts.fps, join(opts.out, 'input.mp4'));
-      if (video.length > DATA_URI_MAX) throw new Error(`runway: the input video is ${video.length} bytes, over the ${DATA_URI_MAX} a data URI may carry: nothing was sent`);
       path = '/v1/video_to_video';
-      body = { model: RUNWAY_MODEL, promptVideo: dataUri(video, 'video/mp4'), promptText, mode: 'edit', duration: 'auto', seed: opts.seed, audio: false };
+      body = { model: RUNWAY_MODEL, promptVideo: await videoInput(video, 'input.mp4', c, opts.env, opts.signal), promptText, mode: 'edit', duration: 'auto', seed: opts.seed, audio: false };
     } else {
       path = '/v1/image_to_video';
       body = { model: RUNWAY_MODEL, promptImage: [{ uri: dataUri(await firstFrame(pack), 'image/png'), position: 'first' }], promptText, ratio: OFF_RATIO, duration: OFF_SECONDS, seed: opts.seed, audio: false };

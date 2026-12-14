@@ -377,6 +377,25 @@ describe.skipIf(why !== null)('the hosted models on recorded answers', () => {
     expect(off.cost).toMatchObject({ amount: 100, unit: 'credits', basis: expect.stringMatching(/estimatedCost/) });
   });
 
+  it('runway: an input over the data URI limit goes up first, and is sent as its runway:// address', async () => {
+    service.answer({
+      'POST /v1/uploads': [{ status: 200, json: { uploadUrl: `${service.url}/bucket`, fields: { key: 'k-1', policy: 'p-1' }, runwayUri: 'runway://upload-1' } }],
+      'POST /bucket': [{ status: 204 }],
+      'POST /v1/video_to_video': [{ status: 200, json: { id: 't-4' } }],
+      'GET /v1/tasks/t-4': [{ status: 200, json: { id: 't-4', status: 'SUCCEEDED', output: [`${service.url}/out/t-4.mp4`], cost: { credits: 52 } } }],
+      'GET /out/t-4.mp4': [{ status: 200, body: clip16 }],
+    });
+    await runPass({ pack, adapter: 'runway', adapterConfig: { url: service.url, pollMs: 5, inlineMax: 0 }, out: join(root, 'runway-upload'), seed: 3, video: false });
+    expect(service.asked.map((a) => a.what)).toEqual(['POST /v1/uploads', 'POST /bucket', 'POST /v1/video_to_video', 'GET /v1/tasks/t-4', 'GET /out/t-4.mp4']);
+    expect(JSON.parse(service.asked[0]!.body.toString('utf8'))).toEqual({ filename: 'input.mp4', type: 'ephemeral' });
+    const form = service.asked[1]!;
+    expect(form.headers.authorization).toBeUndefined();
+    const text = form.body.toString('latin1');
+    expect(text.indexOf('name="key"')).toBeLessThan(text.indexOf('name="file"'));
+    expect(text).toMatch(/name="policy"\r\n\r\np-1/);
+    expect(JSON.parse(service.asked[2]!.body.toString('utf8'))).toMatchObject({ promptVideo: 'runway://upload-1', mode: 'edit' });
+  });
+
   it('runway: a run priced over maxCost sends nothing; a failed task says its code', async () => {
     service.answer({});
     await expect(runPass({ pack, adapter: 'runway', adapterConfig: { url: service.url, pollMs: 5, control: 'off', maxCost: 99 }, out: join(root, 'runway-dear'), seed: 1, video: false })).rejects.toThrow(/priced at 100 credits, over maxCost 99: nothing was sent/);
