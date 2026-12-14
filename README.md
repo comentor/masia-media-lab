@@ -124,21 +124,26 @@ frame is what plays and the generators only move over it. Open any of them with
 
 ## Make a film
 
-A film is a file, so making one is a sequence of pure edits to it. The short version, on the example that needs no
-network:
+A film is one JSON file. The editor changes it only through 45 typed tools, which a script, an agent or an MCP client can call
+as well. [`docs/making-a-film.md`](docs/making-a-film.md) goes from an empty file to an mp4 that passes the gates, with what
+every command printed when it ran: scenes and layers, an engine and its params, voice takes in a stock voice, effects and a
+bed, a control pack, a neural pass and keyframes on the fake models, the export and the gates. What needs a GPU
+or a key is marked there and was not run. The outline:
 
 ```bash
-pnpm i
-pnpm dev --demo hello-film     # scenes, layers, engine params, sound and keyframes, on one page
-pnpm film render examples/hello-film/hello-film.json --out out/hello-film.mp4 --loudness=-14
-cd gates && pnpm gates check ../out/hello-film.mp4 && cd ..
+mkdir -p /tmp/hello/media /tmp/hello/out
+cat > /tmp/hello/film.json <<'JSON'
+{ "version": 1, "title": "Hello again", "fps": 30, "size": { "w": 1280, "h": 720 },
+  "languages": ["en"], "scenes": [], "draft": { "version": 0 } }
+JSON
+MML_NO_OPEN=1 pnpm dev --demo hello-film --spec /tmp/hello/film.json   # the editor on that file (an absolute path)
+# then, in a second terminal: scenes, layers, params, voice, effects, a bed, a neural pass, keyframes (tool calls)
+pnpm film render /tmp/hello/film.json --out /tmp/hello/out/hello.mp4 --loudness=-14
+cd gates && pnpm gates check /tmp/hello/out/hello.mp4 && pnpm gates sound /tmp/hello/film.json --master /tmp/hello/out/hello.mp4
 ```
 
-Everything the page does is a call to one of the 45 typed tools, so the same film can be built from a script, an agent or
-an MCP client instead. [`docs/making-a-film.md`](docs/making-a-film.md) walks the whole way — empty file, scenes and
-layers, an engine and its params, voice takes, effects and a bed, keyframes and a neural pass, the gates, the export —
-with the real output of every command that runs without a GPU, an API key or a network, and a marker on every one that
-does need them.
+The 20 s film rendered in 86 s on an Apple M4 Max. Its first render failed one gate: the sphere scene held still for 5.6 s. One
+param later, it passed (6 of the 8 gates, seam and sidecar skipped for want of inputs; the six sound gates).
 
 ## Where it comes from
 
