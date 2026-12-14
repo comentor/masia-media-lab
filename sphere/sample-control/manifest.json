@@ -43,8 +43,8 @@
       "decode": "z = near * (far / near) ** ((code - 1) / 65534)",
       "noGeometry": "code 0 means no solid geometry (the sky id), not a surface on the eye",
       "relativeStep": {
-        "min": 0.000016441165290918496,
-        "max": 0.00001928101490843641,
+        "min": 0.00001445942399593134,
+        "max": 0.00001445942399593134,
         "what": "one code is this fraction of z"
       }
     },
@@ -100,6 +100,30 @@
           "name": "capsule-hatch",
           "color": "#00e5d0",
           "what": "the capsule's top hatch, outer and inner face: the one part of the capsule that opens"
+        },
+        {
+          "id": 7,
+          "name": "second-shell",
+          "color": "#7b4fd6",
+          "what": "the second sphere's skin (`second` on): all 32 x 20 scutes, or all but the four its own nest takes"
+        },
+        {
+          "id": 8,
+          "name": "second-hatch",
+          "color": "#b8e04a",
+          "what": "the second sphere's hatch: its four nest petals (`secondOpen`), each its outer skin, underside and hinge pin"
+        },
+        {
+          "id": 9,
+          "name": "second-nest",
+          "color": "#d9468f",
+          "what": "inside the second sphere's nest: the cut edge, the well, the cradle ring, the glow and the lit seam over its shut nest"
+        },
+        {
+          "id": 10,
+          "name": "second-rails",
+          "color": "#4a6b8a",
+          "what": "the second sphere's two rails, folded: the sleeves, both knees and the sled"
         }
       ],
       "classified": {
@@ -141,12 +165,14 @@
     "subject": "both",
     "open": 0,
     "openAtS": 0.1,
-    "openS": 0.5,
+    "openS": 0.3,
     "eject": 0,
-    "ejectAtS": 0.65,
+    "ejectAtS": 0.25,
     "ejectS": 1.2,
-    "releaseM": 33.8,
+    "releaseM": 45,
     "hatch": 0,
+    "hatchAtS": -1,
+    "hatchS": 0.5,
     "roll": 0,
     "rollRate": 0,
     "rollAxis": 0,
@@ -155,11 +181,20 @@
     "seed": 1,
     "charge": 0.06,
     "heat": 0,
+    "second": false,
+    "secondDist": 160,
+    "secondAz": 119,
+    "secondEl": -7,
+    "secondScale": 1,
+    "secondSpin": -50,
+    "secondNest": true,
+    "secondOpen": 0,
     "camTarget": "nest",
-    "camDist": 42,
+    "camDist": 52,
     "camDistFrom": 0,
     "camMoveS": 0,
-    "camAz": 28,
+    "camMoveEase": "log",
+    "camAz": -28,
     "camAzRate": 0,
     "camEl": 14,
     "camFov": 35,
@@ -199,338 +234,338 @@
   "sheet": {
     "frames": [
       0,
-      115,
+      77,
       192,
-      423
+      346
     ],
     "what": "the frames --contact shows: the written frames nearest to the moments of SHEET_SECONDS (control.ts)"
   },
   "files": [
     {
       "path": "beauty/f0000.png",
-      "bytes": 38133,
-      "sha256": "158fa637a5a08b606aec2060909a4e4710ce02e60991744b68e9c373ac33a418"
+      "bytes": 32368,
+      "sha256": "4b0c274701c95d1664d9193970a3e58752fca5a07cca0c9e40636023562a1ded"
     },
     {
       "path": "beauty/f0038.png",
-      "bytes": 38076,
-      "sha256": "26b2453e3dc7632cb08801bfe52354c026f1ee96df994977030599f40ca2fccf"
+      "bytes": 32308,
+      "sha256": "215a244105dd5c47ce785a2a15a640bc1d0bd98a9c26a5aef1982033f85313b6"
     },
     {
       "path": "beauty/f0077.png",
-      "bytes": 38094,
-      "sha256": "b4a37493aec8f6262ce522bc70f066e7b603b2e13d1d55a5487823b72afcbe75"
+      "bytes": 32521,
+      "sha256": "1c8df081bf493f9f9258eef7380cadf77c966ffe24e989bd65cb00527ef441e8"
     },
     {
       "path": "beauty/f0115.png",
-      "bytes": 38609,
-      "sha256": "95d14bbc71554ecf5831821310b15ba070f59b68408b9f3cbce68f3436a1592a"
+      "bytes": 32865,
+      "sha256": "ee54bbdb9bfeeedb1fe25a81a0231ad8c1c2a0b35bbfb77b9449a76aedacee5f"
     },
     {
       "path": "beauty/f0154.png",
-      "bytes": 38767,
-      "sha256": "e116f337b30a6ce917a1139986cfba75a605d72047b507d573e4cccab061ee41"
+      "bytes": 32858,
+      "sha256": "579be6fbdf38649cd03dbfd95609f114acf3371424f07a1e3254aae9bde2bfc5"
     },
     {
       "path": "beauty/f0192.png",
-      "bytes": 38771,
-      "sha256": "b96ac7267fca847ec43fc25b2f875992a6f3ed0865aea49507064c69643f47f6"
+      "bytes": 32979,
+      "sha256": "28ede3b0293a50b38d0980877412ad8e57dec938ebf4e8d70f265e505a49d9d7"
     },
     {
       "path": "beauty/f0231.png",
-      "bytes": 38764,
-      "sha256": "7725b3ce2cba4df52f5fe36b802f323bb284a4a4fac64d5054e7ae8664702b50"
+      "bytes": 33091,
+      "sha256": "7f942702258f073ad301d4cb6a7b2d4bf6ebc9ce0eeed6d133c5677cf5b69323"
     },
     {
       "path": "beauty/f0269.png",
-      "bytes": 38712,
-      "sha256": "d4d5744d800eeaad185f98e45095f9ffbc1b804b4af04ca3e0e2901ef18370b7"
+      "bytes": 34245,
+      "sha256": "8491fe72773723a9713ce6295aa6cc3e7e3b7f2eb8dc527a5596789a62160bd4"
     },
     {
       "path": "beauty/f0308.png",
-      "bytes": 38756,
-      "sha256": "d45bb85550d5dbc6212e1380d4c6754c5aa3c2885875ef23bcac3597e51e0d99"
+      "bytes": 34174,
+      "sha256": "aac2fe6c11b1af7a2f396b1e64fb113b4780565bd0da45a99c52e9188ea79b99"
     },
     {
       "path": "beauty/f0346.png",
-      "bytes": 38819,
-      "sha256": "75ead00191d8e5ffb45c815663e716ca726427659df63c97f02bcb9e5483c68a"
+      "bytes": 33890,
+      "sha256": "8de1277c8ae72d8e7ac0830a81aaa33a2f8801e9bf796f3a82134e93f7cef48d"
     },
     {
       "path": "beauty/f0385.png",
-      "bytes": 38839,
-      "sha256": "c902b0509506ce1dbe7c41cc049df198cafd62179738356e34903a9a5b500cad"
+      "bytes": 32881,
+      "sha256": "389ff98225ad2452808128e2511ab1ff38d9114de94d1d768231773379d41118"
     },
     {
       "path": "beauty/f0423.png",
-      "bytes": 40496,
-      "sha256": "0d2e18bfadbbc01940e233b61325736edf05e53164643a0c235eadc714ea6d95"
+      "bytes": 32868,
+      "sha256": "6102a85c3ec862a8994e603f47a97be0a0da7e2bd678986a1903e64862e770b7"
     },
     {
       "path": "beauty/f0462.png",
-      "bytes": 38552,
-      "sha256": "fc3acca71187ed78add2721d2bcfe594a9ed2ba381b4a813c30875df888d44e8"
+      "bytes": 32868,
+      "sha256": "6102a85c3ec862a8994e603f47a97be0a0da7e2bd678986a1903e64862e770b7"
     },
     {
       "path": "beauty/f0500.png",
-      "bytes": 38552,
-      "sha256": "fc3acca71187ed78add2721d2bcfe594a9ed2ba381b4a813c30875df888d44e8"
+      "bytes": 32868,
+      "sha256": "6102a85c3ec862a8994e603f47a97be0a0da7e2bd678986a1903e64862e770b7"
     },
     {
       "path": "beauty/f0539.png",
-      "bytes": 38552,
-      "sha256": "fc3acca71187ed78add2721d2bcfe594a9ed2ba381b4a813c30875df888d44e8"
+      "bytes": 32868,
+      "sha256": "6102a85c3ec862a8994e603f47a97be0a0da7e2bd678986a1903e64862e770b7"
     },
     {
       "path": "beauty/f0577.png",
-      "bytes": 38552,
-      "sha256": "fc3acca71187ed78add2721d2bcfe594a9ed2ba381b4a813c30875df888d44e8"
+      "bytes": 32868,
+      "sha256": "6102a85c3ec862a8994e603f47a97be0a0da7e2bd678986a1903e64862e770b7"
     },
     {
       "path": "camera.json",
-      "bytes": 13223,
-      "sha256": "5dc52e8f246ca1d40f4c6193ba00d7d12c10765d07aecbe806bb0fef82be3201"
+      "bytes": 13210,
+      "sha256": "81dbda7a6a78cc95d8f36865727b2313f3ad0f7ec57391aaab9967a2d8de4654"
     },
     {
       "path": "depth/f0000.png",
-      "bytes": 21086,
-      "sha256": "bd039906296e91c4b9b649f3ff708cc374eeedbbefa14df6f3106ca06ce5744e"
+      "bytes": 17227,
+      "sha256": "f5902fc92d03f1bea6aaece0467597af6d626b58924e528ebfeb8f8b8d9f9aa0"
     },
     {
       "path": "depth/f0038.png",
-      "bytes": 21053,
-      "sha256": "05291f50176ba1516dcef5a66bf81ffdeab80263ba01fa375f05840b6ec43746"
+      "bytes": 17205,
+      "sha256": "19656ada7cadc1cf7111cd6f5b722fa8908f456677b2cc023b1cf86a0cf1d68c"
     },
     {
       "path": "depth/f0077.png",
-      "bytes": 21156,
-      "sha256": "af3e74875aa69eaec1363e005906897f9f869354d143543a0fae51e13a1b4a5e"
+      "bytes": 17411,
+      "sha256": "c431ef11ce11adb22280898bedac225cc7347c84463f3de4d57e1949baa2f242"
     },
     {
       "path": "depth/f0115.png",
-      "bytes": 21409,
-      "sha256": "b99ec4119a74cdfa66bcc559cb7c21cad4acf595bf74e233fb0af2eb5a980eb5"
+      "bytes": 17389,
+      "sha256": "12b9cbc3f28cc382ed88d581cf0adef1ad99913372d55832e6f7139b9e60336f"
     },
     {
       "path": "depth/f0154.png",
-      "bytes": 21398,
-      "sha256": "f42e9db8627ea050ab79bc29ac5baff4ef971aa94059808de424b1b92422d134"
+      "bytes": 17395,
+      "sha256": "0111d74861969a958c38ee271b9563527da214acd9902c2f040a7d72baa528b4"
     },
     {
       "path": "depth/f0192.png",
-      "bytes": 21423,
-      "sha256": "463e49b98436a6e13a1bc802f3b19d41830c727ba28d0cd58c240e21be9400ff"
+      "bytes": 17443,
+      "sha256": "925012878c19625c4608c1f06302480c24df1b63c859e46a791aee5b5e65981d"
     },
     {
       "path": "depth/f0231.png",
-      "bytes": 21432,
-      "sha256": "9fbee4ea2d09b3e8ef03a1c3de2d917aeff8a71658a8ada1f81a8673376aa680"
+      "bytes": 17435,
+      "sha256": "035ce68026e3b8900a621f51bf4e452a4c3c2209d2f81c07bee477443dd1dd5d"
     },
     {
       "path": "depth/f0269.png",
-      "bytes": 21416,
-      "sha256": "0f49c35f416f71d50ec3a38b39e1ed156e50134584ebc2e40b30a97ba012dcab"
+      "bytes": 18034,
+      "sha256": "091ad246de3a62ee89223920f918e4b51dac3997f256ae9ae38cb95d90b1b742"
     },
     {
       "path": "depth/f0308.png",
-      "bytes": 21440,
-      "sha256": "7487d48dd74d4e2da2a5c7becc6536c022d992d52e8ad7ce304c4149658a53ce"
+      "bytes": 18059,
+      "sha256": "eaf02616ab2a972d84acb79da2685f6f5399059783b0d5c68db912c3dedfba39"
     },
     {
       "path": "depth/f0346.png",
-      "bytes": 21472,
-      "sha256": "7655ac654c2854045427db4aa53987737adc1374b6ec1842bb6cb2b029899676"
+      "bytes": 17842,
+      "sha256": "f52beeb7df099499b71a1dabe7c37018bf77040aae6496df77877256f915748e"
     },
     {
       "path": "depth/f0385.png",
-      "bytes": 21448,
-      "sha256": "085fcb051e5de999419c6b072d7954fd8860573aaa2ca2d9f7a1915f77e47eb6"
+      "bytes": 17444,
+      "sha256": "3948b9ab9bcf8b053323be9a47f5f0fe95725fee870be7f0385a628c04fc82bd"
     },
     {
       "path": "depth/f0423.png",
-      "bytes": 21677,
-      "sha256": "3c6392060eec24371deadd57eaa581ae881691bb4de715ed969773ced0272d58"
+      "bytes": 17436,
+      "sha256": "5373b6551a9e58dbca8de1770c809025be18413bf584a93e5c90615079bf5dfc"
     },
     {
       "path": "depth/f0462.png",
-      "bytes": 20937,
-      "sha256": "3035e95da749b659a7c503a07d752c0b3a25b5a6ed8c597a122a2d3307d5a297"
+      "bytes": 17436,
+      "sha256": "5373b6551a9e58dbca8de1770c809025be18413bf584a93e5c90615079bf5dfc"
     },
     {
       "path": "depth/f0500.png",
-      "bytes": 21155,
-      "sha256": "0c60689909565acd23be83666c8d58179091228b0b75057b7e8c50488615f89a"
+      "bytes": 17436,
+      "sha256": "5373b6551a9e58dbca8de1770c809025be18413bf584a93e5c90615079bf5dfc"
     },
     {
       "path": "depth/f0539.png",
-      "bytes": 21222,
-      "sha256": "f14991023a9d098a2b78bfce8175e536b2a36b680c26af9f9d09e2141a8622c4"
+      "bytes": 17436,
+      "sha256": "5373b6551a9e58dbca8de1770c809025be18413bf584a93e5c90615079bf5dfc"
     },
     {
       "path": "depth/f0577.png",
-      "bytes": 21190,
-      "sha256": "5b2e1f38d1877a687e547229fa5c5ea9dcc4099c6e9ced4a1eb11ffc964057cd"
+      "bytes": 17436,
+      "sha256": "5373b6551a9e58dbca8de1770c809025be18413bf584a93e5c90615079bf5dfc"
     },
     {
       "path": "ids/f0000.png",
-      "bytes": 806,
-      "sha256": "b22e2111829da32c148f300b4e6fb56ae209811897dc34b486498256f99ec843"
+      "bytes": 832,
+      "sha256": "9a2b40e34e6ddd55cadf93f4868b0d13c0510b242521d45d8d9707dba3848c29"
     },
     {
       "path": "ids/f0038.png",
-      "bytes": 754,
-      "sha256": "318f5f1f790f5ad6a6481ba8e596eb04d65ef6f16a47a9d699c23b8c3754c1fc"
+      "bytes": 802,
+      "sha256": "7069356d961f016e1d951764c3690fef11fd0e278f0fb6b1dd12a6774522e0bc"
     },
     {
       "path": "ids/f0077.png",
-      "bytes": 826,
-      "sha256": "37b1fc79119c9661ccf92e8da74a947700d379ea50772396d782c7ef74930398"
+      "bytes": 917,
+      "sha256": "0ed5c1d5340d851702e16158837110f3abe77e345efe9535c2a2729f1def945f"
     },
     {
       "path": "ids/f0115.png",
-      "bytes": 885,
-      "sha256": "ee054eebe5286aaa22ba9289f420cac775c7f6512dfc2547ae2aeca243a6cd3a"
+      "bytes": 934,
+      "sha256": "ba094501bd2e4478083e08ca9e76cb13c1fe52d75efad6c4e1cf1f4af1e62009"
     },
     {
       "path": "ids/f0154.png",
-      "bytes": 944,
-      "sha256": "2f65221b281fadcc139f4a5969833eec0037c086ed6afe6360a1a0cc3b45cf62"
+      "bytes": 931,
+      "sha256": "2d6a397743b328f95929dff3d6ced68bd9d9f2f852bd87a74340c3a3831c5c8a"
     },
     {
       "path": "ids/f0192.png",
-      "bytes": 934,
-      "sha256": "dd16fc378cced1b28473f0b0f110ebe29f56af89ac26ded3da7a4a2d9c91e48e"
+      "bytes": 969,
+      "sha256": "f279fce2fbb712b847b67a80ab77293919e94c4b83f0452bd1065cf0f58d4fb5"
     },
     {
       "path": "ids/f0231.png",
-      "bytes": 928,
-      "sha256": "8cf63e9e8dcb3fa3c0fe1a420a396eace76318a377671dbfaab5842057bccf20"
+      "bytes": 984,
+      "sha256": "452ae4f920115f2b400a0809cf9ed10a6a3bfe3692a2e5455d88fbc4a7f41950"
     },
     {
       "path": "ids/f0269.png",
-      "bytes": 906,
-      "sha256": "880e29643df222e32a53eca1022c8d82f2a55285c2441c9edd1f7e9517d67adc"
+      "bytes": 1045,
+      "sha256": "625910acb06a29fc967e3d29bd43369a62ad1f41697eab2e1640cb02c89623cf"
     },
     {
       "path": "ids/f0308.png",
-      "bytes": 949,
-      "sha256": "6e77ea14022a8566a545bc29e35d6d13582da720a7ac71c37072f1f497f0c816"
+      "bytes": 1057,
+      "sha256": "564c87bbe3b8a7848295fa1b37fac03bdc85ec442c7fbd4e8c6cb62bc0812f1c"
     },
     {
       "path": "ids/f0346.png",
-      "bytes": 956,
-      "sha256": "a523678cd6f2b8f3d709ddfbf085e121eb0e4950eb8862460983d93ec1bff492"
+      "bytes": 1018,
+      "sha256": "d1f22b11699cc653ebe2f7794480bde70e7a9a5fc367da4befc22413238dbbc4"
     },
     {
       "path": "ids/f0385.png",
-      "bytes": 1000,
-      "sha256": "05ae2f7f3891da6dbb022755f6a315e8ea36278d97a2255ecf6147978cb4f990"
+      "bytes": 976,
+      "sha256": "728a70b3053430cede0712f8073d6112cb9c59c721ad85b1950023ca5d8e4cfd"
     },
     {
       "path": "ids/f0423.png",
-      "bytes": 1043,
-      "sha256": "eb0d8fff6252b6f5317be3bef692c982b83ee5ae0677dd2f7028057c373cb2f7"
+      "bytes": 970,
+      "sha256": "e19f0790a62e8edf745c8796621b40aa7f6841129f24b7a2422292cd6354b9c9"
     },
     {
       "path": "ids/f0462.png",
-      "bytes": 984,
-      "sha256": "5998237b374c6e6fbd6f216fe6cddc7b218a3027271ad3c341aea5dbb237df91"
+      "bytes": 970,
+      "sha256": "e19f0790a62e8edf745c8796621b40aa7f6841129f24b7a2422292cd6354b9c9"
     },
     {
       "path": "ids/f0500.png",
-      "bytes": 984,
-      "sha256": "5998237b374c6e6fbd6f216fe6cddc7b218a3027271ad3c341aea5dbb237df91"
+      "bytes": 970,
+      "sha256": "e19f0790a62e8edf745c8796621b40aa7f6841129f24b7a2422292cd6354b9c9"
     },
     {
       "path": "ids/f0539.png",
-      "bytes": 984,
-      "sha256": "5998237b374c6e6fbd6f216fe6cddc7b218a3027271ad3c341aea5dbb237df91"
+      "bytes": 970,
+      "sha256": "e19f0790a62e8edf745c8796621b40aa7f6841129f24b7a2422292cd6354b9c9"
     },
     {
       "path": "ids/f0577.png",
-      "bytes": 984,
-      "sha256": "5998237b374c6e6fbd6f216fe6cddc7b218a3027271ad3c341aea5dbb237df91"
+      "bytes": 970,
+      "sha256": "e19f0790a62e8edf745c8796621b40aa7f6841129f24b7a2422292cd6354b9c9"
     },
     {
       "path": "normals/f0000.png",
-      "bytes": 64918,
-      "sha256": "7c8b79c53ab1d22c3ee8805b56e09c5f7cd9a81758be1f485b4f5d02d49fb733"
+      "bytes": 50550,
+      "sha256": "6b08b06464d4b3826062a6a61ff7c6880a2c6585b24c46f8797e7b62985f7afc"
     },
     {
       "path": "normals/f0038.png",
-      "bytes": 64862,
-      "sha256": "f804472e4cd5c75b62d949b180780860ed727cca748c884554147383f225f78c"
+      "bytes": 50541,
+      "sha256": "678d95959c945e0658bfd5f3c5884bffab94cf168d58320e7975cf67453b421f"
     },
     {
       "path": "normals/f0077.png",
-      "bytes": 65199,
-      "sha256": "11de8b36d10eab551ed5895de4832f4f91219c8f4e89f0f3ea43c3ac041ddc73"
+      "bytes": 51081,
+      "sha256": "8b041ff57be9863c287c6d934563fdec02ab6fb0417a064f9834405ac52987b6"
     },
     {
       "path": "normals/f0115.png",
-      "bytes": 65863,
-      "sha256": "9ed9fa1e6fd76f7dd5812f3e2e6995f1850227c97251db59936f7e99374ce97b"
+      "bytes": 51272,
+      "sha256": "3dde516b49744b34b426eae32ae95cbcd567f979c9302d7045d9b9a97b9076b8"
     },
     {
       "path": "normals/f0154.png",
-      "bytes": 66115,
-      "sha256": "4da491e3899065a413518ffa846be187f512234560bb071448bfeb314b4bd534"
+      "bytes": 51348,
+      "sha256": "0917cf7a279211e5f0402272851c8b223738e69a0e4c8d6582823713e2a5411f"
     },
     {
       "path": "normals/f0192.png",
-      "bytes": 66197,
-      "sha256": "1b490deeb446b387133114d6cd81d653acbd74251a33efafe06ece12715bccac"
+      "bytes": 51554,
+      "sha256": "33d3ea9dcceeb674b0062f4dd4fc5946479342626515b21d4d50904557af0763"
     },
     {
       "path": "normals/f0231.png",
-      "bytes": 66208,
-      "sha256": "930de0369e050fe927e4985cc9b19a79be951a90ecbfc7db5c3b39c28f5be6cc"
+      "bytes": 51326,
+      "sha256": "f174501d1573fff88b0d3204bd80b75c660105445c62dbf9e3ba33318dff2446"
     },
     {
       "path": "normals/f0269.png",
-      "bytes": 66244,
-      "sha256": "ff7d8de539908dc854255a0856482f22321f422ab5dd8d901da5c8a3617afbca"
+      "bytes": 52893,
+      "sha256": "b272eaf79b4897faf275e21040a320c0f92c16c819e34240f53e39f0ae17a5ae"
     },
     {
       "path": "normals/f0308.png",
-      "bytes": 66251,
-      "sha256": "85f7c308f8ab800c06fade31b306210025d513ded759e6747fc8db6f1fc7e597"
+      "bytes": 52853,
+      "sha256": "313a5cdbcfe72e4576b3290e4da8dc128eed7e1661b861484ad623022eb5a919"
     },
     {
       "path": "normals/f0346.png",
-      "bytes": 66068,
-      "sha256": "8d6046cad081188b4cee85f49eece21a87b9ba87c905214f1e7fd6248951fcdb"
+      "bytes": 52223,
+      "sha256": "abee3e873c7d0e960109f6842a371e59725a3696dba87ee1728c4f1dc393b1a3"
     },
     {
       "path": "normals/f0385.png",
-      "bytes": 66562,
-      "sha256": "4fa52994db00facfc8f33ea2b3ce5c3e4597065c6ee75b8a4e38a50900a8044b"
+      "bytes": 50804,
+      "sha256": "79e32d5cabe2cd0654aa778867732018c80b61db8284427760804321eaf4343d"
     },
     {
       "path": "normals/f0423.png",
-      "bytes": 68151,
-      "sha256": "d68e88b11623796eadefbabfeff813b8315ab8882faad05fb6f7299277c748b4"
+      "bytes": 50776,
+      "sha256": "e480e90b7664380ad66c4c99edeed71b22ca7828e81f370a210c8bfe416039b9"
     },
     {
       "path": "normals/f0462.png",
-      "bytes": 65162,
-      "sha256": "fcd1af7212e40f157bc074346a1d020087e68c4e81cb065352d3f89b1544b8d1"
+      "bytes": 50776,
+      "sha256": "e480e90b7664380ad66c4c99edeed71b22ca7828e81f370a210c8bfe416039b9"
     },
     {
       "path": "normals/f0500.png",
-      "bytes": 65162,
-      "sha256": "fcd1af7212e40f157bc074346a1d020087e68c4e81cb065352d3f89b1544b8d1"
+      "bytes": 50776,
+      "sha256": "e480e90b7664380ad66c4c99edeed71b22ca7828e81f370a210c8bfe416039b9"
     },
     {
       "path": "normals/f0539.png",
-      "bytes": 65162,
-      "sha256": "fcd1af7212e40f157bc074346a1d020087e68c4e81cb065352d3f89b1544b8d1"
+      "bytes": 50776,
+      "sha256": "e480e90b7664380ad66c4c99edeed71b22ca7828e81f370a210c8bfe416039b9"
     },
     {
       "path": "normals/f0577.png",
-      "bytes": 65162,
-      "sha256": "fcd1af7212e40f157bc074346a1d020087e68c4e81cb065352d3f89b1544b8d1"
+      "bytes": 50776,
+      "sha256": "e480e90b7664380ad66c4c99edeed71b22ca7828e81f370a210c8bfe416039b9"
     }
   ],
-  "contentHash": "446b14594dfd7001ed7de6db86921b353676a361f2f07a5335b629680dcd1544"
+  "contentHash": "23051a1fedeeb2e9f7ed85a7703e8bedb4ce011211945251c1f4f25501f63477"
 }
