@@ -149,7 +149,7 @@ the typed value, marks the field and says why under it, with Revert. The run in 
 
 Each row says **from the environment**, **saved** or **not set**, with Save and Delete. A saved key is kept in
 `~/.config/masia-media-lab/keys.json` (`$XDG_CONFIG_HOME` when set; `%APPDATA%\masia-media-lab\keys.json` on Windows;
-`MML_KEYS_FILE` moves it), the folder 0700 and the file 0600 (on Windows, an access list of the user alone, set at every save; a
+`MML_KEYS_FILE` moves it), the folder 0700 and the file 0600 (on Windows, owned by the user with an access list of the user alone, set at every save; a
 drive that keeps no access rights, FAT or exFAT, is refused), never inside the project folder: a path there is refused. A variable
 set in the environment wins over the file. The page is never sent a saved key back, only its last four characters (`••••0001`);
 the field empties on Save. The film, the tools, the MCP server, the export and the local adapters need no key.

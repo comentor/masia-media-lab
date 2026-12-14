@@ -1,12 +1,12 @@
 import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, rm, stat, writeFile, chmod, mkdir, open, readdir } from 'node:fs/promises';
-import { tmpdir, userInfo } from 'node:os';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   KeyError,
-  accessEntries,
+  accessList,
   PROJECT_ROOT,
   PROVIDERS,
   deleteKey,
@@ -44,19 +44,32 @@ const tempKeepsNoRights = posix
       const probe = await mkdtemp(join(tmpdir(), 'mml-keys-probe-'));
       try {
         await writeFile(join(probe, 'p'), '');
-        return (await accessEntries(join(probe, 'p'))).length === 0;
+        return (await accessList(join(probe, 'p'))) === 'D:NO_ACCESS_CONTROL';
       } finally {
         await rm(probe, { recursive: true, force: true });
       }
     })();
 
-/** On Windows: the file's access list is one entry, full control, for the user running the test. */
+/** The security id of the user running the test, asked of whoami here, apart from the package's own asking. */
+const userSid = posix
+  ? ''
+  : (/"(S-1-[0-9-]+)"\s*$/m.exec((await promisify(execFile)(join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'whoami.exe'), ['/user', '/fo', 'csv', '/nh'])).stdout)?.[1] ?? 'no security id');
+// SDDL writes the computer's own administrator account (its id ends in -500) as LA
+const user = userSid.endsWith('-500') ? `(?:${userSid}|LA)` : userSid;
+
+/**
+ * On Windows: the file belongs to the user running the test, and its access list, compared by security id (the same in every
+ * language of Windows), inherits nothing and is one entry, full control, for that user; no SYSTEM, no Administrators group.
+ */
 async function toUserAloneOnWindows(path: string): Promise<void> {
   if (posix) return;
-  const entries = await accessEntries(path);
-  expect(entries).toHaveLength(1);
-  // `MACHINE\user:(F)`, or `DOMAIN\user:(F)`
-  expect(entries[0]!.toLowerCase().endsWith(`\\${userInfo().username.toLowerCase()}:(f)`), entries[0]).toBe(true);
+  expect(await accessList(path)).toMatch(new RegExp(`^D:P[A-Z]*\\(A;;FA;;;${user}\\)$`));
+  // the owner, which icacls does not save, as PowerShell reads the whole descriptor
+  const { stdout } = await promisify(execFile)('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '(Get-Acl -LiteralPath $env:MML_ACL_FILE).Sddl'], {
+    windowsHide: true,
+    env: { ...process.env, MML_ACL_FILE: path },
+  });
+  expect(stdout.trim()).toMatch(new RegExp(`^O:${user}G:`));
 }
 
 describe('the providers', () => {
@@ -118,9 +131,24 @@ describe('the store', () => {
     await saveKey(file, 'ANTHROPIC_API_KEY', ANTHROPIC);
     // Everyone (S-1-1-0) may read it
     await icacls(file, '/grant', '*S-1-1-0:(R)');
-    expect(await accessEntries(file)).toHaveLength(2);
+    expect(await accessList(file)).toContain('(A;;FR;;;WD)');
     await saveKey(file, 'REPLICATE_API_TOKEN', REPLICATE);
     await toUserAloneOnWindows(file);
+  });
+
+  it('on Windows, also in a folder that hands down no entries, where a new file gets SYSTEM and the Administrators group written on it', async () => {
+    if (posix) return;
+    const folder = join(dir, 'config', 'masia-media-lab');
+    await mkdir(folder, { recursive: true });
+    await icacls(folder, '/inheritance:r', '/grant:r', `*${userSid}:(F)`);
+    // what Windows then gives a new file there: the entries of the process's own default list, not marked inherited
+    const probe = join(folder, 'probe');
+    await writeFile(probe, '');
+    expect(await accessList(probe)).toMatch(/\(A;;FA;;;(SY|BA)\)/);
+    await rm(probe);
+    await saveKey(file, 'ANTHROPIC_API_KEY', ANTHROPIC);
+    await toUserAloneOnWindows(file);
+    expect(await readKeys(file)).toEqual({ ANTHROPIC_API_KEY: ANTHROPIC });
   });
 
   it('replaces a file another program holds open (a reader, a virus scanner) once it lets go', async () => {
