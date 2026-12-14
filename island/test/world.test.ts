@@ -164,15 +164,19 @@ describe.skipIf(!ready)("the World explorer in a browser", () => {
     await page.keyboard.up("ArrowDown");
     const from = nums(await data(page, "eye"));
     for (const k of ["KeyW", "KeyQ", "ShiftLeft"]) await page.keyboard.down(k);
+    // held for 3 s and until the camera has gone 200 m: the page steps at most 0.1 s a frame, so a runner that draws a few
+    // frames a second flies less far in the same 3 s; the clearance is read all the way
     let lowest = Infinity;
-    for (let i = 0; i < 30; i++) {
+    let moved = 0;
+    for (const start = Date.now(); (moved <= 0.2 || Date.now() - start < 3000) && Date.now() - start < 60_000; ) {
       await page.waitForTimeout(100);
       lowest = Math.min(lowest, Number(await data(page, "clearance")));
+      const at = nums(await data(page, "eye"));
+      moved = Math.hypot(at[0]! - from[0]!, at[2]! - from[2]!);
     }
     for (const k of ["KeyW", "KeyQ", "ShiftLeft"]) await page.keyboard.up(k);
     expect(lowest).toBeGreaterThanOrEqual(MIN_CLEARANCE_KM - 1e-4);
-    const to = nums(await data(page, "eye"));
-    expect(Math.hypot(to[0]! - from[0]!, to[2]! - from[2]!)).toBeGreaterThan(0.2);
+    expect(moved).toBeGreaterThan(0.2);
     expect(await page.locator("#hud-speed").innerText()).toMatch(/^[\d,]+ km\/h$/);
     expect(await page.locator("#hud-heading").innerText()).toMatch(/^heading \d+° (N|NE|E|SE|S|SW|W|NW) · pitch -?\d+°$/);
   }, 300_000);
