@@ -54,8 +54,8 @@ the editor's own port, not on a fixed one that only the first editor gets. Until
 `pnpm --filter @masia-media-lab/editor dev`, then http://localhost:4310.
 
 <table><tr>
-<td><img src="../docs/media/studio/1440-light-engine-params.jpg" width="560" alt="At 1440x900, light theme: scene s04 with its sphere layer open in the inspector, the layer's time, opacity, blend and depth, then the engine's params under their groups, the changed ones marked"></td>
-<td><img src="../docs/media/studio/1024-dark-artifacts.jpg" width="400" alt="At 1024x768, dark theme: the scene list folded to thumbnails, and the Artifacts tab with one card per artifact: kind, size, short hash, the layer that uses it, and the files that did not load"></td>
+<td><img src="../docs/media/studio/1440-light-engine-params.jpg" width="560" alt="At 1440x900, light theme: scene s04 with its sphere layer open in the inspector, the layer's time, opacity, blend and depth, then the engine's params under their groups; Petals open set to 0.6 by hand, which also wrote Open at as -1, both marked changed with their reset button"></td>
+<td><img src="../docs/media/studio/1024-dark-artifacts.jpg" width="400" alt="At 1024x768, dark theme: the scene list folded to thumbnails, and the Artifacts tab with one card per artifact: kind, size, short hash, the layer that uses it and why it cannot be detached, and Detach only on the skin no layer uses"></td>
 </tr></table>
 
 Scene s04 with its `sphere` layer open: its params are typed fields (the `model` and `skin` selects offer only the scene's
@@ -76,7 +76,7 @@ marked unchecked.
 
 ## Neural passes and keyframes
 
-![At 1440x900, dark theme: the Neural tab of s04 with a stale control pack, the run with edges beside the run without control, the runs table with its gate readings, and the keyframes lane under the timeline](../docs/media/studio/1440-dark-neural-stale.jpg)
+![At 1440x900, dark theme: the Neural tab of s04 with a stale control pack, the run with depth beside the run without control, the runs table with its gate readings, and the keyframes lane under the timeline]](../docs/media/studio/1440-dark-neural-stale.jpg)
 
 The Neural tab shows what the scene's `neural` field records and nothing else: per pass its adapter, control pack and runs.
 When a pass has a run made with control and one made without it, the two sit side by side (the same model and seed when such
@@ -95,10 +95,13 @@ with their count, and each segment between two keyframes as current (with its se
 waiting for a keyframe, ready to run, unpicked or failed. A scene with no track shows "None", and its tooltip gives the command
 that plans one.
 
-![At 1024x768, light theme: picking run r2, which failed the shape gate, is refused under the runs table with the tool's sentence and a Show it anyway link](../docs/media/studio/1024-light-neural-refused.jpg)
+![At 1024x768, light theme: picking run r3, which failed the shape gate, is refused under the runs table with the tool's sentence and a Show it anyway link]](../docs/media/studio/1024-light-neural-refused.jpg)
 
-The s04 pass and track in these frames were fed to the page for the screenshots. The films shipped here carry no neural pass and
-no keyframes, and their Neural tab says so.
+The s04 pass and track in these frames were fed to the page for the screenshots, through the same tools, on a copy of `lore-12`:
+the four runs carry the gate readings of the city bench records [comfy-wan-s1](../neural/bench/city/comfy-wan-s1/bench.json) and
+[comfy-wan-s2](../neural/bench/city/comfy-wan-s2/bench.json), with and without control, so none passes the shape gate and none
+is picked; the pack, the run videos and the segments' numbers are stand-ins, and the keyframes' candidates are frames of the cut.
+The films shipped here carry no neural pass and no keyframes, and their Neural tab says so.
 
 ## Who answers the prompt box
 
@@ -120,7 +123,8 @@ prompt starts a fresh conversation: the model reads the current film through its
 ![At 1440x900, light theme: a run that stopped shows under the prompt as "The run stopped" with the reason, Retry and Edit prompt; a refused field edit shows its reason under the field in the inspector](../docs/media/studio/1440-light-prompt-error.jpg)
 
 A run that stops says so where it was asked, under the prompt, with the reason and Retry; a field edit the tool refuses keeps
-the typed value, marks the field and says why under it, with Revert.
+the typed value, marks the field and says why under it, with Revert. The run in the frame was stopped by a stand-in for `claude`
+(`MML_CLAUDE_BIN` pointing at a script that exits with code 1), so no model was asked.
 
 ## Real footage
 
@@ -166,15 +170,15 @@ German take in this scene — only English and Ukrainian are voiced". The langua
 the voice the preview plays, the language of the narration text and of the stage's captions, and the words a comic-flip layer
 without its own `lang` flips on.
 
-![At 1440x900, dark theme: scene s04 of lore-12 at 6.02 s with the Sound group open under the Narration lane: the waveform of the English take for the whole scene, an empty SFX track naming studio_sfx_add, the muted footage, and an empty Bed track naming studio_bed_set](../docs/media/studio/1440-dark-sound-tracks.jpg)
+![At 1440x900, dark theme: scene s04 of lore-12 at 6.00 s with the Sound group open under the Narration lane: the waveform of the English take for the whole scene, an empty SFX track that says no effects yet, the muted footage, and an empty Bed track that says no music bed yet]](../docs/media/studio/1440-dark-sound-tracks.jpg)
 
-Scene s04 of `lore-12` mid-play: one English take for the whole scene, no effects, the footage muted (the cut's own sound is
+Scene s04 of `lore-12` at 6 s: one English take for the whole scene, no effects, the footage muted (the cut's own sound is
 the English narration) and no bed. The playhead runs through every track.
 
-![At 1440x900, dark theme: scene s03 of hello-film at 1.29 s, two line takes on the Voice track, the chime on the SFX track, and a Footage track naming studio_layer_add](../docs/media/studio/1440-dark-hello-sfx.jpg)
+![At 1440x900, dark theme: scene s03 of hello-film at 1.30 s, two line takes on the Voice track, the chime on the SFX track, and a Footage track that says the scene has no video layer]](../docs/media/studio/1440-dark-hello-sfx.jpg)
 
 `hello-film` has a take for each sentence and two effects: here are the two lines of s03 and its chime. The film has no video
-layer, so the Footage track names `studio_layer_add`.
+layer, so the Footage track says so (its tooltip names `studio_layer_add`).
 
 ## Editing the voice
 

@@ -244,8 +244,8 @@ measured run went through the CLI. One recorded session of 3 prompts made 6 tool
 has been tested only against a scripted client, never against the live API. More in [`editor/README.md`](editor/README.md).
 
 The page is one screen in a dark and a light theme: the scenes, the preview over the timeline of the selected scene with its
-keyframes lane, and an inspector of the scene's layers, artifacts, neural passes, camera and narration ([six frames at 1440 and
-1024 px](docs/media/studio/)).
+sound tracks and keyframes lane, and an inspector of the scene's layers, artifacts, neural passes, camera and narration ([ten
+frames at 1440 and 1024 px](docs/media/studio/)).
 
 `spec` and `studio-tools` are built to be published to npm as `@masia-media-lab/spec` and `@masia-media-lab/studio-tools`. The
 first release waits on a one-time npm setup ([`docs/releasing.md`](docs/releasing.md)); until then, use them from a clone
