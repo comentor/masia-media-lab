@@ -58,7 +58,7 @@ whether **nothing** changed (a write that was undone counts as a change), and, f
 | ambiguous | 5 | a question back ("which raccoon scene?"), the film untouched |
 | refusal | 3 | the edit cannot go through (stale draft version, a scene that does not exist, a scene shorter than its narration): the tools refuse it or the model sees it first, says so, and leaves the film untouched |
 
-The recorded answers together call each of the 28 studio tools at least once. The tests (`pnpm --filter
+The recorded answers together call each of the 28 editing tools at least once; the four neural tools (`studio_neural_*`) joined the registry later and no task asks for them yet. The tests (`pnpm --filter
 @masia-media-lab/evals test`) check that every recorded answer passes through the real loop, that every edit task fails on
 the film nobody touched, that every no-change task fails once a scene is parked, and that a trap taken (even taken and
 undone) and a guess instead of a question are caught.
