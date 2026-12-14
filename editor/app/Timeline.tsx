@@ -150,8 +150,8 @@ export function Timeline({ spec, scene, tMs, selectedLayer, onSeek, onPickLayer,
           {scene.sentences.map((s) => {
             const text = pickLang(s.text, spec.languages);
             return (
-              <span key={s.id} className="barx sent" style={{ left: pct(s.startMs), width: `calc(${pct(s.endMs)} - ${pct(s.startMs)})` }} title={text}>
-                <span>{text}</span>
+              <span key={s.id} className="barx nar" style={{ left: pct(s.startMs), width: `calc(${pct(s.endMs)} - ${pct(s.startMs)} - 2px)` }} title={text}>
+                <span className="nar-t">{text}</span>
               </span>
             );
           })}

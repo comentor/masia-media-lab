@@ -266,7 +266,9 @@ button.barx { text-align: left; }
 .barx .ic { width: 11px; height: 11px; }
 .barx span { overflow: hidden; text-overflow: ellipsis; }
 .barx.sel { background: var(--st-accent-soft); box-shadow: inset 0 0 0 1px var(--st-accent); color: var(--st-ink); }
-.barx.sent { padding: 0 4px; color: var(--st-ink-3); }
+/* narration bars: the text clipped to its own bar (never the inspector's .sent row) */
+.barx.nar { padding: 0 4px; color: var(--st-ink-3); min-width: 0; }
+.barx.nar .nar-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .barx.empty-lane { left: 0; right: 0; justify-content: center; background: none; box-shadow: inset 0 0 0 1px var(--st-line); color: var(--st-ink-3); }
 .ckey { position: absolute; top: 50%; width: 9px; height: 9px; transform: translate(-50%, -50%) rotate(45deg); background: var(--st-ink-2); border-radius: 1px; }
 .ckey.edge0 { transform: translate(0, -50%) rotate(45deg); } .ckey.edge1 { transform: translate(-100%, -50%) rotate(45deg); }
