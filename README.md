@@ -5,7 +5,7 @@
 A film is one JSON file of scenes and layers that code plays frame by frame, so a video model can be handed the exact depth,
 normals, object ids and camera of a shot instead of guessing them, and then be scored against that same geometry.
 
-No frame of the published 4:28 film was drawn by this repository's code (scenes 3 to 6 came from another engine and a video
+No frame of the published 4:28 film ([its spec](spec/examples/lore-12.json)) was drawn by this repository's code (scenes 3 to 6 came from another engine and a video
 model, scene 12 from the private production engine with in-between frames from RIFE; scene 10's engine here turns frames taken
 from the finished cut, not the original paintings): the engines here are miniatures that redraw those scenes from params, and
 the editor plays the published cut as a video layer of each scene under them.
@@ -21,7 +21,7 @@ same typed tool and the preview redraws. `pnpm i && pnpm dev` opens this page.
 |---|---|---|
 | **City shape gate, median without → with control: 0.05 → 0.63 on the local model; 0.07 → 0.57, 0.07 → 0.19 and 0.06 → 0.55 on three hosted ones. No run of the bench passes the gate, which asks every frame to reach its bar** | the control bench: the same 81-frame clip of the city flight, run once with the pack's depth or frames as control and once without, with the same prompt, seed, length and size (two of the hosted pairs are two models of one provider, not one model with a switch); the median of the runs' median edge correlation against the pack's own geometry; one or two seeds a model. The side without control gets only the first frame (or, on one model, the text), so it cannot follow the camera: the pair says how far control lifts the reading, not that it is enough. Frames under 0.65 with control: 98 of 162 on the local model, 62 and 63 of 81 on the two Runway pairs, 162 of 162 on LTX-Video; without, 485 of 486. The table's own "frames under" column counts against a lower bar, min(0.65, the pack's own reading − 0.10). The island's rows are left out here: they were read from an old pack, drawn before the island had a sky, and are marked so in the table | [`neural/README.md`](neural/README.md#the-control-bench-the-same-model-with-the-control-pack-and-without-it), the table that `pnpm bench -- table` writes from [`neural/bench/`](neural/bench/) |
 | **0 of 180 frames differed across three renders** | the 6 s miniature city flight rendered three times in full on one machine (software GL, the Chromium Playwright 1.60 installs) and compared frame by frame; not checked across machines | [`city/README.md`](city/README.md#renders), [record](city/records/mini-render-3x-2026-12-14.json) |
-| **37 of 38 film-editing tasks passed, then 38 of 38 twice** | three live runs of 38 tasks on 2026-12-13 and 14: a model typing into the editor's prompt box, the film file it left scored afterwards; $2.33 to $2.60 a run, a median of 8.4 to 9.3 s a task. The first run met the film before commit `a15184c` (which put engine layers into all 12 scenes and dropped the `city-flight` task's `setup` step); its one fail was the scoring check's, and `463cc4e` loosened that `asks` check after it. The other two ran after both commits. No run has met the film as it is now, and a record names neither its commit nor a hash of the tasks | [`evals/README.md`](evals/README.md), [`evals/runs/`](evals/runs/) (one `results.json` a run) |
+| **37 of 38 film-editing tasks passed, then 38 of 38 twice** | three live runs of 38 tasks on 2026-12-13 and 14: a model typing into the editor's prompt box, the film file it left scored afterwards; $2.33 to $2.60 a run, a median of 8.4 to 9.3 s a task. The first run met the film before commit `a15184c` (which put engine layers into all 12 scenes and dropped the `city-flight` task's `setup` step); its one fail was the scoring check's, and `463cc4e` loosened that `asks` check after it. The other two ran after both commits. No run has met the film as it is now. A `results.json` now records its commit, tree state and task-set hash ([`provenance`](evals/README.md#run-it)); these three runs predate it, so theirs name none | [`evals/README.md`](evals/README.md), [`evals/runs/`](evals/runs/) (one `results.json` a run) |
 
 Not every number in this repository has a record in it. These do: the control bench in [`neural/bench/`](neural/bench/), the
 three eval runs in [`evals/runs/`](evals/runs/), the live model runs 1 to 21 in [`neural/media/`](neural/media/)
@@ -42,7 +42,7 @@ looks like, not a training set. Not the code that made the published film: that 
 here are miniatures that share the production rules and numbers, not its look. Of that code only the city's camera flight
 is here, ported from the film's own flight code by the same author; the rest was written for this repository. Not a finished creative
 application: the editor is experimental, holds one film on one machine and has no undo. Neural video generation is the
-least explored part — twenty-one runs of one local model family on one machine, and a bench of thirty runs that adds three
+least explored part — twenty-one runs of one local model family on one machine ([`neural/media/`](neural/media/)), and a bench of thirty runs ([`neural/bench/`](neural/bench/)) that adds three
 hosted models and an upscaler (eight of the thirty are the upscaler's rows: four upscales of the local model's clips and four
 re-readings of those clips that were sent nowhere) — and the deterministic half, which is the built and tested half, is what the rest of this
 repository is about.
@@ -102,7 +102,7 @@ The city and an island run as 3D viewers in the browser, at
 [comentor.github.io/masia-media-lab](https://comentor.github.io/masia-media-lab/). The city viewer plays the flight and shows
 any frame as the city render draws it, with the same PNG hash in the same Chromium on the same GL. The island viewer draws the
 seam meter on the terrain: the slope break across the join is p99 31.9 degrees per 100 m for a hard paste, 10.0 for a plain
-crossfade and 10.9 for the weld, which keeps the terrain's texture where the crossfade blurs it. Its Flight camera plays a scripted
+crossfade and 10.9 for the weld ([`island/README.md`](island/README.md#the-miniature), the author's run of the island demo), which keeps the terrain's texture where the crossfade blurs it. Its Flight camera plays a scripted
 route over the miniature, and the same route writes an island control pack of the city's kind.
 
 ![The city viewer plays the flight from one home out to the whole city (recorded on the first 6 s miniature; the viewer now plays the 40 s zoom-out)](city/media/viewer-flight.webp)
