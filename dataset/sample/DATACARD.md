@@ -1,7 +1,7 @@
 # Data card: paired control frames
 
-Format `masia-media-lab/paired-control` version 1. 4 clips, 64 frames, 256x144 at 24 fps, 6.37 MB.
-Manifest sha256 `a09de7996973c245c785b98293bd0a0fc44fd380ac350cf040679f3c95f7b7b6`.
+Format `masia-media-lab/paired-control` version 1. 4 clips, 64 frames, 256x144 at 24 fps, 6.37 MiB.
+Manifest sha256 `0f482f679389ce6168c27c26d30d39830fa61593309a661ad18b38f85be68643`.
 
 ## What it is
 

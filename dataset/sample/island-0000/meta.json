@@ -242,83 +242,83 @@
     },
     {
       "path": "frames/0000.png",
-      "bytes": 32647,
-      "sha256": "dba5ae489a1682a8cf3260df32af7a2ba14781bba8dbb1dd17f4c3ec81c2fa02"
+      "bytes": 32676,
+      "sha256": "a7173a433d4f728e560df9535ff26c5109c04bf04a585b72638b76deed8d45fa"
     },
     {
       "path": "frames/0001.png",
-      "bytes": 32824,
-      "sha256": "5975175970d118bb2e7efd5346655b0c385608ffb55687c8e01a27769618b9e8"
+      "bytes": 32886,
+      "sha256": "f430a6dead6947e16b92446c84c69dd45f6265bc47d5937bd645917ada9f31b9"
     },
     {
       "path": "frames/0002.png",
-      "bytes": 32774,
-      "sha256": "95cde20208c2c514c00f725b6d979712fd6fad98d1f2272c64e839ce70ad1656"
+      "bytes": 32836,
+      "sha256": "732f60fb0f5b6404986dfc3ec2202720fb350f4fdc9bda6cdd6c80d7f418b7bf"
     },
     {
       "path": "frames/0003.png",
-      "bytes": 32955,
-      "sha256": "dbde0e9a6ed9b8ffd65959a412e9ecf36c63f70f5a36f20d4e0b6e8310115a11"
+      "bytes": 33013,
+      "sha256": "9d61c3b9b26ca7186fbce3b293178639be8f597bbb98ede7d3c41ea025f77505"
     },
     {
       "path": "frames/0004.png",
       "bytes": 32816,
-      "sha256": "55da6c438a46ffc2e0c4233a9773b9375a651307e4568227768ecb49841d22bc"
+      "sha256": "9b561b8b4c7fd33492c6befa8017569894dd8bd38080fa1c8fdb44c681679e6f"
     },
     {
       "path": "frames/0005.png",
-      "bytes": 32803,
-      "sha256": "499e656185ba2aba579e3427f00c45acacfa07e410be43a17d3ea6e68f242228"
+      "bytes": 32870,
+      "sha256": "d1964ed942b5d3b13035e1cb0ff30b2dc4eeb799d0cbb5ba581c4403c7317729"
     },
     {
       "path": "frames/0006.png",
-      "bytes": 32859,
-      "sha256": "8fc514d52aa036344deb4b7ffd4e7b56c1fd35cf873b283b2bdc09bbb16d1101"
+      "bytes": 32895,
+      "sha256": "0f36709fed1e02a171e39b2257f9b0399e7e3f144bdd55be1eb9ed88af3ca1fb"
     },
     {
       "path": "frames/0007.png",
-      "bytes": 32839,
-      "sha256": "70c471a219ee7079322a56886dd15fc880c2a691d0cf3b560a0ba0073d77adb2"
+      "bytes": 32831,
+      "sha256": "965ddf4d7caebfec366a0157617edc8a593efa058783c7d7ed41138553cbf3a6"
     },
     {
       "path": "frames/0008.png",
-      "bytes": 32852,
-      "sha256": "f38cdd0e8b00d229577bc69c4d8ac4cb35660618b27788d139302263f31197d5"
+      "bytes": 32860,
+      "sha256": "9e1d7bf757a91b9dfce5f274cd7c14bfeab3d5f9527da255c0a50d147e349ddf"
     },
     {
       "path": "frames/0009.png",
-      "bytes": 32908,
-      "sha256": "fb6fcf2439a29e6d56560f127bb0c96f528c83a01c55a5d2b62d70b5e964177c"
+      "bytes": 32948,
+      "sha256": "c47410a4886da3e3c992857a121175da140e32e31ce977bbc0b16f0d2ee87394"
     },
     {
       "path": "frames/0010.png",
-      "bytes": 32899,
-      "sha256": "8fb82ba2a09fb72bc6a8a3983fc561ed9f190dcda7e84af0253afbadcb1b064d"
+      "bytes": 32959,
+      "sha256": "fa39d7d84ca3cb3f6171fea0712a4a6cf09154cecd61c98dc49159bb42605c04"
     },
     {
       "path": "frames/0011.png",
-      "bytes": 32779,
-      "sha256": "848a4c0d8b0381669aaf3bd5d6df0f5490e8a8f24f2cca57841802317684d8ac"
+      "bytes": 32855,
+      "sha256": "99ab10663f3f749c22e82aee7a68c73a9f763f48d649376d436c79837527fe05"
     },
     {
       "path": "frames/0012.png",
-      "bytes": 32900,
-      "sha256": "c3fdd236c1245b2f6d87f3dac9d59f2855c1f4c86036a12d87e95e5af672f542"
+      "bytes": 32934,
+      "sha256": "bfec8836079f7d9f51adef9444f698132042832c0d053b1b997faa5247ace38e"
     },
     {
       "path": "frames/0013.png",
-      "bytes": 32788,
-      "sha256": "083ec7ddf3e9151fa8527611ac340a4560f8a67b8f53ccfdac2f43e4ff6fc18e"
+      "bytes": 32875,
+      "sha256": "76594e98c72a299e2c510b78d1ac68094822d8f261da18721724c0c32b3a40f6"
     },
     {
       "path": "frames/0014.png",
-      "bytes": 32911,
-      "sha256": "89d41f512d5b5a958aabad1906014291ac4fe908d731c9a3f50cb1b120c86ad7"
+      "bytes": 33014,
+      "sha256": "2d601b2ea868bc8d842e9802d3b47e47c41317f589ee755f49f53d17394e7023"
     },
     {
       "path": "frames/0015.png",
-      "bytes": 32989,
-      "sha256": "56e873dc29553cea9f5c83b0523aee28a5a6274ce548b76202dda5ad1df3cab8"
+      "bytes": 33058,
+      "sha256": "f7afe4fc7f04b7d34ae4fd19f4b4cb74a2ab80136769ac278b90e67697b055fa"
     },
     {
       "path": "masks/0000.png",
@@ -481,5 +481,5 @@
       "sha256": "6f9d17971dff28b3ccab0bceff4b7d99f1c59ceadbd228b14a8af9e47fe8dcd2"
     }
   ],
-  "contentHash": "dea31ad3eb1661c8f53447094db16f0f86258df70073fc1dbc10f1a4871fea7b"
+  "contentHash": "b4cf6c5ab7472ead8585a1bde0b0542313be0b419b148b04b4f0304d2b9f2c28"
 }
