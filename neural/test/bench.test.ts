@@ -15,7 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { encodePng, startFakeComfy } from '@masia-media-lab/gen';
 import { adapterIds, adapterOf } from '../src/adapter.ts';
 import { H100_USD_PER_S, LTX_DISTILLED, LTX_FPS, LTX_FRAMES, LTX_ICLORA, distilledFrame } from '../src/adapters/replicate.ts';
-import { OFF_RATIO, RUNWAY_MODEL, RUNWAY_VERSION, runwayPrice } from '../src/adapters/runway.ts';
+import { OFF_RATIO, RUNWAY_MODEL, RUNWAY_VERSION, runwayInputSize, runwayPrice } from '../src/adapters/runway.ts';
 import { scaleStep, TOPAZ_MODEL, topazPrice } from '../src/adapters/topaz.ts';
 import { benchMain } from '../src/bench-cli.ts';
 import { benchRecords, benchTable, runBench, TABLE_END, TABLE_START, withoutPaths, writeTableInto, type BenchRecord } from '../src/bench.ts';
@@ -71,6 +71,14 @@ describe('the prices and the settings of the hosted models', () => {
     expect(runwayPrice('on', 81 / 16, 81 / 16)).toBe(152);
     expect(runwayPrice('off', 81 / 16, 5)).toBe(100);
     expect(runwayPrice('off', 0, 1)).toBe(52);
+  });
+
+  it('scales a Runway input under 480p up to it, the proportions kept, and leaves a large one alone', () => {
+    expect(runwayInputSize(832, 480)).toEqual({ width: 854, height: 494 });
+    expect(runwayInputSize(480, 832)).toEqual({ width: 494, height: 854 });
+    expect(runwayInputSize(192, 112)).toEqual({ width: 854, height: 500 });
+    expect(runwayInputSize(1280, 720)).toEqual({ width: 1280, height: 720 });
+    expect(runwayInputSize(854, 480)).toEqual({ width: 854, height: 480 });
   });
 
   it('prices a Topaz upscale by the gigapixel at its scale step, a credit at least', () => {
@@ -361,6 +369,7 @@ describe.skipIf(why !== null)('the hosted models on recorded answers', () => {
     expect(edit).toEqual({ model: RUNWAY_MODEL, promptText: 'discs', mode: 'edit', duration: 'auto', seed: 11, audio: false });
     expect(on.cost).toEqual({ amount: 41, unit: 'credits', basis: "the task's cost.credits" });
     expect(on.notes.join(' ')).toMatch(/priced at 52 credits before it was sent/);
+    expect(on.notes.join(' ')).toMatch(/the input video was scaled up to 854x500/);
     await keptOff(out);
 
     service.answer({

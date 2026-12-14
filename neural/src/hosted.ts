@@ -64,6 +64,12 @@ export async function beautyVideo(pack: ControlPack, fps: number, file: string, 
   return new Uint8Array(await readFile(file));
 }
 
+/** A clip scaled to another size (Lanczos, H.264 at crf 10, as `beautyVideo` encodes): for a provider with a smallest input size. */
+export async function scaledVideo(src: string, dst: string, width: number, height: number): Promise<Uint8Array> {
+  await ffmpeg(['-hide_banner', '-v', 'error', '-y', '-i', src, '-vf', `scale=${width}:${height}:flags=lanczos`, '-an', '-c:v', 'libx264', '-preset', 'medium', '-crf', '10', '-pix_fmt', 'yuv420p', dst]);
+  return new Uint8Array(await readFile(dst));
+}
+
 /** The pack's first beauty frame, a PNG. */
 export async function firstFrame(pack: ControlPack): Promise<Uint8Array> {
   return new Uint8Array(await readFile(framePath(pack, 'frames', pack.written[0]!)));

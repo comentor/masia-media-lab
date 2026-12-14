@@ -5,7 +5,8 @@
  *   control on    `POST /v1/video_to_video`, `mode: "edit"`: "edit modifies the input video in place" (the API reference); the input
  *                 is the pack's beauty frames as an mp4, so the camera move, the layout and the outlines are the pack's, and the prompt
  *                 says what to make of them. Edit takes `duration: "auto"` (the input's length) and no ratio; Runway renders it at 720p
- *                 (an input up to 720p; the input guide). An input over 3.3 MB goes up first as an ephemeral upload (`POST /v1/uploads`,
+ *                 (an input up to 720p; the input guide). An input under 480p (854x480 for 16:9; the API refuses 832x480) is scaled up
+ *                 to it first, the proportions kept (`runwayInputSize`); the answer is fitted back to the pack. An input over 3.3 MB goes up first as an ephemeral upload (`POST /v1/uploads`,
  *                 then a multipart POST of the file to the address it gives) and is sent as its `runway://` address.
  *   control off   `POST /v1/image_to_video`: the pack's first frame as the first frame (`position: "first"`), the same prompt, the same
  *                 seed, 5 s at 1280:720, the size the edit comes back at.
@@ -21,7 +22,7 @@
  */
 import { join } from 'node:path';
 import type { AdapterConfig, ModelAdapter } from '../adapter.ts';
-import { addressOf, beautyVideo, checkPrice, controlOf, dataUri, download, firstFrame, fitClip, HttpError, maxCostOf, requestJson, targetOf, type ControlSwitch, type Target } from '../hosted.ts';
+import { addressOf, beautyVideo, checkPrice, controlOf, dataUri, download, firstFrame, fitClip, HttpError, maxCostOf, requestJson, scaledVideo, targetOf, type ControlSwitch, type Target } from '../hosted.ts';
 
 export const RUNWAY_URL = 'https://api.dev.runwayml.com';
 export const RUNWAY_VERSION = '2024-11-06';
@@ -30,7 +31,17 @@ export const RUNWAY_MODEL = 'seedance2_5_flash';
 export const RATES = { output: 20, input: 10, minimum: 52 } as const;
 /** A data URI may be 5 MB encoded, so 3.3 MB of file (the input guide); a larger input is uploaded. `inlineMax` sets another. */
 export const DATA_URI_MAX = 3_300_000;
+/** The smallest input video: 854 on the long side and 480 on the short one ("at least 480p, e.g. 854x480", the API's answer). */
+export const MIN_INPUT = { long: 854, short: 480 } as const;
 export const OFF_SECONDS = 5;
+
+/** The pack's size, or the smallest one at its proportions that Runway takes, in even pixels. */
+export function runwayInputSize(width: number, height: number): { width: number; height: number } {
+  const f = Math.max(1, MIN_INPUT.long / Math.max(width, height), MIN_INPUT.short / Math.min(width, height));
+  if (f === 1) return { width, height };
+  const even = (n: number): number => Math.ceil(n / 2) * 2;
+  return { width: even(Math.ceil(width * f)), height: even(Math.ceil(height * f)) };
+}
 export const OFF_RATIO = '1280:720';
 
 /** What a run is priced at before it is sent, in credits: the output's seconds and, with control, the input's. */
@@ -45,6 +56,8 @@ export interface RunwayJob {
   readonly model: string;
   readonly control: ControlSwitch;
   readonly priced: number;
+  /** The input video's size when it was scaled up from the pack's, else null. */
+  readonly scaledTo: string | null;
   readonly target: Target;
 }
 
@@ -107,8 +120,15 @@ const runway: ModelAdapter<RunwayJob> = {
     const promptText = opts.prompt ?? 'a slow cinematic camera flight';
     let path: string;
     let body: Record<string, unknown>;
+    let scaledTo: string | null = null;
     if (c.control === 'on') {
-      const video = await beautyVideo(pack, opts.fps, join(opts.out, 'input.mp4'));
+      const size = runwayInputSize(pack.width, pack.height);
+      let video = await beautyVideo(pack, opts.fps, join(opts.out, 'input-pack.mp4'));
+      if (size.width !== pack.width || size.height !== pack.height) {
+        video = await scaledVideo(join(opts.out, 'input-pack.mp4'), join(opts.out, 'input.mp4'), size.width, size.height);
+        scaledTo = `${size.width}x${size.height}`;
+        opts.progress(`runway: the input is scaled up from ${pack.width}x${pack.height} to ${scaledTo}, the smallest Runway takes`);
+      }
       path = '/v1/video_to_video';
       body = { model: RUNWAY_MODEL, promptVideo: await videoInput(video, 'input.mp4', c, opts.env, opts.signal), promptText, mode: 'edit', duration: 'auto', seed: opts.seed, audio: false };
     } else {
@@ -118,7 +138,7 @@ const runway: ModelAdapter<RunwayJob> = {
     opts.progress(`runway: ${RUNWAY_MODEL} ${path}, seed ${opts.seed}, priced at ${priced} credits`);
     const t = await requestJson<{ id: string; estimatedCost?: { credits: number } }>(`runway: ${path}`, `${c.url}${path}`, { method: 'POST', headers: headers(opts.env), body: JSON.stringify(body), signal: opts.signal });
     if (t.estimatedCost) opts.progress(`runway: the task ${t.id} is estimated at ${t.estimatedCost.credits} credits`);
-    return { id: t.id, url: c.url, model: RUNWAY_MODEL, control: c.control, priced, target: targetOf(pack) };
+    return { id: t.id, url: c.url, model: RUNWAY_MODEL, control: c.control, priced, scaledTo, target: targetOf(pack) };
   },
   async poll(job, opts) {
     const t = await requestJson<Task>('runway: asking about the task', `${job.url}/v1/tasks/${encodeURIComponent(job.id)}`, { headers: headers(opts.env), signal: opts.signal });
@@ -131,7 +151,7 @@ const runway: ModelAdapter<RunwayJob> = {
     return {
       state: 'done',
       frames: fitted.frames,
-      notes: [`runway task ${t.id} (${job.model}, ${job.control === 'on' ? 'video_to_video edit' : 'image_to_video'}), priced at ${job.priced} credits before it was sent`, fitted.note],
+      notes: [`runway task ${t.id} (${job.model}, ${job.control === 'on' ? 'video_to_video edit' : 'image_to_video'}), priced at ${job.priced} credits before it was sent`, ...(job.scaledTo ? [`the input video was scaled up to ${job.scaledTo} (Runway's smallest)`] : []), fitted.note],
       ...(credits !== undefined ? { cost: { amount: credits, unit: 'credits' as const, basis: t.cost ? "the task's cost.credits" : "the task's estimatedCost.credits (no cost.credits on it)" } } : {}),
     };
   },
