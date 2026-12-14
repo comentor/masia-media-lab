@@ -1,0 +1,11 @@
+[
+  {
+    "id": "island-world",
+    "url": "https://media.masia.to/lab/blender/a3e68e7663ea-island-world.glb",
+    "sha256": "a3e68e7663ea1892682cef7bd1cd4d1ad89728a42f6fdfa2c0dd2d6d192367e9",
+    "bytes": 52759752,
+    "license": "MIT (LICENSE) for the model; the elevation in it: Copernicus WorldDEM-30 (attribution in NOTICE section 2) and USGS 3DEP (public domain)",
+    "source": "built from the film's own island data (the terrain of scene 7): its three height tiles (30 m, 80 m, 500 m) and its class layer, the albedo in the palette of the film island model the viewer already shows",
+    "note": "The world of scene 7 as one glTF: +X east, +Y up, -Z north, 1 unit = 1 km, origin = the film world origin, Earth curvature baked in. Meshes terrain_n (120 m grid, albedo texture), terrain_t1 (320 m) and terrain_t2 (1 km) with vertex colours, sea (curved), lakes. island/flights/film.json flies it. See blender/README.md."
+  }
+]

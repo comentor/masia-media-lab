@@ -8,6 +8,7 @@ packages:
   - "gen"
   - "gates"
   - "island"
+  - "blender"
   - "city"
   - "sphere"
   - "comic-flip"

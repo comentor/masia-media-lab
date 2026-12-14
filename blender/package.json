@@ -1,0 +1,32 @@
+{
+  "name": "@masia-media-lab/blender",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "description": "Final renders of the 3D scenes in Blender (Cycles), headless in a container, flown by a flight path: the island of scene 7.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./assets": "./src/assets.ts",
+    "./project": "./src/project.ts",
+    "./assets.json": "./assets.json"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "render": "node --experimental-strip-types src/cli.ts",
+    "assets:fetch": "node --experimental-strip-types src/assets-cli.ts"
+  },
+  "dependencies": {
+    "@masia-media-lab/spec": "workspace:*",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

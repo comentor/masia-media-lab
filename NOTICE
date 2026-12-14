@@ -34,6 +34,11 @@ in section 1. Sections 2 to 6 list what in them comes from elsewhere.
    film's island, which the page downloads from media.masia.to only when someone picks it. The file is not
    stored in this repository, and the page shows the attribution above beside it.
 
+   The Blender renders of scene 7 (blender/) use another model derived from this data: island-world.glb, the film's
+   island and the far shores around it, listed in blender/assets.json and downloaded from media.masia.to by
+   `pnpm assets:fetch`. It is not stored in this repository either; the attribution above applies to it and to every
+   picture rendered from it (blender/media).
+
 3. Pictures and clips made by models
 
    Some of the film's pictures were made by image and video models: the moving clips of scenes 1, 4, 5 and 6,

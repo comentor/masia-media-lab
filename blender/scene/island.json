@@ -1,0 +1,52 @@
+{
+  "about": "The film's light, sky, air and render settings for the island of scene 7 (the final render of the published film), as numbers. Each block says where its numbers come from.",
+  "moon": {
+    "from": "the film's light preset full_moon (energy, colour) and the island data's moon direction (az, el); a sun lamp 0.55 deg wide",
+    "az_deg": -28.14, "el_deg": 15.18, "energy": 18.0, "colour": [0.8, 0.9, 1.0], "angle_deg": 0.55, "shadow": true
+  },
+  "cam_fill": {
+    "from": "the film's weak cold fill from behind and above the camera (energy from full_moon), so the back-lit band keeps its relief; dir_from = where it shines from (x east, y north, z up)",
+    "dir_from": [0.1, -0.9, 0.42], "energy": 2.0, "colour": [0.55, 0.65, 1.0], "angle_deg": 30.0, "shadow": false
+  },
+  "sky": {
+    "from": "the film lit the land with an HDR dome (strength 9) and composited a painted sky behind it. The dome is not published; this is its elevation profile (mean over azimuth, linear RGB, fitted to the film's dome), smooth, without the painting. Camera rays see the same profile at camera_strength instead of the painted sky: 0.6 gives the film's mean sky brightness above the horizon at frame 60 (linear luminance 0.127; 1.5 gave 0.316). The profile holds its horizon colour down to below_el_deg, past the sea horizon a camera 6 km up sees 2.5 deg under the level, and is the near-black below there. Glossy rays (the water's reflection) see the camera's sky too, so the sea is not brighter than the sky it mirrors.",
+    "strength": 9.0,
+    "camera_strength": 0.6,
+    "profile": [
+      { "elDeg": 0, "rgb": [0.1385, 0.1492, 0.2929] },
+      { "elDeg": 2, "rgb": [0.1299, 0.1451, 0.3052] },
+      { "elDeg": 5, "rgb": [0.0916, 0.1294, 0.2871] },
+      { "elDeg": 10, "rgb": [0.1042, 0.1274, 0.2794] },
+      { "elDeg": 15, "rgb": [0.144, 0.1605, 0.302] },
+      { "elDeg": 22, "rgb": [0.0831, 0.1174, 0.2667] },
+      { "elDeg": 32, "rgb": [0.0484, 0.0779, 0.2125] },
+      { "elDeg": 45, "rgb": [0.0358, 0.0716, 0.1884] },
+      { "elDeg": 60, "rgb": [0.0303, 0.0571, 0.1662] },
+      { "elDeg": 75, "rgb": [0.0521, 0.0916, 0.2322] },
+      { "elDeg": 90, "rgb": [0.0373, 0.0751, 0.233] }
+    ],
+    "below": [0.005, 0.005, 0.0063],
+    "below_el_deg": -10
+  },
+  "air": {
+    "from": "the film's one air for the whole island (island_air): extinction beta per km at sea level, scale height H km, tint, tint_mix, dim; haze = the film's horizon air colour toward north (mean of its haze picture over +-45 deg), one colour where the film looks its picture up in the ray's direction. Land and water take the air as the film's world_air does with Amount 1: mix(surface, haze, 1 - T^land_kappa). The film's valley mist on the land (0.45 x an altitude ramp x moving noise patches x (1 - T^5), an emission toward the sky colour) is not ported.",
+    "beta": 0.031, "H": 5.5, "tint": [0.2047, 0.2428, 0.4313], "tint_mix": 0.28, "dim": [0.75, 0.25],
+    "haze": [0.4318, 0.3357, 0.4581], "land_kappa": 1.0
+  },
+  "land": {
+    "from": "lab choice: the model's colours are a display palette of the film's land classes (and of height and slope), not the albedo of the film's land materials (not published); scaled by albedo_scale so the land in frames 165 / 270 / 390 / 450 / 600 is about as bright as in the film's own render before its grade (it was 3 to 4 times brighter at 1.0)",
+    "albedo_scale": 0.3
+  },
+  "water": {
+    "from": "lab choice: the film's sea and lakes are its own shaders (not published); dark glossy water",
+    "colour": [0.004, 0.012, 0.03], "roughness_sea": 0.06, "roughness_lakes": 0.03
+  },
+  "render": {
+    "from": "the film's final render: Cycles, OpenImageDenoise, filter 1.5, indirect clamp 10, 4 bounces, seed 0, view Standard, exposure +0.6",
+    "filter_width": 1.5, "clamp_indirect": 10.0, "max_bounces": 4, "view_transform": "Standard", "exposure": 0.6
+  },
+  "camera": {
+    "from": "the film's fly camera clips at 20 m and 700 km",
+    "clip_km": [0.02, 700.0]
+  }
+}
