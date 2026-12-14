@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isEngineId } from '../src/engine.ts';
 import { countWallReads, FilmRenderer, sceneSpans, totalReads } from '../src/index.ts';
 import { loadLore, loadLore12, loadMini } from './helpers/fixture.ts';
 import { noAssets, recordingSurface } from './helpers/recording.ts';
@@ -202,7 +203,7 @@ describe('the example film', () => {
 describe('the twelve-scene example', () => {
   const film = loadLore12();
 
-  it('renders at every scene start and mid-scene, drawing a placeholder for each picture that is not on disk', () => {
+  it('renders at every scene start and mid-scene; with nothing loaded, the still and the 3D layers (engines, city) are what it misses', () => {
     const r = new FilmRenderer(film, { surface: recordingSurface(1920, 1080), makeSurface: () => recordingSurface(1920, 1080), assets: noAssets });
     const spans = sceneSpans(film);
     expect(spans).toHaveLength(12);
@@ -211,7 +212,9 @@ describe('the twelve-scene example', () => {
         const { value: info, reads } = countWallReads(() => r.renderAt(t));
         expect(info.sceneId).toBe(s.sceneId);
         // the first instant of a crossfade draws no incoming picture yet (alpha 0), so only later instants list it
-        if (t !== s.startMs) expect(info.missing).toEqual(['still']);
+        const scene = film.scenes.find((x) => x.id === s.sceneId)!;
+        const worlds = scene.layers.filter((l) => isEngineId(l.generator) || l.generator === 'city').map((l) => l.id);
+        if (t !== s.startMs) expect(info.missing).toEqual(['still', ...worlds]);
         expect(totalReads(reads)).toBe(0);
       }
     }

@@ -1,0 +1,47 @@
+[
+  {
+    "id": "city-engine",
+    "kind": "engine",
+    "title": "city: the seeded city of spheres flown by one camera (generator \"city\")",
+    "src": "../../city/src/world.ts",
+    "note": "The city as a layer of a film: built from the same buildStage and drawAt as the renderer; the flight knobs are the spec's city params."
+  },
+  {
+    "id": "city-flight",
+    "kind": "engine",
+    "title": "The flight: from one home out to the whole city, a pure function of time",
+    "src": "../../city/src/flight.ts"
+  },
+  {
+    "id": "home-sphere",
+    "kind": "image",
+    "title": "The first beat: one home sphere",
+    "src": "../../city/media/01-sphere.jpg",
+    "sha256": "19c97dac504b1eb093493df5efe276038a350c55d98ba1dc9c0975868ee41b4d",
+    "bytes": 122998
+  },
+  {
+    "id": "node",
+    "kind": "image",
+    "title": "The node: three discs and twelve cradles",
+    "src": "../../city/media/02-node.jpg",
+    "sha256": "9facee93c5f697b63d6455842875426095ea59eb3ba34cceda792ea0ffc0abd6",
+    "bytes": 119244
+  },
+  {
+    "id": "whole-city",
+    "kind": "image",
+    "title": "The whole city",
+    "src": "../../city/media/04-city.jpg",
+    "sha256": "0deb7f5dc0ebf8afd3454a722e9388a4a391d9cdcf2322c8790d1638d2e52b8f",
+    "bytes": 95050
+  },
+  {
+    "id": "control-pack",
+    "kind": "image",
+    "title": "Beauty, depth, normals and ids at four frames of the flight",
+    "src": "../../city/media/05-control-pack.jpg",
+    "sha256": "193f74397dcb8bdca4d81f45cea159d4979392fc3b90ae80e99a661bd9f9b15e",
+    "bytes": 262690
+  }
+]

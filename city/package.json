@@ -25,7 +25,8 @@
     "./frame": "./src/frame.ts",
     "./city": "./src/city.ts",
     "./clearance": "./src/clearance.ts",
-    "./scene": "./src/scene.ts"
+    "./scene": "./src/scene.ts",
+    "./artifacts.json": "./artifacts.json"
   },
   "scripts": {
     "test": "vitest run",

@@ -7,6 +7,13 @@
     "note": "buildSphere(params) and poseAt(params, t); the knobs are sphereParamsSchema in ../../sphere/src/params.ts."
   },
   {
+    "id": "sphere-mechanism",
+    "kind": "engine",
+    "title": "The opening: one function moves the four petals of the nest, the capsule on its rails and its hatch",
+    "src": "../../sphere/src/pose.ts",
+    "note": "mechanism(open, eject, hatch, releaseM) and poseAt(params, t): scenes 3 and 4 open the nest and eject the capsule, scenes 5 and 6 pose the capsule alone."
+  },
+  {
     "id": "skin-film",
     "kind": "texture",
     "title": "Film skin: the uniform albedo atlas, 16 x 10 scutes per tile",

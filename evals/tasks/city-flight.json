@@ -2,17 +2,6 @@
   "id": "city-flight",
   "film": "lore-12",
   "kind": "edit",
-  "setup": [
-    {
-      "tool": "studio_layer_add",
-      "args": {
-        "scene": "s12",
-        "kind": "procedural",
-        "generator": "city",
-        "layer": "city"
-      }
-    }
-  ],
   "prompt": "The city flight on the Masia City scene should start 3 seconds into the flight.",
   "expect": [
     {
