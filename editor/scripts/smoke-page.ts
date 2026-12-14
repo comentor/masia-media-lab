@@ -43,9 +43,12 @@ await page.screenshot({ path: join(out, 'page.png') });
 
 let live = true;
 if (filmFile) {
-  // 1. an edit made on the page: park scene s02 with its button
-  await page.locator('[data-testid="scene-list"] li', { hasText: 's02' }).getByRole('button', { name: 'park' }).click();
-  const parked = await page.getByText(/draft v1\b/).waitFor({ timeout: 5000 }).then(() => true, () => false);
+  // 1. an edit made on the page: park scene s02 from its row menu
+  const row = page.locator('[data-testid="scene-list"] li', { hasText: 's02' });
+  await row.hover();
+  await row.getByRole('button', { name: 'Scene actions' }).click();
+  await page.getByRole('menuitem', { name: 'Park', exact: true }).click();
+  const parked = await page.getByText(/draft v1\b/i).waitFor({ timeout: 5000 }).then(() => true, () => false);
   console.log(`page edit (park s02) reached the file and the header: ${parked}`);
   // 2. an edit made by another process on the same file
   const store = new JsonFileStore(filmFile);

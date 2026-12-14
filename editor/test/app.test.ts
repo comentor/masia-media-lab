@@ -1,5 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { activeLayers, activeSentence, artifactUsersOf, basenameOf, bytesText, clock, isPictureSrc, mediaUrl, momentAt, moveId, newCameraKey, paramValueOf, pickLang, seconds, startOf } from '../app/model';
+import {
+  activeLayers,
+  activeSentence,
+  artifactUsersOf,
+  basenameOf,
+  bytesText,
+  cameraKeyAt,
+  clock,
+  isPictureSrc,
+  layerWhat,
+  mediaUrl,
+  momentAt,
+  moveId,
+  newCameraKey,
+  paramValueOf,
+  pickLang,
+  sceneThumb,
+  secText,
+  seconds,
+  startOf,
+  timecode,
+  topFirst,
+} from '../app/model';
 import { IDLE_RUN, reduceRun, type RunView } from '../app/run-view';
 import type { RunEvent } from '../src/llm/loop';
 import { film, seedSpan } from './helpers';
@@ -126,5 +148,42 @@ describe('inspector helpers', () => {
     expect(isPictureSrc({ kind: 'model', src: 'globe.glb' })).toBe(false);
     expect(paramValueOf(undefined, { default: 4 })).toBe(4);
     expect(paramValueOf(false, { default: true })).toBe(false);
+  });
+});
+
+describe('studio shell helpers', () => {
+  const base = { startMs: 0, endMs: 1_000, opacity: 1 };
+  const engine = { ...base, id: 'sky', kind: 'procedural' as const, generator: 'stars', z: 0 };
+  const still = { ...base, id: 'still', kind: 'image' as const, src: 'media/shots/a.webp', z: 2 };
+  const cut = { ...base, id: 'cut', kind: 'video' as const, src: 'media/cut.mp4', z: 2 };
+  const words = { ...base, id: 'words', kind: 'text' as const, text: { value: { en: 'Hello' }, style: 'title' as const }, z: 1 };
+
+  it('writes time codes and seconds the way the transport and the fields show them', () => {
+    expect(timecode(0)).toBe('00:00.00');
+    expect(timecode(67_400)).toBe('01:07.40');
+    expect(timecode(-5)).toBe('00:00.00');
+    expect(secText(19_280)).toBe('19.28');
+    expect(secText(5_000)).toBe('5');
+  });
+
+  it('names a layer in a few words and reads a stack top first', () => {
+    expect(layerWhat(engine)).toBe('Engine · stars');
+    expect(layerWhat(still)).toBe('Picture · a.webp');
+    expect(layerWhat(cut)).toBe('Video · cut.mp4');
+    expect(layerWhat(words)).toBe('Text · “Hello”');
+    // the highest z first; among equal z, the one drawn last (later in the list) first
+    expect(topFirst([engine, still, words, cut]).map((l) => l.id)).toEqual(['cut', 'still', 'words', 'sky']);
+  });
+
+  it('picks a still for the scene list, and a camera key at the playhead only where there is none', () => {
+    const scene = film().scenes[0]!; // keys at 0 and 6700
+    expect(sceneThumb({ ...scene, layers: [engine, cut, still], shelf: [] })).toBe('media/shots/a.webp');
+    expect(sceneThumb({ ...scene, layers: [engine], shelf: [{ id: 'old', kind: 'image', src: 'media/old.jpg' }] })).toBe('media/old.jpg');
+    expect(sceneThumb({ ...scene, layers: [engine], shelf: [] })).toBeNull();
+    expect(cameraKeyAt(scene, 0)).toBeNull();
+    const mid = cameraKeyAt(scene, 3_350.4)!;
+    expect(mid.tMs).toBe(3_350);
+    expect(mid.zoom).toBeGreaterThan(1);
+    expect(mid.zoom).toBeLessThan(1.18);
   });
 });

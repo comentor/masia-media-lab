@@ -1,54 +1,193 @@
-import { sceneSpans, totalDurationMs, type FilmSpec } from '@masia-media-lab/spec';
-import { clock } from './model';
+/**
+ * The timeline: the whole film on one row (a click puts the playhead anywhere in it), then the selected scene at full width —
+ * its ruler, one lane per layer (top of the stack first), Masia, the narration, the camera keys and whatever lanes the caller adds.
+ */
+import { sceneSpans, totalDurationMs, type FilmSpec, type Layer, type Scene } from '@masia-media-lab/spec';
+import { useRef } from 'react';
+import { Icon, kindIcon } from './icons';
+import { basenameOf, pickLang, topFirst } from './model';
 
 interface Props {
   spec: FilmSpec;
+  scene: Scene | undefined;
   tMs: number;
-  selected: string | null;
-  onSeek: (tMs: number, sceneId: string) => void;
+  selectedLayer: string | null;
+  onSeek: (filmMs: number, sceneId: string) => void;
+  onPickLayer: (layerId: string) => void;
+  /** More lanes under the camera, such as the keyframes: each a head and a body. */
+  extra?: { key: string; head: React.ReactNode; body: React.ReactNode; tall?: boolean }[];
 }
 
-/** The played scenes laid end to end at true scale: scene bodies, their pauses, sentence ticks, Masia's span, the music bed. */
-export function Timeline({ spec, tMs, selected, onSeek }: Props): React.ReactElement {
+function barText(layer: Layer): string {
+  if (layer.kind === 'procedural') return layer.generator ?? 'engine';
+  if (layer.kind === 'text') return Object.values(layer.text?.value ?? {})[0] ?? 'text';
+  return basenameOf(layer.src);
+}
+
+/** Ruler steps for a scene this long: a tick every `tick` ms, a number every `label` ms. */
+function rulerSteps(durMs: number): { tick: number; label: number } {
+  if (durMs <= 12_000) return { tick: 1000, label: 2000 };
+  if (durMs <= 30_000) return { tick: 1000, label: 5000 };
+  if (durMs <= 90_000) return { tick: 5000, label: 10_000 };
+  return { tick: 10_000, label: 30_000 };
+}
+
+export function Timeline({ spec, scene, tMs, selectedLayer, onSeek, onPickLayer, extra = [] }: Props): React.ReactElement {
   const total = Math.max(1, totalDurationMs(spec));
   const spans = sceneSpans(spec);
-  const pct = (ms: number): string => `${(ms / total) * 100}%`;
+  const span = scene ? spans.find((s) => s.sceneId === scene.id) : undefined;
+  const dur = Math.max(1, scene?.durMs ?? 1);
+  const pct = (ms: number): string => `${Math.max(0, Math.min(100, (ms / dur) * 100))}%`;
+  const local = span && tMs >= span.startMs && tMs < span.pauseEndMs ? Math.min(dur, tMs - span.startMs) : null;
+  const scrubbing = useRef(false);
+
+  /** Film time under the pointer on the film row. */
+  const seekFilm = (e: React.PointerEvent<HTMLDivElement>): void => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const at = Math.min(total - 1, Math.max(0, ((e.clientX - box.left) / box.width) * total));
+    const hit = spans.find((s) => at >= s.startMs && at < s.pauseEndMs);
+    if (hit) onSeek(at, hit.sceneId);
+  };
+  /** Scene time under the pointer on the ruler or a lane; a parked scene has no film time to go to. */
+  const seekLocal = (e: React.PointerEvent<HTMLElement>): void => {
+    if (!span || !scene) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    const at = Math.min(dur - 1, Math.max(0, ((e.clientX - box.left) / box.width) * dur));
+    onSeek(span.startMs + at, scene.id);
+  };
+  const scrub = {
+    onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
+      if ((e.target as HTMLElement).closest('button')) return;
+      scrubbing.current = true;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      seekLocal(e);
+    },
+    onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
+      if (scrubbing.current) seekLocal(e);
+    },
+    onPointerUp: () => {
+      scrubbing.current = false;
+    },
+  };
+
+  const steps = rulerSteps(dur);
+  const ticks: number[] = [];
+  for (let t = 0; t <= dur; t += steps.tick) ticks.push(t);
+  const layers = scene ? topFirst(scene.layers) : [];
+  const keys = scene?.camera.keys ?? [];
+  const edge = (ms: number): string => (ms <= 0 ? ' edge0' : ms >= dur ? ' edge1' : '');
 
   return (
-    <div className="timeline" data-testid="timeline">
-      <div
-        className="track"
-        onPointerDown={(e) => {
-          const box = e.currentTarget.getBoundingClientRect();
-          const at = Math.min(total - 1, Math.max(0, ((e.clientX - box.left) / box.width) * total));
-          const hit = spans.find((s) => at >= s.startMs && at < s.pauseEndMs);
-          if (hit) onSeek(at, hit.sceneId);
-        }}
-      >
-        {spans.map((span) => {
-          const scene = spec.scenes[span.index];
-          if (!scene) return null;
-          return (
-            <div key={span.sceneId} className={`seg${span.sceneId === selected ? ' sel' : ''}`} style={{ left: pct(span.startMs), width: pct(span.pauseEndMs - span.startMs) }}>
-              <div className="body" style={{ width: `${(scene.durMs / (scene.durMs + scene.pauseMs)) * 100}%` }}>
-                <span className="id">{scene.id}</span>
-                {scene.sentences.map((s) => (
-                  <i key={s.id} className="tick" style={{ left: `${(s.startMs / scene.durMs) * 100}%` }} />
-                ))}
-                {scene.masia ? (
-                  <b className="masia" style={{ left: `${(scene.masia.startMs / scene.durMs) * 100}%`, width: `${((scene.masia.endMs - scene.masia.startMs) / scene.durMs) * 100}%` }} />
-                ) : null}
-              </div>
-            </div>
-          );
-        })}
-        {spec.bed ? <div className="bed" title={`bed ${spec.bed.gainDb} dB`} /> : null}
-        <div className="playhead" style={{ left: pct(tMs) }} />
+    <div className="tl" data-testid="timeline" style={local !== null ? ({ ['--ph' as string]: String(local / dur) } as React.CSSProperties) : undefined}>
+      <div className="lh top">Film</div>
+      <div className="lb top">
+        <div className="film track" onPointerDown={seekFilm}>
+          {spans.map((s) => {
+            const sc = spec.scenes[s.index];
+            if (!sc) return null;
+            return (
+              <button
+                key={s.sceneId}
+                type="button"
+                tabIndex={-1}
+                className={`fs${s.sceneId === scene?.id ? ' sel' : ''}`}
+                style={{ flex: `${s.pauseEndMs - s.startMs} 1 0` }}
+                title={`${sc.id} · ${sc.title}`}
+                onClick={(e) => e.detail === 0 && onSeek(s.startMs, s.sceneId)}
+              >
+                {sc.id}
+              </button>
+            );
+          })}
+          <i className="fph" style={{ left: `${(tMs / total) * 100}%` }} />
+        </div>
       </div>
-      <div className="scale">
-        <span>0:00</span>
-        <span>{clock(tMs)} / {clock(total)}</span>
+
+      <div className="lh top2">
+        <span className="nm">{scene ? `${scene.id} · seconds` : 'Seconds'}</span>
       </div>
+      <div className="lb top2 ruler" {...scrub}>
+        {ticks.map((t) => (
+          <i key={t} className={`tk${t % steps.label === 0 ? ' lbl' : ''}`} style={{ left: pct(t) }} />
+        ))}
+        {ticks
+          .filter((t) => t % steps.label === 0 && t < dur - steps.label / 3)
+          .map((t) => (
+            <span key={`l${t}`} className="tl-l" style={{ left: pct(t) }}>
+              {t / 1000}
+            </span>
+          ))}
+      </div>
+
+      {layers.map((layer) => {
+        const sel = layer.id === selectedLayer;
+        return (
+          <LaneRow key={layer.id} head={<><Icon name={kindIcon(layer.kind)} /><span className="nm">{layer.id}</span></>} sel={sel} scrub={scrub}>
+            <button
+              type="button"
+              className={`barx${sel ? ' sel' : ''}`}
+              style={{ left: pct(layer.startMs), width: `calc(${pct(layer.endMs)} - ${pct(layer.startMs)})` }}
+              title={`${layer.id} · ${(layer.startMs / 1000).toFixed(2)}–${(layer.endMs / 1000).toFixed(2)} s`}
+              onClick={() => onPickLayer(layer.id)}
+            >
+              <span>{barText(layer)}</span>
+            </button>
+          </LaneRow>
+        );
+      })}
+
+      {scene?.masia ? (
+        <LaneRow head={<><Icon name="person" /><span className="nm">Masia</span></>} scrub={scrub}>
+          <span className="barx" style={{ left: pct(scene.masia.startMs), width: `calc(${pct(scene.masia.endMs)} - ${pct(scene.masia.startMs)})` }}>
+            <span>on screen</span>
+          </span>
+        </LaneRow>
+      ) : null}
+
+      {scene ? (
+        <LaneRow head={<><Icon name="text" /><span className="nm">Narration</span></>} scrub={scrub}>
+          {scene.sentences.length === 0 ? <span className="barx empty-lane">Silent</span> : null}
+          {scene.sentences.map((s) => {
+            const text = pickLang(s.text, spec.languages);
+            return (
+              <span key={s.id} className="barx sent" style={{ left: pct(s.startMs), width: `calc(${pct(s.endMs)} - ${pct(s.startMs)})` }} title={text}>
+                <span>{text}</span>
+              </span>
+            );
+          })}
+        </LaneRow>
+      ) : null}
+
+      {scene ? (
+        <LaneRow head={<><Icon name="key" /><span className="nm">Camera</span></>} scrub={scrub}>
+          {keys.length === 0 ? <span className="barx empty-lane">Static</span> : null}
+          {keys.slice(1).map((k, i) => (
+            <i key={`c${k.tMs}`} className="cline" style={{ left: pct(keys[i]!.tMs), width: `calc(${pct(k.tMs)} - ${pct(keys[i]!.tMs)})` }} />
+          ))}
+          {keys.map((k) => (
+            <i key={k.tMs} className={`ckey${edge(k.tMs)}`} style={{ left: pct(k.tMs) }} title={`${(k.tMs / 1000).toFixed(2)} s · zoom ${k.zoom}`} />
+          ))}
+        </LaneRow>
+      ) : null}
+
+      {extra.map((lane) => (
+        <LaneRow key={lane.key} head={lane.head} scrub={scrub} tall={lane.tall}>
+          {lane.body}
+        </LaneRow>
+      ))}
+
+      {local !== null ? <i className="ph" /> : null}
     </div>
+  );
+}
+
+function LaneRow({ head, sel, tall, scrub, children }: { head: React.ReactNode; sel?: boolean; tall?: boolean | undefined; scrub: React.HTMLAttributes<HTMLElement>; children: React.ReactNode }): React.ReactElement {
+  return (
+    <>
+      <div className={`lh${sel ? ' sel' : ''}${tall ? ' tall' : ''}`}>{head}</div>
+      <div className={`lb lane${tall ? ' tall' : ''}`} {...scrub}>
+        {children}
+      </div>
+    </>
   );
 }

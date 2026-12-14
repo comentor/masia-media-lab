@@ -16,11 +16,13 @@ host as it plays. Three suggested prompts sit under the preview, and clicking on
 
 ## What you see in the first minute
 
-1. The film starts playing by itself: twelve scenes of the published English cut, picture and voice, with the clock, a timeline with
-   sentence ticks and a scene list. The browser lets a page play sound only after a click or a key press; until then a pill says so,
-   and the first click anywhere turns the sound on. Space plays and pauses. "Sound off" mutes it and is remembered.
-2. Under the preview, three prompts that work on this film. Click one: Claude Code answers in 3 to 10 s, the change log fills with
-   the tool calls it made, and the scene list, timeline and preview change. They work in any order. Measured through the page,
+1. The film starts playing by itself: twelve scenes of the published English cut, picture and voice, on one screen with the scene
+   list on the left, the preview, its transport and the timeline of the selected scene in the middle, and the inspector of that
+   scene on the right. The browser lets a page play sound only after a click or a key press; until then a pill says so, and the
+   first click anywhere turns the sound on. Space plays and pauses, ← → step one frame (Shift: one second), M mutes (remembered),
+   `?` lists the keys. The bar on top switches between a dark and a light theme.
+2. Under the timeline, three prompts that work on this film. Click one: Claude Code answers in 3 to 10 s, the run shows each tool
+   call it makes, the Activity tab fills with them, and the scene list, timeline and preview change. They work in any order. Measured through the page,
    on the 12-scene film, clicked one after another in one conversation (the later ones reuse its cached context, so they cost less):
 
    | Prompt | Turns | Time | Cost |
@@ -57,7 +59,7 @@ with no schema gets plain name/value fields marked unchecked.
 
 ## Who answers the prompt box
 
-The page header shows which of these is active.
+The line at the right of the prompt dock shows which of these is active.
 
 | You have | The box uses | Cost |
 |---|---|---|
@@ -68,7 +70,7 @@ The page header shows which of these is active.
 To turn it on without a key: `npm install -g @anthropic-ai/claude-code`, run `claude` once to sign in, restart `pnpm dev`.
 A key wins when both exist; `MML_PROMPT_MODE=cli`, `api` or `off` forces one, `MML_CLAUDE_BIN=<path>` points at a `claude` that
 is not on PATH. The Claude Code session keeps one conversation going between prompts (in the demo, "the two button scenes" refers to the
-split made one prompt earlier) and the page shows each prompt's turns and cost when it finishes. "reset demo" starts that
+split made one prompt earlier) and the page shows each prompt's turns and cost when it finishes. "Reset the demo film" (the ⋯ menu in the bar) starts that
 conversation over together with the film, so the model never answers from turns about a film that is gone. With a key, each
 prompt starts a fresh conversation: the model reads the current film through its tools but does not see earlier prompts.
 
@@ -120,8 +122,8 @@ read through the same object. This repository ships `JsonFileStore` (a JSON file
 against both. A database adapter plugs in at this seam. Masia's own studio keeps its films in Postgres tables and is planned to run
 this core through such an adapter; it does not today.
 
-The working film is `editor/.work/<demo>/film.json` (git-ignored; `--spec <file>` or `MML_FILM_SPEC` picks another). "reset demo"
-restores the seed, but only on that working copy: on a film file you chose with `--spec` or `MML_FILM_SPEC` the button is not shown
+The working film is `editor/.work/<demo>/film.json` (git-ignored; `--spec <file>` or `MML_FILM_SPEC` picks another). "Reset the demo film"
+restores the seed, but only on that working copy: on a film file you chose with `--spec` or `MML_FILM_SPEC` the menu item is not shown
 and `POST /api/reset` answers 409, so the editor never replaces a film that is yours.
 
 The file is the only state, so you can also edit it by hand. If it stops parsing (a half-finished edit), the page keeps showing the last good
@@ -196,7 +198,7 @@ the `--demo` seeding, the retiming plan of the demo video, a snapshot of the too
 ## Limits
 
 - The UI is experimental. The page edits titles, durations, pauses, order, parking, the character's span, shelving, every layer
-  (window, depth, opacity, blend, fit, engine params, text, video rate), camera keys, sentences and artifacts; the bed is edited by tools only. There is no undo button: the change log records, it does not revert.
+  (window, depth, opacity, blend, fit, engine params, text, video rate), camera keys, sentences and artifacts; the bed is edited by tools only. There is no undo button: the Activity tab records, it does not revert.
 - Only `lore-12` has footage; `lore-short` and `hello-film` are procedural and silent. The footage lives at a public URL this
   repository does not control: if it moves, `MML_FOOTAGE=off` gives the stills.
 - Sound is preview-side and needs a click in browsers that block autoplay. The demo video below has no audio.

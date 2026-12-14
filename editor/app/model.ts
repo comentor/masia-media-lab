@@ -104,6 +104,53 @@ export function paramValueOf(explicit: number | string | boolean | undefined, sc
   return typeof d === 'number' || typeof d === 'string' || typeof d === 'boolean' ? d : undefined;
 }
 
+/** A time code the transport shows: minutes, seconds and hundredths, `01:07.40`. */
+export function timecode(ms: number): string {
+  const cs = Math.max(0, Math.round(ms / 10));
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  return `${pad(Math.floor(cs / 6000))}:${pad(Math.floor((cs % 6000) / 100))}.${pad(cs % 100)}`;
+}
+
+/** Milliseconds as a seconds field shows them: up to two decimals, no trailing zeros (`19.28`, `5`). */
+export const secText = (ms: number): string => String(Number((ms / 1000).toFixed(2)));
+
+/** A language code as people read it (`en` → English); the code itself when the browser does not know it. */
+export function langName(code: string): string {
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+const KIND_WORD: Record<Layer['kind'], string> = { procedural: 'Engine', image: 'Picture', video: 'Video', text: 'Text' };
+
+/** What a layer is, in a few words: `Engine · sphere`, `Video · cut.mp4`, `Text · “Hello”`. */
+export function layerWhat(layer: Layer): string {
+  if (layer.kind === 'procedural') return `${KIND_WORD.procedural} · ${layer.generator ?? '?'}`;
+  if (layer.kind === 'text') return `${KIND_WORD.text} · “${Object.values(layer.text?.value ?? {})[0] ?? ''}”`;
+  return `${KIND_WORD[layer.kind]} · ${basenameOf(layer.src)}`;
+}
+
+/** Layers top first, the way a stack is read: the highest z, and among equals the one drawn last. */
+export function topFirst(layers: readonly Layer[]): Layer[] {
+  return layers.map((l, i) => ({ l, i })).sort((a, b) => b.l.z - a.l.z || b.i - a.i).map(({ l }) => l);
+}
+
+/** A picture to show for a scene in the list: its first still layer, else a still on its shelf. */
+export function sceneThumb(scene: Scene): string | null {
+  const still = (src: string | undefined): boolean => src !== undefined && isPictureSrc({ kind: 'image', src });
+  return scene.layers.find((l) => l.kind === 'image' && still(l.src))?.src ?? scene.shelf.find((r) => r.kind === 'image' && still(r.src))?.src ?? null;
+}
+
+/** A camera key at scene time `tMs` with the framing the camera has there now; null when a key is already there. */
+export function cameraKeyAt(scene: Scene, tMs: number): { tMs: number; x: number; y: number; zoom: number } | null {
+  const at = Math.max(0, Math.min(scene.durMs, Math.round(tMs)));
+  if (scene.camera.keys.some((k) => k.tMs === at)) return null;
+  const cam = sampleCamera(scene.camera, at);
+  return { tMs: at, x: roundTo(cam.x, 0.001), y: roundTo(cam.y, 0.001), zoom: roundTo(cam.zoom, 0.001) };
+}
+
 /**
  * A camera key to add: in the middle of the longest stretch without one (from the scene start, between keys, to the scene end),
  * with the framing the camera has there now, so adding it changes nothing until it is edited.

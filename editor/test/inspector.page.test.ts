@@ -67,7 +67,10 @@ describe('the inspector in a browser', () => {
     await page.goto(srv.url);
     const layer = page.getByTestId('layer-stars-near');
     await layer.getByRole('button', { name: /stars-near/ }).click();
-    const opacity = layer.getByLabel('opacity', { exact: true });
+    // the stack row selects the layer; its fields are in the detail section under the stack
+    const detail = page.getByTestId('layer-detail');
+    await expect.poll(() => detail.getAttribute('data-layer'), { timeout: 15_000 }).toBe('stars-near');
+    const opacity = detail.getByLabel('opacity', { exact: true });
     await expect.poll(() => opacity.inputValue(), { timeout: 15_000 }).toBe('1');
     await opacity.fill('0.35');
     await opacity.press('Enter');

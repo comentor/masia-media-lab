@@ -1,25 +1,87 @@
+/**
+ * The editor on one screen: the bar on top; the scenes on the left; the picture, its transport, the timeline of the selected scene
+ * and the prompt dock in the middle; the inspector of the selected scene on the right. Every edit, from any panel, is a studio tool
+ * call — the same tools the prompt and an MCP client use — and lands in the activity log.
+ */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { audioAt } from '../src/footage';
-import { callStudioTool, resetDemo, useEditorState, useToasts, type Hello } from './api';
-import { ChangeLog } from './ChangeLog';
+import { callStudioTool, resetDemo, stopRun, useEditorState, useToasts, type ToolAnswer } from './api';
+import { Dock } from './Dock';
 import { FootageAudio } from './footage-audio';
-import { Inspector } from './Inspector';
-import { clock, totalDurationMs, startOf } from './model';
-import { PromptBox } from './PromptBox';
+import { Icon } from './icons';
+import { Inspector, type InspectorTab, type RunTool } from './Inspector';
+import { Menu } from './Menu';
+import { momentAt, sceneSpans, startOf, timecode, totalDurationMs } from './model';
 import { SceneList } from './SceneList';
 import { Stage } from './Stage';
+import { applyTheme, type Theme } from './theme';
 import { Timeline } from './Timeline';
 
 const MUTE_KEY = 'mml-editor-muted';
+/** Keys the page answers anywhere but in a field: the shortcut card lists the same. */
+const SHORTCUTS: [string, string][] = [
+  ['Space', 'Play or pause'],
+  ['← →', 'One frame back or on'],
+  ['Shift ← →', 'One second back or on'],
+  ['↑ ↓', 'The scene above or below (in the list)'],
+  ['Alt ↑ ↓', 'Move the selected scene'],
+  ['M', 'Sound on or off'],
+  ['Ctrl ↵', 'Run the prompt'],
+  ['Esc', 'Stop a running prompt'],
+  ['?', 'This card'],
+];
 
-/** Who answers the prompt box, as the header names it. */
-function promptMode(hello: Hello | null): { text: string; title: string; on: boolean } {
-  if (!hello) return { text: 'Prompt: …', title: '', on: false };
-  const llm = hello.llm;
-  if (!llm.configured) return { text: 'Prompt: off', title: llm.help, on: false };
-  return llm.mode === 'api'
-    ? { text: `Prompt: ${llm.label}`, title: 'The prompt box runs on ANTHROPIC_API_KEY.', on: true }
-    : { text: 'Prompt: Claude Code', title: 'No API key: the prompt box runs through your Claude Code sign-in, with the MCP server of this editor.', on: true };
+const savedAt = (iso: string): string => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+
+/** Whether a key press belongs to the control it happened in (typing, or a widget that walks with the arrows). */
+function ownsKeys(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  if (!el?.closest) return false;
+  if (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)) return true;
+  return el.closest('[role="listbox"],[role="tablist"],[role="radiogroup"],[role="menu"]') !== null;
+}
+
+function Boot({ connected }: { connected: boolean }): React.ReactElement {
+  return (
+    <div className="app">
+      <header className="bar">
+        <h1 className="brand">Media editor</h1>
+        <span className="tag">experimental</span>
+        <span className="bar-sp" />
+        <span className="doc-state">
+          <span className="dot idle" />
+          {connected ? 'Loading the film…' : 'Connecting…'}
+        </span>
+      </header>
+      <aside className="lib" aria-label="Scenes">
+        <div className="lib-head">
+          <h2>Scenes</h2>
+        </div>
+        <div className="lib-list" aria-busy="true">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <span key={i} className="sk sk-row" style={{ height: 36 }} />
+          ))}
+        </div>
+      </aside>
+      <main className="center">
+        <section className="viewer" aria-label="Preview">
+          <div className="pic" style={{ aspectRatio: '16 / 9' }}>
+            <div className="pic-empty">
+              <b>{connected ? 'Loading the film' : 'Waiting for the editor server'}</b>
+              <span>{connected ? 'The film file is being read.' : 'Start it with pnpm dev in the editor folder; this page connects by itself.'}</span>
+            </div>
+          </div>
+        </section>
+      </main>
+      <aside className="insp" aria-label="Inspector">
+        <div className="insp-body" aria-busy="true">
+          <span className="sk sk-row" style={{ width: '60%' }} />
+          <span className="sk sk-row" />
+          <span className="sk sk-row" style={{ width: '80%' }} />
+        </div>
+      </aside>
+    </div>
+  );
 }
 
 export function App(): React.ReactElement {
@@ -30,9 +92,16 @@ export function App(): React.ReactElement {
   const [playing, setPlaying] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [muted, setMuted] = useState(() => globalThis.localStorage?.getItem(MUTE_KEY) === '1');
+  const [theme, setTheme] = useState<Theme>(() => (document.documentElement.dataset['theme'] === 'light' ? 'light' : 'dark'));
+  const [tab, setTab] = useState<InspectorTab>('layers');
+  const [layerOf, setLayerOf] = useState<Record<string, string>>({});
+  const [missing, setMissing] = useState<ReadonlySet<string>>(() => new Set());
+  const [keysOpen, setKeysOpen] = useState(false);
   const audio = useMemo(() => new FootageAudio(new Audio(), setBlocked), []);
   const touched = useRef(false);
   const autoplayed = useRef(false);
+  const runActive = useRef(false);
+  runActive.current = run.active;
 
   // the sound follows the clock: nothing here starts it on its own except the clock moving
   useEffect(() => {
@@ -43,6 +112,17 @@ export function App(): React.ReactElement {
     if (spec) audio.follow(audioAt(spec, tMs), playing);
   }, [audio, spec, tMs, playing, muted]);
   useEffect(() => () => audio.stop(), [audio]);
+  useEffect(() => applyTheme(theme), [theme]);
+
+  const fps = spec?.fps ?? 30;
+  const total = spec ? totalDurationMs(spec) : 0;
+  const step = useCallback(
+    (by: number) => {
+      setPlaying(false);
+      setTMs((t) => Math.max(0, Math.min(Math.max(0, total - 1), t + by)));
+    },
+    [total],
+  );
 
   // the first click or key press is what lets the browser play sound; it also means the person has taken over from autoplay
   useEffect(() => {
@@ -55,10 +135,23 @@ export function App(): React.ReactElement {
     };
     const key = (e: KeyboardEvent): void => {
       first();
+      if (e.key === 'Escape') {
+        if (runActive.current) void stopRun();
+        setKeysOpen(false);
+        return;
+      }
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || ownsKeys(e.target)) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
-      if (e.code === 'Space' && tag !== 'TEXTAREA' && tag !== 'INPUT' && tag !== 'BUTTON') {
+      if (e.code === 'Space' && tag !== 'BUTTON') {
         e.preventDefault();
         setPlaying((p) => !p);
+      } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.altKey) {
+        e.preventDefault();
+        step((e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 1000 : 1000 / fps));
+      } else if ((e.key === 'm' || e.key === 'M') && !e.altKey) {
+        setMuted((m) => !m);
+      } else if (e.key === '?') {
+        setKeysOpen((o) => !o);
       }
     };
     window.addEventListener('pointerdown', first);
@@ -69,7 +162,7 @@ export function App(): React.ReactElement {
       window.removeEventListener('keydown', key);
       document.removeEventListener('visibilitychange', hide);
     };
-  }, [audio]);
+  }, [audio, fps, step]);
 
   /** The first picture is on the canvas: start the film, unless the person already took hold of the controls. */
   const onStageReady = useCallback(() => {
@@ -78,13 +171,17 @@ export function App(): React.ReactElement {
     setPlaying(true);
   }, []);
 
-  // keep a valid selection as the film changes under us
+  // keep a valid selection as the film changes under us; while the film plays, the selection follows the playhead
   useEffect(() => {
     if (!spec) return;
     if (!selected || !spec.scenes.some((s) => s.id === selected)) setSelected(spec.scenes[0]?.id ?? null);
   }, [spec, selected]);
+  useEffect(() => {
+    if (!spec || !playing) return;
+    const at = momentAt(spec, tMs);
+    if (at && at.scene.id !== selected) setSelected(at.scene.id);
+  }, [spec, tMs, playing, selected]);
 
-  const total = spec ? totalDurationMs(spec) : 0;
   useEffect(() => {
     if (!playing) return;
     let last = performance.now();
@@ -113,102 +210,197 @@ export function App(): React.ReactElement {
    * An edit made on the page: the same tool the model and the MCP client use, quoting the version this page last saw. A tool that
    * previews first is called twice, on the same path a model takes: the preview, then the write with the preview's planHash (the
    * person's own edit is the consent). The preview is made on the film as it is, so a film that moved on in between is refused.
+   * `quiet`: the field that made the edit shows the answer itself, so no notice pops up for it.
    */
-  const onTool = useCallback(
-    (name: string, args: Record<string, unknown>) => {
-      const run = async (): Promise<void> => {
+  const onTool = useCallback<RunTool>(
+    async (name, args, opts = {}) => {
+      let answer: ToolAnswer;
+      try {
         const first = await callStudioTool(name, { ...args, expectedDraftVersion: version.current });
+        answer = first;
         if (first.success && first['preview'] === true && typeof first['planHash'] === 'string') {
-          const done = await callStudioTool(name, { ...args, apply: true, planHash: first['planHash'], expectedDraftVersion: first['draftVersion'] ?? version.current });
-          push(done.message, !done.success);
-          return;
+          answer = await callStudioTool(name, { ...args, apply: true, planHash: first['planHash'], expectedDraftVersion: first['draftVersion'] ?? version.current });
         }
-        push(first.message, !first.success);
-      };
-      run().catch((e: unknown) => push(e instanceof Error ? e.message : String(e), true));
+      } catch (e) {
+        answer = { success: false, message: e instanceof Error ? e.message : String(e) };
+      }
+      if (!opts.quiet) push(answer.message, !answer.success);
+      return answer;
     },
     [push],
   );
 
   const scene = useMemo(() => spec?.scenes.find((s) => s.id === selected), [spec, selected]);
-  const mode = promptMode(hello);
+  if (!spec) return <Boot connected={connected} />;
 
-  if (!spec) {
-    return <div className="boot">{connected ? 'Loading the film…' : 'Waiting for the editor server…'}</div>;
-  }
+  const span = scene ? sceneSpans(spec).find((s) => s.sceneId === scene.id) : undefined;
+  const localMs = span && tMs >= span.startMs && tMs < span.pauseEndMs ? Math.min(scene!.durMs, tMs - span.startMs) : null;
+  const lastWrite = [...log].reverse().find((e) => e.mode === 'write' && e.version.to === spec.draft.version);
+  const select = (id: string): void => {
+    setSelected(id);
+    const at = startOf(spec, id);
+    if (at !== null) setTMs(at);
+  };
+  const pickLayer = (id: string): void => {
+    if (!scene) return;
+    setLayerOf((m) => ({ ...m, [scene.id]: id }));
+    setTab('layers');
+  };
 
   return (
     <div className="app">
-      <header>
-        <h1>Media editor</h1>
-        <span className="badge" title="This is an experimental UI: it edits a JSON film spec, it is not a production editor.">experimental</span>
-        <span className="muted film">{spec.title}</span>
-        <span className="spacer" />
-        <span className={`mode-chip ${mode.on ? 'on' : 'off'}`} title={mode.title} data-testid="prompt-mode">{mode.text}</span>
-        <button type="button" className="mini" aria-pressed={muted} onClick={() => setMuted((m) => !m)} title="Mute or unmute the film's own sound">{muted ? 'Sound off' : 'Sound on'}</button>
-        <span className="muted">{hello?.file} · draft v{spec.draft.version}</span>
-        <span className={`dot ${connected ? 'on' : 'off'}`} title={connected ? 'live: watching the film file' : 'disconnected'} />
-        {hello?.canReset ? (
-          <button
-            type="button"
-            className="mini"
-            onClick={() =>
-              void resetDemo().then(
-                (a) => push(a.ok ? 'Demo film restored, change log emptied.' : (a.help ?? 'The demo film was not restored.'), !a.ok),
-                (e: unknown) => push(e instanceof Error ? e.message : String(e), true),
-              )
-            }
-          >
-            reset demo
+      <header className="bar">
+        <h1 className="brand">Media editor</h1>
+        <span className="tag" title="An experimental UI: it edits a JSON film spec; it is not a production editor.">
+          experimental
+        </span>
+        <span className="bar-sep" />
+        <nav className="crumbs" aria-label="Where you are">
+          <span>{spec.title}</span>
+          {scene ? (
+            <>
+              <span className="sep">/</span>
+              <b>
+                {scene.id} · {scene.title}
+              </b>
+            </>
+          ) : null}
+        </nav>
+        <span className="bar-sp" />
+        <span className="doc-state" title={connected ? 'Live: the page follows the film file, whoever edits it' : 'Disconnected from the editor server: edits wait until it is back'}>
+          <span className={`dot ${connected ? 'pass' : 'fail'}`} />
+          <span className="num">
+            Draft v{spec.draft.version}
+            {lastWrite ? ` · saved ${savedAt(lastWrite.at)}` : ''}
+          </span>
+          <span className="mono">{hello?.file}</span>
+        </span>
+        <span className="bar-sep" />
+        <div className="bar-tools">
+          <button type="button" className="ibtn" aria-label="Sound" aria-pressed={!muted} title={`${muted ? 'Sound off' : 'Sound on'} (M)`} onClick={() => setMuted((m) => !m)}>
+            <Icon name={muted ? 'mute' : 'sound'} />
           </button>
-        ) : null}
+          <button type="button" className="ibtn" aria-label={theme === 'dark' ? 'Light theme' : 'Dark theme'} title={theme === 'dark' ? 'Light theme' : 'Dark theme'} onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}>
+            <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
+          </button>
+          <span className="menu-wrap">
+            <button type="button" className="ibtn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)" aria-expanded={keysOpen} onClick={() => setKeysOpen((o) => !o)}>
+              <span className="q">?</span>
+            </button>
+            {keysOpen ? (
+              <div className="pop keys" role="dialog" aria-label="Keyboard shortcuts">
+                <h2>Keyboard</h2>
+                <dl>
+                  {SHORTCUTS.map(([k, what]) => (
+                    <div key={k} style={{ display: 'contents' }}>
+                      <dt>{k}</dt>
+                      <dd>{what}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            ) : null}
+          </span>
+          {hello?.canReset ? (
+            <Menu
+              label="More"
+              items={[
+                {
+                  label: 'Reset the demo film',
+                  danger: true,
+                  onPick: () =>
+                    void resetDemo().then(
+                      (a) => push(a.ok ? 'Demo film restored, change log emptied.' : (a.help ?? 'The demo film was not restored.'), !a.ok),
+                      (e: unknown) => push(e instanceof Error ? e.message : String(e), true),
+                    ),
+                },
+              ]}
+            />
+          ) : null}
+        </div>
       </header>
       {fileError ? (
-        <p className="help file-error" role="alert" data-testid="file-error">
-          The film file {hello?.file} cannot be read, so this is the last good version of the film: {fileError}
+        <p className="file-error" role="alert" data-testid="file-error">
+          <Icon name="alert" />
+          <span>
+            The film file {hello?.file} cannot be read, so this is the last good version of the film: {fileError}
+          </span>
         </p>
       ) : null}
 
-      <aside className="left">
-        <div className="panel-head">Scenes <small>drag to reorder</small></div>
-        <SceneList
-          spec={spec}
-          selected={selected}
-          onSelect={(id) => {
-            setSelected(id);
-            const at = startOf(spec, id);
-            if (at !== null) setTMs(at);
-          }}
-          onReorder={(order) => onTool('studio_scenes_order', { order })}
-          onPark={(id, parked) => onTool('studio_scene_park', { scene: id, parked })}
-        />
-      </aside>
+      <SceneList
+        spec={spec}
+        selected={selected}
+        onSelect={select}
+        onReorder={(order) => void onTool('studio_scenes_order', { order })}
+        onPark={(id, parked) => void onTool('studio_scene_park', { scene: id, parked })}
+        onAdd={() => void onTool('studio_scene_add', { durMs: 5000, ...(selected ? { after: selected } : {}) })}
+      />
 
-      <main>
-        <Stage spec={spec} tMs={tMs} onReady={onStageReady} />
+      <main className="center">
+        <section className="viewer" aria-label="Preview">
+          <Stage spec={spec} tMs={tMs} onReady={onStageReady} onMissing={(m) => setMissing(new Set(m))} />
+          <div className="toasts" aria-live="polite">
+            {toasts.map((t) => (
+              <div key={t.id} className={`toast${t.bad ? ' bad' : ''}`}>
+                <Icon name={t.bad ? 'alert' : 'check'} />
+                <span>{t.text}</span>
+              </div>
+            ))}
+          </div>
+        </section>
         <div className="transport">
-          <button type="button" onClick={() => setPlaying((p) => !p)}>{playing ? 'Pause' : 'Play'}</button>
-          <button type="button" onClick={() => { setPlaying(false); setTMs(0); }}>Start</button>
-          <span className="clock muted">{clock(tMs)} / {clock(total)}</span>
-          {blocked && playing && !muted ? <span className="pill" data-testid="sound-pill">The browser keeps the sound off until you click: click anywhere</span> : null}
+          <button type="button" className="ibtn" aria-label="Go to start" title="Go to the start of the film" onClick={() => { setPlaying(false); setTMs(0); }}>
+            <Icon name="start" />
+          </button>
+          <button type="button" className="ibtn" aria-label="Previous frame" title="Previous frame (←)" onClick={() => step(-1000 / fps)}>
+            <Icon name="prev" />
+          </button>
+          <button type="button" className="ibtn" aria-label={playing ? 'Pause' : 'Play'} title={`${playing ? 'Pause' : 'Play'} (Space)`} onClick={() => setPlaying((p) => !p)}>
+            <Icon name={playing ? 'pause' : 'play'} />
+          </button>
+          <button type="button" className="ibtn" aria-label="Next frame" title="Next frame (→)" onClick={() => step(1000 / fps)}>
+            <Icon name="next" />
+          </button>
+          <span className="tc" title="Time in the selected scene">
+            {timecode(localMs ?? 0)} <span className="of">/ {timecode(scene?.durMs ?? 0)}</span>
+          </span>
+          <span className="tc-film clock" title="Time in the whole film">
+            film {timecode(tMs)} / {timecode(total)}
+          </span>
+          <span className="sp" />
+          {blocked && playing && !muted ? (
+            <span className="pill" data-testid="sound-pill">
+              The browser keeps the sound off until you click: click anywhere
+            </span>
+          ) : null}
         </div>
-        <Timeline spec={spec} tMs={tMs} selected={selected} onSeek={(at, id) => { setTMs(at); setSelected(id); }} />
-        <PromptBox hello={hello} run={run} />
+        <Timeline
+          spec={spec}
+          scene={scene}
+          tMs={tMs}
+          selectedLayer={scene ? (layerOf[scene.id] ?? null) : null}
+          onSeek={(at, id) => {
+            setTMs(at);
+            setSelected(id);
+          }}
+          onPickLayer={pickLayer}
+        />
+        <Dock hello={hello} run={run} log={log} />
       </main>
 
-      <aside className="right">
-        <div className="inspector-wrap">
-          <div className="panel-head">Inspector</div>
-          <Inspector spec={spec} scene={scene} hello={hello} onTool={onTool} />
-        </div>
-        <ChangeLog log={log} run={run} />
-      </aside>
-
-      <div className="toasts" aria-live="polite">
-        {toasts.map((t) => (
-          <div key={t.id} className={`toast${t.bad ? ' bad' : ''}`}>{t.text}</div>
-        ))}
-      </div>
+      <Inspector
+        spec={spec}
+        scene={scene}
+        hello={hello}
+        onTool={onTool}
+        tab={tab}
+        onTab={setTab}
+        layerId={scene ? (layerOf[scene.id] ?? null) : null}
+        onPickLayer={pickLayer}
+        localMs={localMs}
+        missing={missing}
+      />
     </div>
   );
 }

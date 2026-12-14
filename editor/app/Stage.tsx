@@ -12,11 +12,19 @@ import { ENGINE_LOADERS } from '@masia-media-lab/player/engines';
 import type { FilmSpec } from '@masia-media-lab/spec';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { withStills } from '../src/footage';
-import { momentAt } from './model';
+import { activeLayers, momentAt, topFirst } from './model';
 
 const MAX_PREVIEW_WIDTH = 960;
 
-export function Stage({ spec, tMs, onReady }: { spec: FilmSpec; tMs: number; onReady?: () => void }): React.ReactElement {
+interface Props {
+  spec: FilmSpec;
+  tMs: number;
+  onReady?: () => void;
+  /** The media the player could not open, each time a player is made: the artifacts panel marks them. */
+  onMissing?: (srcs: string[]) => void;
+}
+
+export function Stage({ spec, tMs, onReady, onMissing }: Props): React.ReactElement {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [player, setPlayer] = useState<FilmPlayer | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -24,6 +32,8 @@ export function Stage({ spec, tMs, onReady }: { spec: FilmSpec; tMs: number; onR
   const [stillsOnly, setStillsOnly] = useState(false);
   const ready = useRef(onReady);
   ready.current = onReady;
+  const missed = useRef(onMissing);
+  missed.current = onMissing;
   const wanted = useRef<number | null>(null);
   const busy = useRef(false);
   const played = spec.scenes.some((s) => !s.parked);
@@ -61,6 +71,7 @@ export function Stage({ spec, tMs, onReady }: { spec: FilmSpec; tMs: number; onR
         }
         made = p;
         setMissing([...p.assets.missing]);
+        missed.current?.([...p.assets.missing]);
         setStillsOnly(stills);
         setProblem(null);
         setPlayer(p);
@@ -97,21 +108,36 @@ export function Stage({ spec, tMs, onReady }: { spec: FilmSpec; tMs: number; onR
     void pump(player);
   }, [player, tMs, pump]);
 
-  const aspect = `${spec.size.w} / ${spec.size.h}`;
-  if (!played) return <div className="stage empty" style={{ aspectRatio: aspect }}>The film has no played scenes.</div>;
+  const box = { aspectRatio: `${spec.size.w} / ${spec.size.h}`, ['--ar' as string]: String(spec.size.w / spec.size.h) } as React.CSSProperties;
+  if (!played) {
+    return (
+      <div className="pic stage empty" style={box}>
+        <div className="pic-empty">
+          <b>No scene is played</b>
+          <span>Every scene is parked. Unpark one in the scene list, or add a scene.</span>
+        </div>
+      </div>
+    );
+  }
 
   const moment = momentAt(spec, tMs);
+  const top = moment ? topFirst(activeLayers(moment.scene, moment.localMs))[0] : undefined;
   return (
-    <div className="stage" style={{ aspectRatio: aspect }} data-testid="stage">
+    <div className="pic stage" style={box} data-testid="stage">
       <canvas ref={canvasRef} className="film" />
       {moment ? (
-        <div className="hud">
-          <span>
-            {moment.scene.id} · {moment.scene.title}
-          </span>
-          <span>
-            {(moment.localMs / 1000).toFixed(1)} s{moment.inPause ? ' (pause)' : ''}
-          </span>
+        <span className="hud at-l">
+          {moment.scene.id}
+          {moment.inPause ? ' · pause' : top ? ` · ${top.id}` : ''}
+        </span>
+      ) : null}
+      <span className="hud at-r num">
+        {spec.size.w} × {spec.size.h} · {spec.fps} fps
+      </span>
+      {moment && moment.scene.layers.length === 0 ? (
+        <div className="pic-empty">
+          <b>Nothing to draw yet</b>
+          <span>{moment.scene.id} has no layers. Add one in the inspector, or ask the prompt to build it.</span>
         </div>
       ) : null}
       {problem ? <div className="stage-note bad">{problem}</div> : null}
