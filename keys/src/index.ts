@@ -203,8 +203,9 @@ function isUserAlone(dacl: string, sid: string): boolean {
 /**
  * Cuts a file's access list on Windows to the user alone, by security id (the same in every language): the file belongs to the
  * user (a file an elevated administrator makes belongs to the Administrators group), inherits nothing, and has one entry, full
- * control for the user; every other entry is removed, the ones written on the file itself too (SYSTEM and the Administrators group
- * among them, when the folder handed down none). An administrator can still take the file over, as root can elsewhere. The list
+ * control for the user; every other entry is removed, the file's own too: a new file in a folder that hands down nothing gets
+ * SYSTEM and the Administrators group written on it, and icacls on some machines keeps the entries it stops inheriting as the
+ * file's own. An administrator can still take the file over, as root can elsewhere. The list
  * is read back, and refused on a drive that keeps none (FAT, exFAT), where icacls answers as if it had worked.
  */
 async function toUserAlone(file: string): Promise<void> {

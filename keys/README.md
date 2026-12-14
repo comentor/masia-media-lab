@@ -29,8 +29,9 @@ one, so a reader never sees half of it.
 - macOS and Linux: the folder is 0700 and the file 0600, and a file found readable by others is set back to 0600 when it is read.
 - Windows: before a key is written into the temporary file, `icacls` makes the user its owner (a file an elevated administrator
   makes belongs to the Administrators group otherwise) and cuts its access list to one entry, full control, for the user's
-  security id. Every other entry is removed: the inherited ones, and the ones written on the file itself, which is what a new file
-  gets in a folder that hands down none (SYSTEM and the Administrators group). The list is then read back in SDDL and compared by
+  security id. Every other entry is removed by security id, inherited or the file's own: turning inheritance off is not enough, as
+  a new file in a folder that hands down nothing gets SYSTEM and the Administrators group written on it, and on the CI runner
+  icacls kept the entries it stopped inheriting as the file's own. The list is then read back in SDDL and compared by
   security id, which reads the same in every language of Windows: anything but that one entry, and nothing is written. So no
   other account, service or group is let in by the list; an administrator can still take the file over (take ownership, then
   grant himself read), as root can read a 0600 file elsewhere. That happens at every save, so a file someone opened to others is
@@ -40,8 +41,8 @@ one, so a reader never sees half of it.
   file another program holds open (a virus scanner, a reader) is tried again for about three seconds.
 
 The Windows side was checked on a Windows 11 machine, the other on macOS; CI runs the tests below on Ubuntu and on Windows, where
-the user is the computer's own administrator account (SDDL writes it LA) and a new file gets SYSTEM and the Administrators group
-written on it.
+the user is the computer's own administrator account (SDDL writes it LA) and `icacls /inheritance:r` leaves SYSTEM and the
+Administrators group on a file as its own entries.
 
 ## What a key never becomes
 

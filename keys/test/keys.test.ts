@@ -57,19 +57,27 @@ const userSid = posix
 // SDDL writes the computer's own administrator account (its id ends in -500) as LA
 const user = userSid.endsWith('-500') ? `(?:${userSid}|LA)` : userSid;
 
+/** An access list that inherits nothing and is one entry, full control, for the user running the test. */
+const userAlone = new RegExp(`^D:P[A-Z]*\\(A;;FA;;;${user}\\)$`);
+
 /**
- * On Windows: the file belongs to the user running the test, and its access list, compared by security id (the same in every
- * language of Windows), inherits nothing and is one entry, full control, for that user; no SYSTEM, no Administrators group.
+ * On Windows: the file's access list, compared by security id (the same in every language of Windows), inherits nothing and is
+ * one entry, full control, for the user running the test; no SYSTEM, no Administrators group.
  */
 async function toUserAloneOnWindows(path: string): Promise<void> {
   if (posix) return;
-  expect(await accessList(path)).toMatch(new RegExp(`^D:P[A-Z]*\\(A;;FA;;;${user}\\)$`));
-  // the owner, which icacls does not save, as PowerShell reads the whole descriptor
-  const { stdout } = await promisify(execFile)('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '(Get-Acl -LiteralPath $env:MML_ACL_FILE).Sddl'], {
-    windowsHide: true,
-    env: { ...process.env, MML_ACL_FILE: path },
-  });
-  expect(stdout.trim()).toMatch(new RegExp(`^O:${user}G:`));
+  expect(await accessList(path)).toMatch(userAlone);
+}
+
+/** Who owns a file, as an SDDL owner (`O:S-1-5-21-…`), which icacls does not save: read by PowerShell through .NET. */
+async function ownerOf(path: string): Promise<string> {
+  const sections = '[System.Security.AccessControl.AccessControlSections]::Owner';
+  const { stdout } = await promisify(execFile)(
+    'powershell.exe',
+    ['-NoProfile', '-NonInteractive', '-Command', `[System.IO.File]::GetAccessControl($env:MML_ACL_FILE, ${sections}).GetSecurityDescriptorSddlForm(${sections})`],
+    { windowsHide: true, env: { ...process.env, MML_ACL_FILE: path } },
+  );
+  return stdout.trim();
 }
 
 describe('the providers', () => {
@@ -136,20 +144,31 @@ describe('the store', () => {
     await toUserAloneOnWindows(file);
   });
 
-  it('on Windows, also in a folder that hands down no entries, where a new file gets SYSTEM and the Administrators group written on it', async () => {
+  it('on Windows, also in a folder that hands down no entries, where a new file gets SYSTEM or the Administrators group written on it', async () => {
     if (posix) return;
     const folder = join(dir, 'config', 'masia-media-lab');
     await mkdir(folder, { recursive: true });
     await icacls(folder, '/inheritance:r', '/grant:r', `*${userSid}:(F)`);
-    // what Windows then gives a new file there: the entries of the process's own default list, not marked inherited
+    // where icacls keeps the entries it no longer inherits as the folder's own (it does on the CI runner), they go by id
+    const others = [...(await accessList(folder)).matchAll(/;;;([^)]+)\)/g)].map((m) => m[1]!).filter((who) => !new RegExp(`^${user}$`).test(who));
+    if (others.length > 0) await icacls(folder, '/remove', ...others.map((who) => `*${who}`));
+    expect(await accessList(folder)).toMatch(userAlone);
+    // what Windows then gives a new file there: the entries of the process's own default list, written on the file, not inherited
     const probe = join(folder, 'probe');
     await writeFile(probe, '');
-    expect(await accessList(probe)).toMatch(/\(A;;FA;;;(SY|BA)\)/);
+    expect(await accessList(probe)).toMatch(/\(A;;[A-Z]+;;;(SY|BA)\)/);
     await rm(probe);
     await saveKey(file, 'ANTHROPIC_API_KEY', ANTHROPIC);
     await toUserAloneOnWindows(file);
     expect(await readKeys(file)).toEqual({ ANTHROPIC_API_KEY: ANTHROPIC });
   });
+
+  // PowerShell, the one tool here that reads a file's owner, takes seconds to start on the CI runner: the time is its start, not the save's
+  it('on Windows, the file belongs to the user (a file an elevated administrator makes would belong to the Administrators group)', async () => {
+    if (posix) return;
+    await saveKey(file, 'ANTHROPIC_API_KEY', ANTHROPIC);
+    expect(await ownerOf(file)).toMatch(new RegExp(`^O:${user}$`));
+  }, 30_000);
 
   it('replaces a file another program holds open (a reader, a virus scanner) once it lets go', async () => {
     await saveKey(file, 'ANTHROPIC_API_KEY', ANTHROPIC);
