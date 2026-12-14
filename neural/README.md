@@ -155,7 +155,7 @@ reads no model and needs no key. The loop itself (`plan`, `step`, `pick`, `stitc
 [STEER.md](STEER.md).
 
 <!-- steer-table -->
-6 clips, each made once with one seed (a steered clip: one seed a trial). **The shape median is the gate's median correlation over a step's new frames against the whole pack (the bar is 0.65); the seam is the mean difference in levels from the frame a step starts on to its first new frame, beside it in brackets the median difference between neighbouring frames inside the step; the thirds are the shape median over the clip's first, middle and last third of its frames, whatever its steps, beside each in brackets its frames under their bar.** One clip a mode is not a measure of a model: it says what these clips did.
+7 clips, each made once with one seed (a steered clip: one seed a trial). **The shape median is the gate's median correlation over a step's new frames against the whole pack (the bar is 0.65); the seam is the mean difference in levels from the frame a step starts on to its first new frame, beside it in brackets the median difference between neighbouring frames inside the step; the thirds are the shape median over the clip's first, middle and last third of its frames, whatever its steps, beside each in brackets its frames under their bar.** One clip a mode is not a measure of a model: it says what these clips did.
 
 **Clips of 81 frames.**
 
@@ -167,6 +167,12 @@ reads no model and needs no key. The loop itself (`plan`, `step`, `pick`, `stitc
 | city | WAN 2.2 Fun Control 14B | one shot, with control | 0.61 · - (13.9) | 0.56 · 29.8 (23.8) | 0.66 · 22.5 (26.2) | 0.62 · 28.2 (30.0) | 0.90 · 5.7 (2.2) | 0.58 (15) · 0.64 (10) · 0.89 (4) | 29/81 · 0.63 | FAIL | 1 | this machine, 11 min |
 | city | WAN 2.2 Fun Control 14B | steps of 16, no selection | 0.61 · - (15.4) | 0.43 · 23.7 (18.5) | 0.33 · 12.3 (15.0) | 0.25 · 8.6 (10.7) | 0.70 · 3.8 (1.1) | 0.53 (17) · 0.31 (27) · 0.69 (8) | 52/81 · 0.49 | PASS | 5 | this machine, 48 min |
 | city | WAN 2.2 Fun Control 14B | steps of 16, the gates pick | 0.63 · - (14.9) · s2 of 3 | 0.44 · 27.2 (20.9) · s3 of 3 | 0.41 · 13.9 (19.3) · s3 of 3 | 0.33 · 12.9 (14.3) · s1 of 3 | 0.71 · 3.9 (1.2) · s1 of 3 | 0.56 (15) · 0.39 (27) · 0.70 (8) | 50/81 · 0.49 | PASS | 15 | this machine, 109 min |
+
+**Clips of 177 frames.**
+
+| scene | model | mode | step 1: shape · seam (motion) | step 2: shape · seam (motion) | step 3: shape · seam (motion) | thirds: shape (frames under) | clip: frames under their bar · median | flicker | jobs | price |
+|---|---|---|---|---|---|---|---|---|---|---|
+| city | WAN 2.2 Fun Control 14B | steps of 80, no selection | 0.61 · - (13.6) | 0.60 · 14.6 (18.2) | 0.77 · 3.4 (1.1) | 0.62 (10) · 0.59 (29) · 0.77 (16) | 55/177 · 0.61 | PASS | 3 | this machine, 19 min |
 <!-- /steer-table -->
 
 **The three modes.** One clip, the city of the bench (81 frames at 16 fps), cut into five steps of 16 new frames (step 1 is frames 0
@@ -179,6 +185,15 @@ the whole pack, its frame-by-frame correlations cut into the steps.
   two steered modes differ only in the number of trials. Where a step's inputs were exactly those of the no-selection clip's step (the
   same start frame, the same stretch, model and prompt: the same `inputsHash`), its seed-1 trial is that clip's trial, copied and not
   made again; its record's notes say so, and its jobs and price count it.
+
+**The whole flight (the second table).** Eighty-one frames are one job of either model, so there one shot holds the whole clip and
+steps can only add joints. The second table is the city's whole flight at its own speed, longer than a job: flight frames 0 to 176 one
+by one, 177 frames (4k + 1, so steps of 80 and of 16 divide it; the flight's last three frames are left out), on WAN alone (this
+machine). There is no one-shot row, as the flight does not fit one job.
+- **steps of 80, no selection**: the model's window, joined end to end. Three jobs of 80, 80 and 16 new frames, each started on the
+  last frame of the one before; seed 1.
+- **steps of 80, the gates pick**: the same windows, three trials each; seed 1 is the no-selection clip's trial where the inputs are the same.
+- **steps of 16, the gates pick**: eleven steps of 16, three trials each, as in the first table.
 
 The two models start a step differently. WAN 2.2 Fun Control 14B is given the locked frame as frame 0 of the step. LTX-Video's IC-LoRA
 on Replicate takes no start frame (`describe().steps.start` is false), so each of its steps is a new picture under the same control,

@@ -1,0 +1,135 @@
+{
+  "kind": "steer-drift",
+  "version": 1,
+  "scene": "city",
+  "mode": "steps",
+  "label": "WAN 2.2 Fun Control 14B",
+  "adapter": "comfy-wan",
+  "where": "this machine",
+  "fps": 16,
+  "stepFrames": 80,
+  "trials": 1,
+  "floor": null,
+  "pack": {
+    "engine": "city-control-pack",
+    "contentHash": "f62ca6097669a68bebc2d3ee65175df980c633f85a4b2c0db387c18e3d26db1e",
+    "frames": 177,
+    "width": 832,
+    "height": 480
+  },
+  "steps": [
+    {
+      "id": "step-1",
+      "places": [
+        0,
+        80
+      ],
+      "shapeMedian": 0.6126,
+      "under": 14,
+      "frames": 81,
+      "seam": null,
+      "motion": 13.6073,
+      "trial": {
+        "id": "comfy-wan-s1",
+        "by": "gate",
+        "of": 1,
+        "start": "first step"
+      }
+    },
+    {
+      "id": "step-2",
+      "places": [
+        80,
+        160
+      ],
+      "shapeMedian": 0.5997,
+      "under": 41,
+      "frames": 80,
+      "seam": 14.6448,
+      "motion": 18.1775,
+      "trial": {
+        "id": "comfy-wan-s1",
+        "by": "gate",
+        "of": 1,
+        "start": "given"
+      }
+    },
+    {
+      "id": "step-3",
+      "places": [
+        160,
+        176
+      ],
+      "shapeMedian": 0.7674,
+      "under": 0,
+      "frames": 16,
+      "seam": 3.4346,
+      "motion": 1.131,
+      "trial": {
+        "id": "comfy-wan-s1",
+        "by": "gate",
+        "of": 1,
+        "start": "given"
+      }
+    }
+  ],
+  "thirds": [
+    {
+      "places": [
+        0,
+        58
+      ],
+      "shapeMedian": 0.6225,
+      "under": 10,
+      "frames": 59
+    },
+    {
+      "places": [
+        59,
+        117
+      ],
+      "shapeMedian": 0.5868,
+      "under": 29,
+      "frames": 59
+    },
+    {
+      "places": [
+        118,
+        176
+      ],
+      "shapeMedian": 0.7681,
+      "under": 16,
+      "frames": 59
+    }
+  ],
+  "clip": {
+    "shape": {
+      "status": "FAIL",
+      "frames": 177,
+      "bar": 0.65,
+      "ownMargin": 0.1,
+      "failedFrames": 111,
+      "failedFramesRelative": 55,
+      "worstCorrelation": 0.2475,
+      "worstFrame": 125,
+      "medianCorrelation": 0.6126,
+      "reads": "depth+masks"
+    },
+    "flicker": {
+      "status": "PASS",
+      "windows": 10,
+      "flickeringWindows": 0,
+      "strongestLevels": 0.2,
+      "pops": 0
+    }
+  },
+  "jobs": 3,
+  "cost": null,
+  "wallTimeS": 1110.3,
+  "source": "a steered clip: 3 steps of 80 new frames, 3 trials run",
+  "notes": [
+    "control from the pack's depth; reference: its first frame",
+    "control from the pack's depth; started on the frame it was given (the reference too)"
+  ],
+  "ranAt": "2026-12-14T07:18:13.203Z"
+}
