@@ -23,17 +23,28 @@ Run from the repository root. Relative paths resolve against the directory you r
 
 ```
 pnpm --filter @masia-media-lab/export film render spec/examples/lore-short.json --out export/out/x.mp4 [--fps 30] [--from 2 --to 5]
+pnpm --filter @masia-media-lab/export film render spec/examples/lore-12.json --scene s07 --layers engine --out export/out/s07.mp4 [--from 19 --to 22]
 pnpm --filter @masia-media-lab/export film mix examples/hello-film/hello-film.json --out out/hello.wav [--lang en] [--loudness=-14] [--plan]
 pnpm --filter @masia-media-lab/export film cut export/out/x.mp4 [--out DIR] [--rungs 540p30,720p60,1080p60]
 pnpm --filter @masia-media-lab/export film still spec/examples/lore-short.json --at 26.6 --out out/frame.png
 pnpm --filter @masia-media-lab/export film hash spec/examples/lore-short.json --at 1.5 --at 1.5
 pnpm --filter @masia-media-lab/export film cadence --clip-fps 24 --film-fps 30
-pnpm --filter @masia-media-lab/export test                                  # 72 tests, needs the browser and ffmpeg
+pnpm --filter @masia-media-lab/export test                                  # 76 tests, needs the browser and ffmpeg
 ```
 
 `render` also takes `--scale K` (canvas size as a multiple of the spec's, so `--scale 1.5` turns 720p into 1080p),
 `--lang`, `--captions off|sentence|karaoke` (off by default), `--capture png|raw`, `--crf`, `--no-masia`, `--no-audio`,
 `--loudness=LUFS` (bring the mix to a loudness, see Sound), `--channel chrome` (installed Chrome, not the bundled Chromium) and `--root DIR` (what `/repo/` serves).
+
+**One scene.** `--scene ID` renders that scene alone, from its first frame to its last; with it, `--from` and `--to` are seconds
+inside the scene. `--layers film` (the default) plays the scene's layers as the film has them. `--layers engine` plays what the lab's
+engines draw instead: in that scene the engine layers (`island`, `city`, `sphere`, `pickup`, `comic-flip`, `papyrus`) are turned on,
+every other layer is parked and the transition in becomes a cut, in a copy of the spec written next to it (so relative `src` paths
+resolve as for the film) and removed when the render ends; the spec file itself is not touched (`src/scene.ts`). A scene with no
+engine layer, a parked scene or `--layers` without `--scene` is refused. The editor's "Render scene" and the tool
+`studio_scene_render` call the same function and put the video back into the film as a new parked video layer of the scene.
+`test/scene.test.ts` renders 0.2 s of a city scene in engine mode at 320x180 and checks that the first frame holds the city and
+none of the scene's own colour.
 
 ## Pipeline
 

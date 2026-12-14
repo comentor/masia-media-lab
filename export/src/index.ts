@@ -1,3 +1,4 @@
+export { renderScene, sceneBounds, sceneSpec, SCENE_LAYERS, type SceneLayers, type SceneRenderOptions } from './scene.ts';
 export { renderFilm, captureFrames, frameRange, loadSpecFile, sha256, type RenderOptions, type RenderResult } from './render.ts';
 export { cutLadder, type CutOptions, type CutResult } from './cut.ts';
 export { RUNGS, selectRungs, rungFilter, twoPassArgs, type Rung } from './ladder.ts';

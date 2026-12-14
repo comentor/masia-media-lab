@@ -6,9 +6,11 @@ import { RUNGS } from './ladder.ts';
 import { renderMix } from './mix.ts';
 import { fromInvocation } from './paths.ts';
 import { loadSpecFile, renderFilm, renderStill, requireWorld } from './render.ts';
+import { renderScene, SCENE_LAYERS } from './scene.ts';
 
 const USAGE = [
-  'film render <spec.json> --out <file.mp4> [--fps N] [--from S] [--to S] [--scale K] [--lang L]',
+  'film render <spec.json> --out <file.mp4> [--fps N] [--from S] [--to S] [--scene ID [--layers film|engine]] [--scale K] [--lang L]',
+  '            (with --scene, --from/--to are seconds inside the scene)',
   '            [--captions off|sentence|karaoke] [--capture raw|png] [--crf N] [--no-masia] [--no-audio]',
   '            [--loudness=LUFS] [--channel chrome] [--root DIR]',
   'film mix <spec.json> --out <file.wav> [--lang L] [--from S] [--to S] [--loudness=LUFS] [--plan]',
@@ -40,6 +42,8 @@ async function main(argv: string[]): Promise<number> {
       fps: { type: 'string' },
       from: { type: 'string' },
       to: { type: 'string' },
+      scene: { type: 'string' },
+      layers: { type: 'string' },
       scale: { type: 'string' },
       lang: { type: 'string' },
       captions: { type: 'string' },
@@ -69,12 +73,12 @@ async function main(argv: string[]): Promise<number> {
   if (cmd === 'render') {
     if (!target || !values.out) throw new Error('film render <spec.json> --out <file.mp4>');
     const specFile = fromInvocation(target);
-    const r = await renderFilm({
+    const layers = oneOf(values.layers, 'layers', SCENE_LAYERS);
+    if (values.scene === undefined && layers !== undefined) throw new Error('--layers needs --scene: it says which layers of that scene to render');
+    const common = {
       specFile,
       out: fromInvocation(values.out),
       fps: num(values.fps, 'fps'),
-      fromS: num(values.from, 'from'),
-      toS: num(values.to, 'to'),
       scale: num(values.scale, 'scale'),
       lang: values.lang,
       captions: oneOf(values.captions, 'captions', ['off', 'sentence', 'karaoke'] as const),
@@ -85,8 +89,11 @@ async function main(argv: string[]): Promise<number> {
       masia: values['no-masia'] ? false : undefined,
       audio: values['no-audio'] ? false : undefined,
       loudness: num(values.loudness, 'loudness'),
-      onProgress: (p) => process.stderr.write(`\r${p.done}/${p.total} frames, ${p.rate.toFixed(1)} fps, ${Math.round(p.etaS)} s left   `),
-    });
+      onProgress: (p: { done: number; total: number; rate: number; etaS: number }) => process.stderr.write(`\r${p.done}/${p.total} frames, ${p.rate.toFixed(1)} fps, ${Math.round(p.etaS)} s left   `),
+    };
+    const r = values.scene !== undefined
+      ? await renderScene({ ...common, scene: values.scene, fromS: num(values.from, 'from'), toS: num(values.to, 'to'), ...(layers !== undefined ? { layers } : {}) })
+      : await renderFilm({ ...common, fromS: num(values.from, 'from'), toS: num(values.to, 'to') });
     process.stderr.write('\n');
     for (const w of r.warnings) console.error('warning: ' + w);
     console.log(`${r.out}: ${r.probe.width}x${r.probe.height} ${r.probe.fps} fps, ${r.frames} frames, ${r.durationS.toFixed(2)} s, ${(r.probe.bytes / 1e6).toFixed(2)} MB, ${r.probe.kbps} kbit/s, rendered in ${r.elapsedS.toFixed(1)} s (${(r.frames / r.elapsedS).toFixed(1)} frames/s)`);
