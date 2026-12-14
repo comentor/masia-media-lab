@@ -13,9 +13,11 @@ import { ENGINE_LOADERS } from '@masia-media-lab/player/engines';
 import type { FilmSpec } from '@masia-media-lab/spec';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { withStills } from '../src/footage';
-import { activeLayers, momentAt, topFirst } from './model';
+import { captionFallback, langName, momentAt, stageLabel } from './model';
 
 const MAX_PREVIEW_WIDTH = 960;
+/** A player that takes longer than this to make is shown as loading; a quicker one (most edits) does not flash the note. */
+const LOADING_AFTER_MS = 250;
 
 interface Props {
   spec: FilmSpec;
@@ -33,6 +35,8 @@ export function Stage({ spec, tMs, lang, onReady, onMissing }: Props): React.Rea
   const [problem, setProblem] = useState<string | null>(null);
   const [missing, setMissing] = useState<string[]>([]);
   const [stillsOnly, setStillsOnly] = useState(false);
+  // the engines and media of this version are still being fetched: the canvas holds the last picture drawn, or none
+  const [loading, setLoading] = useState(false);
   const ready = useRef(onReady);
   ready.current = onReady;
   const missed = useRef(onMissing);
@@ -46,6 +50,7 @@ export function Stage({ spec, tMs, lang, onReady, onMissing }: Props): React.Rea
     if (!canvas || !played) return;
     let cancelled = false;
     let made: FilmPlayer | null = null;
+    const slow = setTimeout(() => setLoading(true), LOADING_AFTER_MS);
     const create = (film: FilmSpec): Promise<FilmPlayer> =>
       FilmPlayer.create({
         spec: film,
@@ -74,6 +79,8 @@ export function Stage({ spec, tMs, lang, onReady, onMissing }: Props): React.Rea
           return;
         }
         made = p;
+        clearTimeout(slow);
+        setLoading(false);
         setMissing([...p.assets.missing]);
         missed.current?.([...p.assets.missing]);
         setStillsOnly(stills);
@@ -81,10 +88,14 @@ export function Stage({ spec, tMs, lang, onReady, onMissing }: Props): React.Rea
         setPlayer(p);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setProblem(err instanceof Error ? err.message : String(err));
+        if (cancelled) return;
+        clearTimeout(slow);
+        setLoading(false);
+        setProblem(err instanceof Error ? err.message : String(err));
       });
     return () => {
       cancelled = true;
+      clearTimeout(slow);
       made?.dispose();
     };
   }, [spec, played, lang]);
@@ -125,14 +136,15 @@ export function Stage({ spec, tMs, lang, onReady, onMissing }: Props): React.Rea
   }
 
   const moment = momentAt(spec, tMs);
-  const top = moment ? topFirst(activeLayers(moment.scene, moment.localMs))[0] : undefined;
+  const shownLang = lang ?? spec.languages[0] ?? 'en';
+  const fell = moment && !loading ? captionFallback(moment, shownLang) : null;
   return (
-    <div className="pic stage" style={box} data-testid="stage">
+    <div className="pic stage" style={box} data-testid="stage" aria-busy={loading}>
       <canvas ref={canvasRef} className="film" />
-      {moment ? (
-        <span className="hud at-l">
-          {moment.scene.id}
-          {moment.inPause ? ' · pause' : top ? ` · ${top.id}` : ''}
+      {moment ? <span className={`hud at-l${loading ? ' wait' : ''}`}>{stageLabel(moment, loading)}</span> : null}
+      {fell ? (
+        <span className="hud at-l2" title={`${fell.sentenceId} has no ${langName(shownLang)} text: the caption falls back to ${langName(fell.shown)}`}>
+          Caption in {langName(fell.shown)} · no {langName(shownLang)} text
         </span>
       ) : null}
       <span className="hud at-r num">
@@ -144,9 +156,10 @@ export function Stage({ spec, tMs, lang, onReady, onMissing }: Props): React.Rea
           <span>{moment.scene.id} has no layers. Add one in the inspector, or ask the prompt to build it.</span>
         </div>
       ) : null}
+      {loading && !problem ? <div className="stage-note">Loading the preview: the engines and media of this version. The picture is the last one drawn.</div> : null}
       {problem ? <div className="stage-note bad">{problem}</div> : null}
-      {stillsOnly ? <div className="stage-note">The footage could not be opened (offline?): the stills are shown. Sound is off.</div> : null}
-      {!problem && !stillsOnly && missing.length > 0 ? <div className="stage-note">Not drawn (media not found or an engine that could not start): {missing.join(', ')}</div> : null}
+      {loading ? null : stillsOnly ? <div className="stage-note">The footage could not be opened (offline?): the stills are shown. Sound is off.</div> : null}
+      {!loading && !problem && !stillsOnly && missing.length > 0 ? <div className="stage-note">Not drawn (media not found or an engine that could not start): {missing.join(', ')}</div> : null}
     </div>
   );
 }

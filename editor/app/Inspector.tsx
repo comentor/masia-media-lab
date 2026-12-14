@@ -36,6 +36,7 @@ import {
   langName,
   layerWhat,
   mediaUrl,
+  narrationHeader,
   neuralPair,
   neuralRunPassed,
   newCameraKey,
@@ -913,9 +914,7 @@ function NarrationTab({ spec, scene, lang, log, pick, onTool }: { spec: FilmSpec
     <div className="insp-body" role="tabpanel" id="insp-narration" aria-labelledby="itab-narration">
       <div className="sec-h">
         <h3>Narration</h3>
-        <span className="meta">
-          {scene.sentences.length} lines · {langs.map(langName).join(', ')}
-        </span>
+        <span className="meta">{narrationHeader(scene, lang, spec.languages)}</span>
       </div>
       {sceneTakes.length > 0 ? (
         <div className="takes" aria-label="Takes of the whole scene">

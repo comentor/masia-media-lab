@@ -44,6 +44,36 @@ export function momentAt(spec: FilmSpec, tMs: number): Moment | null {
   return scene ? { scene, localMs: at.localMs, inPause: at.inPause } : null;
 }
 
+/** The preview's corner label: the scene, and the layer on top at the moment, or that the preview is still loading what it draws. */
+export function stageLabel(moment: Moment, loading: boolean): string {
+  if (moment.inPause) return `${moment.scene.id} · pause`;
+  if (loading) return `${moment.scene.id} · loading…`;
+  const top = topFirst(activeLayers(moment.scene, moment.localMs))[0];
+  return top ? `${moment.scene.id} · ${top.id}` : moment.scene.id;
+}
+
+/**
+ * The language the caption of the line spoken at the moment is shown in, when the picked one has no text for it: the player shows
+ * the first language the line has (player `sentenceText`). Null when the line has the picked language, or no line is spoken.
+ */
+export function captionFallback(moment: Moment, lang: string): { sentenceId: string; shown: string } | null {
+  if (moment.inPause) return null;
+  const s = activeSentence(moment.scene, moment.localMs);
+  if (!s || s.text[lang] !== undefined) return null;
+  const shown = Object.keys(s.text)[0];
+  return shown ? { sentenceId: s.id, shown } : null;
+}
+
+/** The Narration header: the lines, and only the languages they have text in; the picked one is named when it has none. */
+export function narrationHeader(scene: Scene, lang: string, languages: readonly string[]): string {
+  const lines = `${scene.sentences.length} lines`;
+  const order = [...new Set([lang, ...languages, ...scene.sentences.flatMap((s) => Object.keys(s.text))])];
+  const withText = order.filter((l) => scene.sentences.some((s) => (s.text[l] ?? '').trim() !== ''));
+  if (withText.length === 0) return `${lines} · no text`;
+  const names = withText.map(langName).join(', ');
+  return withText.includes(lang) ? `${lines} · ${names}` : `${lines} · ${names} · no ${langName(lang)} text`;
+}
+
 /** Film time of the start of scene `id`, or null when it is parked (the film does not play it). */
 export function startOf(spec: FilmSpec, id: string): number | null {
   return sceneSpans(spec).find((s) => s.sceneId === id)?.startMs ?? null;

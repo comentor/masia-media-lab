@@ -214,6 +214,8 @@ kbd { font: 500 var(--st-t-11)/1 var(--st-font); color: inherit; opacity: 0.8; }
 .pic canvas.film { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .hud { position: absolute; display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: var(--st-r-s); background: var(--st-hud); color: var(--st-hud-ink); font-size: var(--st-t-11); white-space: nowrap; max-width: calc(50% - 12px); overflow: hidden; text-overflow: ellipsis; }
 .hud.at-l { top: 8px; left: 8px; } .hud.at-r { top: 8px; right: 8px; }
+.hud.at-l2 { top: 34px; left: 8px; box-shadow: inset 2px 0 0 var(--st-stale); }
+.hud.wait { opacity: 0.75; }
 .pic-empty { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; gap: 6px; padding: var(--st-16); color: var(--st-hud-ink); background: color-mix(in oklch, var(--st-stage) 80%, transparent); }
 .pic-empty b { font-size: var(--st-t-13); font-weight: 500; }
 .pic-empty span { opacity: 0.8; }

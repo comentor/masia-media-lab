@@ -6,6 +6,7 @@ import {
   basenameOf,
   bytesText,
   cameraKeyAt,
+  captionFallback,
   clock,
   framesUnder,
   isPictureSrc,
@@ -13,6 +14,7 @@ import {
   mediaUrl,
   momentAt,
   moveId,
+  narrationHeader,
   neuralPair,
   neuralRunPassed,
   newCameraKey,
@@ -24,11 +26,13 @@ import {
   secText,
   seconds,
   shortModels,
+  stageLabel,
   startOf,
   timecode,
   topFirst,
 } from '../app/model';
-import type { NeuralRun } from '@masia-media-lab/spec';
+import type { FilmSpec, NeuralRun } from '@masia-media-lab/spec';
+import lore12 from '@masia-media-lab/spec/examples/lore-12.json';
 import type { LogEntry } from '@masia-media-lab/studio-tools';
 import { IDLE_RUN, reduceRun, type RunView } from '../app/run-view';
 import type { RunEvent } from '../src/llm/loop';
@@ -292,5 +296,41 @@ describe('neural pass helpers', () => {
     ]);
     expect(paramChangesSince(log, 's04', 14)).toEqual([]);
     expect(paramChangesSince([], 's04', 0)).toEqual([]);
+  });
+});
+describe('the languages a scene has, as the page tells them', () => {
+  const lore = (): FilmSpec => structuredClone(lore12) as FilmSpec;
+  const at = (spec: FilmSpec, sceneId: string, sentence = 0) => {
+    const scene = spec.scenes.find((s) => s.id === sceneId)!;
+    return { scene, localMs: scene.sentences[sentence]!.startMs + 10, inPause: false };
+  };
+
+  it('lists in the Narration header only the languages the lines have text in', () => {
+    const spec = lore();
+    const s04 = spec.scenes.find((s) => s.id === 's04')!;
+    const n = s04.sentences.length;
+    expect(narrationHeader(s04, 'de', spec.languages)).toBe(`${n} lines · English, Ukrainian · no German text`);
+    expect(narrationHeader(s04, 'en', spec.languages)).toBe(`${n} lines · English, Ukrainian`);
+    const s02 = spec.scenes.find((s) => s.id === 's02')!;
+    expect(narrationHeader(s02, 'de', spec.languages)).toBe(`${s02.sentences.length} lines · German, English, Ukrainian`);
+    expect(narrationHeader({ ...s04, sentences: s04.sentences.map((x) => ({ ...x, text: {} })) }, 'en', spec.languages)).toBe(`${n} lines · no text`);
+    expect(narrationHeader({ ...s04, sentences: [] }, 'en', spec.languages)).toBe('0 lines · no text');
+  });
+
+  it('marks a caption shown in another language than the one picked', () => {
+    const spec = lore();
+    expect(captionFallback(at(spec, 's04'), 'de')).toEqual({ sentenceId: spec.scenes[3]!.sentences[0]!.id, shown: 'en' });
+    expect(captionFallback(at(spec, 's04'), 'en')).toBeNull();
+    expect(captionFallback(at(spec, 's02'), 'de')).toBeNull();
+    // no line spoken: nothing to mark
+    expect(captionFallback({ ...at(spec, 's04'), localMs: -1 }, 'de')).toBeNull();
+  });
+
+  it('says the preview is loading instead of naming a layer it has not drawn yet', () => {
+    const spec = lore();
+    const m = at(spec, 's12');
+    expect(stageLabel(m, false)).toBe('s12 · city');
+    expect(stageLabel(m, true)).toBe('s12 · loading…');
+    expect(stageLabel({ ...m, inPause: true }, false)).toBe('s12 · pause');
   });
 });
