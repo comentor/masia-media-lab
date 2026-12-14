@@ -110,7 +110,9 @@ The city and an island run as 3D viewers in the browser, at
 [comentor.github.io/masia-media-lab](https://comentor.github.io/masia-media-lab/). The city viewer plays the flight and shows
 any frame as the city render draws it, with the same PNG hash in the same Chromium on the same GL. The island viewer draws the
 seam meter on the terrain: the slope break across the join is p99 31.9 degrees per 100 m for a hard paste, 10.0 for a plain
-crossfade and 10.9 for the weld ([`island/README.md`](island/README.md#the-miniature), the author's run of the island demo), which keeps the terrain's texture where the crossfade blurs it. Its Flight camera plays a scripted
+crossfade and 10.9 for the weld ([record](island/records/seam-demo-2026-12-14.json), [`island/README.md`](island/README.md#the-miniature)).
+So the weld is a little worse than the crossfade at p99; it wins only on the terrain's texture (0.90 of the parents' roughness
+against 0.76), the quantity its own matcher pulls towards, so that is a consistency check rather than a measure. Its Flight camera plays a scripted
 route over the miniature, and the same route writes an island control pack of the city's kind.
 
 ![The city viewer plays the flight from one home out to the whole city (recorded on the first 6 s miniature; the viewer now plays the 40 s zoom-out)](city/media/viewer-flight.webp)

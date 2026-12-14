@@ -140,7 +140,8 @@ two synthetic alpine sources at different base levels, and joins them three ways
 crossfade, and the weld (wide feather, base/detail split at 640 m, local roughness pulled to the log
 interpolation of the parents, gain clip 0.7 to 1.5, protected rim near water). Seam zone = the feather
 band on land, 1.5 km off the shore. Measured (slope break, deg per 100 m; texture = detail roughness over
-the parents' interpolated roughness, 1.0 = matched):
+the parents' interpolated roughness, 1.0 = matched; [record](records/seam-demo-2026-12-14.json): two runs on one machine, the
+same report and PNGs byte for byte, and the weld's height hash equal to the one in the control-pack record from another machine):
 
 | variant | max | p99 | mean | texture |
 |---|---|---|---|---|
@@ -150,10 +151,11 @@ the parents' interpolated roughness, 1.0 = matched):
 | source A alone | 19.0 | 12.3 | 4.00 | no seam |
 | source B alone | 17.9 | 11.0 | 3.50 | no seam |
 
-The feather removes the seam (p99 31.9 -> 10.9; the sources alone score 12.3 and 11.0). Band matching does not lower
-the slope-break score: it restores the roughness the crossfade lost (0.76 -> 0.90) and costs 0.9 deg per
-100 m at p99. The texture ratio is the quantity the matcher controls, so it is a consistency check, not
-an independent one. Same seed gives the same SHA-256 (`hashGrid`); tests cover the vertex counts, the
+The feather removes the seam (p99 31.9 -> 10.9; the sources alone score 12.3 and 11.0). **On the seam score the weld is worse
+than a plain crossfade**: 10.9 against 10.0 at p99, 17.8 against 15.4 at the worst cell, 3.67 against 3.31 on the mean. Band
+matching does not lower the slope-break score: it restores the roughness the crossfade lost (0.76 -> 0.90) and costs 0.9 deg per
+100 m at p99. The texture ratio is the only number on which the weld wins, and it is the quantity the matcher controls, so it is a
+consistency check, not an independent one. Same seed gives the same SHA-256 (`hashGrid`); tests cover the vertex counts, the
 area, the score bound (weld under half the paste) and cells near water equal to the paste.
 
 Not in the miniature: real DEMs, erosion (F1), channel guard, pit fill, the picture-space meter, the
