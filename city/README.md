@@ -310,6 +310,9 @@ Options: `--out <dir>`, `--flight zoomout|short|mini`, `--frames a..b` (inclusiv
 writing and the contact sheet live in `src/control-run.ts`, which the [island's pack](../island/README.md#the-control-pack) uses too; the pack's files and
 encodings are the same for both. The city's own pack did not change by it, as far as one check showed: written before and after the change (three frames
 at 640x360), it had the same bytes and the same content hash, on one machine, once; no test pins that hash, since it depends on the GL stack as well as the code.
+`camera.json` and `manifest.json` themselves are built in `src/pack-manifest.ts`, which the [Blender render's pack](../blender/README.md#the-control-pack)
+uses too, so the keys and the wording of the encodings are one text for every engine; the same check (two frames of `--flight mini` at 64x36, before and
+after that move) gave the same bytes.
 
 ![beauty, depth, normals and ids at four frames of the flight](media/05-control-pack.jpg)
 

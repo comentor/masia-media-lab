@@ -17,6 +17,7 @@
     "./gl-flags": "./src/gl-flags.mjs",
     "./control": "./src/control.ts",
     "./pack": "./src/pack.ts",
+    "./pack-manifest": "./src/pack-manifest.ts",
     "./flight": "./src/flight.ts",
     "./passes": "./src/passes.ts",
     "./png": "./src/png.ts",

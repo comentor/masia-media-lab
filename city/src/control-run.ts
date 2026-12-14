@@ -13,24 +13,19 @@
  *
  * Needs a headless Chromium and nothing else: no ffmpeg, no network, no model.
  */
-import { createHash } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { build, type Plugin } from 'esbuild';
 import { chromium, type Page } from 'playwright';
 import type { PackFrame, PackPageInfo } from './control-quant.ts';
-import { DEPTH_CODE_MAX, DEPTH_CODE_MIN, DEPTH_CODE_NONE, NORMAL_CODE_ZERO, PACK_VERSION, depthRelativeStep } from './pack.ts';
+import { DEPTH_CODE_MAX, DEPTH_CODE_MIN, DEPTH_CODE_NONE } from './pack.ts';
+import { packCameraFile, packManifest, sha256 as sha, type LegendEntry } from './pack-manifest.ts';
 import { decodePng, encodeGray16, encodeIndexed8, encodeRgb16 } from './png.ts';
+
+export type { LegendEntry } from './pack-manifest.ts';
 
 export const PASSES = ['beauty', 'depth', 'normals', 'ids'] as const;
 export type PassFile = (typeof PASSES)[number];
-
-export interface LegendEntry {
-  readonly id: number;
-  readonly name: string;
-  readonly color: number;
-  readonly what: string;
-}
 
 /** The two calls a scene's page offers on `window[global]`. */
 interface PageApi<Info, Cfg> {
@@ -64,7 +59,6 @@ export interface PackSpec<Info extends PackPageInfo> {
   readonly argv?: readonly string[];
 }
 
-const sha = (buf: Uint8Array | string): string => createHash('sha256').update(buf).digest('hex');
 const pad = (i: number): string => `f${String(i).padStart(4, '0')}.png`;
 const b64 = (s: string): Uint8Array => new Uint8Array(Buffer.from(s, 'base64'));
 
@@ -204,61 +198,29 @@ export async function runPack<Info extends PackPageInfo>(spec: PackSpec<Info>): 
       }
     }
 
-    const camera = {
-      convention: {
-        spaces: 'right-handed; in view space the camera is at the origin looking down -Z, +Y up, +X right, so a point in front has a negative z and depth stores -z',
-        worldToCamera: 'the 16 numbers are COLUMN-major (m[col * 4 + row]); p_view = M * p_world with p a column vector',
-        pixels: 'x right from the left edge, y DOWN from the top edge; the centre of pixel (x, y) is at (x + 0.5, y + 0.5)',
-        projection: 'pinhole: principal point at the image centre, square pixels, no skew, no lens distortion to undo',
-        units: 'metres and seconds',
-      },
-      fps: info.fps,
-      intrinsics: info.intrinsics,
-      frames: cameras,
-    };
-    const cameraBytes = Buffer.from(`${JSON.stringify(camera, null, 2)}\n`);
+    const cameraBytes = Buffer.from(`${JSON.stringify(packCameraFile({ fps: info.fps, intrinsics: info.intrinsics, frames: cameras }), null, 2)}\n`);
     writeFileSync(join(outDir, 'camera.json'), cameraBytes);
     files.push({ path: 'camera.json', bytes: cameraBytes.length, sha256: sha(cameraBytes) });
 
-    const steps = cameras.map((c) => depthRelativeStep(c.near, c.far));
-    const manifest = {
+    const manifest = packManifest({
       pack: spec.pack,
-      version: PACK_VERSION,
-      ...spec.identity(info),
+      identity: spec.identity(info),
       fps: info.fps,
       flightFrames: info.frames,
-      frames: { first, last, count: list.length, written: list },
-      size: { width, height },
-      units: 'metres; t in seconds; angles in degrees',
-      encodings: {
-        beauty: spec.beauty,
-        depth: {
-          file: '16-bit grey PNG, one sample per pixel',
-          meaning: "linear eye-space depth in metres, log-encoded between that frame's own near and far (camera.json)",
-          decode: `z = near * (far / near) ** ((code - ${DEPTH_CODE_MIN}) / ${DEPTH_CODE_MAX - DEPTH_CODE_MIN})`,
-          noGeometry: `code ${DEPTH_CODE_NONE} means no solid geometry (the sky id), not a surface on the eye`,
-          relativeStep: { min: Math.min(...steps), max: Math.max(...steps), what: 'one code is this fraction of z' },
-        },
-        normals: {
-          file: '16-bit RGB PNG',
-          meaning: spec.normals ?? 'view-space unit normal, flat wherever the beauty material is flat',
-          decode: `component = (code - ${NORMAL_CODE_ZERO}) / ${NORMAL_CODE_ZERO - 1}, so -1, 0 and +1 are exact`,
-          noGeometry: `code ${NORMAL_CODE_ZERO} in all three channels: the zero vector, not a direction`,
-        },
-        ids: {
-          file: '8-bit indexed PNG, drawn with no antialiasing, so one pixel is exactly one id',
-          blendedPixelsMeans: 'pixels whose id came back between two ids, counted before rounding, over every frame written; 0 is the claim',
-          meaning: 'the palette INDEX stored for a pixel is the legend id; the palette only decides what a viewer shows',
-          legend: spec.legend.map((e) => ({ id: e.id, name: e.name, color: `#${e.color.toString(16).padStart(6, '0')}`, what: e.what })),
-          classified: info.classified,
-          blendedPixels: idBlend,
-        },
-      },
-      ...spec.extra(info),
-      files: files.sort((a, b) => (a.path < b.path ? -1 : 1)),
-    };
-    const contentHash = sha(manifest.files.map((f) => `${f.path} ${f.sha256}`).join('\n'));
-    writeFileSync(join(outDir, 'manifest.json'), `${JSON.stringify({ ...manifest, contentHash }, null, 2)}\n`);
+      written: list,
+      width,
+      height,
+      beauty: spec.beauty,
+      ...(spec.normals !== undefined ? { normals: spec.normals } : {}),
+      legend: spec.legend,
+      classified: info.classified,
+      blendedPixels: idBlend,
+      cameras,
+      extra: spec.extra(info),
+      files,
+    });
+    const { contentHash } = manifest;
+    writeFileSync(join(outDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
     const wall = (Date.now() - started) / 1000;
     console.log(`${files.length} files, content hash ${contentHash.slice(0, 16)}  (${wall.toFixed(1)} s, ${(drawMs / list.length).toFixed(0)} ms a frame in the page)`);
 
