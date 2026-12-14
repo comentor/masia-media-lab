@@ -35,16 +35,29 @@ export function artifactParam(kinds?: ArtifactKind | readonly ArtifactKind[]): z
   return z.string().meta({ artifact: marker });
 }
 
+/** The optional `title`, `unit` and `group` of a param, as zod metadata (a JSON Schema carries them to an editor). */
+export function paramLabels(def: Pick<ParamDef, 'title' | 'unit' | 'group'>): { title?: string; unit?: string; group?: string } {
+  return {
+    ...(def.title !== undefined ? { title: def.title } : {}),
+    ...(def.unit !== undefined ? { unit: def.unit } : {}),
+    ...(def.group !== undefined ? { group: def.group } : {}),
+  };
+}
+
 function paramDefSchema(def: ParamDef): z.ZodType {
-  if (def.type === 'number') {
-    let n = z.number();
-    if (def.integer) n = n.int();
-    if (def.min !== undefined) n = n.min(def.min);
-    if (def.max !== undefined) n = n.max(def.max);
-    return n.default(def.default as number).describe(def.doc);
-  }
-  if (def.type === 'boolean') return z.boolean().default(def.default as boolean).describe(def.doc);
-  return z.string().default(def.default as string).describe(def.doc);
+  const field = (() => {
+    if (def.type === 'number') {
+      let n = z.number();
+      if (def.integer) n = n.int();
+      if (def.min !== undefined) n = n.min(def.min);
+      if (def.max !== undefined) n = n.max(def.max);
+      return n.default(def.default as number).describe(def.doc);
+    }
+    if (def.type === 'boolean') return z.boolean().default(def.default as boolean).describe(def.doc);
+    return z.string().default(def.default as string).describe(def.doc);
+  })();
+  const labels = paramLabels(def);
+  return Object.keys(labels).length > 0 ? field.meta(labels) : field;
 }
 
 /** A `GENERATOR_DEFS` param table as a zod schema (the reserved `timeOffsetMs` is not part of it). */
@@ -109,7 +122,7 @@ export function engineParamsJsonSchema(id: string): Record<string, unknown> | nu
   delete json['$schema'];
   const props = { ...((json['properties'] as Record<string, unknown> | undefined) ?? {}) };
   const reserved = RESERVED_PARAMS['timeOffsetMs']!;
-  props['timeOffsetMs'] = { type: 'integer', minimum: reserved.min, default: reserved.default, description: reserved.doc };
+  props['timeOffsetMs'] = { type: 'integer', minimum: reserved.min, default: reserved.default, description: reserved.doc, ...paramLabels(reserved) };
   return { ...json, properties: props };
 }
 

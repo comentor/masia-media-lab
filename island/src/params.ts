@@ -15,15 +15,22 @@ export const WELDS = ["paste", "crossfade", "weld"] as const satisfies readonly 
 /** Scene 7 of the film is 31.52 s and the flight 30 s: at this speed the flight ends as the scene does. */
 const FILM_SPEED = 0.95;
 
+/**
+ * What an editor shows for a knob besides its doc: a human `title`, the `unit` of its value and the `group` it sits in. It rides
+ * in the zod metadata, so the JSON Schema of the knobs carries it too.
+ */
+const knob = (title: string, group: "World" | "Flight", unit?: string) => ({ title, group, ...(unit ? { unit } : {}) });
+
 export const IslandParamsSchema = z
   .object({
-    seed: z.number().int().min(0).max(4_294_967_295).default(1).describe("World seed: the same seed grows the same island (its outline, its terrain and the route over it)."),
+    seed: z.number().int().min(0).max(4_294_967_295).default(1).describe("World seed: the same seed grows the same island (its outline, its terrain and the route over it).").meta(knob("Seed", "World")),
     weld: z
       .enum(WELDS)
       .default("weld")
-      .describe("Which ground is flown: 'paste' (the real elevation dropped in with a narrow feather), 'crossfade' (a wide plain blend) or 'weld' (the seam the meter scores best)."),
-    startS: z.number().min(0).max(ISLAND_FLIGHT.seconds).default(0).describe(`Flight second the layer starts at (the flight is ${ISLAND_FLIGHT.seconds} s).`),
-    speed: z.number().min(0.05).max(10).default(FILM_SPEED).describe("Flight seconds per layer second. Past the end of the flight the camera holds its last view."),
+      .describe("Which ground is flown: 'paste' (the real elevation dropped in with a narrow feather), 'crossfade' (a wide plain blend) or 'weld' (the seam the meter scores best).")
+      .meta(knob("Ground", "World")),
+    startS: z.number().min(0).max(ISLAND_FLIGHT.seconds).default(0).describe(`Flight second the layer starts at (the flight is ${ISLAND_FLIGHT.seconds} s).`).meta(knob("Start at", "Flight", "s")),
+    speed: z.number().min(0.05).max(10).default(FILM_SPEED).describe("Flight seconds per layer second. Past the end of the flight the camera holds its last view.").meta(knob("Speed", "Flight", "×")),
   })
   .strict();
 

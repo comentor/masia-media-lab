@@ -32,7 +32,8 @@ function markArtifacts(schema: EngineParamsSchema, artifacts: readonly Pick<Arti
 export function sceneEngineSchemas(): Record<Extract<GeneratorId, 'sphere' | 'island' | 'pickup' | 'comic-flip' | 'papyrus'>, EngineParamsSchema> {
   return {
     sphere: sphereParamsSchema.omit({ timeOffsetMs: true }).safeExtend({
-      skin: artifactParam('texture').min(1).max(200).default(SKIN_IDS.film).describe(sphereParamsSchema.shape.skin.description ?? 'Artifact id of the skin texture.'),
+      // the package's own skin knob with the artifact marker added: its doc, title and group come along
+      skin: artifactParam('texture').min(1).max(200).default(SKIN_IDS.film).meta({ ...sphereParamsSchema.shape.skin.meta() }),
     }),
     island: IslandParamsSchema,
     pickup: PickupParamsSchema,

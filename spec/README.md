@@ -73,7 +73,8 @@ node spec/scripts/build-lore-12.mjs      # regenerate the 12-scene structure
   params with `registerEngineParams(id, schema)` (every field with the film's default; numbers, strings and booleans only, since `params` is flat). `engineParams(id)` gives
   that schema, or one made from `GENERATOR_DEFS` for the built-in generators (`city` among them), or nothing: then any scalar is taken unchecked.
   `engineParamsJsonSchema(id)` is the same as JSON Schema for an editor's fields and a model's eyes; `resolveEngineParams` fills the defaults in. A param that names an
-  artifact is declared with `artifactParam(kinds)`.
+  artifact is declared with `artifactParam(kinds)`. A field may carry `.meta({ title, unit, group })` (a `ParamDef` the same three keys): the JSON Schema keeps them,
+  and an editor shows the title in place of the key, the unit after the value and the field under its group. The key stays the name a film and a tool use.
 - **Artifacts.** `Scene.artifacts` lists the files a scene is made of: `{ id, kind, title, src, sha256?, bytes?, note? }`, kind one of `model`, `texture`, `sprite-pack`,
   `image`, `video`, `audio`, `data`, `engine`. A layer uses one by naming its id in a param (`params.model = "globe"`). `validate` names a duplicate artifact id, an
   artifact param that names no artifact of the scene, and one that names the wrong kind.

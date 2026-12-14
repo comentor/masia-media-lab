@@ -4,7 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { FILM_PARAMS, PickupParamsSchema, artifactParams, pickupParams } from '../src/params.ts';
+import { FILM_PARAMS, PICKUP_GROUPS, PickupParamsSchema, artifactParams, pickupParams, unitOf } from '../src/params.ts';
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -60,5 +60,22 @@ describe('params', () => {
     const js = z.toJSONSchema(PickupParamsSchema, { io: 'input' }) as { properties: Record<string, { default?: unknown; description?: string }> };
     expect(js.properties.speedPxS?.default).toBe(FILM_PARAMS.speedPxS);
     for (const [k, v] of Object.entries(js.properties)) expect(v.description, k).toBeTruthy();
+  });
+
+  it('puts every knob under one of its groups for an editor, with the unit its name or doc spells', () => {
+    const js = z.toJSONSchema(PickupParamsSchema, { io: 'input' }) as { properties: Record<string, { group?: string; unit?: string; description?: string }> };
+    const used = new Set<string>();
+    for (const [k, v] of Object.entries(js.properties)) {
+      expect(PICKUP_GROUPS as readonly string[], k).toContain(v.group);
+      expect(v.description, k).toBeTruthy();
+      used.add(v.group!);
+    }
+    expect([...used].sort()).toEqual([...PICKUP_GROUPS].sort());
+    expect(js.properties.speedPxS).toMatchObject({ unit: 'px/s', group: 'Speed and road' });
+    expect(js.properties.page).toMatchObject({ group: 'Page' });
+    expect(js.properties.page?.unit).toBeUndefined();
+    expect(unitOf('flickerMs', undefined)).toBe('ms');
+    expect(unitOf('tiltDeg', undefined)).toBe('°');
+    expect(unitOf('x', 'Offset of the seat, car px.')).toBe('car px');
   });
 });

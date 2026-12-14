@@ -47,8 +47,10 @@ and `PORT` is not set, the next free one is used) and opens by itself when start
 </tr></table>
 
 Scene s03 with an added `sphere` layer open: its params are typed fields (the `model` and `skin` selects offer only the scene's
-artifacts of the right kind, "default" puts a param back), and under it are the scene's artifacts with a thumbnail, the size
-and the layer that uses each. Change a field and press Enter: the page calls the tool a model would (`studio_engine_params_set`
+artifacts of the right kind), and under it are the scene's artifacts with a thumbnail, the size and the layer that uses each.
+A field shows the param's `title`, `unit` and `group` when its schema carries them (the key stays the field's accessible name):
+the fields sit under their groups, a group with a changed param opens by itself and counts its changes, and ↺ next to a changed
+param puts back the film's value, named in its tooltip. Change a field and press Enter: the page calls the tool a model would (`studio_engine_params_set`
 here), first as a preview, then for real with the preview's planHash, and the change log shows both calls. The sphere's schema
 was registered for these frames with `registerEngineParams`; in `pnpm dev` the built-in generators show theirs, and an engine
 with no schema gets plain name/value fields marked unchecked.

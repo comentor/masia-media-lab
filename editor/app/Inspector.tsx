@@ -12,8 +12,10 @@ const ARTIFACT_KINDS = ['model', 'texture', 'sprite-pack', 'image', 'video', 'au
 const LAYER_KINDS = ['image', 'video', 'text', 'procedural'] as const;
 
 // ── fields: each keeps what is typed until Enter or leaving the field, then hands one value on ───────────────────
+// `label` is what the field shows; `name` is its accessible name (the schema key), the label when not given.
 interface NumProps {
   label: string;
+  name?: string;
   value: number | undefined;
   onCommit: (v: number) => void;
   unit?: string;
@@ -22,7 +24,7 @@ interface NumProps {
   max?: number;
 }
 
-function NumberField({ label, value, onCommit, unit, integer, min, max }: NumProps): React.ReactElement {
+function NumberField({ label, name = label, value, onCommit, unit, integer, min, max }: NumProps): React.ReactElement {
   const shown = value === undefined ? '' : String(value);
   const [text, setText] = useState(shown);
   useEffect(() => setText(shown), [shown]);
@@ -31,33 +33,33 @@ function NumberField({ label, value, onCommit, unit, integer, min, max }: NumPro
     if (text.trim() !== '' && Number.isFinite(n) && n !== value) onCommit(integer ? Math.round(n) : n);
     else setText(shown);
   };
-  const range = min !== undefined || max !== undefined ? `${min ?? '…'} to ${max ?? '…'}` : undefined;
+  const range = min !== undefined || max !== undefined ? `${min ?? '…'} to ${max ?? '…'}${unit ? ` ${unit}` : ''}` : undefined;
   return (
     <label className="field" title={range}>
       <span>{label}</span>
-      <input value={text} inputMode={integer ? 'numeric' : 'decimal'} aria-label={label} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+      <input value={text} inputMode={integer ? 'numeric' : 'decimal'} aria-label={name} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
       {unit ? <em>{unit}</em> : null}
     </label>
   );
 }
 
-function TextField({ label, value, onCommit, allowEmpty, wide = true }: { label: string; value: string; onCommit: (v: string) => void; allowEmpty?: boolean; wide?: boolean }): React.ReactElement {
+function TextField({ label, name = label, value, onCommit, allowEmpty, wide = true }: { label: string; name?: string; value: string; onCommit: (v: string) => void; allowEmpty?: boolean; wide?: boolean }): React.ReactElement {
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
   const commit = (): void => (text !== value && (allowEmpty || text.trim() !== '') ? onCommit(text) : setText(value));
   return (
     <label className={`field${wide ? ' wide' : ''}`}>
       <span>{label}</span>
-      <input value={text} aria-label={label} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+      <input value={text} aria-label={name} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
     </label>
   );
 }
 
-function SelectField({ label, value, options, onCommit, empty }: { label: string; value: string; options: readonly string[]; onCommit: (v: string) => void; empty?: string }): React.ReactElement {
+function SelectField({ label, name = label, value, options, onCommit, empty }: { label: string; name?: string; value: string; options: readonly string[]; onCommit: (v: string) => void; empty?: string }): React.ReactElement {
   return (
     <label className="field">
       <span>{label}</span>
-      <select value={value} aria-label={label} onChange={(e) => e.target.value !== value && onCommit(e.target.value)}>
+      <select value={value} aria-label={name} onChange={(e) => e.target.value !== value && onCommit(e.target.value)}>
         {empty !== undefined ? <option value="">{empty}</option> : null}
         {options.map((o) => (
           <option key={o} value={o}>{o}</option>
@@ -67,11 +69,11 @@ function SelectField({ label, value, options, onCommit, empty }: { label: string
   );
 }
 
-function CheckField({ label, value, onCommit }: { label: string; value: boolean; onCommit: (v: boolean) => void }): React.ReactElement {
+function CheckField({ label, name = label, value, onCommit }: { label: string; name?: string; value: boolean; onCommit: (v: boolean) => void }): React.ReactElement {
   return (
     <label className="field check">
       <span>{label}</span>
-      <input type="checkbox" checked={value} aria-label={label} onChange={(e) => onCommit(e.target.checked)} />
+      <input type="checkbox" checked={value} aria-label={name} onChange={(e) => onCommit(e.target.checked)} />
     </label>
   );
 }
@@ -98,32 +100,60 @@ function layerLabel(layer: Layer): string {
   return basenameOf(layer.src);
 }
 
+/** A param's value as the reset button names it. */
+const shownValue = (v: unknown): string => (typeof v === 'string' ? (v === '' ? '(empty)' : v) : JSON.stringify(v));
+
+/** Whether a layer sets a param to something other than the engine's film value. */
+const changedParam = (layer: Layer, name: string, schema: ParamSchema): boolean => {
+  const explicit = layer.params?.[name];
+  return explicit !== undefined && explicit !== schema.default;
+};
+
 function ParamField({ name, schema, layer, scene, onSet }: { name: string; schema: ParamSchema; layer: Layer; scene: Scene; onSet: (v: number | string | boolean | null) => void }): React.ReactElement {
   const explicit = layer.params?.[name];
   const value = paramValueOf(explicit, schema);
-  const reset = explicit !== undefined ? <button type="button" className="mini" title={`back to the default (${JSON.stringify(schema.default)})`} onClick={() => onSet(null)}>default</button> : null;
+  const label = schema.title ?? name;
+  const changed = changedParam(layer, name, schema);
+  // the field's accessible name stays the param's key (`open`, `charge`): the page test and the harness find fields by it
   let field: React.ReactElement;
   if (schema.artifact !== undefined) {
     const kinds = schema.artifact === true ? null : schema.artifact;
     const options = (scene.artifacts ?? []).filter((a) => !kinds || kinds.includes(a.kind)).map((a) => a.id);
     const current = typeof value === 'string' ? value : '';
     if (current !== '' && !options.includes(current)) options.push(current);
-    field = <SelectField label={name} value={current} options={options} empty="(none)" onCommit={(v) => onSet(v)} />;
+    field = <SelectField label={label} name={name} value={current} options={options} empty="(none)" onCommit={(v) => onSet(v)} />;
   } else if (schema.enum) {
-    field = <SelectField label={name} value={String(value ?? '')} options={schema.enum.map(String)} onCommit={(v) => onSet(v)} />;
+    field = <SelectField label={label} name={name} value={String(value ?? '')} options={schema.enum.map(String)} onCommit={(v) => onSet(v)} />;
   } else if (schema.type === 'boolean' || typeof value === 'boolean') {
-    field = <CheckField label={name} value={value === true} onCommit={(v) => onSet(v)} />;
+    field = <CheckField label={label} name={name} value={value === true} onCommit={(v) => onSet(v)} />;
   } else if (schema.type === 'number' || schema.type === 'integer' || typeof value === 'number') {
-    field = <NumberField label={name} value={typeof value === 'number' ? value : undefined} integer={schema.type === 'integer'} {...(schema.minimum !== undefined ? { min: schema.minimum } : {})} {...(schema.maximum !== undefined ? { max: schema.maximum } : {})} onCommit={(v) => onSet(v)} />;
+    field = <NumberField label={label} name={name} {...(schema.unit ? { unit: schema.unit } : {})} value={typeof value === 'number' ? value : undefined} integer={schema.type === 'integer'} {...(schema.minimum !== undefined ? { min: schema.minimum } : {})} {...(schema.maximum !== undefined ? { max: schema.maximum } : {})} onCommit={(v) => onSet(v)} />;
   } else {
-    field = <TextField label={name} value={typeof value === 'string' ? value : ''} allowEmpty wide={false} onCommit={(v) => onSet(v)} />;
+    field = <TextField label={label} name={name} value={typeof value === 'string' ? value : ''} allowEmpty wide={false} onCommit={(v) => onSet(v)} />;
   }
   return (
-    <div className={`param${explicit === undefined ? ' is-default' : ''}`} title={schema.description}>
+    <div className={`param${changed ? ' is-changed' : ' is-default'}`} title={schema.description}>
       {field}
-      {reset}
+      {explicit !== undefined ? (
+        <button type="button" className="mini reset" title={`Reset to film value (${shownValue(schema.default)})`} aria-label={`Reset ${name} to film value`} onClick={() => onSet(null)}>
+          ↺
+        </button>
+      ) : null}
     </div>
   );
+}
+
+/** The params in the engine's groups, in the order the schema lists them; params without a group go last, under «Other». */
+function paramGroups(names: readonly string[], props: Record<string, ParamSchema> | undefined): { group: string; names: string[] }[] {
+  const out = new Map<string, string[]>();
+  for (const name of names) {
+    const group = props?.[name]?.group ?? '';
+    out.set(group, [...(out.get(group) ?? []), name]);
+  }
+  const ungrouped = out.get('');
+  out.delete('');
+  if (ungrouped) out.set(out.size === 0 ? '' : 'Other', ungrouped);
+  return [...out].map(([group, n]) => ({ group, names: n }));
 }
 
 function ParamFields({ scene, layer, engine, onTool }: { scene: Scene; layer: Layer; engine: EngineSchema | undefined; onTool: RunTool }): React.ReactElement {
@@ -132,17 +162,34 @@ function ParamFields({ scene, layer, engine, onTool }: { scene: Scene; layer: La
   const [newValue, setNewValue] = useState('');
   const props = engine?.properties;
   const names = props ? Object.keys(props) : Object.keys(layer.params ?? {});
+  const groups = paramGroups(names, props);
+  const fieldsOf = (list: readonly string[]): React.ReactElement => (
+    <div className="fields">
+      {list.map((name) => (
+        <ParamField key={name} name={name} schema={props?.[name] ?? {}} layer={layer} scene={scene} onSet={set(name)} />
+      ))}
+    </div>
+  );
   return (
     <div className="params">
       <div className="sub">
         params of <code>{layer.generator}</code>
         {props ? null : <span className="note"> · no params schema loaded for this engine: values go in unchecked</span>}
       </div>
-      <div className="fields">
-        {names.map((name) => (
-          <ParamField key={name} name={name} schema={props?.[name] ?? {}} layer={layer} scene={scene} onSet={set(name)} />
-        ))}
-      </div>
+      {groups.length === 1 && groups[0]!.group === ''
+        ? fieldsOf(groups[0]!.names)
+        : groups.map(({ group, names: list }) => {
+            const changed = list.filter((name) => changedParam(layer, name, props?.[name] ?? {})).length;
+            return (
+              // a group holding a changed param opens first; the rest open on demand
+              <details key={group} className="param-group" open={changed > 0}>
+                <summary>
+                  {group} <small>{list.length}{changed > 0 ? ` · ${changed} changed` : ''}</small>
+                </summary>
+                {fieldsOf(list)}
+              </details>
+            );
+          })}
       {props ? null : (
         <form
           className="fields add-row"

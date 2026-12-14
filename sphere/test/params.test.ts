@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  FILM_SCENE_IDS, FILM_SCENES, SPHERE_DEFAULTS, SPHERE_GENERATOR, filmParams, knobDefs, patchProblems, sphereParams, sphereParamsJsonSchema,
+  FILM_SCENE_IDS, FILM_SCENES, SPHERE_DEFAULTS, SPHERE_GENERATOR, SPHERE_GROUPS, filmParams, knobDefs, patchProblems, sphereParams, sphereParamsJsonSchema,
   sphereParamsSchema,
 } from '../src/params';
 
@@ -39,6 +39,18 @@ describe('params: one zod schema for every knob', () => {
     expect(defs.seed).toMatchObject({ integer: true });
     expect((sphereParamsJsonSchema as { additionalProperties?: boolean }).additionalProperties).toBe(false);
     expect(SPHERE_GENERATOR).toBe('sphere');
+  });
+
+  it('every knob has a title and a group, and keeps its doc, in the JSON Schema an editor reads', () => {
+    const props = (sphereParamsJsonSchema as { properties: Record<string, { title?: string; unit?: string; group?: string; description?: string }> }).properties;
+    for (const [name, p] of Object.entries(props)) {
+      expect(p.title, name).toBeTruthy();
+      expect(SPHERE_GROUPS as readonly string[], name).toContain(p.group);
+      expect(p.description, name).toBeTruthy();
+    }
+    expect(props.openAtS).toMatchObject({ title: 'Open at', unit: 's', group: 'Nest and capsule' });
+    expect(props.camAz).toMatchObject({ unit: '°', group: 'Camera' });
+    expect(props.open?.unit).toBeUndefined();
   });
 
   it('the film scenes 3 to 6 parse, and scene 4 is the defaults', () => {

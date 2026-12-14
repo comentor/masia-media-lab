@@ -20,9 +20,9 @@ import { z } from 'zod';
 export const LANGS = ['en', 'uk', 'de'] as const;
 export type Lang = (typeof LANGS)[number];
 
-const ms = z.number().int().min(0).max(600_000);
-const dur = z.number().int().min(1).max(60_000);
-const px = z.number().min(-10_000).max(10_000);
+const ms = z.number().int().min(0).max(600_000).meta({ unit: 'ms' });
+const dur = z.number().int().min(1).max(60_000).meta({ unit: 'ms' });
+const px = z.number().min(-10_000).max(10_000).meta({ unit: 'px' });
 const share = z.number().min(0).max(1);
 const ref = z.string().min(1).max(64);
 const text = z.string().min(1).max(40);
@@ -44,8 +44,47 @@ const tl = <L extends Lang>(l: L) =>
     [`tl.${l}.puzzleStartMs`]: ms.default(TIMELINE[l].puzzleStartMs),
   }) as { [K in `tl.${L}.${'pulseMs' | 'bumpMs' | 'spreadFromMs' | 'spreadToMs' | 'puzzleStartMs'}`]: z.ZodDefault<typeof ms> };
 
+const FAMILIES: Readonly<Record<string, string>> = {
+  text: 'Phrase',
+  reassemble: 'Reassemble',
+  peel: 'Peel',
+  land: 'Land',
+  pulse: 'Pulse',
+  rollers: 'Rollers',
+  papyrus: 'Sheet',
+  hands: 'Hands',
+  puzzle: 'Puzzle',
+  stones: 'Stones',
+  settle: 'Settle',
+  letter: 'Letters',
+  light: 'Light',
+  hallelujah: 'Hallelujah',
+};
+
+/** The group an editor shows a knob in, from its name: the scene, the artifacts, one narration's moments, or a `prefix.` family. */
+export function groupOf(name: string): string {
+  if (name === 'lang' || name === 'durMs') return 'Scene';
+  if (['start', 'background', 'sheet', 'glyphs', 'stone'].includes(name) || name.startsWith('words.')) return 'Artifacts';
+  const voice = /^tl\.([a-z]{2})\./.exec(name);
+  if (voice) return `Moments (${voice[1]})`;
+  return FAMILIES[name.split('.')[0] ?? ''] ?? 'Other';
+}
+
+/**
+ * Every knob with the `group` an editor shows it in and, when its name ends in `Ms`, `Px`, `Rad` or `Deg` (or it is built on
+ * `ms`, `dur` or `px`), its `unit`, in the zod metadata, so the JSON Schema of the knobs carries them. The label stays the name.
+ */
+function grouped<S extends Record<string, z.ZodType>>(shape: S): S {
+  return Object.fromEntries(
+    Object.entries(shape).map(([name, field]) => {
+      const unit = /Ms$/.test(name) ? 'ms' : /Px$/.test(name) ? 'px' : /Rad$/.test(name) ? 'rad' : /Deg$/.test(name) ? '°' : undefined;
+      return [name, field.meta({ group: groupOf(name), ...(unit ? { unit } : {}) })];
+    }),
+  ) as S;
+}
+
 export const PapyrusParamsSchema = z
-  .object({
+  .object(grouped({
     lang: z.enum(LANGS).default('en'),
     /** Scene length, ms (the English cut's page 11). */
     durMs: dur.default(27_060),
@@ -139,7 +178,7 @@ export const PapyrusParamsSchema = z
     'hallelujah.rays': z.number().int().min(0).max(64).default(9),
     'hallelujah.rayAlpha': share.default(0.12),
     'hallelujah.sparkles': z.number().int().min(0).max(2000).default(120),
-  })
+  }))
   .strict()
   .superRefine((p, ctx) => {
     if (p['papyrus.xLeftOpen'] >= p['papyrus.xRightOpen']) ctx.addIssue({ code: 'custom', path: ['papyrus.xRightOpen'], message: 'the sheet opens to the right of its left edge' });

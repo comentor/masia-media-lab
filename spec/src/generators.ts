@@ -18,10 +18,16 @@ export interface ParamDef {
   max?: number;
   integer?: boolean;
   doc: string;
+  /** What an editor shows in place of the key, e.g. "Flight length". The key stays the name a tool and a film use. */
+  title?: string;
+  /** The unit of a number, e.g. "s", "ms", "px", "°"; an editor writes it after the value. */
+  unit?: string;
+  /** The heading an editor puts the field under; fields without one go under "Other". */
+  group?: string;
 }
 
 export const RESERVED_PARAMS: Record<string, ParamDef> = {
-  timeOffsetMs: { type: 'number', default: 0, min: 0, integer: true, doc: 'Added to layer-local time before drawing.' },
+  timeOffsetMs: { type: 'number', default: 0, min: 0, integer: true, doc: 'Added to layer-local time before drawing.', title: 'Time offset', unit: 'ms', group: 'Time' },
 };
 
 /**
@@ -85,12 +91,12 @@ export const GENERATOR_DEFS: Record<GeneratorId, { doc: string; params: Record<s
   city: {
     doc: 'A seeded city on a sphere flown by one camera move, from a single home out to the whole city. Layer-local time is the second of the flight (timeOffsetMs is the flight second the layer starts at); after flightS the camera holds its last view. The spec only describes and checks this layer: drawing it takes the city and player packages of the source repository (not published), and a player without the city draws a placeholder card.',
     params: {
-      seed: { type: 'number', default: 1, min: 0, max: 4_294_967_295, integer: true, doc: 'City seed: the same seed grows the same city.' },
-      flightS: { type: 'number', default: 6, min: 1, max: CITY_MAX_FLIGHT_S, doc: 'Length of the whole flight, seconds. A longer layer holds the last view.' },
-      holdS: { type: 'number', default: 0.6, min: 0, max: CITY_MAX_FLIGHT_S / 2, doc: 'Hold on the first view (one home) before the camera pulls back, seconds.' },
-      gronoS: { type: 'number', default: 0.5, min: 0, max: CITY_MAX_FLIGHT_S / 2, doc: 'The camera nearly parks this long at the second stop of the flight, a grono: the city\'s word for a family, one heart sphere with nine homes around it, seconds.' },
-      nodeS: { type: 'number', default: 0.5, min: 0, max: CITY_MAX_FLIGHT_S / 2, doc: 'The camera nearly parks this long at the third stop, a node: the cluster of twelve families (gronos) the home belongs to, seconds.' },
-      finalS: { type: 'number', default: 1.2, min: 0.1, max: CITY_MAX_FLIGHT_S / 2, doc: 'From arrival on the whole city to the end of the flight, a slow drift back, seconds.' },
+      seed: { type: 'number', default: 1, min: 0, max: 4_294_967_295, integer: true, doc: 'City seed: the same seed grows the same city.', title: 'Seed', group: 'City' },
+      flightS: { type: 'number', default: 6, min: 1, max: CITY_MAX_FLIGHT_S, doc: 'Length of the whole flight, seconds. A longer layer holds the last view.', title: 'Flight length', unit: 's', group: 'Flight' },
+      holdS: { type: 'number', default: 0.6, min: 0, max: CITY_MAX_FLIGHT_S / 2, doc: 'Hold on the first view (one home) before the camera pulls back, seconds.', title: 'Hold on the home', unit: 's', group: 'Flight' },
+      gronoS: { type: 'number', default: 0.5, min: 0, max: CITY_MAX_FLIGHT_S / 2, doc: 'The camera nearly parks this long at the second stop of the flight, a grono: the city\'s word for a family, one heart sphere with nine homes around it, seconds.', title: 'Stop at the grono', unit: 's', group: 'Flight' },
+      nodeS: { type: 'number', default: 0.5, min: 0, max: CITY_MAX_FLIGHT_S / 2, doc: 'The camera nearly parks this long at the third stop, a node: the cluster of twelve families (gronos) the home belongs to, seconds.', title: 'Stop at the node', unit: 's', group: 'Flight' },
+      finalS: { type: 'number', default: 1.2, min: 0.1, max: CITY_MAX_FLIGHT_S / 2, doc: 'From arrival on the whole city to the end of the flight, a slow drift back, seconds.', title: 'Final drift', unit: 's', group: 'Flight' },
     },
   },
   // The scene engines. Their params are not listed here: each engine's package has a zod schema of all of them and registers it

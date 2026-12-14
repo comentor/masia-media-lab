@@ -26,8 +26,8 @@ export type Lang = (typeof LANGS)[number];
 export const PANEL_IDS = ['s1', 's2', 's3', 's4', 's5', 's6', 's7'] as const;
 export type PanelId = (typeof PANEL_IDS)[number];
 
-const ms = z.number().int().min(0).max(600_000);
-const px = z.number().min(-10_000).max(10_000);
+const ms = z.number().int().min(0).max(600_000).meta({ unit: 'ms' });
+const px = z.number().min(-10_000).max(10_000).meta({ unit: 'px' });
 const share = z.number().min(0).max(1);
 const ref = z.string().max(64);
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'a colour is #rrggbb');
@@ -59,8 +59,31 @@ function panel<I extends PanelId>(id: I): PanelShape<I> {
   } as PanelShape<I>;
 }
 
+/** The group an editor shows a knob in, from its name: the scene, the artifacts, one panel, or a `prefix.` family. */
+export function groupOf(name: string): string {
+  if (name === 'lang' || name === 'durMs') return 'Scene';
+  if (name === 'base' || name === 'layout' || name.startsWith('words.')) return 'Artifacts';
+  const panelId = /^s([1-7])\./.exec(name);
+  if (panelId) return `Panel ${panelId[1]}`;
+  const families: Record<string, string> = { wave: 'Wave', lattice: 'Lattice', diff: 'Which pieces turn', flip: 'Card look', match: 'Word match' };
+  return families[name.split('.')[0] ?? ''] ?? 'Other';
+}
+
+/**
+ * Every knob with the `group` an editor shows it in and, when its name ends in `Ms` or `Px` (or it is built on `ms` or `px`),
+ * its `unit`, in the zod metadata, so the JSON Schema of the knobs carries them. The label stays the knob's name.
+ */
+function grouped<S extends Record<string, z.ZodType>>(shape: S): S {
+  return Object.fromEntries(
+    Object.entries(shape).map(([name, field]) => {
+      const unit = /Ms$/.test(name) ? 'ms' : /Px$/.test(name) ? 'px' : undefined;
+      return [name, field.meta({ group: groupOf(name), ...(unit ? { unit } : {}) })];
+    }),
+  ) as S;
+}
+
 export const ComicFlipParamsSchema = z
-  .object({
+  .object(grouped({
     lang: z.enum(LANGS).default('en'),
     /** Scene length, ms: every enabled flip must be over before it. */
     durMs: ms.min(1).default(24_860),
@@ -99,7 +122,7 @@ export const ComicFlipParamsSchema = z
     'flip.edgeWidthPx': z.number().min(0).max(20).default(3),
     'match.maxEdits': z.number().int().min(0).max(3).default(1),
     'match.editsFromLen': z.number().int().min(1).max(20).default(5),
-  })
+  }))
   .strict();
 
 export type ComicFlipParams = z.infer<typeof ComicFlipParamsSchema>;

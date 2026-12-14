@@ -67,6 +67,18 @@ describe('engine params registry', () => {
     expect(engineParams('plasma')).toBeUndefined();
   });
 
+  it('carries a title, a unit and a group to the JSON Schema an editor reads, and keeps the doc', () => {
+    const js = engineParamsJsonSchema('city')! as { properties: Record<string, Record<string, unknown>> };
+    expect(js.properties['flightS']).toMatchObject({ title: 'Flight length', unit: 's', group: 'Flight', default: 6 });
+    expect(String(js.properties['flightS']!['description'])).toMatch(/whole flight/);
+    expect(js.properties['seed']).toMatchObject({ title: 'Seed', group: 'City' });
+    expect(js.properties['seed']!['unit']).toBeUndefined();
+    expect(js.properties['timeOffsetMs']).toMatchObject({ title: 'Time offset', unit: 'ms', group: 'Time' });
+    // a generator without labels keeps its keys as they were
+    const gradient = engineParamsJsonSchema('gradient')! as { properties: Record<string, Record<string, unknown>> };
+    expect(gradient.properties['from']!['title']).toBeUndefined();
+  });
+
   it('takes a scene engine schema, wins over nothing, and can be taken back', () => {
     const off = registerEngineParams('sphere', sphereParams);
     expect(engineParamsSource('sphere')).toBe('registered');

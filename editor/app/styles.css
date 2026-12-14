@@ -127,6 +127,13 @@ main { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
 .param { display: flex; align-items: center; gap: 4px; }
 .params .field span { width: auto; min-width: 56px; }
 .param.is-default .field span { font-style: italic; }
+.param.is-changed .field span { color: var(--text); font-weight: 500; }
+.param .reset { padding: 0 6px; color: var(--muted); }
+.param-group { border-top: 1px solid #1d2332; padding: 2px 0; }
+.param-group > summary { cursor: pointer; padding: 3px 0; color: var(--muted); font-size: 12px; }
+.param-group > summary small { margin-left: 6px; }
+.param-group[open] > summary { color: var(--text); }
+.param-group > .fields { padding: 2px 0 6px 12px; }
 .row-actions { display: flex; gap: 6px; justify-content: flex-end; }
 .add-row { margin-top: 6px; padding: 6px; border: 1px dashed var(--line); border-radius: 6px; align-items: center; }
 .camera, .sentences, .artifacts { display: flex; flex-direction: column; gap: 6px; }

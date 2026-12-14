@@ -36,6 +36,10 @@ export interface ParamSchema {
   description?: string;
   /** Set on a param that names an artifact of the scene: true, or the artifact kinds it takes. */
   artifact?: true | string[];
+  /** What the engine says to show besides the doc (its zod metadata): a human label, the unit of the value, the group. */
+  title?: string;
+  unit?: string;
+  group?: string;
 }
 
 export interface EngineSchema {

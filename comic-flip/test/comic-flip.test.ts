@@ -3,9 +3,11 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { decodePng } from '@masia-media-lab/gen';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { ArtifactListSchema, FILM_FILE } from '../src/artifacts.ts';
 import {
   COMIC_FLIP_DEFAULTS,
+  ComicFlipParamsSchema,
   comicFlipState,
   findWord,
   islandAt,
@@ -67,6 +69,18 @@ describe('params', () => {
   });
   it('every value is a number, a string or a boolean (Layer.params is flat)', () => {
     for (const v of Object.values(COMIC_FLIP_DEFAULTS)) expect(['number', 'string', 'boolean']).toContain(typeof v);
+  });
+  it('puts every knob under a group an editor shows, with ms and px as units', () => {
+    const js = z.toJSONSchema(ComicFlipParamsSchema, { io: 'input' }) as { properties: Record<string, { group?: string; unit?: string }> };
+    for (const [k, v] of Object.entries(js.properties)) {
+      expect(v.group, k).toBeTruthy();
+      expect(v.group, k).not.toBe('Other');
+    }
+    expect(js.properties['durMs']).toMatchObject({ group: 'Scene', unit: 'ms' });
+    expect(js.properties['wave.ms']).toMatchObject({ group: 'Wave', unit: 'ms' });
+    expect(js.properties['lattice.sidePx']).toMatchObject({ group: 'Lattice', unit: 'px' });
+    expect(js.properties['s3.nth']).toMatchObject({ group: 'Panel 3' });
+    expect(js.properties['words.en']).toMatchObject({ group: 'Artifacts' });
   });
 });
 

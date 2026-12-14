@@ -23,6 +23,15 @@ describe("the island layer's params", () => {
   it("leaves timeOffsetMs to the film spec", () => {
     expect(Object.keys(IslandParamsSchema.shape)).not.toContain("timeOffsetMs");
   });
+
+  it("gives every knob a title and a group for an editor, and a unit where it has one", () => {
+    for (const [k, field] of Object.entries(IslandParamsSchema.shape)) {
+      const meta = field.meta() as { title?: string; group?: string } | undefined;
+      expect(meta?.title, k).toBeTruthy();
+      expect(["World", "Flight"], k).toContain(meta?.group);
+    }
+    expect(IslandParamsSchema.shape.startS.meta()).toMatchObject({ title: "Start at", unit: "s", group: "Flight" });
+  });
 });
 
 describe("the flight second of a layer second", () => {

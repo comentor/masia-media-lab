@@ -29,36 +29,45 @@ const unit = (dflt: number, doc: string) => z.number().min(0).max(1).default(dfl
 const startAt = (dflt: number, doc: string) => z.number().min(-1).max(3600).default(dflt).describe(doc);
 const duration = (dflt: number, doc: string) => z.number().min(0.01).max(3600).default(dflt).describe(doc);
 
+/** The groups an editor shows the knobs in, in this order. */
+export const SPHERE_GROUPS = ['Subject', 'Nest and capsule', 'Roll', 'Look', 'Camera', 'Time'] as const;
+
+/**
+ * What an editor shows for a knob besides its doc: a human `title`, the `unit` of its value (none for a 0 to 1 share or a plain
+ * count) and the `group` it sits in. It rides in the zod metadata, so the JSON Schema of the knobs carries it too.
+ */
+const knob = (title: string, group: (typeof SPHERE_GROUPS)[number], unit?: string) => ({ title, group, ...(unit ? { unit } : {}) });
+
 export const sphereParamsSchema = z
   .object({
-    subject: z.enum(SUBJECTS).default('both').describe("'city': the home sphere and its nest, no capsule. 'capsule': the capsule alone, centred. 'both': the capsule in its nest on the home sphere."),
-    open: unit(0, 'Nest petals at the start: 0 closed (flush with the skin), 1 open (110 degrees out). One function opens all four.'),
-    openAtS: startAt(0.1, 'World second the petals start to open toward 1; -1 keeps `open` as it is.'),
-    openS: duration(0.5, 'World seconds the petals take from `open` to 1 (smootherstep).'),
-    eject: unit(0, 'Capsule travel at the start: 0 docked in the cradle, 0.5 at the end of the rails, 1 released and one release distance along the rim.'),
-    ejectAtS: startAt(0.65, 'World second the capsule starts to travel toward 1; -1 keeps `eject` as it is.'),
-    ejectS: duration(1.2, 'World seconds the capsule takes from `eject` to 1 (smootherstep).'),
-    releaseM: z.number().min(0).max(1000).default(33.8).describe('How far the released capsule flies along the rim at eject = 1, metres (release speed x a quarter turn of the home sphere: 16.6 m/s x 2.03 s).'),
-    hatch: unit(0, "Capsule's top hatch: 0 closed, 1 open (110 degrees)."),
-    roll: z.number().min(-10_000).max(10_000).default(0).describe('Capsule roll angle at the start, radians, about `rollAxis`.'),
-    rollRate: z.number().min(-100).max(100).default(0).describe('Roll speed, radians per world second.'),
-    rollAxis: z.number().min(-7).max(7).default(0).describe("Azimuth of the roll axis in the capsule's own horizontal plane, radians (0: its +Z, the pilot's right)."),
-    skin: z.string().min(1).max(200).default(SKIN_IDS.film).describe('Artifact id of the skin texture (a 16 x 10 scute atlas): the same image dresses the home sphere (2 x 2 tiles) and the capsule (1 tile).'),
-    tone: z.enum(TONES).default('uniform').describe("'uniform': every scute as the atlas paints it. 'patina': each scute also aged by the seed (fresh turquoise to dark olive)."),
-    seed: z.number().int().min(0).max(4_294_967_295).default(1).describe('Seed of the patina: the same seed ages the same scutes.'),
-    charge: unit(0.06, "Glow of the capsule's amber seams (its heart's charge)."),
-    heat: unit(0, 'Re-entry glow of the capsule: an orange skin and a halo (scene 5).'),
-    camTarget: z.enum(CAM_TARGETS).default('nest').describe("'subject': the centre of what is drawn. 'nest': the nest's mouth on the home sphere. 'ball': the capsule, wherever it is."),
-    camDist: z.number().min(1).max(100_000).default(42).describe('Eye to target, metres.'),
-    camDistFrom: z.number().min(0).max(100_000).default(0).describe('Eye to target at world second 0 when the camera moves in (scene 3), metres; 0 = no move.'),
-    camMoveS: z.number().min(0).max(3600).default(0).describe('World seconds of the move from `camDistFrom` to `camDist` (smootherstep in log distance).'),
-    camAz: z.number().min(-720).max(720).default(28).describe("Camera azimuth around the home sphere's axis, degrees; 0 faces the nest."),
-    camAzRate: z.number().min(-360).max(360).default(0).describe('Azimuth drift, degrees per world second.'),
-    camEl: z.number().min(-89).max(89).default(14).describe('Camera elevation above the equator, degrees.'),
-    camFov: z.number().min(5).max(120).default(35).describe('Vertical field of view, degrees.'),
-    slowmo: z.number().min(0.01).max(1000).default(10).describe('Time divisor: one layer second is 1/slowmo world seconds (10 = the film\'s x10 slow motion).'),
-    bg: z.string().regex(/^(#[0-9a-fA-F]{6})?$/).default('').describe("Background colour '#rrggbb'; empty = transparent, so the layers under it show."),
-    timeOffsetMs: z.number().int().min(0).default(0).describe('Reserved by the film spec: added to layer-local time before drawing.'),
+    subject: z.enum(SUBJECTS).default('both').describe("'city': the home sphere and its nest, no capsule. 'capsule': the capsule alone, centred. 'both': the capsule in its nest on the home sphere.").meta(knob('Subject', 'Subject')),
+    open: unit(0, 'Nest petals at the start: 0 closed (flush with the skin), 1 open (110 degrees out). One function opens all four.').meta(knob('Petals open', 'Nest and capsule')),
+    openAtS: startAt(0.1, 'World second the petals start to open toward 1; -1 keeps `open` as it is.').meta(knob('Open at', 'Nest and capsule', 's')),
+    openS: duration(0.5, 'World seconds the petals take from `open` to 1 (smootherstep).').meta(knob('Open over', 'Nest and capsule', 's')),
+    eject: unit(0, 'Capsule travel at the start: 0 docked in the cradle, 0.5 at the end of the rails, 1 released and one release distance along the rim.').meta(knob('Eject', 'Nest and capsule')),
+    ejectAtS: startAt(0.65, 'World second the capsule starts to travel toward 1; -1 keeps `eject` as it is.').meta(knob('Eject at', 'Nest and capsule', 's')),
+    ejectS: duration(1.2, 'World seconds the capsule takes from `eject` to 1 (smootherstep).').meta(knob('Eject over', 'Nest and capsule', 's')),
+    releaseM: z.number().min(0).max(1000).default(33.8).describe('How far the released capsule flies along the rim at eject = 1, metres (release speed x a quarter turn of the home sphere: 16.6 m/s x 2.03 s).').meta(knob('Release distance', 'Nest and capsule', 'm')),
+    hatch: unit(0, "Capsule's top hatch: 0 closed, 1 open (110 degrees).").meta(knob('Hatch', 'Nest and capsule')),
+    roll: z.number().min(-10_000).max(10_000).default(0).describe('Capsule roll angle at the start, radians, about `rollAxis`.').meta(knob('Roll', 'Roll', 'rad')),
+    rollRate: z.number().min(-100).max(100).default(0).describe('Roll speed, radians per world second.').meta(knob('Roll rate', 'Roll', 'rad/s')),
+    rollAxis: z.number().min(-7).max(7).default(0).describe("Azimuth of the roll axis in the capsule's own horizontal plane, radians (0: its +Z, the pilot's right).").meta(knob('Roll axis', 'Roll', 'rad')),
+    skin: z.string().min(1).max(200).default(SKIN_IDS.film).describe('Artifact id of the skin texture (a 16 x 10 scute atlas): the same image dresses the home sphere (2 x 2 tiles) and the capsule (1 tile).').meta(knob('Skin', 'Subject')),
+    tone: z.enum(TONES).default('uniform').describe("'uniform': every scute as the atlas paints it. 'patina': each scute also aged by the seed (fresh turquoise to dark olive).").meta(knob('Tone', 'Subject')),
+    seed: z.number().int().min(0).max(4_294_967_295).default(1).describe('Seed of the patina: the same seed ages the same scutes.').meta(knob('Seed', 'Subject')),
+    charge: unit(0.06, "Glow of the capsule's amber seams (its heart's charge).").meta(knob('Seam charge', 'Look')),
+    heat: unit(0, 'Re-entry glow of the capsule: an orange skin and a halo (scene 5).').meta(knob('Re-entry heat', 'Look')),
+    camTarget: z.enum(CAM_TARGETS).default('nest').describe("'subject': the centre of what is drawn. 'nest': the nest's mouth on the home sphere. 'ball': the capsule, wherever it is.").meta(knob('Target', 'Camera')),
+    camDist: z.number().min(1).max(100_000).default(42).describe('Eye to target, metres.').meta(knob('Distance', 'Camera', 'm')),
+    camDistFrom: z.number().min(0).max(100_000).default(0).describe('Eye to target at world second 0 when the camera moves in (scene 3), metres; 0 = no move.').meta(knob('Move from', 'Camera', 'm')),
+    camMoveS: z.number().min(0).max(3600).default(0).describe('World seconds of the move from `camDistFrom` to `camDist` (smootherstep in log distance).').meta(knob('Move over', 'Camera', 's')),
+    camAz: z.number().min(-720).max(720).default(28).describe("Camera azimuth around the home sphere's axis, degrees; 0 faces the nest.").meta(knob('Azimuth', 'Camera', '°')),
+    camAzRate: z.number().min(-360).max(360).default(0).describe('Azimuth drift, degrees per world second.').meta(knob('Azimuth drift', 'Camera', '°/s')),
+    camEl: z.number().min(-89).max(89).default(14).describe('Camera elevation above the equator, degrees.').meta(knob('Elevation', 'Camera', '°')),
+    camFov: z.number().min(5).max(120).default(35).describe('Vertical field of view, degrees.').meta(knob('Field of view', 'Camera', '°')),
+    slowmo: z.number().min(0.01).max(1000).default(10).describe('Time divisor: one layer second is 1/slowmo world seconds (10 = the film\'s x10 slow motion).').meta(knob('Slow motion', 'Time', '×')),
+    bg: z.string().regex(/^(#[0-9a-fA-F]{6})?$/).default('').describe("Background colour '#rrggbb'; empty = transparent, so the layers under it show.").meta(knob('Background', 'Look')),
+    timeOffsetMs: z.number().int().min(0).default(0).describe('Reserved by the film spec: added to layer-local time before drawing.').meta(knob('Time offset', 'Time', 'ms')),
   })
   .strict();
 

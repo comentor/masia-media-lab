@@ -4,11 +4,13 @@ import { join, resolve } from 'node:path';
 import { lastFrameSec as comicLastFrameSec, parseLayout, prepareComicFlip, renderComicFlip, type ComicFlipInputs } from '@masia-media-lab/comic-flip';
 import { decodePng } from '@masia-media-lab/gen';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { loadInputs, PKG } from '../scripts/inputs.ts';
 import {
   FILM_FILE,
   GENERATOR_ID,
   PAPYRUS_DEFAULTS,
+  PapyrusParamsSchema,
   papyrusState,
   parsePapyrusParams,
   preparePapyrus,
@@ -47,6 +49,20 @@ describe('params', () => {
   });
   it('every value is a number, a string or a boolean (Layer.params is flat)', () => {
     for (const v of Object.values(PAPYRUS_DEFAULTS)) expect(['number', 'string', 'boolean']).toContain(typeof v);
+  });
+  it('puts every knob under a group an editor shows, with its unit where the name or the field says one', () => {
+    const js = z.toJSONSchema(PapyrusParamsSchema, { io: 'input', unrepresentable: 'any' }) as { properties: Record<string, { group?: string; unit?: string }> };
+    for (const [k, v] of Object.entries(js.properties)) {
+      expect(v.group, k).toBeTruthy();
+      expect(v.group, k).not.toBe('Other');
+    }
+    expect(js.properties['durMs']).toMatchObject({ group: 'Scene', unit: 'ms' });
+    expect(js.properties['peel.ms']).toMatchObject({ group: 'Peel', unit: 'ms' });
+    expect(js.properties['peel.spinRad']).toMatchObject({ group: 'Peel', unit: 'rad' });
+    expect(js.properties['letter.fullDeg']).toMatchObject({ group: 'Letters', unit: '°' });
+    expect(js.properties['tl.uk.pulseMs']).toMatchObject({ group: 'Moments (uk)', unit: 'ms' });
+    expect(js.properties['papyrus.yTop']).toMatchObject({ group: 'Sheet', unit: 'px' });
+    expect(js.properties['stone']).toMatchObject({ group: 'Artifacts' });
   });
 });
 
