@@ -51,6 +51,12 @@ export const PackageThreeViewerSchema = z.object({
   generators: z.array(id).min(1),
   /** The folder of the lab's published site that holds a copy, when there is one (site/ builds it from the same folder). */
   pages: relPath.optional(),
+  /**
+   * The Blender scenes whose world this viewer flies at full scale, each with its page in `dist/viewer/` (e.g. island ->
+   * world.html): a layer whose own viewer is that Blender scene links there, and the page's "Save to scene" gives the layer the
+   * camera path (km, the film world's frame) through `studio_viewer_set`.
+   */
+  explores: z.record(id, z.string().regex(/^[a-z][a-z0-9-]*\.html$/, 'a page of the viewer, such as world.html')).optional(),
 }).strict();
 
 export const PackageBlenderViewerSchema = z.object({

@@ -37,6 +37,8 @@ describe('a package declares its viewer in its package.json', () => {
       kind: 'three', build: 'viewer/build.mjs', generators: ['island'], pages: 'island/',
     });
     expect(packageViewerOf({ mediaLab: { viewer: { kind: 'blender', scenes: ['island'], generators: ['island'], frame: 'src/frame.ts' } } })).toMatchObject({ kind: 'blender' });
+    // a page that flies a Blender scene's world at full scale
+    expect(packageViewerOf({ mediaLab: { viewer: { kind: 'three', build: 'b.mjs', generators: ['island'], explores: { island: 'world.html' } } } })).toMatchObject({ explores: { island: 'world.html' } });
     expect(packageViewerOf({ name: 'x' })).toBeUndefined();
     expect(packageViewerOf({ mediaLab: {} })).toBeUndefined();
     expect(packageViewerOf(null)).toBeUndefined();
@@ -53,6 +55,8 @@ describe('a package declares its viewer in its package.json', () => {
     expect(bad({ kind: 'three', build: '/abs/build.mjs', generators: ['x'] })).toContain('build');
     expect(bad({ kind: 'three', build: 'b.mjs', generators: [] })).toContain('generators');
     expect(bad({ kind: 'three', build: 'b.mjs', generators: ['x'], iframe: true })).toContain('mediaLab.viewer');
+    expect(bad({ kind: 'three', build: 'b.mjs', generators: ['x'], explores: { island: '../world.html' } })).toContain('explores');
+    expect(bad({ kind: 'three', build: 'b.mjs', generators: ['x'], explores: { island: 'https://example.com/w.html' } })).toContain('explores');
     expect(packageViewerOf({ mediaLab: 'yes' })).toBeInstanceOf(Error);
     expect(PackageViewerSchema.safeParse({ kind: 'blender', scenes: ['island'] }).success).toBe(false);
   });

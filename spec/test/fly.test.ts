@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FLIGHT_TOLERANCE, FlightKeysSchema, flightFit, FlightRecorder, flightFileName, flySaveTarget, FlyRig, saveFlightToScene, type FlightPose } from '../src/index.ts';
+import { FLIGHT_TOLERANCE, FlightKeysSchema, flightFit, FlightRecorder, flightFileName, flySaveTarget, FlyRig, saveFlightToScene, saveViewToScene, type FlightPose } from '../src/index.ts';
 
 const start: FlightPose = { eye: [0, 100, 0], look: [0, 100, -50], fovDeg: 40 };
 const near = (a: readonly number[], b: readonly number[], d = 1e-9): void => a.forEach((v, i) => expect(v).toBeCloseTo(b[i]!, -Math.log10(d)));
@@ -111,6 +111,8 @@ describe('free flight: save to scene', () => {
   it('saves only from a page the editor serves, opened for a scene and a layer', () => {
     expect(flySaveTarget('http://127.0.0.1:4310/viewers/island/?scene=s07&layer=island')).toEqual({ api: 'http://127.0.0.1:4310/api/tool', scene: 's07', layer: 'island' });
     expect(flySaveTarget('http://127.0.0.1:4310/viewers/city/index.html?layer=city&scene=s12')?.scene).toBe('s12');
+    expect(flySaveTarget('http://127.0.0.1:4310/viewers/island/world.html?scene=s07&layer=island')?.layer).toBe('island');
+    expect(flySaveTarget('http://127.0.0.1:4310/viewers/island/../api.html?scene=s07&layer=island')).toBeNull();
     expect(flySaveTarget('http://127.0.0.1:4310/viewers/island/')).toBeNull();
     expect(flySaveTarget('https://example.github.io/lab/island/?scene=s07&layer=island')).toBeNull();
     expect(flySaveTarget('file:///tmp/viewers/island/?scene=s07&layer=island')).toBeNull();
@@ -142,5 +144,22 @@ describe('free flight: save to scene', () => {
     expect(await saveFlightToScene(target, keys, forbidden)).toEqual({ ok: false, message: 'The editor answered 403.' });
     const same = async () => ({ ok: true, status: 200, json: async () => ({ result: { success: true, message: 'Nothing to change.' } }) });
     expect(await saveFlightToScene(target, keys, same)).toEqual({ ok: true, message: 'Nothing to change.' });
+  });
+
+  it('saves keys in the film world as the layer\'s own Blender viewer, lens shift and all', async () => {
+    const sent: unknown[] = [];
+    const post = async (_url: string, init: { body: string }) => {
+      const body = JSON.parse(init.body) as { args: Record<string, unknown> };
+      sent.push(body);
+      const result = body.args['apply'] ? { success: true, message: 'Applied.' } : { success: true, preview: true, planHash: 'p1', draftVersion: 3 };
+      return { ok: true, status: 200, json: async () => ({ result }) };
+    };
+    const km = { ...keys, keys: [{ ...keys.keys[0]!, fovDeg: 58.7155 }, keys.keys[1]!], shiftY: -0.04 };
+    expect(await saveViewToScene(target, km, post)).toEqual({ ok: true, message: 'Applied.' });
+    const args = { scene: 's07', layer: 'island', viewer: { kind: 'blender', scene: 'island' }, keys: km.keys, shiftY: -0.04 };
+    expect(sent).toEqual([
+      { name: 'studio_viewer_set', args },
+      { name: 'studio_viewer_set', args: { ...args, apply: true, planHash: 'p1', expectedDraftVersion: 3 } },
+    ]);
   });
 });

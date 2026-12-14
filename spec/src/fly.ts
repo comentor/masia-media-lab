@@ -233,7 +233,8 @@ export function flySaveTarget(href: string): FlySaveTarget | null {
     return null;
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
-  const at = /^\/viewers\/[a-z][a-z0-9-]*\/(index\.html)?$/.exec(url.pathname);
+  // the viewer's folder, or one page in it (index.html, or another page the package builds, such as the island's world.html)
+  const at = /^\/viewers\/[a-z][a-z0-9-]*\/([a-z][a-z0-9-]*\.html)?$/.exec(url.pathname);
   const scene = url.searchParams.get('scene');
   const layer = url.searchParams.get('layer');
   if (!at || !scene || !layer) return null;
@@ -253,14 +254,35 @@ type Post = (url: string, init: { method: 'POST'; headers: Record<string, string
  * apply with the preview's plan. The editor checks what it checks for any edit (times, the ground, the draft) and its
  * refusal is the answer. `post` is `fetch` on a page.
  */
-export async function saveFlightToScene(target: FlySaveTarget, keys: FlightKeys, post: Post): Promise<FlySaved> {
-  const call = async (args: Record<string, unknown>): Promise<Record<string, unknown>> => {
-    const res = await post(target.api, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'studio_flight_keys_set', args }) });
+export function saveFlightToScene(target: FlySaveTarget, keys: FlightKeys, post: Post): Promise<FlySaved> {
+  return previewThenApply(target, 'studio_flight_keys_set', { scene: target.scene, layer: target.layer, keys: keys.keys }, post);
+}
+
+/**
+ * Save keys in the film world's frame (km, the frame of island/flights/film.json and of the Blender scene) as the camera path of
+ * the layer's own Blender viewer, through `studio_viewer_set`: the layer's viewer becomes the Blender scene `keys.scene` flying
+ * them (the data artifact `view-<layer>`), and the engine's own path (`params.path`, metres) is not touched. The lens: the first
+ * key must carry `fovDeg`; the keys' `shiftY` goes with them.
+ */
+export function saveViewToScene(target: FlySaveTarget, keys: FlightKeys, post: Post): Promise<FlySaved> {
+  const args = {
+    scene: target.scene,
+    layer: target.layer,
+    viewer: { kind: 'blender', scene: keys.scene },
+    keys: keys.keys,
+    ...(keys.shiftY !== undefined ? { shiftY: keys.shiftY } : {}),
+  };
+  return previewThenApply(target, 'studio_viewer_set', args, post);
+}
+
+/** A write tool through the editor: its preview first, then the apply with the preview's plan and draft version. */
+async function previewThenApply(target: FlySaveTarget, tool: string, args: Record<string, unknown>, post: Post): Promise<FlySaved> {
+  const call = async (a: Record<string, unknown>): Promise<Record<string, unknown>> => {
+    const res = await post(target.api, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: tool, args: a }) });
     const body = (await res.json().catch(() => ({}))) as { result?: Record<string, unknown>; error?: string };
     if (!res.ok || !body.result) throw new Error(body.error ?? `The editor answered ${res.status}.`);
     return body.result;
   };
-  const args = { scene: target.scene, layer: target.layer, keys: keys.keys };
   try {
     const preview = await call(args);
     if (preview['success'] !== true) return { ok: false, message: String(preview['message'] ?? 'The editor refused the path.') };
