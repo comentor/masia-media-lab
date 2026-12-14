@@ -271,6 +271,10 @@ button.barx { text-align: left; }
 .barx span { overflow: hidden; text-overflow: ellipsis; }
 .barx.sel { background: var(--st-accent-soft); box-shadow: inset 0 0 0 1px var(--st-accent); color: var(--st-ink); }
 .barx.off { opacity: 0.45; }
+.barx.parked { opacity: 0.55; background: repeating-linear-gradient(135deg, var(--st-plane-2) 0 6px, transparent 6px 12px); box-shadow: inset 0 0 0 1px var(--st-line-2); }
+.barx.more-rows { left: 0; right: 0; background: transparent; box-shadow: inset 0 0 0 1px var(--st-line); color: var(--st-ink-3); cursor: pointer; }
+.barx.more-rows:hover { color: var(--st-ink); box-shadow: inset 0 0 0 1px var(--st-line-2); }
+.lh .nm.more { color: var(--st-ink-3); }
 /* narration bars: the text clipped to its own bar (never the inspector's .sent row), an edge to drag at each end */
 .barx.nar { padding: 0 4px; color: var(--st-ink-3); min-width: 0; }
 .barx.nar .nar-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -486,6 +490,7 @@ textarea.area:focus { outline: none; box-shadow: inset 0 0 0 1.5px var(--st-acce
 .stack li .lyr { flex: 1; min-width: 0; }
 .stack .eye { color: var(--st-ink-3); }
 .stack li.hidden .lyr .nm, .stack li.hidden .lyr .ds { opacity: 0.5; }
+.stack li.parked .lyr .nm, .stack li.parked .lyr .ds, .stack li.parked .lyr .kind { opacity: 0.55; }
 .lyr:hover { background: var(--st-plane-2); }
 .lyr[aria-current="true"] { background: var(--st-accent-soft); }
 .lyr .kind { color: var(--st-ink-3); display: grid; }

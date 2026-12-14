@@ -71,4 +71,26 @@ describe('the inspector in a browser', () => {
     expect(errors).toEqual([]);
     await page.close();
   }, 90_000);
+
+  it('parks a layer from its detail and turns it back on: the stack and the timeline say it is parked', async (ctx) => {
+    if (!browser) ctx.skip(why ?? 'no browser');
+    const page = await browser!.newPage({ viewport: { width: 1440, height: 900 } });
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(srv.url);
+    const row = page.getByTestId('layer-stars-far');
+    await row.getByRole('button', { name: /stars-far/ }).click();
+    const detail = page.getByTestId('layer-detail');
+    await expect.poll(() => detail.getAttribute('data-layer'), { timeout: 15_000 }).toBe('stars-far');
+    const layerOf = async () => (await b.spec()).scenes[0]!.layers.find((l) => l.id === 'stars-far')!;
+    await detail.getByRole('button', { name: 'Park', exact: true }).click();
+    await expect.poll(async () => (await layerOf()).parked, { timeout: 15_000 }).toBe(true);
+    await expect.poll(() => row.getAttribute('class'), { timeout: 10_000 }).toContain('parked');
+    await expect.poll(() => page.locator('.barx.parked').count(), { timeout: 10_000 }).toBe(1);
+    await detail.getByRole('button', { name: 'Turn on', exact: true }).click();
+    await expect.poll(async () => 'parked' in (await layerOf()), { timeout: 15_000 }).toBe(false);
+    await expect.poll(() => page.locator('.barx.parked').count(), { timeout: 10_000 }).toBe(0);
+    expect(errors).toEqual([]);
+    await page.close();
+  }, 90_000);
 });

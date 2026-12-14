@@ -4,7 +4,7 @@
  * sentence's edge to retime it), the sound tracks of the film's one sound timeline, the camera keys and whatever lanes the caller adds.
  */
 import { sceneSpans, totalDurationMs, type AudioTimeline, type AudioTrackKind, type FilmSpec, type Layer, type Scene } from '@masia-media-lab/spec';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Icon, kindIcon } from './icons';
 import { basenameOf, langName, pickLang, topFirst } from './model';
 import { SoundLanes, type VoicePick } from './SoundLanes';
@@ -48,6 +48,9 @@ function barText(layer: Layer): string {
   if (layer.kind === 'text') return Object.values(layer.text?.value ?? {})[0] ?? 'text';
   return basenameOf(layer.src);
 }
+
+/** How many layers that play the timeline shows before it folds the rest into one row. */
+export const LAYER_ROWS = 5;
 
 /** Ruler steps for a scene this long: a tick every `tick` ms, a number every `label` ms. */
 function rulerSteps(durMs: number): { tick: number; label: number } {
@@ -102,7 +105,16 @@ export function Timeline({ spec, scene, tMs, selectedLayer, onSeek, onPickLayer,
   const steps = rulerSteps(dur);
   const ticks: number[] = [];
   for (let t = 0; t <= dur; t += steps.tick) ticks.push(t);
-  const layers = scene ? topFirst(scene.layers) : [];
+  const all = scene ? topFirst(scene.layers) : [];
+  // A scene of many layers (the highway has thirty) would push the sound lanes out of view: the timeline shows the first
+  // LAYER_ROWS layers that play, the selected one, and one row that opens the rest (the parked ones are always among the rest).
+  const [allRows, setAllRows] = useState(false);
+  useEffect(() => setAllRows(false), [scene?.id]);
+  const playing = all.filter((l) => !l.parked);
+  const shown = allRows ? all : all.filter((l) => (!l.parked && playing.indexOf(l) < LAYER_ROWS) || l.id === selectedLayer);
+  const layers = shown;
+  const rest = all.length - shown.length;
+  const restParked = all.filter((l) => l.parked && !shown.includes(l)).length;
   const keys = scene?.camera.keys ?? [];
   const edge = (ms: number): string => (ms <= 0 ? ' edge0' : ms >= dur ? ' edge1' : '');
 
@@ -193,9 +205,9 @@ export function Timeline({ spec, scene, tMs, selectedLayer, onSeek, onPickLayer,
             <LaneRow key={layer.id} head={<><Icon name={kindIcon(layer.kind)} /><span className="nm">{layer.id}</span></>} sel={sel} scrub={scrub}>
               <button
                 type="button"
-                className={`barx${sel ? ' sel' : ''}${off ? ' off' : ''}`}
+                className={`barx${sel ? ' sel' : ''}${off ? ' off' : ''}${layer.parked ? ' parked' : ''}`}
                 style={{ left: pct(layer.startMs), width: `calc(${pct(layer.endMs)} - ${pct(layer.startMs)})` }}
-                title={`${layer.id} · ${(layer.startMs / 1000).toFixed(2)}–${(layer.endMs / 1000).toFixed(2)} s`}
+                title={`${layer.id} · ${(layer.startMs / 1000).toFixed(2)}–${(layer.endMs / 1000).toFixed(2)} s${layer.parked ? ' · parked: not drawn' : ''}`}
                 onClick={() => onPickLayer(layer.id)}
               >
                 <span>{barText(layer)}</span>
@@ -203,6 +215,14 @@ export function Timeline({ spec, scene, tMs, selectedLayer, onSeek, onPickLayer,
             </LaneRow>
           );
         })}
+
+        {rest > 0 || allRows ? (
+          <LaneRow head={<span className="nm more">{allRows ? 'Fewer layers' : `${rest} more`}</span>} scrub={scrub}>
+            <button type="button" className="barx more-rows" aria-expanded={allRows} onClick={() => setAllRows((v) => !v)}>
+              <span>{allRows ? `Show the first ${LAYER_ROWS} layers that play` : `Show all ${all.length} layers${restParked > 0 ? ` · ${restParked} parked` : ''}`}</span>
+            </button>
+          </LaneRow>
+        ) : null}
 
         {scene?.masia ? (
           <LaneRow head={<><Icon name="person" /><span className="nm">Masia</span></>} scrub={scrub}>

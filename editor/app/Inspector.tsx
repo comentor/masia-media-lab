@@ -276,6 +276,15 @@ function LayerDetail({ spec, scene, layer, engine, base, onTool, onDoc }: { spec
         <h3>{layer.id}</h3>
         <span className="meta">{layerWhat(layer)}</span>
         <span className="sp" />
+        <button
+          type="button"
+          className={`btn sm${layer.parked ? '' : ' ghost'}`}
+          aria-pressed={!layer.parked}
+          title={layer.parked ? 'Draw this layer: it is kept with the scene but not drawn' : 'Keep this layer with the scene but stop drawing it'}
+          onClick={() => answer(onTool('studio_layer_set', { scene: scene.id, layer: layer.id, parked: !layer.parked }, { quiet: true }))}
+        >
+          {layer.parked ? 'Turn on' : 'Park'}
+        </button>
         {picture ? (
           <button type="button" className="btn sm ghost" title="Take it off the timeline; it stays on the scene's shelf" onClick={() => void onTool('studio_frame_shelve', { scene: scene.id, layer: layer.id })}>
             Shelve
@@ -416,7 +425,7 @@ function LayersTab({ spec, scene, hello, layerId, onPickLayer, onTool, hiddenLay
               const extras = [l.opacity !== 1 ? `opacity ${l.opacity}` : '', l.blend && l.blend !== 'normal' ? l.blend : ''].filter(Boolean);
               const off = hiddenLayers?.has(l.id) ?? false;
               return (
-                <li key={l.id} data-testid={`layer-${l.id}`} className={off ? 'hidden' : undefined}>
+                <li key={l.id} data-testid={`layer-${l.id}`} className={[off ? 'hidden' : '', l.parked ? 'parked' : ''].filter(Boolean).join(' ') || undefined}>
                   {onToggleLayer ? (
                     // named Hide/Show only: the row's own button is the one named by the layer
                     <button type="button" className="ibtn sm eye" aria-pressed={!off} aria-label={off ? 'Show' : 'Hide'} title={`${off ? 'Show' : 'Hide'} ${l.id} in the preview (the film keeps it)`} onClick={() => onToggleLayer(l.id)}>
@@ -429,7 +438,10 @@ function LayersTab({ spec, scene, hello, layerId, onPickLayer, onTool, hiddenLay
                     </span>
                     <span className="nm">{l.id}</span>
                     <span className="ds">{[layerWhat(l), ...extras].join(' · ')}</span>
-                    <span className="ex">{changed > 0 ? <span className="tag accent">{changed} changed</span> : null}</span>
+                    <span className="ex">
+                      {l.parked ? <span className="tag" title="Kept with the scene, not drawn: select it and turn it on">parked</span> : null}
+                      {changed > 0 ? <span className="tag accent">{changed} changed</span> : null}
+                    </span>
                   </button>
                 </li>
               );
