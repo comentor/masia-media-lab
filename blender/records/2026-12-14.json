@@ -1,0 +1,70 @@
+{
+  "what": "Six frames of the film's flight (island/flights/film.json) rendered by this package in its container, to compare with the same moments of the published film (media/film-vs-blender.jpg).",
+  "date": "2026-12-14",
+  "code": "2d0d606cf014a9b3bbfb5c37cf3a7ee14b89c589",
+  "command": "pnpm --filter @masia-media-lab/blender render -- --scene island --out <dir> --only 60,165,270,390,450,600 --size 1280x720 --samples 64 --cpus 6 --memory 6g",
+  "machine": "AMD Ryzen 9 7900 (12 cores, 24 threads), 32 GB, Windows 11; Docker Desktop 29.2.1 on WSL2 (24 CPUs and 17.6 GiB to its VM); the container held to --cpus 6 --memory 6g, Blender on 6 threads. Other programs were running on the machine.",
+  "blender": "5.2.3 LTS",
+  "image": {
+    "tag": "masia-media-lab-blender:5.2.3-7b7da8910518",
+    "id": "sha256:3ca332d9249f36c79e739db0c589bcc58840789f493bd2e583d34fd6c86258dc",
+    "bytes": 710197171,
+    "built_s": "about 170 (apt 47, Blender download and unpack 65, export 54)"
+  },
+  "world": {
+    "id": "island-world",
+    "sha256": "a3e68e7663ea1892682cef7bd1cd4d1ad89728a42f6fdfa2c0dd2d6d192367e9",
+    "bytes": 52759752
+  },
+  "size": [
+    1280,
+    720
+  ],
+  "samples": 64,
+  "device": "CPU",
+  "threads": 6,
+  "setup_s": 5.04,
+  "frames": [
+    {
+      "i": 60,
+      "s": 29.36,
+      "sha256": "e1100048bc26546313797a79d4b88fcf495969479ee4e25030017875e3bf3625"
+    },
+    {
+      "i": 165,
+      "s": 27.0,
+      "sha256": "541cc4a20a8636d37081c930caa29cf25805297627d6de15825a50f346db8423"
+    },
+    {
+      "i": 270,
+      "s": 28.41,
+      "sha256": "fa67be5d3603fdb5822e0500fa4492bc830627c0fd34b23a5d2dea63a57d4a79"
+    },
+    {
+      "i": 390,
+      "s": 33.05,
+      "sha256": "a76fe8084bed88e18dd088831ed4e36551061a1003f49fdd2743641468198950"
+    },
+    {
+      "i": 450,
+      "s": 33.85,
+      "sha256": "3741d2f72dd2359611d5d9c3883cde446ffa0b4f998d008f61b30df77bad1dfc"
+    },
+    {
+      "i": 600,
+      "s": 31.26,
+      "sha256": "d5b8a0219f2d467c23d4967ba1882e90603de168bf0e6cf26e1914c4a9d28016"
+    }
+  ],
+  "seconds_a_frame": {
+    "mean": 30.49,
+    "min": 27.0,
+    "max": 33.85
+  },
+  "estimate_900": {
+    "how": "not rendered: the mean of these six frames times 900, plus the setup; frames along the flight differ (27 to 34 s here)",
+    "hours": 7.6
+  },
+  "film": "256 samples at 1920x1080 on an NVIDIA GPU with OptiX: 88.41 s a frame, 23.0 h for the 900 frames (the film's own record; not measured here)",
+  "peak_memory": "about 2.7 GiB in the container (docker stats during the render, not recorded per frame)"
+}

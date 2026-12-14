@@ -223,8 +223,9 @@ repository (its local-worker adapter has, through ComfyUI, from the neural chapt
 
 | Part | Where it lives | State |
 |---|---|---|
-| Masia's production tools | Masia's private repository | Made the published film: the 12 scene harnesses, the studio tools over Postgres, the Blender island pipeline and 3.3 GB of island render data. The docs describe them and cite their private paths (`apps/...`, `tools/...`); none of that code is here. |
+| Masia's production tools | Masia's private repository | Made the published film: the 12 scene harnesses, the studio tools over Postgres, the Blender island pipeline and 3.3 GB of island render data. The docs describe them and cite their private paths (`apps/...`, `tools/...`); none of that code is here, except the port of the island's Blender scene in [`blender/`](blender/README.md). |
 | The public packages | `spec`, `tools`, `player`, `export`, `gates`, `gen`, `sound`, `island`, `city`, `sphere`, `pickup`, `comic-flip`, `papyrus`, `neural`, `dataset`, `evals`, `site` | Written for this repository, except the city's camera flight (`city/src/flight.ts`), ported from the film's own flight code by the same author. It rebuilds the production ideas at a smaller scale, runs from a clone, and its tests run offline. `island` and `city` ship runnable miniatures and their 3D viewers, not the film-scale renders. |
+| The Blender render | [`blender/`](blender/README.md) | The final render of the island flight, after the flight changes: Blender Cycles in a container, flown by the film's own camera over a model of the film world. A port of the production scene's model, light and air, without its ground materials, forest and painted sky. |
 | The experimental editor | [`editor/`](editor/) | A local page and an MCP server over the public packages. One film, one machine, no accounts, no undo. |
 | Masia's private studio | Masia's private repository | Still runs its earlier copy of the tools. Moving it onto this core through a `FilmStore` adapter over its Postgres tables is planned; it does not run on it today. |
 
