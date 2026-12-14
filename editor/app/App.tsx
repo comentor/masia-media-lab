@@ -5,6 +5,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { audioTimeline, neuralPackStale } from '@masia-media-lab/spec';
+import { FOOTAGE_RUNGS, isPictureQuality, playsCut, type FootageRung, type PictureQuality } from '../src/footage';
 import { callStudioTool, resetDemo, stopRun, useEditorState, useToasts, type ToolAnswer } from './api';
 import { AudioMix } from './audio-mix';
 import { Dock } from './Dock';
@@ -12,7 +13,7 @@ import { Icon } from './icons';
 import { Inspector, type InspectorTab, type RunTool } from './Inspector';
 import { keyframesLane } from './Keyframes';
 import { Menu } from './Menu';
-import { mediaUrl, momentAt, sceneSpans, startOf, timecode, totalDurationMs } from './model';
+import { momentAt, sceneSpans, soundUrl, startOf, timecode, totalDurationMs } from './model';
 import { SceneList } from './SceneList';
 import type { VoicePick } from './SoundLanes';
 import { MONITOR_KEY, monitorTimeline, parseMonitor, setTrack, type Monitor } from './sound-lanes';
@@ -22,6 +23,7 @@ import { Timeline } from './Timeline';
 
 const MUTE_KEY = 'mml-editor-muted';
 const SOUND_OPEN_KEY = 'mml-editor-sound-open';
+const QUALITY_KEY = 'mml-editor-quality';
 /** Keys the page answers anywhere but in a field: the shortcut card lists the same. */
 const SHORTCUTS: [string, string][] = [
   ['Space', 'Play or pause'],
@@ -101,6 +103,12 @@ export function App(): React.ReactElement {
   const [layerOf, setLayerOf] = useState<Record<string, string>>({});
   const [missing, setMissing] = useState<ReadonlySet<string>>(() => new Set());
   const [keysOpen, setKeysOpen] = useState(false);
+  /** The preview's picture: auto (the rung the screen and network take) or a rung picked by hand; the page's own setting, never the film's. */
+  const [quality, setQuality] = useState<PictureQuality>(() => {
+    const saved = globalThis.localStorage?.getItem(QUALITY_KEY);
+    return isPictureQuality(saved) ? saved : 'auto';
+  });
+  const [drawnRung, setDrawnRung] = useState<FootageRung | null>(null);
   const [lang, setLang] = useState<string | null>(null);
   const [monitor, setMonitor] = useState<Monitor>(() => parseMonitor(globalThis.localStorage?.getItem(MONITOR_KEY)));
   const [soundOpen, setSoundOpen] = useState(() => globalThis.localStorage?.getItem(SOUND_OPEN_KEY) !== '0');
@@ -108,7 +116,8 @@ export function App(): React.ReactElement {
   const [voicePick, setVoicePick] = useState<(VoicePick & { n: number }) | null>(null);
   /** Layers hidden in the preview, `<scene>/<layer>`: the page's own view, never the film. */
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
-  const audio = useMemo(() => new AudioMix(() => new Audio(), mediaUrl, setBlocked), []);
+  // the cut's sound is the same in every rung: it is played from the smallest file, whichever picture is drawn
+  const audio = useMemo(() => new AudioMix(() => new Audio(), soundUrl, setBlocked), []);
   const touched = useRef(false);
   const autoplayed = useRef(false);
   const runActive = useRef(false);
@@ -128,6 +137,7 @@ export function App(): React.ReactElement {
   useEffect(() => audio.setTimeline(sound ? monitorTimeline(sound, monitor) : null), [audio, sound, monitor]);
   useEffect(() => globalThis.localStorage?.setItem(MONITOR_KEY, JSON.stringify(monitor)), [monitor]);
   useEffect(() => globalThis.localStorage?.setItem(SOUND_OPEN_KEY, soundOpen ? '1' : '0'), [soundOpen]);
+  useEffect(() => globalThis.localStorage?.setItem(QUALITY_KEY, quality), [quality]);
   useEffect(() => {
     audio.follow(tMs, playing);
   }, [audio, sound, tMs, playing, muted]);
@@ -392,7 +402,7 @@ export function App(): React.ReactElement {
 
       <main className="center">
         <section className="viewer" aria-label="Preview">
-          <Stage spec={shown} tMs={tMs} lang={voiceLang} onReady={onStageReady} onMissing={(m) => setMissing(new Set(m))} />
+          <Stage spec={shown} tMs={tMs} lang={voiceLang} onReady={onStageReady} onMissing={(m) => setMissing(new Set(m))} quality={quality} onRung={setDrawnRung} />
           <div className="toasts" aria-live="polite">
             {toasts.map((t) => (
               <div key={t.id} className={`toast${t.bad ? ' bad' : ''}`}>
@@ -426,6 +436,19 @@ export function App(): React.ReactElement {
             <span className="pill" data-testid="sound-pill">
               The browser keeps the sound off until you click: click anywhere
             </span>
+          ) : null}
+          {playsCut(spec) ? (
+            <label className="fld quality" title="The picture of the published cut the preview streams: auto takes the rung as tall as the picture on your screen that your network carries; 540p is the smallest download. The film file is not changed.">
+              <span className="u">Quality</span>
+              <select aria-label="Preview quality" data-testid="quality" value={quality} onChange={(e) => isPictureQuality(e.target.value) && setQuality(e.target.value)}>
+                <option value="auto">Auto{quality === 'auto' && drawnRung ? ` · ${drawnRung}` : ''}</option>
+                {[...FOOTAGE_RUNGS].reverse().map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
+              </select>
+            </label>
           ) : null}
         </div>
         <Timeline

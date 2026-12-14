@@ -1,6 +1,7 @@
 /** Pure helpers the components share; no React in here, so they are unit-tested in node. */
 import { artifactUsers, resolveTime, roundTo, sampleCamera, sceneSpans, totalDurationMs, type ArtifactUser, type FilmSpec, type Layer, type NeuralRun, type Scene, type Sentence } from '@masia-media-lab/spec';
 import type { LogEntry } from '@masia-media-lab/studio-tools';
+import { soundSource } from '../src/footage';
 import type { ParamSchema } from './api';
 
 export { sceneSpans, totalDurationMs };
@@ -94,6 +95,9 @@ export function basenameOf(src: string | undefined): string {
 export function mediaUrl(src: string): string {
   return /^[a-z][a-z0-9+.-]*:/i.test(src) || src.startsWith('/') ? src : `/media/${src.split(/[\\/]/).map(encodeURIComponent).join('/')}`;
 }
+
+/** The URL the preview's sound of a source is played from: the published cut's smallest file (the same sound in every rung). */
+export const soundUrl = (src: string): string => mediaUrl(soundSource(src));
 
 export function bytesText(bytes: number): string {
   if (bytes >= 1 << 20) return `${(bytes / (1 << 20)).toFixed(1)} MiB`;

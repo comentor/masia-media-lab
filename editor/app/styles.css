@@ -650,3 +650,7 @@ button.sent:hover .tx { color: var(--st-ink); text-decoration: underline; text-d
   .tabs { overflow-x: auto; }
   .toasts { position: fixed; left: 10px; right: 10px; bottom: 10px; max-width: none; }
 }
+
+/* ── The preview's picture quality (App.tsx, the transport's right end) ─────────────────────────────────────────── */
+.transport .quality { flex: none; margin-left: var(--st-8); cursor: pointer; }
+.transport .quality select { text-align: left; min-width: 76px; }

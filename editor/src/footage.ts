@@ -22,13 +22,89 @@ import { resolveTime, videoSourceMs, type FilmSpec, type Scene } from '@masia-me
 
 export const FOOTAGE_BASE = 'https://media.masia.to/landing-video/story/';
 export const CUT_NAME = 'cut-en.2026-11-21c';
-/** The rung the editor streams: 960x540 is what the preview draws (it is at most 960 px wide). */
+/** The rungs the cut is published at, smallest first. There is no rung above 1080p and no HLS or DASH manifest. */
 export const FOOTAGE_RUNGS = ['540p', '720p', '1080p'] as const;
 export type FootageRung = (typeof FOOTAGE_RUNGS)[number];
+/**
+ * The rung a scene's layer names in the film file: the smallest, so a film file opens anywhere. The page draws the rung the
+ * screen and the network can take ({@link pictureRung}) and falls back to this one when that rung cannot be opened.
+ */
 export const DEFAULT_RUNG: FootageRung = '540p';
+
+/**
+ * The published files as they are (ffprobe and HEAD, 2026-12-14): H.264 picture of that height, the whole file's bit rate, its
+ * size. Every rung carries the same AAC sound (48 kHz stereo, 167 kb/s), so the preview's sound comes from the smallest file
+ * whatever picture is drawn ({@link SOUND_RUNG}).
+ */
+export const RUNG_INFO: Readonly<Record<FootageRung, { height: number; fps: number; kbps: number; bytes: number }>> = {
+  '540p': { height: 540, fps: 30, kbps: 1855, bytes: 62_281_519 },
+  '720p': { height: 720, fps: 60, kbps: 3974, bytes: 133_369_626 },
+  '1080p': { height: 1080, fps: 60, kbps: 6993, bytes: 234_683_293 },
+};
+export const SOUND_RUNG: FootageRung = '540p';
 
 export const cutUrl = (rung: FootageRung = DEFAULT_RUNG): string => `${FOOTAGE_BASE}${CUT_NAME}.${rung}.mp4`;
 export const CUE_URL = `${FOOTAGE_BASE}${CUT_NAME}.json`;
+
+/** The rung a URL of the published cut is at; null for any other source. */
+export function rungOfUrl(src: string): FootageRung | null {
+  return FOOTAGE_RUNGS.find((r) => src === cutUrl(r)) ?? null;
+}
+
+/** The same cut at another rung; any other source as it is. */
+export const atRung = (src: string, rung: FootageRung): string => (rungOfUrl(src) === null ? src : cutUrl(rung));
+
+/** The preview's picture setting: the rung the screen and network can take, or one picked by hand. */
+export type PictureQuality = 'auto' | FootageRung;
+export const isPictureQuality = (v: unknown): v is PictureQuality => v === 'auto' || FOOTAGE_RUNGS.includes(v as FootageRung);
+
+export interface ScreenAndNetwork {
+  /** The height of the picture on the screen in device pixels: its CSS height times devicePixelRatio. */
+  pixelHeight: number;
+  /** `navigator.connection.downlink`, Mb/s, where the browser tells it (Chromium; it never says more than 10). */
+  downlinkMbps?: number | undefined;
+  /** `navigator.connection.saveData`: the person asked for less data. */
+  saveData?: boolean | undefined;
+  /** `navigator.connection.effectiveType`: `slow-2g`, `2g`, `3g` or `4g`. */
+  effectiveType?: string | undefined;
+}
+
+/**
+ * The rung for a screen and a network: the smallest whose picture is at least as tall as the picture on the screen, among those
+ * the downlink can carry with the sound beside it; the tallest of those when none is tall enough. Data saving or a 2G/3G network
+ * stays on the smallest. A browser that says nothing of its network is taken at its screen.
+ */
+export function pictureRung(s: ScreenAndNetwork): FootageRung {
+  if (s.saveData || (s.effectiveType !== undefined && s.effectiveType !== '4g')) return DEFAULT_RUNG;
+  const mbps = (r: FootageRung): number => (RUNG_INFO[r].kbps + (r === SOUND_RUNG ? 0 : RUNG_INFO[SOUND_RUNG].kbps)) / 1000;
+  const carried = FOOTAGE_RUNGS.filter((r) => r === DEFAULT_RUNG || s.downlinkMbps === undefined || mbps(r) <= s.downlinkMbps);
+  return carried.find((r) => RUNG_INFO[r].height >= s.pixelHeight) ?? carried[carried.length - 1]!;
+}
+
+/** The rung the page draws for a setting: `auto` is {@link pictureRung}. */
+export const rungFor = (quality: PictureQuality, screen: ScreenAndNetwork): FootageRung => (quality === 'auto' ? pictureRung(screen) : quality);
+
+/**
+ * The film as the preview draws it at `rung`: every layer playing the published cut plays it at that rung. Only the page's copy
+ * changes: the film file keeps the rung it names.
+ */
+export function withRung(spec: FilmSpec, rung: FootageRung): FilmSpec {
+  if (!spec.scenes.some((s) => s.layers.some((l) => l.kind === 'video' && l.src && atRung(l.src, rung) !== l.src))) return spec;
+  return {
+    ...spec,
+    scenes: spec.scenes.map((scene) =>
+      scene.layers.some((l) => l.kind === 'video' && l.src && atRung(l.src, rung) !== l.src)
+        ? { ...scene, layers: scene.layers.map((l) => (l.kind === 'video' && l.src ? { ...l, src: atRung(l.src, rung) } : l)) }
+        : scene,
+    ),
+  };
+}
+
+/** Where the preview's sound of a source comes from: the cut's smallest file (the same sound in every rung), any other source itself. */
+export const soundSource = (src: string): string => atRung(src, SOUND_RUNG);
+
+/** Whether the film plays the published cut anywhere: only then does the preview's quality pick a download. */
+export const playsCut = (spec: FilmSpec): boolean => spec.scenes.some((s) => s.layers.some((l) => l.kind === 'video' && l.src !== undefined && rungOfUrl(l.src) !== null));
 
 /** The id of the video layer a footage scene carries, and of the still it replaced on the scene's shelf. */
 export const CUT_LAYER_ID = 'cut';
