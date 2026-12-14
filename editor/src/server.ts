@@ -10,16 +10,22 @@
  *   POST /api/stop     stop the run in flight
  *   POST /api/reset    put the demo film back, empty the change log, start the prompt box's conversation over (only when the
  *                      editor runs on its own demo film: on anyone's film file it answers 409 and touches nothing)
+ *   GET  /api/keys     the Keys panel: every provider, whether its key is set (from the environment, from the keys file, or not),
+ *                      the last four characters of the one in use, and where the keys file is. A key is never sent back whole
+ *   POST /api/keys     save a provider's key `{ env, value }` to the keys file (outside the project, 0600; the keys package)
+ *   POST /api/keys/delete  delete a saved key `{ env }`; the file goes with its last key
  *
  * The file is the only state: an MCP client editing it from another process shows up on the page because this server
  * watches the file, not because it was told. It binds to the loopback interface and refuses foreign Host/Origin headers,
- * since it writes files and spends API credits.
+ * since it writes files and spends API credits; the keys endpoints also refuse a fetch the browser marks as from another site.
+ * A saved Anthropic key reaches the prompt box's runner in this process (`pickRunner`), never an environment, a log or a page.
  */
 import { randomBytes } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join, normalize, relative, sep } from 'node:path';
+import { KeyError, deleteKey, readKeys, resolveKey, saveKey, shortPath, statusOf } from '@masia-media-lab/keys';
 import type { AgentClient, RunEvent } from './llm/loop';
 import { OFF_HELP } from './llm/modes';
 import { apiRunner, type PromptRunner } from './llm/runner';
@@ -32,6 +38,16 @@ export interface AgentConfig {
   client: AgentClient;
   model: string;
 }
+
+/** Who answers the prompt box, as {@link EditorServerOptions.pickRunner} decides it. */
+export interface PickedRunner {
+  runner: PromptRunner | null;
+  /** What the box says when `runner` is null (default: {@link OFF_HELP}). */
+  offHelp?: string;
+}
+
+/** The variable the prompt box's API key is kept under. */
+const ANTHROPIC = 'ANTHROPIC_API_KEY';
 
 export interface EditorServerOptions {
   store: FilmStore;
@@ -63,6 +79,16 @@ export interface EditorServerOptions {
    * own example file, not its working copy). Default: the film file as it is when the server starts.
    */
   base?: FilmSpec;
+  /**
+   * The keys file and the environment the Keys panel reads (the keys package: the environment wins over the file). With it the page
+   * gets `GET /api/keys`, `POST /api/keys` and `POST /api/keys/delete`; without it they answer 404 and the page offers no Keys panel.
+   */
+  keys?: { file: string; env: Readonly<Record<string, string | undefined>> };
+  /**
+   * Who answers the prompt box for the Anthropic key in use (null: there is none): asked at start, and again whenever the Keys panel
+   * changes that key, so a saved key turns the box on without a restart. Wins over `runner` and `agent`. Used with `keys`.
+   */
+  pickRunner?: (anthropicKey: string | null) => PickedRunner | Promise<PickedRunner>;
 }
 
 /** The engine params of every layer that has any, per scene and layer: what the page resets a param to. */
@@ -135,8 +161,8 @@ const NO_RESET_HELP = 'This is your own film file, so the editor does not reset 
 export async function createEditorServer(opts: EditorServerOptions): Promise<EditorServer> {
   const { store, agent } = opts;
   const registry = opts.registry ?? REGISTRY;
-  const runner: PromptRunner | null = opts.runner !== undefined ? opts.runner : agent ? apiRunner({ client: agent.client, model: agent.model, registry, store }) : null;
-  const offHelp = opts.offHelp ?? OFF_HELP;
+  let runner: PromptRunner | null = opts.runner !== undefined ? opts.runner : agent ? apiRunner({ client: agent.client, model: agent.model, registry, store }) : null;
+  let offHelp = opts.offHelp ?? OFF_HELP;
   const clients = new Set<ServerResponse>();
   /** What every connected page has been sent last: a page that connects now starts from this, in the same tick it is subscribed. */
   let lastSpec: FilmSpec | undefined;
@@ -147,6 +173,31 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
   /** Why the film file cannot be read right now, null while it can. The pages keep the last good film and are told this as well. */
   let fileError: string | null = null;
   const log = opts.log ?? ((line: string): void => console.error(line));
+
+  // ── keys: the prompt box follows the Anthropic key in use ───────────────────────────────────────────────────────────
+  /** The Anthropic key the runner was picked for, held in this process only. */
+  let pickedFor: string | null = null;
+  /** The Anthropic key in use now: the environment's, else the saved one. A keys file that cannot be read is said once and passed over. */
+  const anthropicKey = async (): Promise<string | null> => {
+    if (!opts.keys) return null;
+    try {
+      return (await resolveKey(ANTHROPIC, opts.keys.env, opts.keys.file))?.value ?? null;
+    } catch (err) {
+      if (!(err instanceof KeyError)) throw err;
+      log(`Keys: ${err.message}`);
+      return opts.keys.env[ANTHROPIC]?.trim() || null;
+    }
+  };
+  async function pickRunner(key: string | null): Promise<void> {
+    if (!opts.pickRunner) return;
+    const next = await opts.pickRunner(key);
+    const old = runner;
+    runner = next.runner;
+    offHelp = next.offHelp ?? OFF_HELP;
+    pickedFor = key;
+    if (old && old !== runner) await old.close?.().catch(() => undefined);
+  }
+  if (opts.pickRunner) await pickRunner(await anthropicKey());
 
   const send = (res: ServerResponse, event: string, data: unknown): void => {
     res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
@@ -175,6 +226,8 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
     filmParams,
     /** The engine packages' own viewers, by generator id: the one this server builds and serves, and the published copy. */
     viewers: Object.fromEntries(Object.keys(VIEWER_SOURCES).map((id) => [id, viewerLinks(id)])),
+    /** Whether the page may offer the Keys panel (see {@link EditorServerOptions.keys}). */
+    keysPanel: opts.keys !== undefined,
   });
 
   async function snapshot(): Promise<{ spec: FilmSpec; log: LogEntry[] } & Record<string, unknown>> {
@@ -361,7 +414,62 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
     return { ok: true, runId };
   }
 
+  /** What the Keys panel shows: never a key, only the last four characters of the one in use. */
+  async function keysView(): Promise<Record<string, unknown>> {
+    const { file, env } = opts.keys!;
+    try {
+      return { file: shortPath(file), providers: statusOf(await readKeys(file), env) };
+    } catch (err) {
+      if (!(err instanceof KeyError)) throw err;
+      return { file: shortPath(file), providers: statusOf({}, env), problem: err.message };
+    }
+  }
+
+  /** `GET /api/keys`, `POST /api/keys`, `POST /api/keys/delete`. A key that cannot be saved is a 400 that names the variable, not the value. */
+  async function handleKeys(req: IncomingMessage, res: ServerResponse, path: string): Promise<void> {
+    // a page of another site, even one on this machine, is not let near the keys (browsers mark their fetches with this header)
+    const site = req.headers['sec-fetch-site'];
+    if (site !== undefined && site !== 'same-origin' && site !== 'none') throw new HttpError(403, "The keys answer this machine's editor page only.");
+    if (req.method === 'GET' && path === '/api/keys') {
+      json(res, 200, await keysView());
+      return;
+    }
+    if (req.method !== 'POST') throw new HttpError(405, 'Use GET /api/keys, or POST to save or delete.');
+    if (!(req.headers['content-type'] ?? '').startsWith('application/json')) throw new HttpError(415, 'Send application/json.');
+    const body = await readBody(req);
+    const name = typeof body['env'] === 'string' ? body['env'] : '';
+    // the run in flight keeps the key it started with; a new one is taken once it is over
+    if (name === ANTHROPIC && running) {
+      json(res, 409, { ok: false, help: 'Stop the running prompt first, then change the Anthropic key.' });
+      return;
+    }
+    const { file } = opts.keys!;
+    let deleted: boolean | undefined;
+    try {
+      if (path === '/api/keys') await saveKey(file, name, typeof body['value'] === 'string' ? body['value'] : '');
+      else deleted = await deleteKey(file, name);
+    } catch (err) {
+      if (!(err instanceof KeyError)) throw err;
+      json(res, 400, { ok: false, help: err.message });
+      return;
+    }
+    log(deleted === undefined ? `Keys: ${name} saved in ${shortPath(file)}.` : deleted ? `Keys: ${name} deleted from ${shortPath(file)}.` : `Keys: no ${name} was saved.`);
+    if (name === ANTHROPIC && opts.pickRunner) {
+      const key = await anthropicKey();
+      if (key !== pickedFor) {
+        await pickRunner(key);
+        broadcast('hello', hello());
+      }
+    }
+    json(res, 200, { ok: true, ...(deleted === undefined ? {} : { deleted }), ...(await keysView()) });
+  }
+
   async function handleApi(req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> {
+    if (path === '/api/keys' || path === '/api/keys/delete') {
+      if (!opts.keys) return false;
+      await handleKeys(req, res, path);
+      return true;
+    }
     if (req.method === 'GET' && path === '/api/events') {
       // Bring the pages that are connected up to the file, then give this one that same state and subscribe it without a pause in
       // between (no await): a change cannot be published after the state was taken and before the page listens, and the state it

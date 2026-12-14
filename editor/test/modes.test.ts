@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { OFF_HELP, findOnPath, selectMode } from '../src/llm/modes';
+import { API_KEY_HELP, OFF_HELP, findOnPath, selectMode } from '../src/llm/modes';
 
 const nothing = (): string | null => null;
 const claudeAt = (name: string): string | null => (name === 'claude' ? '/usr/local/bin/claude' : null);
@@ -29,8 +29,10 @@ describe('who answers the prompt box', () => {
     expect(off.mode).toBe('off');
     expect(off.help).toBe(OFF_HELP);
     expect(OFF_HELP).toContain('npm install -g @anthropic-ai/claude-code');
-    expect(OFF_HELP).toContain('ANTHROPIC_API_KEY=<your key>');
-    expect(OFF_HELP).toContain('editor/.env');
+    // the key goes to the Keys panel (outside the project) or the environment: no longer to a file inside the project
+    expect(OFF_HELP).toContain('⋯ → Keys');
+    expect(OFF_HELP).toContain('ANTHROPIC_API_KEY');
+    expect(OFF_HELP).not.toContain('editor/.env');
   });
 
   it('can be forced: off, cli over a key, and api without one', () => {
@@ -38,7 +40,8 @@ describe('who answers the prompt box', () => {
     expect(selectMode({ MML_PROMPT_MODE: 'cli', ANTHROPIC_API_KEY: 'sk-test' }, claudeAt).mode).toBe('cli');
     const api = selectMode({ MML_PROMPT_MODE: 'api' }, claudeAt);
     expect(api.mode).toBe('off');
-    expect(api.help).toContain('ANTHROPIC_API_KEY');
+    expect(api.help).toBe(API_KEY_HELP);
+    expect(api.help).toContain('⋯ → Keys');
   });
 });
 

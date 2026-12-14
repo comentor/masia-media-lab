@@ -651,6 +651,31 @@ button.sent:hover .tx { color: var(--st-ink); text-decoration: underline; text-d
   .toasts { position: fixed; left: 10px; right: 10px; bottom: 10px; max-width: none; }
 }
 
+/* ── Provider keys (Keys.tsx): a modal over the editor ───────────────────────────────────────────────────────────── */
+.provider-keys { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 64px); padding: var(--st-16) var(--st-20); border: 0; border-radius: var(--st-r-l); background: var(--st-plane-2); color: var(--st-ink); box-shadow: inset 0 0 0 1px var(--st-line-2), var(--st-pop-shadow); overflow-y: auto; }
+.provider-keys::backdrop { background: oklch(0 0 0 / 0.45); }
+.provider-keys h2 { font-size: var(--st-t-15); font-weight: 600; margin: 0; }
+.pk-head { display: flex; align-items: center; justify-content: space-between; gap: var(--st-12); margin-bottom: var(--st-8); }
+.pk-about { color: var(--st-ink-2); line-height: 18px; margin: 0 0 var(--st-12); }
+.pk-about code { font-family: var(--st-mono); font-size: var(--st-t-12); color: var(--st-ink); overflow-wrap: anywhere; }
+.pk-list { list-style: none; margin: 0 0 var(--st-12); padding: 0; display: flex; flex-direction: column; gap: var(--st-12); }
+.pk-row { padding: var(--st-12); border-radius: var(--st-r-m); background: var(--st-plane-1); box-shadow: inset 0 0 0 1px var(--st-line); }
+.pk-name { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--st-4) var(--st-8); }
+.pk-name .mono { font-family: var(--st-mono); font-size: var(--st-t-11); color: var(--st-ink-3); }
+.pk-state { margin-left: auto; font-size: var(--st-t-12); color: var(--st-ink-3); white-space: nowrap; }
+.pk-state.env, .pk-state.file { color: var(--st-pass); }
+.pk-state .mono { color: inherit; }
+.pk-use { color: var(--st-ink-3); font-size: var(--st-t-12); line-height: 16px; margin: var(--st-4) 0 var(--st-8); }
+.pk-form { display: flex; align-items: center; gap: var(--st-6); }
+.pk-form .fld { flex: 1; height: 24px; }
+.pk-form .fld input { font-family: var(--st-mono); }
+.pk-msg { margin: var(--st-6) 0 0; font-size: var(--st-t-12); color: var(--st-pass); }
+.pk-msg.bad { color: var(--st-fail); }
+@media (max-width: 760px) {
+  .pk-form { flex-wrap: wrap; }
+  .pk-form .fld { flex-basis: 100%; height: 44px; }
+}
+
 /* ── The preview's picture quality (App.tsx, the transport's right end) ─────────────────────────────────────────── */
 .transport .quality { flex: none; margin-left: var(--st-8); cursor: pointer; }
 .transport .quality select { text-align: left; min-width: 76px; }

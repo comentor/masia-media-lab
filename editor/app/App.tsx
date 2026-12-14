@@ -12,6 +12,7 @@ import { Dock } from './Dock';
 import { Icon } from './icons';
 import { Inspector, type InspectorTab, type RunTool } from './Inspector';
 import { keyframesLane } from './Keyframes';
+import { KeysDialog } from './Keys';
 import { Menu } from './Menu';
 import { momentAt, sceneSpans, soundUrl, startOf, timecode, totalDurationMs } from './model';
 import { SceneList } from './SceneList';
@@ -103,6 +104,8 @@ export function App(): React.ReactElement {
   const [layerOf, setLayerOf] = useState<Record<string, string>>({});
   const [missing, setMissing] = useState<ReadonlySet<string>>(() => new Set());
   const [keysOpen, setKeysOpen] = useState(false);
+  /** The provider Keys panel (not the keyboard card above). */
+  const [providerKeysOpen, setProviderKeysOpen] = useState(false);
   /** The preview's picture: auto (the rung the screen and network take) or a rung picked by hand; the page's own setting, never the film's. */
   const [quality, setQuality] = useState<PictureQuality>(() => {
     const saved = globalThis.localStorage?.getItem(QUALITY_KEY);
@@ -352,19 +355,24 @@ export function App(): React.ReactElement {
               </div>
             ) : null}
           </span>
-          {hello?.canReset ? (
+          {hello?.canReset || hello?.keysPanel ? (
             <Menu
               label="More"
               items={[
-                {
-                  label: 'Reset the demo film',
-                  danger: true,
-                  onPick: () =>
-                    void resetDemo().then(
-                      (a) => push(a.ok ? 'Demo film restored, change log emptied.' : (a.help ?? 'The demo film was not restored.'), !a.ok),
-                      (e: unknown) => push(e instanceof Error ? e.message : String(e), true),
-                    ),
-                },
+                ...(hello.keysPanel ? [{ label: 'Keys…', onPick: () => setProviderKeysOpen(true) }] : []),
+                ...(hello.canReset
+                  ? [
+                      {
+                        label: 'Reset the demo film',
+                        danger: true,
+                        onPick: () =>
+                          void resetDemo().then(
+                            (a) => push(a.ok ? 'Demo film restored, change log emptied.' : (a.help ?? 'The demo film was not restored.'), !a.ok),
+                            (e: unknown) => push(e instanceof Error ? e.message : String(e), true),
+                          ),
+                      },
+                    ]
+                  : []),
               ]}
             />
           ) : null}
@@ -482,7 +490,7 @@ export function App(): React.ReactElement {
               : undefined
           }
         />
-        <Dock hello={hello} run={run} log={log} />
+        <Dock hello={hello} run={run} log={log} onKeys={() => setProviderKeysOpen(true)} />
       </main>
 
       <Inspector
@@ -504,6 +512,7 @@ export function App(): React.ReactElement {
         onToggleLayer={toggleLayer}
         tabMark={(t) => (t === 'neural' && scene && stalePacks.has(scene.id) ? <span className="dot stale" title="The control pack is out of date" /> : null)}
       />
+      {hello?.keysPanel ? <KeysDialog open={providerKeysOpen} onClose={() => setProviderKeysOpen(false)} /> : null}
     </div>
   );
 }

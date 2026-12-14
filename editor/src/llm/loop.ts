@@ -128,7 +128,7 @@ export async function runPrompt(opts: RunOptions): Promise<void> {
 /** A short, plain sentence for an SDK failure: the page shows it as is. */
 export function describeError(err: unknown): string {
   const status = typeof err === 'object' && err !== null && 'status' in err ? Number((err as { status: unknown }).status) : undefined;
-  if (status === 401) return 'The API key was rejected (401). Check ANTHROPIC_API_KEY.';
+  if (status === 401) return 'The API key was rejected (401). Check the Anthropic key: ⋯ → Keys on this page, or ANTHROPIC_API_KEY in the environment.';
   if (status === 429) return 'The API is rate limiting this key (429). Try again in a minute.';
   if (status === 400 && err instanceof Error && /credit balance/i.test(err.message)) return 'The account behind this key has no credits left.';
   if (err instanceof Error && err.name === 'AbortError') return 'The run was stopped.';

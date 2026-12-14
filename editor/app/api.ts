@@ -1,5 +1,6 @@
 /** The page's line to the local server: one event stream in, tool calls and prompts out. */
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import type { KeyStatus } from '@masia-media-lab/keys';
 import type { FilmSpec } from '@masia-media-lab/spec';
 import type { RunEvent } from '../src/llm/loop';
 import type { LogEntry } from '@masia-media-lab/studio-tools';
@@ -28,6 +29,8 @@ export interface Hello {
   filmParams?: Record<string, Record<string, Record<string, number | string | boolean>>>;
   /** The engine packages' own viewers, by generator id: `local` is served by the editor (`/viewers/<id>/`), `pages` is the published copy. */
   viewers?: Record<string, ViewerLinks>;
+  /** Whether the server keeps provider keys: the Keys panel is offered only then. */
+  keysPanel?: boolean;
 }
 
 export interface ViewerLinks {
@@ -127,6 +130,24 @@ export interface PromptAnswer {
 export const sendPrompt = (prompt: string): Promise<PromptAnswer> => post('/api/prompt', { prompt });
 export const stopRun = (): Promise<unknown> => post('/api/stop', {});
 export const resetDemo = (): Promise<{ ok: boolean; help?: string }> => post('/api/reset', {});
+
+/** The Keys panel's view: every provider's status and the last four characters of its key, never a key. */
+export interface KeysView {
+  /** The keys file, with the home folder as `~`. */
+  file: string;
+  providers: KeyStatus[];
+  /** Why the keys file cannot be read, when it cannot. */
+  problem?: string;
+}
+export type KeysAnswer = ({ ok: true } & KeysView) | { ok: false; help?: string };
+
+export async function getProviderKeys(): Promise<KeysView> {
+  const res = await fetch('/api/keys', { cache: 'no-store' });
+  if (!res.ok) throw new Error(`The editor server answered ${res.status} for the keys.`);
+  return (await res.json()) as KeysView;
+}
+export const saveProviderKey = (env: string, value: string): Promise<KeysAnswer> => post('/api/keys', { env, value });
+export const deleteProviderKey = (env: string): Promise<KeysAnswer> => post('/api/keys/delete', { env });
 
 /** Short-lived notices ("refused: the film moved on") for edits made from the page. */
 export function useToasts(): { toasts: { id: number; text: string; bad: boolean }[]; push: (text: string, bad: boolean) => void } {
