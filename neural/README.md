@@ -139,6 +139,9 @@ On the gate, no: nothing passed. One or two runs per seed and model are not a me
 
 **Run it again without a key.** The records are the result: `pnpm bench -- table --dir bench` prints the table above from them.
 Each `bench.json` keeps both sides' gate readings, cost, time and notes, and no path of the machine it ran on.
+A record the table cannot read stops the table (exit 2) with the file named: a `bench.json` that is not JSON or not a control
+bench's record, and two folders that record the same run (scene, clip, model, adapter and seed), which the table would count twice.
+Nothing is skipped. `--record` reads the record already in its folder the same way, so a broken one is named, not written over.
 
 **Run it again with keys.** Each hosted model reads its key from the environment and nowhere else; without it the run stops before
 anything is sent. Every run is priced before it is sent and refused over `--set maxCost`:
@@ -572,6 +575,9 @@ refused), the request is keyed by the graph, the prompt, the seed and the hashes
 `gates shape` (details, algorithm and the controls: [`gates/README.md`](../gates/README.md#the-shape-gate-did-the-model-keep-the-geometry)):
 edges the pack knows exactly (an id changes between neighbours, depth jumps by a quarter of itself, the sky silhouette) against the
 luminance edges of each output frame, softened by 0.3 % of the width, correlated per frame; the worst frame decides against 0.65.
+A reading the gate did not give is an error, not a 0: a correlation of 0 is a measured picture that does not follow the pack.
+When the gate's output, or a `neural:run` report read as a record, has no `worstCorrelation`, `worstFrame` or `medianCorrelation`,
+the pass stops and names what was not measured; nothing is recorded.
 
 The bar comes from controls made from the pack's own frames, with no model in the loop. At 1280x704, one machine, on the five frames the
 tests use (flight frames 0, 45, 90, 134, 179):
