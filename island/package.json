@@ -8,6 +8,16 @@
   "engines": {
     "node": ">=22"
   },
+  "mediaLab": {
+    "viewer": {
+      "kind": "three",
+      "build": "viewer/build.mjs",
+      "generators": [
+        "island"
+      ],
+      "pages": "island/"
+    }
+  },
   "exports": {
     ".": "./src/index.ts",
     "./params": "./src/params.ts",

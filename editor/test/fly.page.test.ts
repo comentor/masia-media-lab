@@ -8,7 +8,7 @@
  * MML_REQUIRE_RENDER is set.
  */
 import { execFile } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -47,6 +47,13 @@ beforeAll(async () => {
   }
   browser = got;
   repo = await mkdtemp(join(tmpdir(), 'mml-fly-'));
+  // a workspace of two packages that declare their viewers as the lab's own do (the declarations read from them, not copied)
+  await writeFile(join(repo, 'pnpm-workspace.yaml'), 'packages:\n  - island\n  - city\n');
+  for (const pkg of ['island', 'city']) {
+    const real = JSON.parse(await readFile(resolve(import.meta.dirname, '../..', pkg, 'package.json'), 'utf8')) as { name: string; mediaLab: unknown };
+    await mkdir(join(repo, pkg), { recursive: true });
+    await writeFile(join(repo, pkg, 'package.json'), JSON.stringify({ name: real.name, mediaLab: real.mediaLab }));
+  }
   await exec(process.execPath, [resolve(import.meta.dirname, '../../island/viewer/build.mjs'), '--out', join(repo, 'island', 'dist', 'viewer')]);
   const city = pathToFileURL(resolve(import.meta.dirname, '../../city/src/viewer-build.mjs')).href;
   await exec(process.execPath, ['--input-type=module', '-e', `await (await import(${JSON.stringify(city)})).buildViewer({ outdir: ${JSON.stringify(join(repo, 'city', 'dist', 'viewer'))} })`]);

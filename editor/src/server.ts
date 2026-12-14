@@ -30,7 +30,8 @@ import { KeyError, deleteKey, readKeys, resolveKey, saveKey, shortPath, statusOf
 import type { AgentClient, RunEvent } from './llm/loop';
 import { OFF_HELP } from './llm/modes';
 import { apiRunner, type PromptRunner } from './llm/runner';
-import { VIEWERS_PATH, VIEWER_SOURCES, serveViewer, viewerLinks } from './viewers';
+import { PANEL_FRAME, declaredBlenderRenderer, planBlenderFrame, type BlenderFrameRenderer } from './blender-frame';
+import { LAYER_VIEWERS_PATH, VIEWERS_PATH, blenderScenes, serveLayerViewer, serveViewer, viewersByGenerator } from './viewers';
 import { escapesOrIsPrivate, isLocalHost, isPrivatePath, pipeFile } from '@masia-media-lab/player/node';
 import { GENERATORS, engineIds, engineParamsJsonSchema, type FilmSpec, type ParamValue } from '@masia-media-lab/spec';
 import { REGISTRY, callTool, registerSceneRenderer, type FilmStore, type LogEntry, type Registry, type SceneRenderer } from '@masia-media-lab/studio-tools';
@@ -98,6 +99,11 @@ export interface EditorServerOptions {
   sceneRenderer?: ((onProgress: (p: RenderProgress) => void) => SceneRenderer) | null;
   /** The lab folder whose packages' built viewers `/viewers/` serves (default: this lab); a test points it at a folder of its own. */
   viewersRepo?: string;
+  /**
+   * Who renders one Blender frame for the Blender panel (`POST /api/blender/frame`). Default: the package that declares the
+   * layer's Blender scene (its `frame` module). null: none (the panel says so). A test hands in a fake.
+   */
+  blenderRenderer?: BlenderFrameRenderer | null;
 }
 
 /** The engine params of every layer that has any, per scene and layer: what the page resets a param to. */
@@ -236,8 +242,10 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
     engines: Object.fromEntries(engineIds().map((id) => [id, engineParamsJsonSchema(id)])),
     /** The engine params of the film the draft was opened from (see {@link EditorServerOptions.base}). */
     filmParams,
-    /** The engine packages' own viewers, by generator id: the one this server builds and serves, and the published copy. */
-    viewers: Object.fromEntries(Object.keys(VIEWER_SOURCES).map((id) => [id, viewerLinks(id)])),
+    /** The engine packages' own viewers, by generator id (each package declares its own in its package.json): the one this server builds and serves, and the published copy. */
+    viewers: viewersByGenerator(opts.viewersRepo),
+    /** The Blender scenes a package renders (declared the same way): a layer whose viewer is one gets the Blender panel. */
+    blenderScenes: Object.keys(blenderScenes(opts.viewersRepo)),
     /** Whether the page may offer the Keys panel (see {@link EditorServerOptions.keys}). */
     keysPanel: opts.keys !== undefined,
   });
@@ -525,6 +533,10 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
         else json(res, 200, await startRun(prompt));
         return true;
       }
+      case '/api/blender/frame': {
+        json(res, 200, await blenderFrame(body));
+        return true;
+      }
       case '/api/stop':
         running?.abort.abort();
         json(res, 200, { ok: true });
@@ -547,6 +559,30 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
       }
       default:
         return false;
+    }
+  }
+
+  // ── the Blender panel: one frame of a layer's Blender viewer at the playhead, one render at a time ──────────────────
+  const blender = opts.blenderRenderer === undefined ? declaredBlenderRenderer(opts.viewersRepo) : opts.blenderRenderer;
+  let blenderBusy = false;
+  async function blenderFrame(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const sceneId = typeof body['scene'] === 'string' ? body['scene'] : '';
+    const layerId = typeof body['layer'] === 'string' ? body['layer'] : '';
+    const atMs = typeof body['atMs'] === 'number' ? body['atMs'] : Number.NaN;
+    const plan = planBlenderFrame((await store.read()).spec, sceneId, layerId, atMs, Object.keys(blenderScenes(opts.viewersRepo)));
+    if (!plan.ok) throw new HttpError(plan.status, plan.error);
+    if (!blender) return { ok: false, reason: 'This editor was started without a Blender renderer.', run: 'corepack pnpm dev' };
+    const ready = await blender.readiness(plan.scene);
+    if (!ready.ok) return { ok: false, reason: ready.reason, run: ready.run };
+    if (blenderBusy) return { ok: false, reason: 'A Blender frame is rendering already; wait for it.' };
+    blenderBusy = true;
+    try {
+      const r = await blender.render({ scene: plan.scene, path: plan.path, atS: plan.atS, ...PANEL_FRAME });
+      return { ok: true, image: `data:image/png;base64,${Buffer.from(r.png).toString('base64')}`, seconds: r.seconds, frame: r.frame, atS: plan.atS, path: plan.pathName, size: `${PANEL_FRAME.width}x${PANEL_FRAME.height}`, samples: PANEL_FRAME.samples };
+    } catch (err) {
+      return { ok: false, reason: `Blender did not render the frame: ${err instanceof Error ? err.message : String(err)}` };
+    } finally {
+      blenderBusy = false;
     }
   }
 
@@ -614,17 +650,24 @@ export async function createEditorServer(opts: EditorServerOptions): Promise<Edi
           return;
         }
         const origin = req.headers.origin;
-        if (origin !== undefined && !isLocalOrigin(origin)) {
+        const path = new URL(req.url ?? '/', 'http://localhost').pathname;
+        // a layer's own viewer page runs sandboxed (an opaque origin, "null"): it may read its own folder, nothing else
+        const sandboxedRead = origin === 'null' && req.method === 'GET' && path.startsWith(LAYER_VIEWERS_PATH);
+        if (origin !== undefined && !isLocalOrigin(origin) && !sandboxedRead) {
           res.writeHead(403).end('Forbidden');
           return;
         }
-        const path = new URL(req.url ?? '/', 'http://localhost').pathname;
         if (req.method === 'GET' && path.startsWith('/media/')) {
           await serveMedia(req, res, path.slice('/media/'.length));
           return;
         }
         if (req.method === 'GET' && path.startsWith(VIEWERS_PATH)) {
           await serveViewer(res, path.slice(VIEWERS_PATH.length), opts.viewersRepo);
+          return;
+        }
+        if (req.method === 'GET' && path.startsWith(LAYER_VIEWERS_PATH)) {
+          if (store.mediaDir === null) res.writeHead(404).end('This film has no folder');
+          else await serveLayerViewer(res, path.slice(LAYER_VIEWERS_PATH.length), (await store.read()).spec, store.mediaDir);
           return;
         }
         if (path.startsWith('/api/')) {

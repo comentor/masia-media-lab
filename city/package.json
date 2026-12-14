@@ -8,6 +8,16 @@
   "engines": {
     "node": ">=22"
   },
+  "mediaLab": {
+    "viewer": {
+      "kind": "three",
+      "build": "src/viewer-build.mjs",
+      "generators": [
+        "city"
+      ],
+      "pages": "city/"
+    }
+  },
   "exports": {
     "./world": "./src/world.ts",
     "./params": "./src/params.ts",

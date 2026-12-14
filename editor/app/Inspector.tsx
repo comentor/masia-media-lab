@@ -23,7 +23,7 @@ import {
   type VoiceTakeMade,
 } from '@masia-media-lab/spec';
 import type { LogEntry } from '@masia-media-lab/studio-tools';
-import type { EngineSchema, Hello, ParamSchema, RenderProgress, ToolAnswer, ViewerLinks } from './api';
+import { renderBlenderFrame, type BlenderFrameAnswer, type EngineSchema, type Hello, type ParamSchema, type RenderProgress, type ToolAnswer, type ViewerLinks } from './api';
 import { NumInput, RemoveButton, Row, Seg, SelectInput, TextInput } from './fields';
 import { Icon, kindIcon } from './icons';
 import { Menu } from './Menu';
@@ -269,7 +269,7 @@ function EngineParams({ scene, layer, engine, base, onTool, onDoc }: { scene: Sc
 }
 
 // ── the selected layer ────────────────────────────────────────────────────────────────────────────────────────────
-function LayerDetail({ spec, scene, layer, engine, base, viewers, onTool, onDoc }: { spec: FilmSpec; scene: Scene; layer: Layer; engine: EngineSchema | undefined; base: BaseParams; viewers: Record<string, ViewerLinks>; onTool: RunTool; onDoc: (name: string | null) => void }): React.ReactElement {
+function LayerDetail({ spec, scene, layer, engine, base, viewers, blenderScenes, localMs, onTool, onDoc }: { spec: FilmSpec; scene: Scene; layer: Layer; engine: EngineSchema | undefined; base: BaseParams; viewers: Record<string, ViewerLinks>; blenderScenes: readonly string[]; localMs: number | null; onTool: RunTool; onDoc: (name: string | null) => void }): React.ReactElement {
   const [refused, answer] = useAnswer();
   const set = (field: string) => (v: unknown) => answer(onTool('studio_layer_set', { scene: scene.id, layer: layer.id, [field]: v }, { quiet: true }));
   const langs = [...new Set([...spec.languages, ...Object.keys(layer.text?.value ?? {})])];
@@ -301,6 +301,7 @@ function LayerDetail({ spec, scene, layer, engine, base, viewers, onTool, onDoc 
           <ViewerButtons generators={[layer.generator]} viewers={viewers} scene={scene} layerId={layer.id} />
         </div>
       ) : null}
+      {layer.viewer ? <LayerViewerRow scene={scene} layer={layer} blenderScenes={blenderScenes} localMs={localMs} /> : null}
       <Row
         label="Time"
         control={(id) => (
@@ -399,7 +400,7 @@ function AddLayer({ spec, scene, hello, onTool, onDone }: { spec: FilmSpec; scen
   );
 }
 
-function LayersTab({ spec, scene, hello, layerId, onPickLayer, onTool, hiddenLayers, onToggleLayer }: { spec: FilmSpec; scene: Scene; hello: Hello | null; layerId: string | null; onPickLayer: (id: string) => void; onTool: RunTool; hiddenLayers?: ReadonlySet<string> | undefined; onToggleLayer?: ((id: string) => void) | undefined }): React.ReactElement {
+function LayersTab({ spec, scene, hello, layerId, localMs, onPickLayer, onTool, hiddenLayers, onToggleLayer }: { spec: FilmSpec; scene: Scene; hello: Hello | null; layerId: string | null; localMs: number | null; onPickLayer: (id: string) => void; onTool: RunTool; hiddenLayers?: ReadonlySet<string> | undefined; onToggleLayer?: ((id: string) => void) | undefined }): React.ReactElement {
   const [adding, setAdding] = useState(false);
   const [doc, setDoc] = useState<string | null>(null);
   const engines = hello?.engines ?? {};
@@ -461,7 +462,7 @@ function LayersTab({ spec, scene, hello, layerId, onPickLayer, onTool, hiddenLay
         {layer ? (
           <>
             <div className="divider" />
-            <LayerDetail key={layer.id} spec={spec} scene={scene} layer={layer} engine={engine} base={baseParamsOf(hello, scene.id, layer.id)} viewers={hello?.viewers ?? {}} onTool={onTool} onDoc={setDoc} />
+            <LayerDetail key={layer.id} spec={spec} scene={scene} layer={layer} engine={engine} base={baseParamsOf(hello, scene.id, layer.id)} viewers={hello?.viewers ?? {}} blenderScenes={hello?.blenderScenes ?? []} localMs={localMs} onTool={onTool} onDoc={setDoc} />
           </>
         ) : null}
         {scene.shelf.length > 0 ? (
@@ -564,6 +565,72 @@ function RenderScene({ scene, progress, onTool }: { scene: Scene; progress: Rend
   );
 }
 
+/**
+ * A layer's own viewer (`layer.viewer`). A page opens in a new tab, never inside the editor: a published one by its address, a
+ * folder of the film's served sandboxed under /layer-viewers/. A Blender viewer is a panel: one frame at the playhead, rendered by
+ * the package that declares the scene, with the time it took, or what is missing and the command that fixes it.
+ */
+function LayerViewerRow({ scene, layer, blenderScenes, localMs }: { scene: Scene; layer: Layer; blenderScenes: readonly string[]; localMs: number | null }): React.ReactElement | null {
+  const v = layer.viewer;
+  if (!v) return null;
+  if (v.kind === 'three') {
+    const href = v.url ?? `/layer-viewers/${encodeURIComponent(scene.id)}/${encodeURIComponent(layer.id)}/`;
+    return (
+      <div className="acts viewer-row">
+        <a className="btn sm" href={href} target="_blank" rel="noopener noreferrer" data-testid="layer-viewer" title={v.url ? `The layer's own viewer, a published page: ${v.url}` : `The layer's own viewer, the folder ${v.dir} of the film, served sandboxed`}>
+          <Icon name="play" small /> Open layer viewer
+        </a>
+        <span className="meta mono">{v.url ?? v.dir}</span>
+      </div>
+    );
+  }
+  return <BlenderPanel scene={scene} layer={layer} blenderScene={v.scene} path={v.path} declared={blenderScenes.includes(v.scene)} localMs={localMs} />;
+}
+
+function BlenderPanel({ scene, layer, blenderScene, path, declared, localMs }: { scene: Scene; layer: Layer; blenderScene: string; path: string | undefined; declared: boolean; localMs: number | null }): React.ReactElement {
+  const [busy, setBusy] = useState(false);
+  const [answer, setAnswer] = useState<BlenderFrameAnswer | null>(null);
+  const atMs = localMs ?? layer.startMs;
+  const run = (): void => {
+    setBusy(true);
+    setAnswer(null);
+    void renderBlenderFrame(scene.id, layer.id, atMs)
+      .then(setAnswer, (err: unknown) => setAnswer({ ok: false, reason: err instanceof Error ? err.message : String(err) }))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <div className="blender-panel" data-testid="blender-panel">
+      <div className="acts">
+        <button type="button" className="btn sm" disabled={busy || !declared} onClick={run} title={declared ? 'Render the frame at the playhead in Blender, at preview quality (960x540, 8 samples)' : `No package declares the Blender scene ${blenderScene}`}>
+          <Icon name="play" small /> {busy ? 'Rendering in Blender…' : 'Render frame in Blender'}
+        </button>
+        <span className="meta">
+          {blenderScene} · {path ?? "the scene's own flight"} · at {secText(Math.max(0, atMs - layer.startMs))} s of the layer
+        </span>
+      </div>
+      {!declared ? <p className="render-said bad" role="alert">No package declares the Blender scene {blenderScene}.</p> : null}
+      {answer?.ok ? (
+        <figure className="blender-frame">
+          <img src={answer.image} alt={`Blender frame ${answer.frame} of ${answer.path}`} data-testid="blender-image" />
+          <figcaption className="render-said" role="status" data-testid="blender-said">
+            frame {answer.frame} ({secText(answer.atS * 1000)} s of the path), {answer.size}, {answer.samples} samples: {answer.seconds} s
+          </figcaption>
+        </figure>
+      ) : null}
+      {answer && !answer.ok ? (
+        <div className="render-said bad" role="alert" data-testid="blender-said">
+          {answer.reason}
+          {answer.run ? (
+            <>
+              {' '}Run: <code className="mono">{answer.run}</code>
+            </>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 /** The viewer buttons of the engines named: the one the editor serves, and the published copy when there is one. */
 function ViewerButtons({ generators, viewers, scene, layerId }: { generators: readonly string[]; viewers: Record<string, ViewerLinks>; scene?: Scene; layerId?: string }): React.ReactElement | null {
   const have = generators.filter((g) => viewers[g]);
@@ -572,11 +639,11 @@ function ViewerButtons({ generators, viewers, scene, layerId }: { generators: re
     <span className="viewer-links">
       {have.map((g) => (
         <span key={g} className="pair">
-          <a className="btn sm" href={viewerHref(viewers[g]!.local, g, scene, layerId)} target="_blank" rel="noreferrer" data-testid={`viewer-${g}`} title={`The ${g} package's own 3D viewer, built and served by this editor`}>
+          <a className="btn sm" href={viewerHref(viewers[g]!.local, g, scene, layerId)} target="_blank" rel="noopener noreferrer" data-testid={`viewer-${g}`} title={`The ${g} package's own 3D viewer, built and served by this editor`}>
             <Icon name="play" small /> Open {g} viewer
           </a>
           {viewers[g]!.pages ? (
-            <a className="btn sm ghost" href={viewers[g]!.pages} target="_blank" rel="noreferrer" title="The same viewer, published">
+            <a className="btn sm ghost" href={viewers[g]!.pages} target="_blank" rel="noopener noreferrer" title="The same viewer, published">
               published
             </a>
           ) : null}
@@ -1621,7 +1688,7 @@ export function Inspector({ spec, scene, hello, onTool, tab, onTab, layerId, onP
           </button>
         ))}
       </div>
-      {tab === 'layers' ? <LayersTab spec={spec} scene={scene} hello={hello} layerId={layerId} onPickLayer={onPickLayer} onTool={onTool} hiddenLayers={hiddenLayers} onToggleLayer={onToggleLayer} /> : null}
+      {tab === 'layers' ? <LayersTab spec={spec} scene={scene} hello={hello} layerId={layerId} localMs={localMs} onPickLayer={onPickLayer} onTool={onTool} hiddenLayers={hiddenLayers} onToggleLayer={onToggleLayer} /> : null}
       {tab === 'artifacts' ? (
         <ArtifactsTab spec={spec} scene={scene} engines={engines} viewers={viewers} missing={missing} onSelectLayer={onSelectLayer ?? onPickLayer} onPickLayer={onPickLayer} onTool={onTool} />
       ) : null}

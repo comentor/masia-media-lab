@@ -29,6 +29,8 @@ export interface Hello {
   filmParams?: Record<string, Record<string, Record<string, number | string | boolean>>>;
   /** The engine packages' own viewers, by generator id: `local` is served by the editor (`/viewers/<id>/`), `pages` is the published copy. */
   viewers?: Record<string, ViewerLinks>;
+  /** The Blender scenes a package renders: a layer whose viewer names one gets the Blender panel. */
+  blenderScenes?: string[];
   /** Whether the server keeps provider keys: the Keys panel is offered only then. */
   keysPanel?: boolean;
 }
@@ -124,6 +126,14 @@ export async function post<T>(path: string, body: unknown): Promise<T> {
   }
   return data as T;
 }
+
+/** What the Blender panel gets back: the frame and the seconds it took, or what is missing and the command that fixes it. */
+export type BlenderFrameAnswer =
+  | { ok: true; image: string; seconds: number; frame: number; atS: number; path: string; size: string; samples: number }
+  | { ok: false; reason: string; run?: string };
+
+/** One frame of a layer's Blender viewer at the playhead (scene time), rendered by the package that declares the scene. */
+export const renderBlenderFrame = (scene: string, layer: string, atMs: number): Promise<BlenderFrameAnswer> => post('/api/blender/frame', { scene, layer, atMs });
 
 /** A studio tool call from the page: the same tools and the same log as the model and the MCP client. */
 export async function callStudioTool(name: string, args: Record<string, unknown>): Promise<ToolAnswer> {

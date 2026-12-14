@@ -525,7 +525,11 @@ textarea.area:focus { outline: none; box-shadow: inset 0 0 0 1.5px var(--st-acce
 .viewer-links { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .viewer-links .pair { display: inline-flex; gap: 4px; }
 .viewer-links a.btn { text-decoration: none; }
-.viewer-row { display: flex; padding: 0 0 8px; }
+.viewer-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 0 8px; }
+.blender-panel { display: grid; gap: 6px; padding: 0 0 8px; }
+.blender-panel .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.blender-frame { margin: 0; display: grid; gap: 4px; }
+.blender-frame img { width: 100%; height: auto; border-radius: 4px; background: #000; }
 .ih-viewers { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--st-8); }
 .render-scene { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .render-scene progress { width: 96px; height: 6px; }

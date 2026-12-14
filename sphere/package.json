@@ -8,6 +8,15 @@
   "engines": {
     "node": ">=22"
   },
+  "mediaLab": {
+    "viewer": {
+      "kind": "three",
+      "build": "src/viewer-build.mjs",
+      "generators": [
+        "sphere"
+      ]
+    }
+  },
   "exports": {
     "./params": "./src/params.ts",
     "./scene": "./src/scene.ts",
