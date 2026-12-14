@@ -3,7 +3,7 @@
  * task's checks over the film file the run left behind.
  */
 import { copyFile, mkdir, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import type { RunEvent } from '@masia-media-lab/editor/src/llm/loop.ts';
 import { seedDemo } from '@masia-media-lab/editor/src/config.ts';
 import type { FilmSpec } from '@masia-media-lab/spec';
@@ -72,6 +72,14 @@ async function seeds(workDir: string, films: Iterable<Film>): Promise<Map<Film, 
   return out;
 }
 
+/** Put the files a task names (`files`) into the film's folder, empty, before its setup and its prompt. */
+export async function placeFiles(filmDir: string, files: readonly string[] = []): Promise<void> {
+  for (const file of files) {
+    await mkdir(dirname(join(filmDir, file)), { recursive: true });
+    await writeFile(join(filmDir, file), '');
+  }
+}
+
 /** Run a task's setup calls; a preview or dry run is applied with the planHash it returned. */
 export async function applySetup(store: FilmStore, steps: NonNullable<Task['setup']>): Promise<void> {
   for (const step of steps) {
@@ -95,6 +103,7 @@ export async function runTask(task: Task, runner: EvalRunner, workDir: string, s
   await mkdir(dir, { recursive: true });
   const path = join(dir, 'film.json');
   await copyFile(seed, path);
+  await placeFiles(dir, task.files);
   const store = new JsonFileStore(path);
   await applySetup(store, task.setup ?? []);
   const before: FilmSpec = (await store.read()).spec;

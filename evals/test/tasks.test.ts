@@ -4,15 +4,15 @@
  */
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { KEYFRAME_TOOLS, NEURAL_TOOLS, REGISTRY } from '@masia-media-lab/studio-tools';
 import { JsonFileStore } from '@masia-media-lab/studio-tools/json-file-store';
 import { seedDemo } from '@masia-media-lab/editor/src/config.ts';
 import { runChecks } from '../src/expect.ts';
-import { applySetup, runAll, type TaskResult } from '../src/run.ts';
+import { applySetup, placeFiles, runAll, type TaskResult } from '../src/run.ts';
 import { fakeRunner } from '../src/runners/fake.ts';
-import { loadRecording, loadTasks, recordedTools, type Recording, type Task } from '../src/tasks.ts';
+import { loadRecording, loadTasks, recordedTools, TaskSchema, type Recording, type Task } from '../src/tasks.ts';
 
 const tasks = await loadTasks();
 let work = '';
@@ -63,6 +63,17 @@ describe('the recorded answers, through the editor loop', () => {
     expect(golden).toHaveLength(tasks.length);
   });
 
+  it('need the files a task names: without its sound in the folder, the effect is refused and the task fails', async () => {
+    const task = tasks.find((t) => t.id === 'sfx-add')!;
+    expect(task.files).toEqual(['media/sfx/tick.wav']);
+    const { files: _, ...bare } = task;
+    const [r] = (await runAll({ runner: fakeRunner(), tasks: [bare], workDir: join(work, 'no-files') })).results;
+    expect(r!.pass).toBe(false);
+    expect(r!.calls.some((c) => c.ok === false && c.message.includes('media/sfx/tick.wav'))).toBe(true);
+    expect(TaskSchema.safeParse({ ...task, files: ['../tick.wav'] }).success).toBe(false);
+    expect(TaskSchema.safeParse({ ...task, files: ['/tmp/tick.wav'] }).success).toBe(false);
+  });
+
   it('make the refusal tasks meet a refusal from the tools', () => {
     for (const r of golden.filter((x) => x.kind === 'refusal')) expect(r.calls.some((c) => c.ok === false), r.id).toBe(true);
   });
@@ -72,6 +83,7 @@ describe('the recorded answers, through the editor loop', () => {
 async function startFilm(task: Task): Promise<JsonFileStore> {
   const path = join(work, 'start', task.id, 'film.json');
   await seedDemo(task.film, path);
+  await placeFiles(dirname(path), task.files);
   const store = new JsonFileStore(path);
   await applySetup(store, task.setup ?? []);
   return store;

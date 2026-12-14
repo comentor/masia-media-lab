@@ -33,6 +33,11 @@ export const TaskSchema = z.object({
   prompt: z.string().min(1),
   /** Tool calls run on the fresh film before the prompt (a preview or dry run is applied with its own planHash). */
   setup: z.array(ToolCall).optional(),
+  /**
+   * Files the film's folder holds before the prompt, by their path from it, as the person asking would have them (a sound named
+   * in the prompt). They are written empty: no tool reads their bytes, but a `src` naming a file that is not there is refused.
+   */
+  files: z.array(z.string().regex(/^(?![/\\])(?![A-Za-z]:)(?!.*(^|[/\\])\.\.([/\\]|$)).+$/, 'a path inside the film\'s folder')).optional(),
   expect: z.array(CheckSchema).min(1),
   /** Why the task is there, for the person reading a failure. */
   note: z.string().optional(),

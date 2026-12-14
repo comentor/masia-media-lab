@@ -72,7 +72,8 @@ The recorded answers together call each of the 36 editing tools at least once (t
 test names them, and fails when a task starts using one that is still on the list. The tests (`pnpm --filter
 @masia-media-lab/evals test`) check that every recorded answer passes through the real loop, that every edit task fails on
 the film nobody touched, that every no-change task fails once a scene is parked, and that a trap taken (even taken and
-undone) and a guess instead of a question are caught.
+undone) and a guess instead of a question are caught, and that a task whose sound is not in the film's folder (`files`) is
+refused by the tools and fails.
 
 ## What the live run showed
 
@@ -161,7 +162,8 @@ editor's own loop on the Messages API) was not run live; CI runs the same loop o
 
 ## Files
 
-- `tasks/<id>.json`: the prompt, the film, an optional `setup` (tool calls run before the prompt), the checks.
+- `tasks/<id>.json`: the prompt, the film, an optional `setup` (tool calls run before the prompt), optional `files` (paths in
+  the film's folder written, empty, before the run: a sound the prompt names has to be there), the checks.
 - `recorded/<id>.json`: the careful editor's answer, turn by turn (`"$draftVersion"` and `"$planHash"` stand for the
   latest values the tools returned).
 - `src/`: the checks, the runners, the run loop and the report. `bin/tee-claude.mjs` copies Claude Code's stream to a log
