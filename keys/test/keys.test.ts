@@ -148,10 +148,12 @@ describe('the store', () => {
     if (posix) return;
     const folder = join(dir, 'config', 'masia-media-lab');
     await mkdir(folder, { recursive: true });
-    await icacls(folder, '/inheritance:r', '/grant:r', `*${userSid}:(F)`);
-    // where icacls keeps the entries it no longer inherits as the folder's own (it does on the CI runner), they go by id
-    const others = [...(await accessList(folder)).matchAll(/;;;([^)]+)\)/g)].map((m) => m[1]!).filter((who) => !new RegExp(`^${user}$`).test(who));
-    if (others.length > 0) await icacls(folder, '/remove', ...others.map((who) => `*${who}`));
+    // inheritance off, then every entry removed by id (icacls keeps the ones it stops inheriting as the folder's own on the CI
+    // runner, the user's own handed-down one among them), then one for the user that is not handed down
+    await icacls(folder, '/inheritance:r');
+    const all = [...new Set([...(await accessList(folder)).matchAll(/;;;([^)]+)\)/g)].map((m) => m[1]!))];
+    if (all.length > 0) await icacls(folder, '/remove', ...all.map((who) => `*${who}`));
+    await icacls(folder, '/grant:r', `*${userSid}:(F)`);
     expect(await accessList(folder)).toMatch(userAlone);
     // what Windows then gives a new file there: the entries of the process's own default list, written on the file, not inherited
     const probe = join(folder, 'probe');
