@@ -117,8 +117,7 @@ the cut, at rate 1. The spec's own ops then do the editing:
 - a scene made shorter stops sooner; a scene made longer plays on into the footage that follows it in the cut.
 
 The page streams the 540p rung (62 MB for the whole cut; the player reads only the byte ranges the playhead needs, and the host
-answers range requests with CORS open). The sound comes from the same layer through an audio element that follows the page clock
-(re-synced when it drifts 0.25 s); it is preview-side only, so the player stays a pure function of `t` and an export is unchanged.
+answers range requests with CORS open). The footage's own sound is one track of the film's sound (next section).
 
 | Setting | Effect |
 |---|---|
@@ -129,10 +128,14 @@ answers range requests with CORS open). The sound comes from the same layer thro
 The sidecar is cached in `editor/.work/footage/` after the first start, so later starts need no network until the video streams.
 The editor's code names the footage in one place (`cutUrl` in `src/footage.ts`); the film's layers carry the URL.
 
-The film's whole sound (voice takes, effects, footage sound, the bed with its fades and duck, as `audioTimeline` lays it out) has
-a follower of its own in `app/audio-mix.ts`, tested with fake elements and not wired into the page yet. To wire it: keep one
-`new AudioMix(() => new Audio(), mediaUrl, setBlocked)`, call `setTimeline(audioTimeline(spec, lang))` when the spec or the language
-changes and `follow(tMs, playing)` on every tick, in place of `FootageAudio`; `unlock()` on the click that lifts a blocked start.
+## Sound in the preview
+
+The preview plays the film's whole sound as `audioTimeline(spec, lang)` lays it out: the voice takes, the effects, the footage's
+own sound and the bed with its fades and duck. `app/audio-mix.ts` gives every clip an audio element that follows the page's
+clock: the clock is the master, an element is moved only when it drifts more than 0.25 s, a clip about to sound is loaded 2 s
+early, and the bed's envelope sets its element's volume. The sound button in the bar (and `M`) turns all of it on and off. It is
+preview-side only: the player stays a pure function of `t`, and the export mixes the same timeline itself (`export/README.md`).
+A browser that keeps sound off until the first click gets a notice under the picture.
 
 ## The loop
 

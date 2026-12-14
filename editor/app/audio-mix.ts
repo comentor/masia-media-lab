@@ -2,29 +2,41 @@
  * The preview's whole sound: every clip of `audioTimeline(spec, lang)` (the picked voice takes, the scenes' effects, the video
  * layers' own sound, the bed with its fades and duck), each played by its own HTML audio element that follows the page's clock.
  *
- * The same rule as `footage-audio.ts`, for N clips at once: the clock is the master. Each `follow(tMs, playing)` puts every
- * clip that sounds at `tMs` where its source should be, moves an element only when it has drifted more than {@link DRIFT_S},
- * sets its volume from the clip's gain and envelope (so the bed ducks and fades as the export mixes it), and pauses the
- * elements of the clips that are silent then. Pure of the page: the elements come from `make`, the URLs from `url`.
+ * The film's picture is a pure function of film time (the player draws frame t, never reads a clock); the sound cannot be: an
+ * element plays at its own pace. So the clock is the master. Each `follow(tMs, playing)` puts every clip that sounds at `tMs`
+ * where its source should be, moves an element only when it has drifted more than {@link DRIFT_S} (a seek over the network is
+ * audible; a few frames of drift are not), sets its volume from the clip's gain and envelope (so the bed ducks and fades as the
+ * export mixes it), and pauses the elements of the clips that are silent then. Pause, a seek of the playhead and the pause
+ * between scenes silence what is not sounding. Pure of the page: the elements come from `make`, the URLs from `url`.
  *
  * A monitor, not the master: an element cannot play louder than its file, so a clip above 0 dB plays at full scale here
  * (the export applies the gain), and elements start a few ms apart. The export never reads any of this.
  *
- * Wiring (the studio does not do it yet): keep one `new AudioMix(() => new Audio(), mediaUrl, setBlocked)`, call
- * `setTimeline(audioTimeline(spec, lang))` when the spec or the language changes, `follow(tMs, playing)` on every tick of
- * the page's clock, and `unlock()` on the click that lifts a blocked start.
+ * Wiring (App.tsx): one `new AudioMix(() => new Audio(), mediaUrl, setBlocked)` for the page, `setTimeline(...)` when the spec,
+ * the language or the monitor (track mute, solo, level) changes, `follow(tMs, playing)` on every tick of the page's clock,
+ * `setMuted` from the sound button, and `unlock()` on the click that lifts a blocked start.
  */
 import { dbToGain, gainAt, timelineClips, type AudioClip, type AudioTimeline } from '@masia-media-lab/spec';
-import { DRIFT_S, type AudioLike } from './footage-audio';
 
-export { DRIFT_S };
+/** How far an element may wander from the clock before it is moved, seconds. */
+export const DRIFT_S = 0.25;
 /** A clip that starts within this much of the clock gets its element (and its file loading) before it sounds, ms. */
 export const PRELOAD_MS = 2000;
 /** The element is moved this far ahead of the clock when it has to seek while playing, to cover the seek's own latency. */
 const LEAD_S = 0.05;
 
-export interface MixAudioLike extends AudioLike {
+/** The part of an HTML audio element the mix uses (a test passes a fake). */
+export interface MixAudioLike {
+  src: string;
+  currentTime: number;
+  playbackRate: number;
+  muted: boolean;
   volume: number;
+  readonly paused: boolean;
+  preload: string;
+  play(): Promise<void>;
+  pause(): void;
+  addEventListener?(type: string, listener: () => void): void;
 }
 
 /** Where a clip's element should be at film time `tMs`, or null when the clip is silent then. Pure. */

@@ -4,16 +4,15 @@
  * call — the same tools the prompt and an MCP client use — and lands in the activity log.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { neuralPackStale } from '@masia-media-lab/spec';
-import { audioAt } from '../src/footage';
+import { audioTimeline, neuralPackStale } from '@masia-media-lab/spec';
 import { callStudioTool, resetDemo, stopRun, useEditorState, useToasts, type ToolAnswer } from './api';
+import { AudioMix } from './audio-mix';
 import { Dock } from './Dock';
-import { FootageAudio } from './footage-audio';
 import { Icon } from './icons';
 import { Inspector, type InspectorTab, type RunTool } from './Inspector';
 import { keyframesLane } from './Keyframes';
 import { Menu } from './Menu';
-import { momentAt, sceneSpans, startOf, timecode, totalDurationMs } from './model';
+import { mediaUrl, momentAt, sceneSpans, startOf, timecode, totalDurationMs } from './model';
 import { SceneList } from './SceneList';
 import { Stage } from './Stage';
 import { applyTheme, type Theme } from './theme';
@@ -99,20 +98,27 @@ export function App(): React.ReactElement {
   const [layerOf, setLayerOf] = useState<Record<string, string>>({});
   const [missing, setMissing] = useState<ReadonlySet<string>>(() => new Set());
   const [keysOpen, setKeysOpen] = useState(false);
-  const audio = useMemo(() => new FootageAudio(new Audio(), setBlocked), []);
+  const [lang, setLang] = useState<string | null>(null);
+  const audio = useMemo(() => new AudioMix(() => new Audio(), mediaUrl, setBlocked), []);
   const touched = useRef(false);
   const autoplayed = useRef(false);
   const runActive = useRef(false);
   runActive.current = run.active;
+
+  /** The language the preview speaks and the timeline shows: the one picked in the timeline's head, else the film's first. */
+  const voiceLang = spec ? (lang !== null && spec.languages.includes(lang) ? lang : (spec.languages[0] ?? 'en')) : 'en';
+  /** The film's whole sound in film time: the one timeline the preview plays and the timeline draws (spec/src/sound.ts). */
+  const sound = useMemo(() => (spec ? audioTimeline(spec, voiceLang) : null), [spec, voiceLang]);
 
   // the sound follows the clock: nothing here starts it on its own except the clock moving
   useEffect(() => {
     audio.setMuted(muted);
     globalThis.localStorage?.setItem(MUTE_KEY, muted ? '1' : '0');
   }, [audio, muted]);
+  useEffect(() => audio.setTimeline(sound), [audio, sound]);
   useEffect(() => {
-    if (spec) audio.follow(audioAt(spec, tMs), playing);
-  }, [audio, spec, tMs, playing, muted]);
+    audio.follow(tMs, playing);
+  }, [audio, sound, tMs, playing, muted]);
   useEffect(() => () => audio.stop(), [audio]);
   useEffect(() => applyTheme(theme), [theme]);
 
