@@ -185,7 +185,10 @@ describe('sceneSplit', () => {
     ok(sceneSplit(bumped.spec, { id: 's01', beforeSentence: 's01.2', planHash: again.planHash }, { expectedDraftVersion: 1 }));
   });
 
-  it('every possible split of both examples is valid, keeps the runtime and the total sentence count', () => {
+  // 73 splits, each planned and applied: both hash the whole film (planHashOf), the apply checks it, and the result is validated.
+  // About 1.7 s on a developer's machine and 5.6 s on the shared Windows runner, past vitest's 5 s default; 30 s leaves room for a
+  // runner three times slower still, and a split that hangs still fails
+  it('every possible split of both examples is valid, keeps the runtime and the total sentence count', { timeout: 30_000 }, () => {
     for (const name of ['lore-short', 'lore-12'] as const) {
       const spec = deepFreeze(loadExample(name));
       let splits = 0;
