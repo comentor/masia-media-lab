@@ -4,7 +4,8 @@
 // Run: node spec/scripts/import-published.mjs [shots.json | https url]   (default: the public document below)
 //
 // The document is public JSON (https://media.masia.to/landing-video/story/shots.v63.json, 84,390 bytes); every file it names is
-// a public https URL, read here with a HEAD request for its size and never stored in this repo. What the film's own player does
+// a public https URL, read here with a HEAD request for its size (the highway's pictures also with a GET of their first 64
+// bytes, for their width and height) and never stored in this repo. What the film's own player does
 // with a scene is re-done here in plain numbers, once, at 30 samples a second, and kept as keys where a straight line between two
 // keys would be off by more than about a pixel:
 //  - the camera: a window `{ cx, cy, h }` on a wide painted canvas moving `from` -> `to` over the scene's own length, the canvas
@@ -17,6 +18,7 @@
 // What it does not do is listed per scene in `gaps` (lore-12-published.json) and in docs/film-parity.md.
 import { writeFileSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { HIGHWAY_BALL, HIGHWAY_MASIA_SCALE, highwayAt, highwayBoltFrom, highwayHeading, highwayTimes, highwayWithStopLine, makeHighway } from '../src/highway.ts';
 import { LORE_SCENES } from './lore-12-data.mjs';
 
 const DEFAULT_SOURCE = 'https://media.masia.to/landing-video/story/shots.v63.json';
@@ -249,7 +251,8 @@ function pictureLayers(f, l, id, frameIndex) {
       endMs,
       z: 0,
       opacity: l.opacity ?? 1,
-      ...(l.alphaFromLuma ? { blend: 'screen' } : {}),
+      ...(l.alphaFromLuma ? { key: 'luma' } : {}),
+      ...(l.mask?.url ? { mask: { src: l.mask.url } } : {}),
       ...placement(samples, startMs),
       ...(i === 0 && fadeIn > 0 ? { fadeInMs: Math.round(fadeIn / (f.rate * k)) } : {}),
       ...(i === states.length - 1 && fadeOut > 0 ? { fadeOutMs: Math.round(fadeOut / (f.rate * k)) } : {}),
@@ -281,107 +284,188 @@ function canvasLayers(f, frameIndex) {
   return out;
 }
 
-// Page 2's highway. The film's painter drives a left-turn jam over it (lane markings, a queue at the stop line, a bolt at the end);
-// the lab has no such painter, so the same ships are driven along the same lanes on a plain schedule: a stream down each oncoming
-// lane, a queue creeping up to the stop line on each of ours, and at the end our left lane turns off along the exit.
-function laneAt(points, u) {
-  const segs = [];
-  let total = 0;
-  for (let i = 1; i < points.length; i += 1) {
-    const d = Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
-    segs.push(d);
-    total += d;
-  }
-  let s = clamp(u, 0, 1) * total;
-  for (let i = 0; i < segs.length; i += 1) {
-    if (s <= segs[i] || i === segs.length - 1) {
-      const v = segs[i] > 0 ? clamp(s / segs[i], 0, 1) : 0;
-      const [x0, y0, w0] = points[i], [x1, y1, w1] = points[i + 1];
-      return { x: lerp(x0, x1, v), y: lerp(y0, y1, v), w: lerp(w0, w1, v), dx: x1 - x0, dy: y1 - y0 };
-    }
-    s -= segs[i];
-  }
-  return null;
-}
-/** u along a lane where it passes nearest the point (x, y). */
-function laneU(points, [x, y]) {
-  let best = 0, bestD = Infinity;
-  for (let i = 0; i <= 400; i += 1) {
-    const p = laneAt(points, i / 400);
-    const d = Math.hypot(p.x - x, p.y - y);
-    if (d < bestD) { bestD = d; best = i / 400; }
-  }
-  return best;
+// Page 2's highway. The film's painter drives a left-turn jam over a road picture: the law is spec/src/highway.ts (one port, which
+// the player's `highway` generator draws from as well). Here it is sampled like the other layers: the road picture with its drift,
+// the painted marks and the light of her bolt as two `highway` generator layers, and every ball (hers, `masia-ball`; the others,
+// `ship-<lane>-<n>`) as an image layer of its picture with keys, one layer per stretch it is in view. The film sorts the balls by
+// depth every frame; a layer stack has one order, so the balls are stacked the way they overlap most of the time.
+
+/** A WebP picture's own size from its first bytes (a ranged GET: the film draws the ships in their pictures' proportions). */
+async function webpSize(url) {
+  const res = await fetch(url, { headers: { Range: 'bytes=0-63' } });
+  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+  const b = new Uint8Array(await res.arrayBuffer());
+  const tag = String.fromCharCode(...b.slice(12, 16));
+  if (tag === 'VP8X') return { w: 1 + (b[24] | (b[25] << 8) | (b[26] << 16)), h: 1 + (b[27] | (b[28] << 8) | (b[29] << 16)) };
+  if (tag === 'VP8 ') return { w: (b[26] | (b[27] << 8)) & 0x3fff, h: (b[28] | (b[29] << 8)) & 0x3fff };
+  if (tag === 'VP8L') { const v = b[21] | (b[22] << 8) | (b[23] << 16) | (b[24] << 24); return { w: 1 + (v & 0x3fff), h: 1 + ((v >>> 14) & 0x3fff) }; }
+  throw new Error(`${url}: not a WebP picture (${tag})`);
 }
 
-function highwayLayers(f, l) {
-  const road = { w: l.size.w, h: l.size.h };
-  const box = (p, turn) => ({ cx: p.x / road.w, cy: p.y / road.h, h: (0.5 * p.w) / road.h, rot: turn, alpha: 1 });
-  const out = [{ id: 'road', kind: 'image', src: l.road.url, startMs: f.startMs, endMs: f.endMs, z: 0, opacity: 1, place: { cx: 0.5, cy: 0.5, h: 1 }, frame: 0 }];
-  const d = f.endMs - f.startMs;
-  const ships = [];
-  const lanes = l.lanes;
-  // oncoming: far -> near in 6 s each, a ship every 2.6 s, the two lanes out of step
-  for (const [lane, phase] of [['oncomingInner', 0], ['oncomingOuter', 1300]]) {
-    for (let i = 0; ; i += 1) {
-      const t0 = -5200 + phase + i * 2600;
-      if (t0 >= d) break;
-      ships.push({ lane, at: (t) => ((t - t0) / 6000), from: t0, to: t0 + 6000, oncoming: true });
+/**
+ * Where the film lays the road picture, in frame heights: scaled so view.x0..x1 fills the frame's width (or, when that would push
+ * row view.y0 above the frame, so the rows below it fit), its bottom on the frame's bottom, sliding by `parallax` of the camera's way.
+ */
+function roadOf(f, l) {
+  const v = l.view?.wide ?? {};
+  const x0 = v.x0 ?? 0, x1 = v.x1 ?? l.size.w;
+  const k = v.y0 !== undefined ? Math.min(ASPECT / (x1 - x0), 1 / (l.size.h - v.y0)) : ASPECT / (x1 - x0);
+  const shift = (tau) => { const cam = f.camAt(tau); return { x: (cam.x - f.from.x) / cam.w, y: (cam.y - f.from.y) / cam.h }; };
+  const left = (tau) => -x0 * k - shift(tau).x * ASPECT * (l.parallax ?? 0);
+  const top = (tau) => 1 - l.size.h * k - shift(tau).y * (l.parallax ?? 0);
+  return { k, left, top, shift };
+}
+
+/** A ball's frame box from its road box (road px): centre and height in frame fractions. */
+const ballBox = (r, x, y, hPx, tau) => ({ cx: (r.left(tau) + x * r.k) / ASPECT, cy: r.top(tau) + y * r.k, h: hPx * r.k });
+
+/**
+ * Stack the balls' stretches (`runs`, each with samples of its road box per time step) the way the film's painter stacks them,
+ * as near as one order can: where two overlap, the one further up the road (smaller y) is under, decided by the moments they
+ * overlap; then a topological order, the one higher up the road first when nothing else decides (and to break a cycle).
+ */
+function stackRuns(runs) {
+  const meanY = runs.map((r) => r.samples.reduce((s, x) => s + x.y, 0) / r.samples.length);
+  const byStep = new Map();
+  runs.forEach((r, i) => r.samples.forEach((s) => { if (!byStep.has(s.step)) byStep.set(s.step, []); byStep.get(s.step).push([i, s]); }));
+  const under = new Map(); // "a,b" -> moments a is under b
+  for (const here of byStep.values()) {
+    for (let p = 0; p < here.length; p += 1) {
+      for (let q = p + 1; q < here.length; q += 1) {
+        const [i, a] = here[p], [j, b] = here[q];
+        if (Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.y - b.y) >= (a.hPx + b.hPx) / 2) continue;
+        const key = a.y <= b.y ? `${i},${j}` : `${j},${i}`;
+        under.set(key, (under.get(key) ?? 0) + 1);
+      }
     }
   }
-  // ours: a queue of four a lane creeps up to the stop line by the end of the first sentence; at the last sentence the left lane turns off
-  const span = l.play?.spanMs ?? [d / 3, d / 3, d / 3];
-  const queueAt = span[0] / f.rate;
-  const turnAt = (span[0] + span[1]) / f.rate;
-  for (const lane of ['mineLeft', 'mineRight']) {
-    const pts = lanes[lane].points;
-    const stopU = laneU(pts, lanes[lane].stop);
-    for (let q = 0; q < 4; q += 1) {
-      const slotU = Math.max(0, stopU - q * 0.085);
-      const startU = Math.max(0, slotU - 0.32);
-      const go = turnAt + q * 1100;
-      ships.push({
-        lane, from: 0, to: d, q,
-        at: (t) => {
-          if (t < queueAt) return lerp(startU, slotU, ease('out', clamp(t / queueAt, 0, 1)));
-          if (t < go) return slotU;
-          if (lane === 'mineRight') return lerp(slotU, 1, clamp((t - go) / 4200, 0, 1));
-          return { exit: clamp((t - go) / 3600, 0, 1), from: slotU, stopU };
-        },
-      });
+  const after = runs.map(() => new Set());
+  const indeg = runs.map(() => 0);
+  for (const [key, n] of under) {
+    const [i, j] = key.split(',').map(Number);
+    if (n > (under.get(`${j},${i}`) ?? 0) && !after[i].has(j)) { after[i].add(j); indeg[j] += 1; }
+  }
+  const order = [];
+  const left = new Set(runs.map((_, i) => i));
+  const pick = (cands) => cands.reduce((best, i) => (meanY[i] < meanY[best] ? i : best));
+  while (left.size) {
+    const ready = [...left].filter((i) => indeg[i] === 0);
+    const i = pick(ready.length ? ready : [...left]);
+    left.delete(i);
+    order.push(runs[i]);
+    for (const j of after[i]) indeg[j] -= 1;
+  }
+  return order;
+}
+
+async function highwayLayers(f, l) {
+  const play = l.play;
+  if (f.rate !== 1 || f.startMs !== 0) throw new Error('page 2: the highway is sampled on its own clock from the page start');
+  if (f.endMs > f.scene.durationMs) throw new Error('page 2: the highway runs out before the page ends');
+  if (f.from.y !== f.to.y) throw new Error('page 2: the highway expects a camera that moves sideways only');
+  const T = f.endMs;
+  const r = roadOf(f, l);
+  const lanes = highwayWithStopLine(l.lanes, l.markings, play.masiaScale ?? HIGHWAY_MASIA_SCALE);
+  const h = makeHighway({ ...play, otherSprites: l.sprites.length - 1 }, lanes);
+  const times = highwayTimes(h);
+  const from = highwayBoltFrom(h);
+  const sprites = await Promise.all(l.sprites.map(async (s) => ({ url: s.url, ...(await webpSize(s.url)) })));
+  const oncoming = await Promise.all((l.plain?.oncoming ?? []).map(async (s) => ({ url: s.url, ...(await webpSize(s.url)) })));
+  const widthK = l.plain?.width ?? 1;
+  const pictureOf = (a) => (a.kind === 'masia' ? sprites[0] : a.lane.startsWith('oncoming') && oncoming.length ? oncoming[Math.min(a.sprite, oncoming.length) - 1] : sprites[a.sprite]);
+
+  // the balls, at the film's 30 frames a second
+  const tracks = new Map();
+  const n = Math.ceil(T / STEP_MS);
+  for (let step = 0; step <= n; step += 1) {
+    const t = step === n ? T - 1 : step * STEP_MS;
+    for (const a of highwayAt(h, t)) {
+      const pic = pictureOf(a);
+      const w = a.kind === 'masia' ? a.d : a.d * widthK;
+      const hPx = (w * pic.h) / pic.w;
+      // the film skips a ball it would draw fainter than 0.02 or smaller than 1.2 px (at a 1080-row frame)
+      const seen = a.opacity >= 0.02 && a.d * r.k * 1080 >= 1.2;
+      if (!tracks.has(a.id)) tracks.set(a.id, { id: a.id, kind: a.kind, pic, runs: [], open: null });
+      const tr = tracks.get(a.id);
+      if (!seen) { tr.open = null; continue; }
+      if (!tr.open) { tr.open = { id: a.id, src: pic.url, samples: [] }; tr.runs.push(tr.open); }
+      const box = ballBox(r, a.x, a.y, hPx, t);
+      tr.open.samples.push({ step, tMs: t, x: a.x, y: a.y, w, hPx, ...box, rot: a.kind === 'masia' ? 0 : (highwayHeading(h, a) * 180) / Math.PI, opacity: a.opacity });
     }
   }
-  const sprites = l.sprites.map((s) => s.url);
-  const facing = (l.plain?.oncoming ?? []).map((s) => s.url);
-  let n = 0;
-  for (const s of ships) {
-    const lanePts = lanes[s.lane].points;
-    const src = s.oncoming ? facing[n % facing.length] : sprites[n % sprites.length];
-    n += 1;
-    const at = (t) => {
-      const u = s.at(t);
-      if (typeof u === 'number') {
-        if (s.oncoming && (u < 0 || u > 1)) return null;
-        const p = laneAt(lanePts, u);
-        return box(p, 0);
-      }
-      // a left turn: up to the stop line, then along the exit
-      if (u.exit <= 0.25) {
-        const p = laneAt(lanePts, lerp(u.from, u.stopU + 0.02, u.exit / 0.25));
-        return box(p, -40 * (u.exit / 0.25));
-      }
-      const p = laneAt(lanes.exit.points, (u.exit - 0.25) / 0.75);
-      return box(p, -75);
-    };
-    const a = Math.max(0, s.from), b = Math.min(d, s.to);
-    const samples = sample(f.startMs + a, f.startMs + b, (t) => at(t - f.startMs));
-    if (samples.length === 0) continue;
-    const startMs = Math.round(samples[0].tMs);
-    const endMs = Math.min(f.endMs, Math.round(samples.at(-1).tMs + STEP_MS));
+  const runs = [];
+  for (const tr of tracks.values()) {
+    tr.runs.forEach((run, i) => {
+      const base = tr.kind === 'masia' ? 'masia-ball' : `ship-${tr.id}`;
+      runs.push({ ...run, id: i === 0 ? base : `${base}.${i + 1}` });
+    });
+  }
+
+  const road = sample(0, T, (t) => ({ cx: (r.left(t) + (l.size.w / 2) * r.k) / ASPECT, cy: r.top(t) + (l.size.h / 2) * r.k, h: l.size.h * r.k, rot: 0, alpha: 1 }));
+  const m = l.markings;
+  const roadParams = { k: round(r.k, 8), left0: round(r.left(0), 6), left1: round(r.left(T), 6), top: round(r.top(0), 6), spanMs: T };
+  const out = [
+    { id: 'road', kind: 'image', src: l.road.url, startMs: 0, endMs: T, z: 0, opacity: 1, ...placement(road, 0), frame: 0 },
+    {
+      id: 'marks', kind: 'procedural', generator: 'highway', startMs: 0, endMs: T, z: 0, opacity: 1, frame: 0,
+      params: {
+        part: 'marks', ...roadParams, focal: m.focal, vanishY: m.vanishY, laneK: m.laneK, axisX0: m.axis.x0, axisK: m.axis.k, axisY0: m.axis.y0,
+        stopY: m.stopMineY, line: m.lineThickness, arrowLength: m.arrowLength, arrowFromLine: m.arrowFromLine, yieldFromLine: m.yieldFromLine,
+        yieldW: m.yieldSize.w, yieldL: m.yieldSize.l,
+      },
+    },
+  ];
+  for (const run of stackRuns(runs)) {
+    const startMs = Math.round(run.samples[0].tMs);
+    const endMs = Math.min(T, Math.round(run.samples.at(-1).tMs + STEP_MS));
     if (endMs - startMs < 2) continue;
-    out.push({ id: `ship-${String(n).padStart(2, '0')}`, kind: 'image', src, startMs, endMs, z: 0, opacity: 1, ...placement(samples, startMs), frame: 0 });
+    out.push({ id: run.id, kind: 'image', src: run.src, startMs, endMs, z: 0, opacity: 1, ...placement(run.samples, startMs), frame: 0 });
   }
-  return out;
+  const boltStart = Math.floor(times.boltMs);
+  out.push({
+    id: 'bolt', kind: 'procedural', generator: 'highway', startMs: boltStart, endMs: T, z: 0, opacity: 1, frame: 0,
+    params: {
+      part: 'bolt', ...roadParams, timeOffsetMs: boltStart, fromX: round(from.x, 2), fromY: round(from.y, 2), ball: round(HIGHWAY_BALL * h.masiaScale * from.w, 2),
+      boltMs: round(times.boltMs, 1), boltEndMs: round(times.boltEndMs, 1), resumeMs: round(times.resumeMs, 1),
+    },
+  });
+  // what it was worked out from, kept with the scene so a test can work it out again
+  const inputs = { size: l.size, view: l.view?.wide ?? null, parallax: l.parallax ?? 0, lanes: l.lanes, markings: l.markings, play, plainWidth: widthK, sprites, oncoming };
+  return { layers: out, inputs };
+}
+
+// Masia. The film draws her live over a page: her glyph (on pages 9 to 11 her sphere), her face, her lips on the voice and her
+// moods, with a renderer that is not public. How she looks on screen is in the published cut, so the lab shows her as a window
+// onto the cut: one video layer a page she is on (`masia`), the cut at the page's own moment, seen through a soft disc around her
+// seat. Her span is the page's live slices from the first start to the last end (between slices she stays in her porthole), within
+// the page; the live slices' times are the page's ms in the cut (checked on the cut: she appears on page 5 at 12.87 s, on page 9
+// at 11.2 s and leaves page 11 at 6.86 s, as the slices say).
+/** The published English cut at the rung the editor's film file names (editor/src/footage.ts `cutUrl`; a test holds them equal). */
+const CUT_URL = 'https://media.masia.to/landing-video/story/cut-en.2026-11-21c.540p.mp4';
+/**
+ * How far her disc reaches, in her seat's widths (the seat's `w`, a fraction of the frame's width): out to `r` she is drawn from
+ * the cut whole, then fades over `feather`. Measured on the cut: the glyph's half-diagonal is 0.53 of the seat's width (page 1:
+ * 0.32 of the frame's height; page 5: 0.15), the sphere's rim 0.54 (pages 9 to 11: 0.18).
+ */
+const MASIA_DISC = { glyph: { r: 0.53, feather: 0.08 }, sphere: { r: 0.54, feather: 0.06 } };
+
+/** The `masia` layer of a page, or null when she is not on it. `pageStartMs`: where the page starts in the cut. */
+function masiaLayer(page, pageStartMs, pageMs) {
+  const live = page.live ?? [];
+  if (live.length === 0) return null;
+  const startMs = Math.max(0, Math.round(Math.min(...live.map((s) => s.fromMs))));
+  const endMs = Math.min(pageMs, Math.round(Math.max(...live.map((s) => s.toMs))));
+  if (endMs - startMs < 1) return null;
+  // the page's own seat for her wins over the slice's
+  const seat = page.frames.find((fr) => fr.scene?.enabled && fr.scene.masia?.place)?.scene.masia.place ?? live[0].place;
+  const disc = MASIA_DISC[live[0].form === 'sphere' ? 'sphere' : 'glyph'];
+  const inHeights = seat.w * ASPECT;
+  return {
+    id: 'masia', kind: 'video', src: CUT_URL, startMs, endMs, z: 0, opacity: 1, fit: 'cover',
+    video: { rate: 1, inMs: pageStartMs + startMs }, audio: { gainDb: 0, muted: true },
+    mask: { circle: { cx: round(seat.cx, 4), cy: round(seat.cy, 4), r: round(disc.r * inHeights, 4), feather: round(disc.feather * inHeights, 4) } },
+    frame: 0,
+  };
 }
 
 const TITLE = { image: 'Picture', video: 'Clip' };
@@ -403,7 +487,8 @@ async function main() {
     const gaps = new Set();
     const masks = [];
     const textures = [];
-    frames.forEach((fr, i) => {
+    let highway = null;
+    for (const [i, fr] of frames.entries()) {
       const f = resolveFrame(fr.scene, starts[i], i + 1 < starts.length ? starts[i + 1] : pageMs);
       const suffix = frames.length > 1 ? `.f${i + 1}` : '';
       layers.push(...canvasLayers(f, i).map((x) => ({ ...x, id: `${x.id}${suffix}` })));
@@ -415,19 +500,25 @@ async function main() {
       if (fx.motes) gaps.add('drifting motes of light');
       for (const l of fr.scene.layers ?? []) {
         if (l.kind === 'traffic') {
-          layers.push(...highwayLayers(f, l));
-          gaps.add('the highway is driven on a plain schedule: the film paints lane markings, arrows and a left-turn jam with Masia at the stop line');
+          const hw = await highwayLayers(f, l);
+          layers.push(...hw.layers);
+          highway = hw.inputs;
+          gaps.add('the highway: the balls are not shaded (the film draws a shadow under the others, a brake glow, a slight motion blur at speed, her settle squash and the queue\'s shrug) and keep one stacking order each (the film re-sorts them by depth every frame); the painted marks are clean (the film wears and softens them)');
           continue;
         }
         if (l.kind !== 'image' && l.kind !== 'video') { gaps.add(`a ${l.kind} layer (${l.id})`); continue; }
         if (l.lang && l.lang !== 'en') continue; // the English cut shows the English papyrus; the others are listed as artifacts
         layers.push(...pictureLayers(f, l, `${l.id}${suffix}`, i));
-        if (l.mask) { masks.push({ url: l.mask.url, of: l.id }); gaps.add(`${l.id}: its mask (the lab draws the whole picture)`); }
+        if (l.mask) masks.push({ url: l.mask.url, of: l.id });
         if (l.life) gaps.add(`${l.id}: its breathing (life)`);
-        if (l.alphaFromLuma) gaps.add(`${l.id}: black made see-through by a "screen" blend, not by alpha from luma`);
       }
-      if (page.live?.length || fr.scene.masia) gaps.add("Masia's live glyph and her stone (the lab has no renderer for them)");
-    });
+    }
+    const pageStartMs = LORE_SCENES.slice(0, k).reduce((sum, s) => sum + s.pageMs, 0);
+    const masia = masiaLayer(page, pageStartMs, pageMs);
+    if (masia) {
+      layers.push(masia);
+      gaps.add("Masia is the published cut seen through a disc around her seat (the film draws her live: her glyph or sphere, face, lips and moods); what the cut shows behind her inside the disc's soft edge comes with her");
+    }
     // the artifacts: every file a layer of this scene draws, the masks and maps the lab does not apply, other languages' clips,
     // Masia's lip timings and the sound effects
     const artifacts = [];
@@ -439,19 +530,21 @@ async function main() {
       artifacts.push({ id: artifactId ?? `pub.${fileId(url)}`, kind, title, src: url, ...(bytes !== undefined ? { bytes } : {}), note: note ?? 'Published file of the film, read from its public URL (not stored in this repo).' });
     };
     const docLayers = frames.flatMap((fr) => fr.scene.layers ?? []);
+    if (masia) await add('video', CUT_URL, 'Masia: the published cut', `The film's English cut at 540p. The masia layer shows it through a disc around her seat, from ${masia.video.inMs} ms of the cut; the film draws her live there.`, undefined, 'pub.cut');
     for (const l of layers) {
+      if (!l.src) continue; // a generator layer draws without a file
       const pub = docLayers.find((x) => x.url === l.src);
-      const what = l.id.startsWith('canvas') ? 'The painted canvas' : l.id === 'road' ? 'The road' : l.id.startsWith('ship') ? 'A ship of the highway' : `${TITLE[l.kind]}: ${l.id.replace(/\.f\d$/, '')}`;
+      const what = l.id.startsWith('canvas') ? 'The painted canvas' : l.id === 'road' ? 'The road' : l.id.startsWith('masia-ball') ? 'Masia on the highway (her ball)' : l.id.startsWith('ship') ? 'A ship of the highway' : `${TITLE[l.kind]}: ${l.id.replace(/\.f\d$/, '')}`;
       await add(l.kind, l.src, what, undefined, pub?.bytes);
     }
     for (const t of textures) await add('texture', t, 'Star map of the canvas', 'The film twinkles the canvas stars through it; the lab does not.');
-    for (const m of masks) await add('image', m.url, `Mask of ${m.of}`, 'The film draws the layer through it; the lab draws the whole picture.');
+    for (const m of masks) await add('image', m.url, `Mask of ${m.of}`, 'The layer is drawn through it (its brightness is where the layer shows), in the film and in the lab.');
     for (const l of docLayers) if (l.lang && l.lang !== 'en') await add('video', l.url, `Clip: ${l.id} (${l.lang === 'ua' ? 'uk' : l.lang})`, `The ${l.lang === 'de' ? 'German' : 'Ukrainian'} papyrus; the English cut shows the English one.`, l.bytes);
     for (const [i, live] of (page.live ?? []).entries()) {
       for (const [voice, take] of Object.entries(live.lips?.takes ?? {})) {
         const code = voice.match(/\/landing-audio\/([a-z]+)\//)?.[1] ?? 'xx';
         const lang = { en: 'English', ua: 'Ukrainian', de: 'German' }[code] ?? 'one';
-        await add('data', take.url, `Masia's lip timing (${lang}, span ${i + 1})`, `Mouth shapes for the ${lang} voice while Masia's ${live.form} is on screen (${Math.round(live.fromMs)}-${Math.round(live.toMs)} ms of the page). The film's renderer draws her from it; the lab has no renderer for her.`, undefined, `lips.${code === 'ua' ? 'uk' : code}.${i + 1}`);
+        await add('data', take.url, `Masia's lip timing (${lang}, span ${i + 1})`, `Mouth shapes for the ${lang} voice while Masia's ${live.form} is on screen (${Math.round(live.fromMs)}-${Math.round(live.toMs)} ms of the page). The film's renderer draws her from it; the lab shows her from the published cut, mouth and all.`, undefined, `lips.${code === 'ua' ? 'uk' : code}.${i + 1}`);
       }
     }
     const sfx = [];
@@ -467,6 +560,7 @@ async function main() {
       artifacts,
       sfx,
       gaps: [...gaps],
+      ...(highway ? { highway } : {}),
     });
     console.log(`${id}: ${layers.length} layers, ${artifacts.length} artifacts, ${sfx.length} sfx`);
   }

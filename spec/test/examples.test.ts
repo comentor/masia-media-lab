@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { FilmSpecSchema, audioTimeline, hasErrors, sceneSounds, sceneSpans, totalDurationMs, validate, resolveTime } from '../src/index.ts';
+import { FilmSpecSchema, audioTimeline, hasErrors, highwayAt, highwayBoltFrom, highwayTimes, highwayWithStopLine, makeHighway, sceneSounds, sceneSpans, totalDurationMs, validate, resolveTime, type HighwayLanes, type HighwayMarkings, type HighwayPlay, type Layer, type LayerPlaceKey } from '../src/index.ts';
 import { loadExample } from './helpers.ts';
 
 describe('lore-short', () => {
@@ -34,6 +34,7 @@ describe('lore-short', () => {
 });
 
 describe('lore-12', () => {
+  const ASPECT = 16 / 9;
   const spec = loadExample('lore-12');
   const published = [11_220, 16_800, 25_840, 19_280, 18_160, 25_420, 31_520, 28_200, 20_260, 24_860, 27_060, 19_860];
 
@@ -70,12 +71,14 @@ describe('lore-12', () => {
       const playing = s.layers.filter((l) => !l.parked);
       expect(playing.length, s.id).toBeGreaterThanOrEqual(2);
       for (const l of playing) {
+        if (l.generator === 'highway') continue; // the film's road paint and bolt light on scene 2 (below)
         expect(['image', 'video'], `${s.id} ${l.id}`).toContain(l.kind);
         expect(l.src, `${s.id} ${l.id}`).toMatch(/^https:\/\/media\.masia\.to\/landing-video\/story\//);
         expect(s.artifacts?.some((a) => a.src === l.src), `${s.id} ${l.id} is an artifact of its scene`).toBe(true);
       }
-      // nothing the lab makes up is drawn over the film: no generator plays, and the placeholder Masia is gone
-      expect(playing.filter((l) => l.generator), s.id).toEqual([]);
+      // nothing the lab makes up is drawn over the film: no generator plays but the highway's paint and light on scene 2 (the film's
+      // own painter, ported), and the placeholder Masia is gone
+      expect(playing.filter((l) => l.generator).map((l) => `${l.generator}:${l.id}`), s.id).toEqual(s.id === 's02' ? ['highway:marks', 'highway:bolt'] : []);
       expect(s.masia, s.id).toBeUndefined();
       // the camera of the film is in its layers' keys
       expect(s.camera.keys, s.id).toEqual([]);
@@ -87,10 +90,105 @@ describe('lore-12', () => {
     expect(ids('s03')).toEqual(expect.arrayContaining(['canvas', 'galaxy', 'pulsar', 'approach']));
     expect(ids('s06')).toEqual(expect.arrayContaining(['canvas', 'world', 'sphere.film']));
   });
+  it('shows Masia live where the film has her: a window onto the published cut around her seat, scenes 1, 5, 6, 9, 10 and 11', () => {
+    const CUT = 'https://media.masia.to/landing-video/story/cut-en.2026-11-21c.540p.mp4';
+    // her span on each page (the page's live slices, checked on the cut)
+    const want: Record<string, [number, number]> = { s01: [0, 4650], s05: [12870, 18160], s06: [0, 25420], s09: [11200, 20260], s10: [0, 24860], s11: [0, 6860] };
+    const spans = sceneSpans(spec);
+    spec.scenes.forEach((s, i) => {
+      const m = s.layers.filter((l) => l.id === 'masia');
+      if (!want[s.id]) { expect(m, s.id).toEqual([]); return; }
+      expect(m, s.id).toHaveLength(1);
+      const l = m[0]!;
+      expect([l.startMs, l.endMs], s.id).toEqual(want[s.id]);
+      // the cut at the page's own moment: where the page starts in the cut plus where she comes in
+      expect(l, s.id).toMatchObject({ kind: 'video', src: CUT, opacity: 1, video: { rate: 1, inMs: spans[i]!.startMs + l.startMs }, audio: { muted: true } });
+      expect(l.parked, s.id).toBeFalsy();
+      expect(l.mask?.src, s.id).toBeUndefined();
+      expect(l.mask?.circle?.r, s.id).toBeGreaterThan(0.1);
+      expect(l.mask?.circle?.r, s.id).toBeLessThan(0.4);
+      // over the film's pictures: the last layer that plays
+      expect(s.layers.filter((x) => !x.parked).at(-1)?.id, s.id).toBe('masia');
+      expect(s.artifacts?.find((a) => a.id === 'pub.cut')?.src, s.id).toBe(CUT);
+    });
+  });
+  it('draws the eject sphere of scene 4 solid: the clip keyed on black and kept whole by its mask, at full opacity all through', () => {
+    const s04 = spec.scenes.find((s) => s.id === 's04')!;
+    const model = s04.layers.find((l) => l.id === 'model')!;
+    expect(model).toMatchObject({ kind: 'video', key: 'luma', opacity: 1, startMs: 0, endMs: s04.durMs });
+    expect(model.mask?.src).toMatch(/^https:\/\/media\.masia\.to\/landing-video\/story\/scene\/[0-9a-f]+\.png$/);
+    expect(s04.artifacts?.some((a) => a.src === model.mask?.src)).toBe(true);
+    expect(model.blend).toBeUndefined();
+    expect(model.parked).toBeFalsy();
+    expect(model.fadeInMs ?? 0).toBe(0);
+    expect(model.fadeOutMs ?? 0).toBe(0);
+    expect((model.placeKeys ?? []).every((k) => (k.opacity ?? 1) === 1)).toBe(true);
+    // a picture the film cuts out by its brightness is keyed, never laid on with a screen blend (that is what made it see-through)
+    for (const s of spec.scenes) for (const l of s.layers) expect(l.blend, `${s.id} ${l.id}`).not.toBe('screen');
+  });
+  it('drives the highway of scene 2 as the film does: the road and its paint, her ball and the others on the film\'s lanes, her bolt', () => {
+    const s02 = spec.scenes.find((s) => s.id === 's02')!;
+    const pub = JSON.parse(readFileSync(new URL('../scripts/lore-12-published.json', import.meta.url), 'utf8')).scenes[1].highway as {
+      lanes: HighwayLanes; markings: HighwayMarkings; play: HighwayPlay; size: { w: number; h: number }; sprites: { url: string; w: number; h: number }[];
+    };
+    const h = makeHighway({ ...pub.play, otherSprites: pub.sprites.length - 1 }, highwayWithStopLine(pub.lanes, pub.markings, pub.play.masiaScale ?? 1));
+    const playing = s02.layers.filter((l) => !l.parked);
+    const ids = playing.map((l) => l.id);
+    const get = (id: string): Layer => playing.find((l) => l.id === id)!;
+    // the stack: the road, its paint, the balls, the light of the bolt on top
+    const balls = ids.filter((id) => id.startsWith('ship-') || id.startsWith('masia-ball'));
+    expect(ids.indexOf('road')).toBeLessThan(ids.indexOf('marks'));
+    for (const id of balls) expect(ids.indexOf(id), id).toBeGreaterThan(ids.indexOf('marks'));
+    expect(ids.at(-1)).toBe('bolt');
+    // where the road picture lies: the paint and the bolt are laid with it
+    const marks = get('marks').params as Record<string, number | string>;
+    const bolt = get('bolt').params as Record<string, number | string>;
+    const road = { k: Number(marks.k), left0: Number(marks.left0), left1: Number(marks.left1), top: Number(marks.top), spanMs: Number(marks.spanMs) };
+    for (const key of ['k', 'left0', 'left1', 'top', 'spanMs'] as const) expect(bolt[key], key).toBe(marks[key]);
+    const toFrame = (x: number, y: number, t: number): [number, number] => [(road.left0 + ((road.left1 - road.left0) * t) / road.spanMs + x * road.k) / ASPECT, road.top + y * road.k];
+    const roadKeys = get('road').placeKeys!;
+    for (const k of roadKeys) {
+      const [cx, cy] = toFrame(pub.size.w / 2, pub.size.h / 2, k.tMs);
+      expect(k.cx).toBeCloseTo(cx, 4);
+      expect(k.cy).toBeCloseTo(cy, 4);
+      expect(k.h).toBeCloseTo(pub.size.h * road.k, 4);
+    }
+    // the paint is the film's: its perspective, stop line, arrows and triangle
+    const m = pub.markings;
+    expect(marks).toMatchObject({ part: 'marks', focal: m.focal, vanishY: m.vanishY, laneK: m.laneK, axisX0: m.axis.x0, axisK: m.axis.k, axisY0: m.axis.y0, stopY: m.stopMineY, line: m.lineThickness, arrowLength: m.arrowLength, arrowFromLine: m.arrowFromLine, yieldFromLine: m.yieldFromLine, yieldW: m.yieldSize.w, yieldL: m.yieldSize.l });
+    // her ball: at every key, where the jam puts her
+    const ball = get('masia-ball');
+    expect(ball.src).toBe(pub.sprites[0]!.url);
+    const times = highwayTimes(h);
+    expect(ball.startMs).toBe(0);
+    expect(ball.endMs).toBeLessThanOrEqual(Math.ceil(times.boltEndMs));
+    expect(ball.placeKeys!.length).toBeGreaterThan(10);
+    for (const k of ball.placeKeys as LayerPlaceKey[]) {
+      const t = ball.startMs + k.tMs;
+      const her = highwayAt(h, t)[0]!;
+      const [cx, cy] = toFrame(her.x, her.y, t);
+      expect(Math.abs(k.cx - cx), `${t} ms`).toBeLessThan(3e-4);
+      expect(Math.abs(k.cy - cy), `${t} ms`).toBeLessThan(3e-4);
+      expect(Math.abs(k.h - her.d * road.k * (pub.sprites[0]!.h / pub.sprites[0]!.w)), `${t} ms`).toBeLessThan(3e-4);
+    }
+    // the bolt leaves from where she stands at take-off, the size she is there
+    const from = highwayBoltFrom(h);
+    expect(get('bolt').startMs).toBe(Math.floor(times.boltMs));
+    expect(bolt).toMatchObject({ part: 'bolt', timeOffsetMs: Math.floor(times.boltMs), boltMs: times.boltMs, boltEndMs: times.boltEndMs, resumeMs: times.resumeMs });
+    expect(Number(bolt.fromX)).toBeCloseTo(from.x, 2);
+    expect(Number(bolt.fromY)).toBeCloseTo(from.y, 2);
+    // every oncoming ship that comes into view has its layer; the others on our side: two ahead of her, three behind, the right lane
+    const seen = new Set<string>();
+    for (let t = 0; t < s02.durMs; t += 1000 / 30) for (const a of highwayAt(h, t)) if (a.kind === 'other' && a.lane.startsWith('oncoming') && a.opacity >= 0.02) seen.add(`ship-${a.id}`);
+    const oncoming = new Set(balls.filter((id) => /^ship-(in|out)-/.test(id)).map((id) => id.replace(/\.\d+$/, '')));
+    expect([...oncoming].sort()).toEqual([...seen].sort());
+    expect(oncoming.size).toBeGreaterThanOrEqual(40);
+    expect(balls).toEqual(expect.arrayContaining(['ship-ahead-0', 'ship-ahead-1', 'ship-behind-0', 'ship-behind-1', 'ship-behind-2', 'ship-right-0']));
+  });
   it('keeps the lab\'s engine for a scene beside the film, parked, with its artifacts', () => {
     const engineOf = (id: string) => spec.scenes.find((s) => s.id === id)!.layers.filter((l) => l.generator);
     expect(engineOf('s01')).toEqual([]);
-    expect(engineOf('s02')).toEqual([]);
+    expect(engineOf('s02').filter((l) => l.generator !== 'highway')).toEqual([]);
     const want: Record<string, string> = { s03: 'sphere', s04: 'sphere', s05: 'sphere', s06: 'sphere', s07: 'island', s08: 'pickup', s09: 'pickup', s10: 'comic-flip', s11: 'papyrus', s12: 'city' };
     for (const [id, generator] of Object.entries(want)) {
       expect(engineOf(id).map((l) => [l.generator, l.parked]), id).toEqual([[generator, true]]);
