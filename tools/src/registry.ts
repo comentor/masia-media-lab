@@ -9,6 +9,7 @@ import { studioMasiaAttach, studioMasiaPorthole, studioMasiaSpan } from './masia
 import { NEURAL_TOOLS } from './neural.ts';
 import { studioSceneSplit, studioScenesRelay, studioScenesRenumber } from './plans.ts';
 import { studioSceneAdd, studioScenePark, studioSceneSet, studioScenesGet, studioScenesOrder } from './scenes.ts';
+import { SOUND_TOOLS } from './sound.ts';
 
 export const REGISTRY = makeRegistry([
   studioScenesGet,
@@ -39,5 +40,6 @@ export const REGISTRY = makeRegistry([
   studioMasiaPorthole,
   studioBedSet,
   studioCityFlightSet,
+  ...SOUND_TOOLS,
   ...NEURAL_TOOLS,
 ]);
