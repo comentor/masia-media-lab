@@ -14,7 +14,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Browser } from 'playwright-core';
+import type { Browser, Page } from 'playwright-core';
 import { flightKeysFromSrc, type FilmSpec } from '@masia-media-lab/spec';
 import { SOFTWARE_GL } from '@masia-media-lab/city/gl-flags';
 import { createEditorServer, type EditorServer } from '../src/server';
@@ -79,6 +79,19 @@ async function savedPath(sceneAt: number, layerId: string) {
   return flightKeysFromSrc(artifact!.src)!;
 }
 
+/**
+ * Hold (or let go of) these keys all in one step of the page, as the viewers read them (`code`, on the window): pressed one after
+ * the other, a frame drawn in between on a slow runner flies with the first key alone.
+ */
+async function holdKeys(page: Page, codes: readonly string[], down: boolean): Promise<void> {
+  await page.evaluate(
+    ([codes, down]) => {
+      for (const code of codes) window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key: code.replace(/^Key/, '').toLowerCase() }));
+    },
+    [codes, down] as const,
+  );
+}
+
 describe('free flight in the viewers', () => {
   it('records two seconds flown by hand and saves them as the layer\'s camera path', async (ctx) => {
     if (!browser) ctx.skip(why ?? 'no browser');
@@ -93,11 +106,9 @@ describe('free flight in the viewers', () => {
     await page.waitForFunction(() => document.body.dataset.flyEye !== undefined);
     const from = (await page.evaluate(() => document.body.dataset.flyEye))!.split(',').map(Number);
     await page.locator('#fly-record').click();
-    await page.keyboard.down('KeyE');
-    await page.keyboard.down('KeyD');
+    await holdKeys(page, ['KeyE', 'KeyD'], true);
     await page.waitForFunction(() => Number(document.body.dataset.flyRecS) >= 2, null, { timeout: 60_000 });
-    await page.keyboard.up('KeyD');
-    await page.keyboard.up('KeyE');
+    await holdKeys(page, ['KeyE', 'KeyD'], false);
     await page.locator('#fly-record').click();
     const keys = Number(await page.evaluate(() => document.body.dataset.flyKeys));
     expect(keys).toBeGreaterThanOrEqual(2);
@@ -137,11 +148,9 @@ describe('free flight in the viewers', () => {
     await page.waitForFunction(() => document.getElementById('app')?.dataset.flyEye !== undefined);
     expect(await page.locator('#fly-save').textContent()).toBe('Save to scene');
     await page.locator('#fly-record').click();
-    await page.keyboard.down('KeyS');
-    await page.keyboard.down('KeyE');
+    await holdKeys(page, ['KeyS', 'KeyE'], true);
     await page.waitForFunction(() => Number(document.getElementById('app')?.dataset.flyRecS) >= 2, null, { timeout: 60_000 });
-    await page.keyboard.up('KeyE');
-    await page.keyboard.up('KeyS');
+    await holdKeys(page, ['KeyS', 'KeyE'], false);
     await page.keyboard.press('KeyR');
     const keys = Number(await page.evaluate(() => document.getElementById('app')?.dataset.flyKeys));
     expect(keys).toBeGreaterThanOrEqual(2);
