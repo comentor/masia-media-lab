@@ -2,6 +2,29 @@
   "id": "camera-key-zoom",
   "film": "lore-12",
   "kind": "edit",
+  "setup": [
+    {
+      "tool": "studio_frame_scene_set",
+      "args": {
+        "scene": "s06",
+        "keys": [
+          {
+            "tMs": 0,
+            "x": 0,
+            "y": 0,
+            "zoom": 1.2,
+            "ease": "outCubic"
+          },
+          {
+            "tMs": 25420,
+            "x": 0,
+            "y": 0,
+            "zoom": 1
+          }
+        ]
+      }
+    }
+  ],
   "prompt": "On the Signal lost scene, make the camera end zoomed out to 0.9 instead of 1.",
   "expect": [
     {

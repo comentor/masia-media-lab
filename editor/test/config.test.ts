@@ -94,9 +94,12 @@ describe('seeding a working copy', () => {
     await seedDemo('lore-12', target);
     const spec = JSON.parse(await readFile(target, 'utf8')) as FilmSpec;
     expect(spec.scenes).toHaveLength(12);
-    const sources = spec.scenes.flatMap((s) => s.layers.filter((l) => l.src).map((l) => l.src!));
+    const all = spec.scenes.flatMap((s) => s.layers.filter((l) => l.src).map((l) => l.src!));
+    const sources = all.filter((src) => !/^https:/.test(src));
     expect(sources).toEqual(Array.from({ length: 12 }, (_, i) => `media/scene-${String(i + 1).padStart(2, '0')}.jpg`));
     for (const src of sources) expect((await stat(join(dir, src))).size).toBeGreaterThan(10_000);
+    // the published film's pictures and clips stay at their public URLs
+    for (const src of all.filter((x) => /^https:/.test(x))) expect(src).toMatch(/^https:\/\/media\.masia\.to\/landing-video\/story\//);
     const artifacts = spec.scenes.flatMap((s) => s.artifacts ?? []).filter((a) => !/^https:/.test(a.src));
     expect(artifacts.length).toBeGreaterThan(50);
     for (const a of artifacts) {
@@ -104,9 +107,13 @@ describe('seeding a working copy', () => {
       const size = (await stat(join(dir, a.src))).size;
       if (a.bytes !== undefined) expect(size, a.id).toBe(a.bytes);
     }
-    // the voice takes stay at their URLs; the waveform peaks drawn for them are copied like any other file
+    // the voice takes and the sound effects stay at their URLs; the waveform peaks drawn for them are copied like any other file
     const audio = spec.scenes.flatMap((s) => s.artifacts ?? []).filter((a) => a.kind === 'audio');
-    expect(audio.length).toBe(27);
+    expect(audio.length).toBe(27 + 3);
+    // and so are the bed's
+    expect(spec.bed?.src).toMatch(/^https:\/\//);
+    expect(spec.bed?.peaks).toBe('media/bed.json');
+    expect(JSON.parse(await readFile(join(dir, spec.bed!.peaks!), 'utf8'))).toMatchObject({ format: 'mml-peaks/1', sha256: spec.bed!.sha256 });
     for (const a of audio) {
       expect(a.src, a.id).toMatch(/^https:\/\//);
       expect(a.peaks, a.id).toMatch(/^media\/[^/]+\.json$/);
@@ -180,13 +187,14 @@ describe('the three films', () => {
     expect(await readdir(join(dir, 'media'))).toHaveLength(9);
   });
 
-  it('puts the published footage under the 12-scene film when the cut is given, and keeps the stills on the shelf', async () => {
+  it('parks the published cut on top of the 12-scene film when the cut is given, and keeps the stills on the shelf', async () => {
     const stills = await demoSpec('lore-12', join(dir, 'film.json'));
     const target = join(dir, 'footage', 'film.json');
     const footage = await demoSpec('lore-12', target, { cue: syntheticCue(stills) });
     expect(footage.scenes).toHaveLength(12);
     for (const scene of footage.scenes) {
-      expect(scene.layers[0]).toMatchObject({ id: 'cut', kind: 'video', src: cutUrl('540p') });
+      // the 12-scene film plays the published layers itself: the cut is parked on top, there to turn on and compare
+      expect(scene.layers.at(-1)).toMatchObject({ id: 'cut', kind: 'video', src: cutUrl('540p'), parked: true });
       expect(scene.shelf[0]).toMatchObject({ id: 'still', kind: 'image', src: expect.stringMatching(/^media\/scene-\d\d\.jpg$/) });
     }
     // the stills are still copied: they are what the page shows offline

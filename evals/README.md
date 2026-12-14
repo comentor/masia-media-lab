@@ -35,7 +35,9 @@ passed, cost $0.164 with a cold cache, and is not part of these numbers. The thr
 
 None of the three met the films as they are now: since then `lore-12` has taken the narrator's published takes
 (`f0253d3`), the island's redrawn control sheet (`9aa7ab0`) and the sphere's params for scenes 3 and 4 (`f7cf093`), and
-`hello-film` a voiceover and two effects (`dadf4a7`). The three were made before a `results.json` recorded its
+`hello-film` a voiceover and two effects (`dadf4a7`), and later the published film's own layers with its camera moves in their
+keys and none in `camera` (branch `film-parity`, [docs/film-parity.md](../docs/film-parity.md)): since then `camera-key-zoom` and
+`camera-static` start with a `setup` that gives their scene the camera move they ask to change, the one it had in `lore-12` before. The three were made before a `results.json` recorded its
 `provenance` (below), so theirs hold no commit, tree state or task-set hash; the order above is read from the run times
 against the commit times.
 

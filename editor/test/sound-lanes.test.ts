@@ -14,7 +14,10 @@ describe('the monitor the preview listens through', () => {
 
     mon = setTrack(mon, 'footage', { mute: true });
     const muted = monitorTimeline(tl, mon);
-    expect(muted.tracks.map((t) => [t.kind, t.clips.length])).toEqual([['voice', 12], ['sfx', 0], ['footage', 0], ['bed', 1]]);
+    // the film's three published sound effects; its clips have no sound of their own, so they come muted, and muting the track drops them
+    expect(tl.tracks.map((t) => [t.kind, t.clips.length])).toEqual([['voice', 12], ['sfx', 3], ['footage', 13], ['bed', 1]]);
+    expect(tl.tracks.find((t) => t.kind === 'footage')!.clips.every((c) => c.muted)).toBe(true);
+    expect(muted.tracks.map((t) => [t.kind, t.clips.length])).toEqual([['voice', 12], ['sfx', 3], ['footage', 0], ['bed', 1]]);
 
     mon = setTrack(mon, 'voice', { solo: true, db: -6 });
     expect(audible(mon, 'voice')).toBe(true);

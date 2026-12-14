@@ -5,9 +5,13 @@
  * every spoken word with its start and end. Everything here is pure: the sidecar is passed in, nothing reads a file or the
  * network (that is footage-source.ts), so the mapping is tested offline.
  *
- *  - A scene's picture and voice are one `video` layer: the cut's URL, played at rate 1 from `inMs` = the page's start.
+ *  - Each scene gets the cut as one `video` layer (id `cut`): the cut's URL, played at rate 1 from `inMs` = the page's start.
  *    The spec's own ops then do the editing: a split continues the second half at the source millisecond the first half
  *    reached, a reorder moves the layer with its scene, a park drops it, a retime changes its rate.
+ *  - A scene that draws its own picture (a layer besides the still that is not parked: the lore film's published layers) keeps
+ *    it, with its camera and its transition, and gets the cut parked on top: a reference to compare with. Turned on (clearing
+ *    `parked`) it covers the scene with the published picture of the same moment. A scene with nothing but its still plays the
+ *    cut, with the camera and the transition cleared, because the published picture already has its camera moves and cuts in it.
  *  - The layer's sound is the footage track of the film's sound (audioTimeline), so what is heard is what the picture shows.
  *    The cut's sound is its English narration: a scene with voice takes of its own keeps it muted and speaks with those.
  *  - A cut should not chop a word: {@link alignToWords} moves a sentence edge that falls inside a word to the word's edge,
@@ -119,20 +123,21 @@ export function footageFilm(stills: FilmSpec, cue: Cue, rung: FootageRung = DEFA
     const page = cue.pages[i]!;
     const aligned = alignToWords(scene, page);
     moved.push(...aligned.moved);
-    const still = scene.layers.find((l) => l.kind === 'image' && l.src)!;
+    const still = scene.layers.find((l) => l.id === STILL_LAYER_ID && l.kind === 'image' && l.src) ?? scene.layers.find((l) => l.kind === 'image' && l.src)!;
+    const drawsItself = scene.layers.some((l) => l !== still && !l.parked && (l.kind === 'image' || l.kind === 'video' || l.kind === 'procedural'));
+    const cut: Scene['layers'][number] = {
+      id: CUT_LAYER_ID, kind: 'video', src, startMs: 0, endMs: scene.durMs, z: 0, opacity: 1, fit: 'cover', video: { rate: 1, inMs: page.startMs },
+      // The cut's sound is its English narration: a scene with voice takes of its own speaks with them, the cut stays silent.
+      ...(hasVoice(scene) ? { audio: { gainDb: 0, muted: true } } : {}),
+      ...(drawsItself ? { parked: true } : {}),
+    };
+    const rest = scene.layers.filter((l) => l !== still);
     return {
       ...aligned.scene,
-      layers: [
-        {
-          id: CUT_LAYER_ID, kind: 'video', src, startMs: 0, endMs: scene.durMs, z: 0, opacity: 1, fit: 'cover', video: { rate: 1, inMs: page.startMs },
-          // The cut's sound is its English narration: a scene with voice takes of its own speaks with them, the cut stays silent.
-          ...(hasVoice(scene) ? { audio: { gainDb: 0, muted: true } } : {}),
-        },
-        ...scene.layers.filter((l) => l !== still),
-      ],
+      // the parked cut goes on top: turned on, it covers the scene's own layers with the published picture of the same moment
+      layers: drawsItself ? [...rest, cut] : [cut, ...rest],
       shelf: [...scene.shelf, { id: STILL_LAYER_ID, kind: 'image', src: still.src!, ...(still.fit ? { fit: still.fit } : {}) }],
-      camera: { keys: [] },
-      transitionIn: { kind: 'cut', ms: 0 },
+      ...(drawsItself ? {} : { camera: { keys: [] }, transitionIn: { kind: 'cut' as const, ms: 0 } }),
     };
   });
   return { ok: true, spec: { ...stills, scenes }, moved };
@@ -144,9 +149,11 @@ function hasVoice(scene: Scene): boolean {
   return any(scene.voice) || scene.sentences.some((s) => any(s.voice));
 }
 
-/** The footage layer of a scene: the topmost `video` layer with a source. */
+/** The footage layer of a scene: the cut's layer when it plays, else the topmost `video` layer with a source that is not parked. */
 export function footageLayer(scene: Scene): Scene['layers'][number] | undefined {
-  return [...scene.layers].reverse().find((l) => l.kind === 'video' && l.src);
+  const cut = scene.layers.find((l) => l.id === CUT_LAYER_ID && l.kind === 'video' && l.src);
+  if (cut && !cut.parked) return cut;
+  return [...scene.layers].reverse().find((l) => l.kind === 'video' && l.src && !l.parked);
 }
 
 export interface Segment {
@@ -193,7 +200,7 @@ export function audioAt(spec: FilmSpec, tMs: number): AudioCue | null {
   if (!at || at.inPause) return null;
   const scene = spec.scenes.find((s) => s.id === at.sceneId);
   if (!scene) return null;
-  const layer = [...scene.layers].reverse().find((l) => l.kind === 'video' && l.src && at.localMs >= l.startMs && at.localMs < l.endMs);
+  const layer = [...scene.layers].reverse().find((l) => l.kind === 'video' && l.src && !l.parked && at.localMs >= l.startMs && at.localMs < l.endMs);
   if (!layer?.src) return null;
   const video = layer.video ?? { rate: 1 };
   const local = at.localMs - layer.startMs;
@@ -227,7 +234,7 @@ export function withStills(spec: FilmSpec, missing: ReadonlySet<string>): FilmSp
         ...scene,
         layers: scene.layers.map((l) =>
           l.kind === 'video' && l.src && missing.has(l.src)
-            ? { id: l.id, kind: 'image' as const, src: still.src, startMs: l.startMs, endMs: l.endMs, z: l.z, opacity: l.opacity, fit: still.fit ?? 'cover' }
+            ? { id: l.id, kind: 'image' as const, src: still.src, startMs: l.startMs, endMs: l.endMs, z: l.z, opacity: l.opacity, fit: still.fit ?? 'cover', ...(l.parked ? { parked: true } : {}) }
             : l,
         ),
       };

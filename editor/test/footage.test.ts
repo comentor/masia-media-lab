@@ -22,7 +22,17 @@ import {
 import { PACKAGE_DIR } from '../src/config';
 import { bench, syntheticCue, type Bench } from './helpers';
 
-const stills = (): FilmSpec => structuredClone(lore12) as FilmSpec;
+/** The 12-scene film as stills only: each scene keeps nothing but its still, playing (the film before it had layers of its own). */
+const stills = (): FilmSpec => {
+  const film = structuredClone(lore12) as FilmSpec;
+  for (const scene of film.scenes) {
+    scene.layers = scene.layers.filter((l) => l.id === STILL_LAYER_ID).map(({ parked: _parked, ...l }) => l);
+    scene.transitionIn = { kind: 'cut', ms: 0 };
+  }
+  return film;
+};
+/** The 12-scene film as it is: the published layers play, the still and the engines are parked. */
+const published = (): FilmSpec => structuredClone(lore12) as FilmSpec;
 
 const page = (words: Array<[number, number]>): CuePage => ({
   blockId: 'p',
@@ -70,6 +80,27 @@ describe('putting the footage under the film', () => {
       expect(scene.transitionIn).toEqual({ kind: 'cut', ms: 0 });
     }
     expect(validate(made.spec).filter((x) => x.severity === 'error')).toEqual([]);
+  });
+
+  it('keeps the published layers of a scene that draws itself, with its transition, and parks the cut under them to compare with', () => {
+    const film = published();
+    const made = footageFilm(film, syntheticCue(film));
+    expect(made.ok).toBe(true);
+    if (!made.ok) return;
+    for (const [i, scene] of made.spec.scenes.entries()) {
+      const before = film.scenes[i]!;
+      expect(scene.layers.at(-1)).toMatchObject({ id: CUT_LAYER_ID, kind: 'video', parked: true });
+      const playing = (layers: FilmSpec['scenes'][number]['layers']) => layers.filter((l) => !l.parked).map((l) => l.id);
+      expect(playing(scene.layers), scene.id).toEqual(playing(before.layers));
+      expect(scene.transitionIn, scene.id).toEqual(before.transitionIn);
+      expect(scene.layers.some((l) => l.id === STILL_LAYER_ID), scene.id).toBe(false);
+      expect(scene.shelf.find((r) => r.id === STILL_LAYER_ID), scene.id).toMatchObject({ kind: 'image' });
+    }
+    expect(validate(made.spec).filter((x) => x.severity === 'error')).toEqual([]);
+    // the parked cut is not the scene's footage, and offline its still stays parked under the film
+    expect(segmentsOf(made.spec).some((s) => s.src === cutUrl())).toBe(false);
+    const offline = withStills(made.spec, new Set([cutUrl()]));
+    for (const scene of offline.scenes) expect(scene.layers.at(-1), scene.id).toMatchObject({ id: CUT_LAYER_ID, kind: 'image', parked: true });
   });
 
   it('keeps the cut silent in a scene that has voice takes of its own (the cut\'s sound is its English narration)', () => {
