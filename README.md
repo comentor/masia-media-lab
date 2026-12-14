@@ -4,9 +4,9 @@
 
 A short film here is one JSON file of scenes and layers that code plays frame by frame, so the same instant renders to the same
 bytes: the city flight rendered three times on one machine gave 0 of 180 frames different
-([record](city/records/mini-render-3x-2026-12-14.json)). An agent edits that file only through [48 typed tools](tools/README.md#the-tools),
-a live run of the 44 film-editing tasks in [`evals/`](evals/README.md) passed all 44
-([run](evals/runs/2026-12-14T102022Z-claude-cli/results.json)), and eight PASS/FAIL [gates](gates/README.md) judge the finished
+([record](city/records/mini-render-3x-2026-12-14.json)). An agent edits that file only through [48 typed tools](tools/README.md#the-tools)
+(a live run passed all 44 film-editing tasks in [`evals/`](evals/README.md):
+[run](evals/runs/2026-12-14T102022Z-claude-cli/results.json)), and eight PASS/FAIL [gates](gates/README.md) judge the finished
 mp4. The city and the island run as 3D viewers in the browser, with nothing to install:
 **[comentor.github.io/masia-media-lab](https://comentor.github.io/masia-media-lab/)**.
 
