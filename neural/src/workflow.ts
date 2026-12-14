@@ -122,6 +122,7 @@ export async function loadWorkflow(model: ModelName = '5b'): Promise<Json> {
 export const NODE = {
   vae: '4', sampler: '11', initVideo: '14', initComponents: '15', initEncode: '16',
   unetHigh: '9', shiftHigh: '10', unetLow: '17', shiftLow: '18', samplerLow: '19', loraHigh: '20', loraLow: '21',
+  startMask: '30', startLatent: '31',
 } as const;
 
 type Graph = Record<string, { class_type: string; inputs: Record<string, Json> }>;
@@ -282,18 +283,59 @@ export function withoutControl(workflow: Json): Json {
   return graph as unknown as Json;
 }
 
+/**
+ * The same 14B graph started on a given first frame, the control video still on: a step of a steered clip (steer.ts) that goes on from the
+ * last frame of the step before. The 14B Fun Control weights take a start picture (their first layer reads 52 channels: 16 of noise, 16 of
+ * control, a mask of 4, 16 of the start picture), but `Wan22FunControlToVideo` in a live ComfyUI has no `start_image` and leaves that slot
+ * empty. Two stock nodes after it fill it, each setting only its own keys of the conditioning:
+ *
+ *   WanImageToVideo        the start picture: its `concat_mask` marks the first latent frame as given (the 2.2 node marks none)
+ *   WanFunControlToVideo   the 2.1 Fun Control node: `concat_latent_image` = the control video's latents, then the start picture's latent
+ *                          at frame 0, the layout the 2.2 node uses (control first; the mask goes in at channel 16, `concat_mask_index`,
+ *                          which the 2.2 node set and neither node after it touches)
+ *
+ * The reference image stays (the 2.2 node's `reference_latents`): it is the same picture, the start frame. Both samplers read the last
+ * node's conditioning; the latent stays the 2.2 node's empty one. Pure: the graph it is given is not changed.
+ */
+export function withStartFrame(workflow: Json): Json {
+  const graph = structuredClone(workflow) as unknown as Graph;
+  const ids = Object.keys(graph).filter((id) => graph[id]!.class_type === 'Wan22FunControlToVideo');
+  const id = ids[0];
+  if (ids.length !== 1 || id === undefined) throw new Error('a start frame: the graph has no single Wan22FunControlToVideo to start on a frame');
+  const node = graph[id]!;
+  const image = node.inputs['ref_image'] ?? null;
+  const control = node.inputs['control_video'] ?? null;
+  if (linkedNode(image) === null || graph[linkedNode(image)!]?.class_type !== 'LoadImage') throw new Error('a start frame: the conditioning node of the graph takes no picture from a LoadImage');
+  if (linkedNode(control) === null) throw new Error('a start frame goes with the control video: the conditioning node of the graph has none');
+  const low = graph[NODE.samplerLow];
+  if (low?.class_type !== 'KSamplerAdvanced') throw new Error('a start frame is for the 14B graph (the 2.1 Fun Control node reads the 16-channel latents of the 2.1 VAE)');
+  const size = { vae: node.inputs['vae']!, width: node.inputs['width']!, height: node.inputs['height']!, length: node.inputs['length']!, batch_size: node.inputs['batch_size'] ?? 1 };
+  graph[NODE.startMask] = { class_type: 'WanImageToVideo', inputs: { positive: [id, 0], negative: [id, 1], ...size, start_image: image } };
+  graph[NODE.startLatent] = { class_type: 'WanFunControlToVideo', inputs: { positive: [NODE.startMask, 0], negative: [NODE.startMask, 1], ...size, start_image: image, control_video: control } };
+  for (const sampler of [NODE.sampler, NODE.samplerLow]) {
+    const s = graph[sampler];
+    if (s?.class_type !== 'KSamplerAdvanced') throw new Error(`a start frame: node ${sampler} of the graph is not a KSamplerAdvanced`);
+    if (linkedNode(s.inputs['positive'] ?? null) !== id || linkedNode(s.inputs['negative'] ?? null) !== id) throw new Error(`a start frame: node ${sampler} does not read the conditioning node's prompts`);
+    s.inputs['positive'] = [NODE.startLatent, 0];
+    s.inputs['negative'] = [NODE.startLatent, 1];
+  }
+  return graph as unknown as Json;
+}
+
 /** Why guidance or LoRA strength for the high-noise model is refused when the start leaves that model out. */
 export const HIGH_NOT_USED = '--cfg-high and --lora-strength-high are for the high-noise model, which this --init and --denoise do not use: they start in the low-noise model\'s half of the steps';
 
 /** The graph a request sends: the template, without its reference when `noReference`, with the LoRAs when asked, and started from the beauty frames when `init` is given. Pure. */
-export function restyleGraph(spec: Pick<RestyleSpec, 'lightning' | 'steps' | 'noReference' | 'noControl' | 'cfgHigh' | 'cfgLow' | 'loraStrengthHigh' | 'loraStrengthLow'>, workflow: Json, init?: { readonly denoise: number }): Json {
+export function restyleGraph(spec: Pick<RestyleSpec, 'lightning' | 'steps' | 'noReference' | 'noControl' | 'cfgHigh' | 'cfgLow' | 'loraStrengthHigh' | 'loraStrengthLow' | 'startFrame'>, workflow: Json, init?: { readonly denoise: number }): Json {
+  if (spec.startFrame && (spec.noReference || spec.noControl || init)) throw new Error('a start frame goes with the reference picture (it is that picture) and the control video, and starts from noise, not from the beauty frames');
   if (init && initStartStep(spec.steps, init.denoise) >= switchStep(spec.steps) && (spec.cfgHigh !== undefined || spec.loraStrengthHigh !== undefined)) throw new Error(HIGH_NOT_USED);
   const referenced = spec.noReference ? withoutReference(workflow) : workflow;
   const bare = spec.noControl ? withoutControl(referenced) : referenced;
   const sampled = withSamplerCfg(bare, { ...(spec.cfgHigh !== undefined ? { high: spec.cfgHigh } : {}), ...(spec.cfgLow !== undefined ? { low: spec.cfgLow } : {}) });
+  const started = spec.startFrame ? withStartFrame(sampled) : sampled;
   const graph = spec.lightning
-    ? withLightning(sampled, { ...(spec.loraStrengthHigh !== undefined ? { high: spec.loraStrengthHigh } : {}), ...(spec.loraStrengthLow !== undefined ? { low: spec.loraStrengthLow } : {}) })
-    : sampled;
+    ? withLightning(started, { ...(spec.loraStrengthHigh !== undefined ? { high: spec.loraStrengthHigh } : {}), ...(spec.loraStrengthLow !== undefined ? { low: spec.loraStrengthLow } : {}) })
+    : started;
   return init ? withBeautyInit(graph, { steps: spec.steps, denoise: init.denoise }) : graph;
 }
 
@@ -332,6 +374,8 @@ export interface RestyleSpec {
   readonly noReference?: boolean;
   /** No control video: the graph leaves `control_video` unconnected (`withoutControl`) and the request carries no video for it. */
   readonly noControl?: boolean;
+  /** 14B only: the clip starts on the reference picture, which is then the frame a step goes on from (`withStartFrame`). */
+  readonly startFrame?: boolean;
 }
 
 /** Start from the beauty frames: the window's beauty video, and the share of the denoising done on it. */

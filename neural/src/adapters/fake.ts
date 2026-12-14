@@ -4,6 +4,8 @@
  * leave them. The same pack and seed give the same bytes. `shiftPx` moves the picture sideways by that many pixels, on every frame or on
  * the clip places `shiftFrames` lists: a model that drew the shapes in the wrong place, for a check to catch. With `control: 'off'` it is
  * given what a model without the control layers is given, the first frame alone, and answers it on every frame: the bench's other side.
+ * A step of a steered clip (steer.ts) gives it the frame to start on (`firstFrame`): its frame 0 is that picture, unchanged, and the rest
+ * the pack's as always. `shiftSeeds` limits the move to those seeds: one trial of a step drawn off its shapes, the others not.
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -18,13 +20,15 @@ export interface FakeConfig {
   readonly shiftPx: number;
   /** The clip places (0-based) to move; empty: every frame. */
   readonly shiftFrames: readonly number[];
+  /** The seeds whose clips are moved; empty: every seed. */
+  readonly shiftSeeds: readonly number[];
   /** The grain's amplitude, luma levels either way. */
   readonly grain: number;
   /** off: the first frame alone, held. */
   readonly control: ControlSwitch;
 }
 
-export const FAKE_DEFAULTS: FakeConfig = { shiftPx: 0, shiftFrames: [], grain: 6, control: 'on' };
+export const FAKE_DEFAULTS: FakeConfig = { shiftPx: 0, shiftFrames: [], shiftSeeds: [], grain: 6, control: 'on' };
 
 /** A PNG of any layout the gates read (grey, grey + alpha, RGB, RGBA, palette; 8 or 16 bits) as 8-bit RGBA. */
 export function rgbaOf(img: PngPixels): Rgba {
@@ -73,13 +77,16 @@ export function fakeConfigOf(config: AdapterConfig): FakeConfig {
   if (!Number.isInteger(shiftPx) || Math.abs(shiftPx) > 512) throw new Error(`fake: shiftPx is a whole number of pixels, -512 to 512, got ${shiftPx}`);
   const grain = numberOf(config['grain'], 'grain', FAKE_DEFAULTS.grain);
   if (grain < 0 || grain > 64) throw new Error(`fake: grain is 0 to 64 levels, got ${grain}`);
-  const raw = config['shiftFrames'];
-  const shiftFrames = raw === undefined || raw === '' ? [] : String(raw).split(',').map((s) => numberOf(s.trim(), 'a place in shiftFrames', 0));
-  if (!shiftFrames.every((n) => Number.isInteger(n) && n >= 0)) throw new Error('fake: shiftFrames lists clip places, whole numbers from 0');
-  return { shiftPx, shiftFrames, grain, control: controlOf('fake', config) };
+  const listOf = (key: string, what: string): number[] => {
+    const raw = config[key];
+    const out = raw === undefined || raw === '' ? [] : String(raw).split(',').map((s) => numberOf(s.trim(), `a ${what} in ${key}`, 0));
+    if (!out.every((n) => Number.isInteger(n) && n >= 0)) throw new Error(`fake: ${key} lists ${what}s, whole numbers from 0`);
+    return out;
+  };
+  return { shiftPx, shiftFrames: listOf('shiftFrames', 'clip place'), shiftSeeds: listOf('shiftSeeds', 'seed'), grain, control: controlOf('fake', config) };
 }
 
-const movedOf = (c: FakeConfig): string => (c.shiftPx !== 0 ? `moved ${c.shiftPx} px on ${c.shiftFrames.length === 0 ? 'every frame' : `places ${c.shiftFrames.join(', ')}`}` : 'not moved');
+const movedOf = (c: FakeConfig): string => (c.shiftPx !== 0 ? `moved ${c.shiftPx} px on ${c.shiftFrames.length === 0 ? 'every frame' : `places ${c.shiftFrames.join(', ')}`}${c.shiftSeeds.length > 0 ? ` of seeds ${c.shiftSeeds.join(', ')}` : ''}` : 'not moved');
 
 /** The job: the frames it wrote into its folder, as a model's job is the result it will be asked for. */
 export interface FakeJob {
@@ -92,21 +99,27 @@ const fake: ModelAdapter<FakeJob> = {
   needsEnv: [],
   describe(config) {
     const c = fakeConfigOf(config);
-    return { model: 'fake', needs: 'nothing', deterministic: true, what: `no model: the pack's own ${c.control === 'off' ? 'first frame, held,' : 'frames,'} re-graded with a seeded grain of ${c.grain} levels${c.shiftPx !== 0 ? `, ${movedOf(c)}` : ''}` };
+    return { model: 'fake', needs: 'nothing', deterministic: true, steps: { start: c.control === 'on', minNew: 1, multipleOf: 1 }, what: `no model: the pack's own ${c.control === 'off' ? 'first frame, held,' : 'frames,'} re-graded with a seeded grain of ${c.grain} levels${c.shiftPx !== 0 ? `, ${movedOf(c)}` : ''}` };
   },
   async submit(pack, opts) {
     const c = fakeConfigOf(opts.config);
+    if (opts.firstFrame !== undefined && c.control === 'off') throw new Error('fake: a clip started on a given frame goes with the control on');
     const dir = join(opts.out, 'fake');
+    const moved = c.shiftSeeds.length === 0 || c.shiftSeeds.includes(opts.seed);
     await mkdir(dir, { recursive: true });
     const files: string[] = [];
     for (let place = 0; place < pack.written.length; place += 1) {
-      let img = rgbaOf(decodePng(await readFile(framePath(pack, 'frames', pack.written[c.control === 'off' ? 0 : place]!))));
-      if (c.shiftPx !== 0 && (c.shiftFrames.length === 0 || c.shiftFrames.includes(place))) img = shiftRgba(img, c.shiftPx);
       const file = join(dir, `${String(place).padStart(4, '0')}.png`);
-      await writeFile(file, encodePng(regrade(img, opts.seed, place, c.grain)));
       files.push(file);
+      if (place === 0 && opts.firstFrame !== undefined) {
+        await writeFile(file, opts.firstFrame);
+        continue;
+      }
+      let img = rgbaOf(decodePng(await readFile(framePath(pack, 'frames', pack.written[c.control === 'off' ? 0 : place]!))));
+      if (c.shiftPx !== 0 && moved && (c.shiftFrames.length === 0 || c.shiftFrames.includes(place))) img = shiftRgba(img, c.shiftPx);
+      await writeFile(file, encodePng(regrade(img, opts.seed, place, c.grain)));
     }
-    opts.progress(`fake: ${files.length} frames from the pack's own${c.control === 'off' ? ' first' : ''}, seed ${opts.seed}`);
+    opts.progress(`fake: ${files.length} frames from the pack's own${c.control === 'off' ? ' first' : ''}${opts.firstFrame !== undefined ? ', started on the frame given' : ''}, seed ${opts.seed}`);
     return { files, note: c.control === 'off' ? `the first frame held, ${movedOf(c)}` : movedOf(c) };
   },
   async poll(job) {

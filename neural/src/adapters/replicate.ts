@@ -14,6 +14,10 @@
  * the control: the IC-LoRA one samples 7 steps at guidance 1, the distilled one its own two-stage schedule at guidance 3, each at its
  * defaults. Whether the size matches is said on the record (`fitClip`).
  *
+ * `frames: pack` asks for as many frames as the pack covers (`ltxFramesOf`) instead of 121: what a step of a steered clip (steer.ts) runs
+ * with, 25 frames for a step of 16 new frames at 16 fps. Neither model is given a first frame, so a step does not start on the frame the
+ * step before ended on: it follows the control alone, and the seam to the step before is what the gates read.
+ *
  * API: https://replicate.com/docs/reference/http (create a prediction, get it, cancel it, create a file).
  */
 import { join } from 'node:path';
@@ -29,6 +33,8 @@ export const H100_USD_PER_S = 0.001525;
 /** The frames and rate asked for: 121 at 24 fps (5.04 s, LTX's 8k + 1 frames), which covers 81 pack frames at 16 fps. */
 export const LTX_FRAMES = 121;
 export const LTX_FPS = 24;
+/** The frames to ask for to cover `n` pack frames at `fps`: the last one's time at 24 fps, up to LTX's 8k + 1 (81 at 16 fps: 121; 17: 25). */
+export const ltxFramesOf = (n: number, fps: number): number => 8 * Math.max(1, Math.ceil((((n - 1) / fps) * LTX_FPS) / 8)) + 1;
 /** A reference video up to this size goes in the request as a data URI; a larger one is uploaded first (`POST /v1/files`). `inlineMax` sets another. */
 export const INLINE_MAX = 1_000_000;
 export const CONTROL_TYPES = ['depth', 'canny', 'pose'] as const;
@@ -58,7 +64,9 @@ function configOf(config: AdapterConfig) {
   if (!(CONTROL_TYPES as readonly string[]).includes(controlType)) throw new Error(`replicate: controlType is ${CONTROL_TYPES.join(', ')}, got "${controlType}"`);
   const inlineMax = Number(config['inlineMax'] ?? INLINE_MAX);
   if (!(inlineMax >= 0)) throw new Error(`replicate: inlineMax is a number of bytes, 0 or more, got ${String(config['inlineMax'])}`);
-  return { control, controlType, inlineMax, url: addressOf('replicate', config, 'url', REPLICATE_URL), max: maxCostOf('replicate', config), negative: config['negative'] === undefined ? undefined : String(config['negative']) };
+  const frames = String(config['frames'] ?? 'clip');
+  if (frames !== 'clip' && frames !== 'pack') throw new Error(`replicate: frames is clip (121, the bench's) or pack (as many as the pack covers), got "${frames}"`);
+  return { frames, control, controlType, inlineMax, url: addressOf('replicate', config, 'url', REPLICATE_URL), max: maxCostOf('replicate', config), negative: config['negative'] === undefined ? undefined : String(config['negative']) };
 }
 
 const headers = (env: Readonly<Record<string, string>>, json = true): Record<string, string> => ({
@@ -96,6 +104,7 @@ const replicate: ModelAdapter<ReplicateJob> = {
       model: c.control === 'on' ? `ltx-video-13b-0.9.7+iclora-${c.controlType}` : 'ltx-video-13b-0.9.7-distilled',
       needs: 'api-key',
       deterministic: false,
+      ...(c.frames === 'pack' ? { steps: { start: false, minNew: 6, multipleOf: 1 } } : {}),
       what: c.control === 'on'
         ? `${m.model} on Replicate: the pack's beauty frames as the reference video, ${c.controlType} control made from them by the model, no first frame`
         : `${m.model} on Replicate: text only, no control and no first frame`,
@@ -107,17 +116,18 @@ const replicate: ModelAdapter<ReplicateJob> = {
     checkPrice('replicate', Math.round(300 * H100_USD_PER_S * 100) / 100, 'usd (5 min of an H100)', c.max);
     if (!Number.isInteger(opts.seed) || opts.seed < 1) throw new Error(`replicate: the seed is 1 or more (the IC-LoRA model takes 0 as "random"), got ${opts.seed}`);
     const prompt = opts.prompt ?? 'a slow cinematic camera flight';
+    const numFrames = c.frames === 'pack' ? ltxFramesOf(pack.written.length, opts.fps) : LTX_FRAMES;
     const negative = c.negative !== undefined ? { negative_prompt: c.negative } : {};
     let body: { version: string; input: Record<string, unknown> };
     if (c.control === 'on') {
       const video = await beautyVideo(pack, opts.fps, join(opts.out, 'reference.mp4'), LTX_FPS);
       const reference = await fileInput(video, 'reference.mp4', 'video/mp4', c.url, c.inlineMax, opts.env, opts.signal);
-      body = { version: LTX_ICLORA.version, input: { reference_video: reference, control_type: c.controlType, prompt, ...negative, num_frames: LTX_FRAMES, fps: LTX_FPS, seed: opts.seed, aspect_ratio: 'match_input_video' } };
+      body = { version: LTX_ICLORA.version, input: { reference_video: reference, control_type: c.controlType, prompt, ...negative, num_frames: numFrames, fps: LTX_FPS, seed: opts.seed, aspect_ratio: 'match_input_video' } };
     } else {
-      body = { version: LTX_DISTILLED.version, input: { prompt, ...negative, num_frames: LTX_FRAMES, fps: LTX_FPS, seed: opts.seed, ...distilledFrame(pack.width, pack.height) } };
+      body = { version: LTX_DISTILLED.version, input: { prompt, ...negative, num_frames: numFrames, fps: LTX_FPS, seed: opts.seed, ...distilledFrame(pack.width, pack.height) } };
     }
     const m = c.control === 'on' ? LTX_ICLORA : LTX_DISTILLED;
-    opts.progress(`replicate: ${m.model}, seed ${opts.seed}, ${LTX_FRAMES} frames at ${LTX_FPS} fps`);
+    opts.progress(`replicate: ${m.model}, seed ${opts.seed}, ${numFrames} frames at ${LTX_FPS} fps`);
     const p = await requestJson<Prediction>('replicate: creating the prediction', `${c.url}/v1/predictions`, { method: 'POST', headers: headers(opts.env), body: JSON.stringify(body), signal: opts.signal });
     return { id: p.id, url: c.url, model: m.model, version: m.version, control: c.control, controlType: c.control === 'on' ? c.controlType : null, target: targetOf(pack) };
   },

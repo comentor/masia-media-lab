@@ -14,6 +14,7 @@
     "pass": "node --experimental-strip-types src/pass-cli.ts",
     "bench": "node --experimental-strip-types src/bench-cli.ts",
     "keyframes": "node --experimental-strip-types src/keyframes-cli.ts",
+    "steer": "node --experimental-strip-types src/steer-cli.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

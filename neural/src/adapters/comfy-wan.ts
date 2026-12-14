@@ -6,6 +6,10 @@
  * on black; the reference image is the pack's first frame. After the job, done or failed (`release`), it asks the worker to free the card
  * (`POST /free`, unload the models and free the memory), so a run leaves the GPU as it found it.
  *
+ * A step of a steered clip (steer.ts) is given the frame it goes on from (`firstFrame`): the 14B with its control video on starts on it
+ * (`withStartFrame`: the picture is the reference and the start frame both); the 5B, or the 14B without control, refuses it. A step adds
+ * 4k new frames (the graph takes 4k + 1 with the frame it starts on).
+ *
  * `control: off` is the other side of a control bench (`bench.ts`): the same graph and request with the control video left out
  * (`withoutControl`), so the model has the reference frame and the prompt only. `lightning: true` (14B only) is the 4-step LoRAs of
  * `neural:run --lightning`, at their 4 steps and cfg 1 unless `steps` says otherwise.
@@ -110,6 +114,8 @@ export interface ComfyWanJob {
   readonly steps: number;
   readonly frames: number;
   readonly control: 'depth' | 'mask outlines' | 'none';
+  /** Whether the clip was started on a frame it was given (a step of a steered clip). */
+  readonly start?: boolean;
 }
 
 const workerAt = (url: string): Provider => createLocalGpuProvider({ live: true, dialect: 'comfy', url });
@@ -123,6 +129,7 @@ const comfyWan: ModelAdapter<ComfyWanJob> = {
       model: PROFILES[c.model].id + (c.lightning ? '+lightx2v-4steps' : '') + (c.control === 'off' ? '+no-control' : ''),
       needs: 'gpu-worker',
       deterministic: false,
+      steps: { start: c.model === '14b' && c.control === 'on', minNew: 4, multipleOf: 4 },
       what: `WAN 2.2 Fun Control ${c.model.toUpperCase()} through the ComfyUI at ${c.url}, ${c.steps} steps${c.lightning ? ' with the 4-step LoRAs' : ''}; ${c.control === 'off' ? 'no control video (the reference frame and the prompt only)' : "the control video from the pack's depth, or from its masks' outlines"}; ${c.free ? 'frees the card after the run' : 'leaves the models loaded'}`,
     };
   },
@@ -137,7 +144,12 @@ const comfyWan: ModelAdapter<ComfyWanJob> = {
       await encodeControlVideo(await controlFramesOfPack(pack), pack.width, pack.height, opts.fps, controlFile);
       control = new Uint8Array(await readFile(controlFile));
     }
-    const ref = new Uint8Array(await readFile(framePath(pack, 'frames', pack.written[0]!)));
+    if (opts.firstFrame !== undefined) {
+      if (c.model !== '14b' || c.control !== 'on') throw new Error('comfy-wan: a clip started on a given frame is the 14B with its control video on (model 14b, control on)');
+      const f = decodePng(opts.firstFrame);
+      if (f.width !== pack.width || f.height !== pack.height) throw new Error(`comfy-wan: the start frame is ${f.width}x${f.height}, the pack ${pack.width}x${pack.height}`);
+    }
+    const ref = opts.firstFrame ?? new Uint8Array(await readFile(framePath(pack, 'frames', pack.written[0]!)));
     const spec: RestyleSpec = {
       seed: opts.seed, width: pack.width, height: pack.height, frames: n, fps: opts.fps,
       steps: c.steps, cfg: c.lightning ? LIGHTNING_SAMPLING.cfg : profile.sampling.cfg, shift: profile.sampling.shift, sampler: profile.sampling.sampler, scheduler: profile.sampling.scheduler,
@@ -145,6 +157,7 @@ const comfyWan: ModelAdapter<ComfyWanJob> = {
       models: c.lightning ? { ...profile.files, loraHigh: LIGHTNING_FILES.high, loraLow: LIGHTNING_FILES.low } : profile.files,
       ...(c.lightning ? { lightning: true } : {}),
       ...(control === null ? { noControl: true } : {}),
+      ...(opts.firstFrame !== undefined ? { startFrame: true } : {}),
     };
     const bytes = new Map<string, Uint8Array>([[sha256(ref), ref]]);
     if (control) bytes.set(sha256(control), control);
@@ -154,9 +167,9 @@ const comfyWan: ModelAdapter<ComfyWanJob> = {
       files: Object.fromEntries(Object.entries(req.inputs ?? {}).map(([k, a]) => [k, { sha256: a.sha256, data: bytes.get(a.sha256)!, name: a.name }])),
       ...(req.prompt !== undefined ? { prompt: req.prompt } : {}),
     };
-    opts.progress(`submitting ${n} frames to ${c.url}, ${c.steps} steps, seed ${opts.seed}${control ? '' : ', no control video'}`);
+    opts.progress(`submitting ${n} frames to ${c.url}, ${c.steps} steps, seed ${opts.seed}${control ? '' : ', no control video'}${opts.firstFrame !== undefined ? ', started on the frame given' : ''}`);
     const handle = await workerAt(c.url).submit(job, { signal: opts.signal });
-    return { handle, url: c.url, model: profile.id, steps: c.steps, frames: n, control: control === null ? 'none' : pack.layers.depth !== null ? 'depth' : 'mask outlines' };
+    return { handle, url: c.url, model: profile.id, steps: c.steps, frames: n, control: control === null ? 'none' : pack.layers.depth !== null ? 'depth' : 'mask outlines', ...(opts.firstFrame !== undefined ? { start: true } : {}) };
   },
   async poll(job, opts) {
     const worker = workerAt(job.url);
@@ -166,7 +179,8 @@ const comfyWan: ModelAdapter<ComfyWanJob> = {
     const got = await worker.fetch(job.handle, s, { signal: opts.signal });
     if (got.length !== job.frames) return { state: 'failed', error: `the worker gave back ${got.length} frames, ${job.frames} were asked for` };
     await writeFile(join(opts.out, 'adapter.json'), `${JSON.stringify({ adapter: 'comfy-wan', url: job.url, model: job.model, steps: job.steps, frames: job.frames }, null, 2)}\n`);
-    return { state: 'done', frames: got.map((o) => o.data), notes: [job.control === 'none' ? 'no control video; reference: the pack\'s first frame' : `control from the pack's ${job.control}; reference: its first frame`] };
+    const reference = job.start === true ? 'started on the frame it was given (the reference too)' : job.control === 'none' ? 'reference: the pack\'s first frame' : 'reference: its first frame';
+    return { state: 'done', frames: got.map((o) => o.data), notes: [job.control === 'none' ? `no control video; ${reference}` : `control from the pack's ${job.control}; ${reference}`] };
   },
   /** Leaving the wait does not stop the worker: interrupt what runs and clear what waits. */
   cancel: (job, opts) => workerAt(job.url).cancel!(job.handle, { signal: opts.signal }),

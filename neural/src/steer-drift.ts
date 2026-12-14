@@ -1,0 +1,210 @@
+/**
+ * The drift a step at a time, measured the same way whatever made the clip (STEER.md):
+ *
+ *   one-shot   the model over the whole clip in one job (the control bench's run "with control": not made again)
+ *   steps      the clip steered step by step, the first trial of each step locked whatever it reached (no selection)
+ *   picked     the clip steered step by step, N trials of each step, the gates' pick locked
+ *
+ * Each clip, 81 frames as the bench's, is read by `driftOf` (steer-board.ts) cut into the same steps: the shape gate's median over each
+ * step's new frames, and the seam into it against the motion inside it. The record (`steer.json` under neural/steer/<scene>/) keeps those
+ * numbers, the trials run and what they cost, and nothing of this machine's paths; `steerTable` makes the README's table from them all.
+ */
+import { readdir, readFile, writeFile, mkdir } from 'node:fs/promises';
+import { join, relative, resolve } from 'node:path';
+import { pngFilesOf } from '@masia-media-lab/gates';
+import type { Rgba } from '@masia-media-lab/gen';
+import type { Cost } from './adapter.ts';
+import { jpegOf, pngFrame, withoutPaths } from './bench.ts';
+import { contactSheet, sheetPng } from './contact.ts';
+import type { FlickerNumbers, ShapeNumbers } from './contract.ts';
+import { framePath, readControlPack } from './pack.ts';
+import { driftOf, readSteer, stitchSteer, type StepDrift, type TrialNote } from './steer-board.ts';
+import { stepPlaces, type SteerFloor } from './steer.ts';
+
+export const MODES = ['one-shot', 'steps', 'picked'] as const;
+export type Mode = (typeof MODES)[number];
+export const isMode = (v: string): v is Mode => (MODES as readonly string[]).includes(v);
+
+export const MODE_TEXT: Record<Mode, string> = {
+  'one-shot': 'one shot, with control',
+  steps: 'steps, no selection',
+  picked: 'steps, the gates pick',
+};
+
+/** One step of a record: the drift's numbers, and for a steered clip which trial is in the clip, who chose it and of how many. */
+export interface DriftStep extends StepDrift {
+  readonly trial?: { readonly id: string; readonly by: 'gate' | 'human'; readonly of: number; readonly start: TrialNote['start'] };
+}
+
+export interface SteerRecord {
+  readonly kind: 'steer-drift';
+  readonly version: 1;
+  readonly scene: string;
+  readonly mode: Mode;
+  /** The model's name in the table. */
+  readonly label: string;
+  readonly adapter: string;
+  readonly where: 'this machine' | 'provider';
+  readonly fps: number;
+  readonly stepFrames: number;
+  /** For a steered clip: the trials a step made, and the floor (null: none). */
+  readonly trials: number | null;
+  readonly floor: SteerFloor | null;
+  readonly pack: { readonly engine: string; readonly contentHash: string; readonly frames: number; readonly width: number; readonly height: number };
+  readonly steps: readonly DriftStep[];
+  readonly clip: { readonly shape: ShapeNumbers; readonly flicker: FlickerNumbers };
+  /** Every trial run to make the clip (the ones not kept too), and what they cost together; for one shot, its one job. */
+  readonly jobs: number;
+  readonly cost: Cost | null;
+  readonly wallTimeS: number;
+  /** Where the frames came from, in words (a bench record, a steered board), with no path of this machine. */
+  readonly source: string;
+  readonly notes: readonly string[];
+  readonly ranAt: string;
+}
+
+const NAME = /^[a-z0-9][a-z0-9_-]{0,47}$/;
+
+const sumCost = (costs: readonly (Cost | null)[]): Cost | null => {
+  const usd = costs.filter((c): c is Cost => c !== null && c.unit === 'usd');
+  if (usd.length === 0) return null;
+  return { amount: Math.round(usd.reduce((n, c) => n + c.amount, 0) * 10000) / 10000, unit: 'usd', basis: `${usd.length} job${usd.length === 1 ? '' : 's'}, each as its provider reported it` };
+};
+
+export interface RecordOptions {
+  readonly scene: string;
+  readonly mode: Mode;
+  readonly label: string;
+  readonly adapter: string;
+  readonly where: SteerRecord['where'];
+  /** The pack the clip was made on (the whole one). */
+  readonly pack: string;
+  readonly stepFrames: number;
+  readonly fps: number;
+  /** Scratch for the gate's view of the pack. */
+  readonly work: string;
+  /** One shot: its frames, its cost and its time (from the bench record), and where they came from. */
+  readonly oneShot?: { readonly frames: string; readonly cost: Cost | null; readonly wallTimeS: number; readonly source: string; readonly notes?: readonly string[] };
+  /** A steered clip: its board (stitched here, every step must be locked). */
+  readonly board?: string;
+}
+
+/** Reads a clip step by step and makes its record (not written: `writeRecord`). */
+export async function steerRecordOf(o: RecordOptions): Promise<SteerRecord> {
+  if (!NAME.test(o.scene)) throw new Error(`the scene is a short lower-case name, got "${o.scene}"`);
+  const read = await readControlPack(o.pack);
+  const pack: SteerRecord['pack'] = { engine: read.engine, contentHash: read.contentHash, frames: read.written.length, width: read.width, height: read.height };
+  if (o.mode === 'one-shot') {
+    if (!o.oneShot) throw new Error('a one-shot record needs the clip\'s frames');
+    const d = await driftOf(o.oneShot.frames, o.pack, o.stepFrames, o.fps, o.work);
+    return {
+      kind: 'steer-drift', version: 1, scene: o.scene, mode: o.mode, label: o.label, adapter: o.adapter, where: o.where, fps: o.fps, stepFrames: o.stepFrames,
+      trials: null, floor: null, pack, steps: d.steps, clip: d.clip, jobs: 1, cost: o.oneShot.cost, wallTimeS: o.oneShot.wallTimeS,
+      source: withoutPaths(o.oneShot.source), notes: (o.oneShot.notes ?? []).map(withoutPaths), ranAt: new Date().toISOString(),
+    };
+  }
+  if (!o.board) throw new Error('a steered record needs its board');
+  const board = await readSteer(o.board);
+  if (board.pack.contentHash !== read.contentHash) throw new Error(`${o.board} was steered on another pack than ${o.pack}`);
+  if (board.track.stepFrames !== o.stepFrames) throw new Error(`${o.board} steps ${board.track.stepFrames} frames at a time, not ${o.stepFrames}`);
+  const stitched = await stitchSteer(o.board);
+  if (!stitched.complete) throw new Error(`${o.board}: ${stitched.steps.length} of ${board.track.steps.length} steps are locked; the record is of a whole clip`);
+  const d = await driftOf(join(stitched.dir, 'frames'), o.pack, o.stepFrames, o.fps, o.work);
+  const notes: TrialNote[] = [];
+  for (const s of board.track.steps) {
+    for (const c of s.candidates) {
+      const file = join(o.board, c.run, '..', 'trial.json');
+      notes.push(JSON.parse(await readFile(file, 'utf8')) as TrialNote);
+    }
+  }
+  const steps: DriftStep[] = d.steps.map((x, k) => {
+    const s = board.track.steps[k]!;
+    const note = notes.find((n) => n.step === s.id && n.candidate.id === s.picked!.id)!;
+    return { ...x, trial: { id: s.picked!.id, by: s.picked!.by, of: s.candidates.filter((c) => c.inputsHash === s.inputsHash).length, start: note.start } };
+  });
+  const said = [...new Set(notes.flatMap((n) => n.notes).map(withoutPaths).map((l) => l.replace(/[a-z0-9]{20,}/g, '…')))];
+  return {
+    kind: 'steer-drift', version: 1, scene: o.scene, mode: o.mode, label: o.label, adapter: o.adapter, where: o.where, fps: o.fps, stepFrames: o.stepFrames,
+    trials: board.track.trials, floor: board.track.floor, pack, steps, clip: d.clip, jobs: notes.length, cost: sumCost(notes.map((n) => n.cost)),
+    wallTimeS: Math.round(notes.reduce((n, x) => n + x.wallTimeS, 0) * 10) / 10,
+    source: `a steered clip: ${board.track.steps.length} steps of ${board.track.stepFrames} new frames, ${notes.length} trials run`, notes: said, ranAt: new Date().toISOString(),
+  };
+}
+
+export async function writeRecord(dir: string, record: SteerRecord): Promise<string> {
+  await mkdir(dir, { recursive: true });
+  const file = join(dir, 'steer.json');
+  await writeFile(file, `${JSON.stringify(record, null, 2)}\n`);
+  return file;
+}
+
+/** Every steer.json under a folder, in path order. */
+export async function steerRecords(dir: string): Promise<{ path: string; record: SteerRecord }[]> {
+  const root = resolve(dir);
+  const found: { path: string; record: SteerRecord }[] = [];
+  const walk = async (at: string): Promise<void> => {
+    for (const e of (await readdir(at, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name))) {
+      const p = join(at, e.name);
+      if (e.isDirectory()) await walk(p);
+      else if (e.name === 'steer.json') {
+        const r = JSON.parse(await readFile(p, 'utf8')) as SteerRecord;
+        if (r?.kind === 'steer-drift') found.push({ path: relative(root, p).replace(/\\/g, '/'), record: r });
+      }
+    }
+  };
+  await walk(root);
+  return found;
+}
+
+const f2 = (x: number): string => x.toFixed(2);
+const f1 = (x: number): string => x.toFixed(1);
+
+const costCell = (r: SteerRecord): string => (r.cost === null ? (r.where === 'this machine' ? 'this machine' : '-') : `$${r.cost.amount.toFixed(3)}`);
+
+export const STEER_TABLE_START = '<!-- steer-table -->';
+export const STEER_TABLE_END = '<!-- /steer-table -->';
+
+/**
+ * The Markdown table of the records: one row per scene, model and mode (one-shot, steps, picked), each step's shape median and the seam
+ * into it (with the motion inside it, to read the seam against), the whole clip's numbers, the jobs it took and their price.
+ */
+export function steerTable(records: readonly SteerRecord[]): string {
+  const sorted = [...records].sort((a, b) => a.scene.localeCompare(b.scene) || a.label.localeCompare(b.label) || MODES.indexOf(a.mode) - MODES.indexOf(b.mode));
+  const stepsOf = Math.max(0, ...sorted.map((r) => r.steps.length));
+  const head = Array.from({ length: stepsOf }, (_, k) => `step ${k + 1}`);
+  const lines = [
+    `${records.length} clips, each made once with one seed (a steered clip: one seed a trial). **The shape median is the gate's median correlation over a step's new frames against the whole pack (the bar is 0.65); the seam is the mean difference in levels from the frame a step starts on to its first new frame, beside it in brackets the median difference between neighbouring frames inside the step.** One clip a mode is not a measure of a model: it says what these clips did.`,
+    '',
+    `| scene | model | mode | ${head.map((h) => `${h}: shape · seam (motion)`).join(' | ')} | clip: frames under their bar · median | flicker | jobs | price |`,
+    `|---|---|---|${head.map(() => '---|').join('')}---|---|---|---|`,
+    ...sorted.map((r) => {
+      const cells = head.map((_, k) => {
+        const s = r.steps[k];
+        if (!s) return '-';
+        const by = s.trial ? (s.trial.by === 'human' ? ' · picked by hand' : r.mode === 'picked' ? ` · ${s.trial.id.replace(/^.*-s/, 's')} of ${s.trial.of}` : '') : '';
+        return `${f2(s.shapeMedian)} · ${s.seam === null ? '-' : f1(s.seam)} (${f1(s.motion)})${by}`;
+      });
+      const sh = r.clip.shape;
+      return `| ${r.scene} | ${r.label} | ${MODE_TEXT[r.mode]} | ${cells.join(' | ')} | ${sh.failedFramesRelative ?? sh.failedFrames}/${sh.frames} · ${f2(sh.medianCorrelation)} | ${r.clip.flicker.status} | ${r.jobs} | ${costCell(r)} |`;
+    }),
+  ];
+  return lines.join('\n');
+}
+
+/**
+ * One picture of the modes: a row each (the pack's own frames first), a column for the last frame of each step, so a drift reads across
+ * and a mode against another down. `rows` are the clips' frame folders, each 81 frames as the pack.
+ */
+export async function steerSheet(pack: string, stepFrames: number, rows: readonly { readonly label: string; readonly frames: string }[], file: string, cellWidth = 240): Promise<string> {
+  const p = await readControlPack(pack);
+  const at = stepPlaces(p.written.length, stepFrames).map(([, b]) => b);
+  const blank = (): Rgba => ({ width: p.width, height: p.height, data: new Uint8Array(p.width * p.height * 4) });
+  const out: Rgba[][] = [await Promise.all(at.map((k) => pngFrame(framePath(p, 'frames', p.written[k]!))))];
+  for (const r of rows) {
+    const files = await pngFilesOf(r.frames);
+    if (files.length !== p.written.length) throw new Error(`${r.label}: ${files.length} frames, the pack has ${p.written.length}`);
+    out.push(await Promise.all(at.map((k) => pngFrame(files[k]!).catch(blank))));
+  }
+  await jpegOf(sheetPng(contactSheet(out, cellWidth)), file);
+  return file;
+}

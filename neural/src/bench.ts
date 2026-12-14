@@ -95,7 +95,8 @@ async function readJson<T>(file: string): Promise<T | null> {
   }
 }
 
-async function pngFrame(file: string): Promise<Rgba> {
+/** An 8-bit PNG (grey or colour) as RGBA, for a sheet. */
+export async function pngFrame(file: string): Promise<Rgba> {
   const img = decodePng(await readFile(file));
   if (img.depth !== 8) throw new Error(`${file}: not an 8-bit PNG`);
   const data = new Uint8Array(img.width * img.height * 4);
@@ -111,7 +112,7 @@ async function pngFrame(file: string): Promise<Rgba> {
 }
 
 /** A PNG to a JPEG by ffmpeg (quality 4 on its 2 to 31 scale), small enough for a README. */
-function jpegOf(png: Uint8Array, file: string): Promise<void> {
+export function jpegOf(png: Uint8Array, file: string): Promise<void> {
   return new Promise((done, fail) => {
     const child = spawn(FFMPEG, ['-hide_banner', '-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'png', '-i', '-', '-q:v', '4', file], { stdio: ['pipe', 'ignore', 'pipe'] });
     let err = '';
@@ -295,10 +296,10 @@ export function benchTable(records: readonly BenchRecord[]): string {
 }
 
 /** Puts the table between the two markers of a file (they must be there), so the README's table is the command's output. */
-export async function writeTableInto(file: string, table: string): Promise<void> {
+export async function writeTableInto(file: string, table: string, markers: { readonly start: string; readonly end: string } = { start: TABLE_START, end: TABLE_END }): Promise<void> {
   const text = await readFile(file, 'utf8');
-  const a = text.indexOf(TABLE_START);
-  const b = text.indexOf(TABLE_END);
-  if (a < 0 || b < a) throw new Error(`${file} has no ${TABLE_START} ... ${TABLE_END} to put the table between`);
-  await writeFile(file, `${text.slice(0, a + TABLE_START.length)}\n${table}\n${text.slice(b)}`);
+  const a = text.indexOf(markers.start);
+  const b = text.indexOf(markers.end);
+  if (a < 0 || b < a) throw new Error(`${file} has no ${markers.start} ... ${markers.end} to put the table between`);
+  await writeFile(file, `${text.slice(0, a + markers.start.length)}\n${table}\n${text.slice(b)}`);
 }

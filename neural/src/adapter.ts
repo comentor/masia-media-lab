@@ -79,6 +79,19 @@ export interface ModelInfo {
   readonly what: string;
   /** Whether it starts and ends the clip on a first and a last frame it is given (`JobOptions.firstFrame` / `lastFrame`). */
   readonly ends?: boolean;
+  /**
+   * How it takes the steps of a steered clip (steer.ts): whether it starts a step on the frame it is given (`JobOptions.firstFrame`, the
+   * last frame of the step before) with the control still on, the fewest new frames a step may add, and the number those are a multiple
+   * of. Unsaid: the model is not run in steps.
+   */
+  readonly steps?: StepTerms;
+}
+
+/** What a model says of the steps of a steered clip it can take (`ModelInfo.steps`). */
+export interface StepTerms {
+  readonly start: boolean;
+  readonly minNew: number;
+  readonly multipleOf: number;
 }
 
 /** A model, as its file exports it (default export). `Job` is whatever it needs to ask about the job later, as JSON. */

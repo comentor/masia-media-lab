@@ -71,7 +71,11 @@ const RUN_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
 /** The flicker gate over a folder of PNG frames: each frame's mean, peak and change of luma, as the gate reads a film's. */
 export async function flickerOfFrames(dir: string, fps: number): Promise<GateResult> {
-  const files = await pngFilesOf(dir);
+  return flickerOfFiles(await pngFilesOf(dir), fps);
+}
+
+/** The flicker gate over PNG frames given one by one, in the clip's order (frames of several folders: a steered clip's prefix and a trial). */
+export async function flickerOfFiles(files: readonly string[], fps: number): Promise<GateResult> {
   const t: number[] = [];
   const yavg: number[] = [];
   const ymax: number[] = [];
