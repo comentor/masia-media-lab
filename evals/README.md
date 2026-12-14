@@ -198,7 +198,7 @@ editor's own loop on the Messages API) was not run live; CI runs the same loop o
   latest values the tools returned).
 - `src/`: the checks, the runners, the run loop and the report. `bin/tee-claude.mjs` copies Claude Code's stream to a log
   so the token counts of its final `result` event can be read.
-- `runs/<time>-claude-cli/`: the three live runs; the numbers on this page are the first one's unless it says otherwise.
+- `runs/<time>-claude-cli/`: the live runs; the numbers on this page are the first one's unless it says otherwise. The fourth (`2026-12-14T102022Z`, 44 of 44 on commit `7ead359`) is the first to carry `provenance`.
 
 ## Not done / known gaps
 
