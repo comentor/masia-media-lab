@@ -70,7 +70,12 @@ picture, a clip or a sound with its player, a data file as its JSON, a source fi
 layer that uses it, and a button per layer opens that layer. A scene, layer or engine file of the `island`, `city`, `sphere`
 or `pickup` engine has "Open <engine> viewer": the editor serves that package's 3D viewer at `/viewers/<package>/` and builds
 it from the package's own build script the first time it is asked for. The island and the city also link their published
-viewer. An artifact in use has no Detach: its card says
+viewer. Their local link opens on the scene's layer (`/viewers/island/?scene=s07&layer=island`): there the viewer's Fly mode
+records a hand-flown camera and "Save to scene" writes it into that layer as its camera path, through `studio_flight_keys_set`
+(a preview, then the apply with its `planHash`; the server refuses a POST from another origin). A scene with an engine layer
+also has "Render scene": `studio_scene_render` renders the scene's engine layers alone at a third of the film's size, the button
+counts the frames as the export reports them, and the video comes back as a new parked video layer of the scene, with its
+artifact (`renders/<scene>-engine-<hash>.mp4` next to the film file). How to fly: [Fly it yourself](../README.md#fly-it-yourself). An artifact in use has no Detach: its card says
 "Used by … · cannot be detached while in use" (the tool refuses it too); only "Not used in this scene" offers Detach. Who counts
 as a user is the spec's `artifactUsers` (spec/README.md), plus the files an engine declares it reads. At 1024 px the scene list folds to thumbnails.
 A field shows the param's `title`, `unit` and `group` when its schema carries them (the key stays the field's accessible name):
@@ -320,7 +325,7 @@ mode starts it for you.
 
 ## The tools
 
-The names are the production studio tools' names, except `studio_city_flight_set` and the scene edits (layers, engine params, camera keys, sentences, artifacts): they are new in this repository and have no production counterpart. Input names follow the spec package's op arguments (`sceneId` is `scene`, `layerId` is `layer`).
+The names are the production studio tools' names, except `studio_city_flight_set`, the camera path and render tools and the scene edits (layers, engine params, camera keys, sentences, artifacts): they are new in this repository and have no production counterpart. Input names follow the spec package's op arguments (`sceneId` is `scene`, `layerId` is `layer`).
 
 | Group | Tools |
 |---|---|
@@ -331,6 +336,8 @@ The names are the production studio tools' names, except `studio_city_flight_set
 | preview, then `apply: true` + `planHash` | `studio_frame_retime`, `studio_frame_scene_set` (camera), `studio_bed_set`, `studio_city_flight_set` (the flight of a 3D city layer) |
 | character | `studio_masia_attach`, `studio_masia_span`, `studio_masia_porthole` |
 | scene edits, preview then `apply: true` + `planHash` | `studio_layer_set`, `studio_layer_add`, `studio_layer_remove`, `studio_engine_params_set` (checked by the engine's params schema), `studio_camera_keys_set`, `studio_sentence_set`, `studio_artifact_attach`, `studio_artifact_detach` |
+| camera path of an island or city layer | `studio_flight_get` (the path as keys, or the engine's own flight as keys, with named marks and the lowest clearance), `studio_flight_keys_set` (preview then `apply: true` + `planHash`; times must rise and the eye must keep the engine's floor: 60 m over the island's ground, 10 m from any surface of the city), `studio_flight_reset` (back to the engine's own flight) |
+| render | `studio_scene_render` (one scene's engine layers or film layers to an mp4; returns the path and the seconds it took, and adds a parked video layer) |
 
 Every write takes an optional `expectedDraftVersion` and is refused if the film moved on. A `planHash` covers the tool, its
 arguments, the plan and the whole film, so a preview is valid for exactly the film it was made on. A refused op is an answer
@@ -372,7 +379,10 @@ the retiming plan of the demo video, the engine viewers under `/viewers/` (serve
 published link when a build fails), a snapshot of the tool list the model is given (`test/__snapshots__/model-tools.json`), and
 the page in a real browser: a layer's opacity typed on the page reaches `film.json` as a preview and a write, a layer is parked
 and turned on, an artifact opens on a click and selects its layer, the Quality setting (nothing to pick while the cut is parked, the cut's rung once it is turned on, and the fallbacks) on rungs
-served from a local clip, and the Keys dialog (these skip when no Chromium or Edge starts). `scripts/smoke-page.ts` drives the built page in a real browser
+served from a local clip, the Keys dialog, and the island and city viewers fly two seconds by synthetic keys, record, stop and save a
+camera path into `film.json` (`test/fly.page.test.ts`; these skip when no Chromium or Edge starts). `test/render.test.ts` renders 0.2 s
+of a city scene through `studio_scene_render` and the export (it skips without Chromium or ffmpeg, and fails then if
+`MML_REQUIRE_RENDER` is set). `scripts/smoke-page.ts` drives the built page in a real browser
 (manual check); `scripts/record-demo.ts` and `scripts/encode-demo.ts` make the video (see Demo).
 
 ## Not done / known gaps
@@ -398,6 +408,8 @@ served from a local clip, and the Keys dialog (these skip when no Chromium or Ed
 - The Keys dialog and its file rights were checked on macOS and on a Windows 11 machine. On Windows the rights are the file's
   access list, set at every save and not checked again when the file is read ([`keys/README.md`](../keys/README.md)). The quality
   switch was checked against the published rungs in Chromium on macOS and Windows; the export renders the rung the film names.
+- "Render scene" is tested through its tool and the export (`test/render.test.ts`, a 0.2 s city render), not by clicking the
+  button in a page test. A render keeps the export's cue sidecar (`.cues.json`) beside the mp4 in `renders/`.
 
 ## Demo
 
