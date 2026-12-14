@@ -65,7 +65,8 @@ PNG is the default capture format: lossless, so the mp4 equals the raw one, and 
 ## Sound
 
 `film mix` (and `render`, before it encodes) mixes every clip of `audioTimeline(spec, lang)` from `@masia-media-lab/spec`:
-the picked voice take of each sentence, the scenes' effects, the video layers' own sound and the bed. The plan
+the picked voice take of each sentence (or the scene's own take, played from its speech start in the file), the scenes'
+effects, the video layers' own sound and the bed. The plan
 (`mixPlan` in `src/mix.ts`) is pure: the same spec, language and excerpt give the same inputs and the same filter graph,
 string for string (`test/mix.test.ts` asserts it), and `--plan` prints it. Per clip: `atrim` from its source offset,
 `atempo` for a retimed video (a chain inside 0.5..2), `atrim` to its film length, `volume` for its gain, then the bed's

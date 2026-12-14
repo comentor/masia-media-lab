@@ -1,5 +1,5 @@
 /**
- * Sound tools: the voice takes of a sentence, the sound effects of a scene, the mix (the bed's duck under the voice, a video
+ * Sound tools: the voice takes of a sentence or of a whole scene, the sound effects of a scene, the mix (the bed's duck under the voice, a video
  * layer's own sound) and one read of it all. The read hands back `audioTimeline` itself: the same clips the export mixes and
  * the preview plays. Every write previews until it is repeated with apply: true and the planHash.
  */
@@ -13,6 +13,7 @@ import { Refusal, defineTool, expectedDraftVersionArg } from './define.ts';
 
 const sceneArg = z.string().describe('Scene id');
 const sentenceArg = z.string().describe('Sentence id, e.g. s02.1');
+const sentenceOrSceneArg = sentenceArg.optional().describe('Sentence id, e.g. s02.1; left out: a take of the whole scene');
 const langArg = z.string().describe('Language code of the film, e.g. en');
 const takeArg = z.string().describe('Take id, e.g. t2');
 const sfxArg = z.string().describe('Sound effect id, e.g. fx1');
@@ -29,7 +30,7 @@ const write = (op: (spec: FilmSpec, opts: { expectedDraftVersion: number }) => O
 export const studioAudioGet = defineTool({
   name: 'studio_audio_get',
   description:
-    'Read the film\'s sound in one language (default the first): the clips of the voice, sfx, footage and bed tracks in film ms (the same timeline the export mixes and the preview plays), the bed\'s duck windows, and per sentence its takes, the picked one and its state: ok, missing (no take), stale (the text changed after it was read) or too-long (it outlasts the sentence). Read it before any sound edit.',
+    'Read the film\'s sound in one language (default the first): the clips of the voice, sfx, footage and bed tracks in film ms (the same timeline the export mixes and the preview plays), the bed\'s duck windows, per sentence its takes, the picked one and its state: ok, missing (no take), stale (the text changed after it was read) or too-long (it outlasts the sentence), and the scenes voiced by one take of the whole scene (scope scene). Read it before any sound edit.',
   write: false,
   schema: z.object({ lang: langArg.optional() }),
   async run(args, run) {
@@ -40,13 +41,15 @@ export const studioAudioGet = defineTool({
     const [voice, sfx, footage, bed] = out.timeline.tracks;
     const states = (['ok', 'missing', 'stale', 'too-long'] as const).map((s) => `${count(s)} ${s}`).join(', ');
     const duck = spec.bed?.duck ? `, ducking ${spec.bed.duck.depthDb} dB under the voice` : '';
+    const whole = out.scenes.length > 0 ? ` ${out.scenes.length} scene(s) voiced by a take of the whole scene.` : '';
     return {
       success: true,
-      message: `Sound in ${out.lang}: ${voice!.clips.length} voice clip(s), ${sfx!.clips.length} effect(s), ${footage!.clips.length} footage clip(s), ${bed!.clips.length === 0 ? 'no bed' : `a bed${duck}`}. Sentences: ${states}.`,
+      message: `Sound in ${out.lang}: ${voice!.clips.length} voice clip(s), ${sfx!.clips.length} effect(s), ${footage!.clips.length} footage clip(s), ${bed!.clips.length === 0 ? 'no bed' : `a bed${duck}`}. Sentences: ${states}.${whole}`,
       draftVersion: out.draftVersion,
       lang: out.lang,
       timeline: out.timeline,
       sentences: out.sentences,
+      scenes: out.scenes,
     };
   },
 });
@@ -54,11 +57,11 @@ export const studioAudioGet = defineTool({
 export const studioVoiceTakeAdd = defineTool({
   name: 'studio_voice_take_add',
   description:
-    'Add a voice take to a sentence in one language: the file as src (attached as a new audio artifact) or as artifact (an audio artifact of the scene), durMs, and who made it (adapter, optional voice, model, seed). It records the hash of the sentence\'s text now, so a later text change shows the take as stale. Optional id (default t1, t2, ...), gainDb, pick (default true: it plays). Previews until you repeat it with apply: true and the planHash.',
+    'Add a voice take in one language to a sentence, or without sentence to the whole scene (one file reading every sentence; it then plays instead of the sentence takes). File as src or artifact (an audio artifact of the scene), durMs, adapter (optional voice, model, seed). It records the hash of the text now, so a later text change shows it stale. Optional id, gainDb, pick (default true). Scene take: speechStartMs (where speech starts in the file), atMs (scene time; default the first sentence), marks. Previews until you repeat it with apply: true and the planHash.',
   write: true,
   schema: z.object({
     scene: sceneArg,
-    sentence: sentenceArg,
+    sentence: sentenceOrSceneArg,
     lang: langArg,
     src: z.string().optional().describe('Audio file, relative to the film file, or a URL'),
     artifact: z.string().optional().describe('Or: an audio artifact of the scene'),
@@ -72,6 +75,9 @@ export const studioVoiceTakeAdd = defineTool({
     sha256: z.string().optional(),
     bytes: z.number().int().optional(),
     pick: z.boolean().optional().describe('Make it the take that plays (default true)'),
+    speechStartMs: z.number().int().optional().describe('Scene take: where the speech starts in the file, ms (default 0)'),
+    atMs: z.number().int().optional().describe('Scene take: the scene time the speech starts at, ms (default the first sentence\'s start)'),
+    marks: z.array(z.object({ sentence: z.string().optional(), startMs: z.number().int(), endMs: z.number().int(), text: z.string().optional() })).optional().describe('Scene take: where each sentence is in the file, ms on the file\'s clock'),
     apply: applyArg,
     planHash: planHashArg,
     expectedDraftVersion: expectedDraftVersionArg,
@@ -83,12 +89,15 @@ export const studioVoiceTakeAdd = defineTool({
       ...(args.src !== undefined ? { src: args.src } : {}), ...(args.artifact !== undefined ? { artifact: args.artifact } : {}),
       ...(args.id !== undefined ? { id: args.id } : {}), ...(args.gainDb !== undefined ? { gainDb: args.gainDb } : {}),
       ...(args.sha256 !== undefined ? { sha256: args.sha256 } : {}), ...(args.bytes !== undefined ? { bytes: args.bytes } : {}),
+      ...(args.speechStartMs !== undefined ? { speechStartMs: args.speechStartMs } : {}), ...(args.atMs !== undefined ? { atMs: args.atMs } : {}),
+      ...(args.marks !== undefined ? { marks: args.marks } : {}),
     };
-    const opArgs = { sceneId: args.scene, sentenceId: args.sentence, lang: args.lang, take, ...(args.pick !== undefined ? { pick: args.pick } : {}) };
+    const opArgs = { sceneId: args.scene, ...(args.sentence !== undefined ? { sentenceId: args.sentence } : {}), lang: args.lang, take, ...(args.pick !== undefined ? { pick: args.pick } : {}) };
+    const who = args.sentence ?? `Scene ${args.scene}`;
     return runPreviewed(
       run, 'studio_voice_take_add', args, opArgs,
       write((spec, o) => voiceTakeAdd(spec, opArgs, o)),
-      (changes) => `${args.sentence} (${args.lang}) has a new take: ${changes.find((c) => c.kind === 'take.add')?.note ?? ''}.`,
+      (changes) => `${who} (${args.lang}) has a new take: ${changes.find((c) => c.kind === 'take.add')?.note ?? ''}.`,
       'That take is already there.',
     );
   },
@@ -96,16 +105,17 @@ export const studioVoiceTakeAdd = defineTool({
 
 export const studioVoiceTakePick = defineTool({
   name: 'studio_voice_take_pick',
-  description: 'Pick which take of a sentence plays in a language (studio_audio_get lists them). Previews until you repeat it with apply: true and the planHash.',
+  description: 'Pick which take of a sentence (or, without sentence, of the whole scene) plays in a language (studio_audio_get lists them). Previews until you repeat it with apply: true and the planHash.',
   write: true,
-  schema: z.object({ scene: sceneArg, sentence: sentenceArg, lang: langArg, take: takeArg, apply: applyArg, planHash: planHashArg, expectedDraftVersion: expectedDraftVersionArg }),
+  schema: z.object({ scene: sceneArg, sentence: sentenceOrSceneArg, lang: langArg, take: takeArg, apply: applyArg, planHash: planHashArg, expectedDraftVersion: expectedDraftVersionArg }),
   run: (args, run) => {
-    const opArgs = { sceneId: args.scene, sentenceId: args.sentence, lang: args.lang, takeId: args.take };
+    const opArgs = { sceneId: args.scene, ...(args.sentence !== undefined ? { sentenceId: args.sentence } : {}), lang: args.lang, takeId: args.take };
+    const who = args.sentence ?? `Scene ${args.scene}`;
     return runPreviewed(
       run, 'studio_voice_take_pick', args, opArgs,
       write((spec, o) => voiceTakePick(spec, opArgs, o)),
-      () => `${args.sentence} (${args.lang}) now plays take ${args.take}.`,
-      `${args.sentence} (${args.lang}) already plays take ${args.take}.`,
+      () => `${who} (${args.lang}) now plays take ${args.take}.`,
+      `${who} (${args.lang}) already plays take ${args.take}.`,
     );
   },
 });
@@ -113,15 +123,16 @@ export const studioVoiceTakePick = defineTool({
 export const studioVoiceTakeRemove = defineTool({
   name: 'studio_voice_take_remove',
   description:
-    'Remove a take of a sentence. If it was the picked one, the newest remaining take plays. Its audio artifact is detached when nothing else uses it (keepArtifact: true keeps it); the file stays on disk. Previews until you repeat it with apply: true and the planHash.',
+    'Remove a take of a sentence (or, without sentence, of the whole scene: then the sentence takes play again once none is left). If it was the picked one, the newest remaining take plays. Its audio artifact is detached when nothing else uses it (keepArtifact: true keeps it); the file stays where it is. Previews until you repeat it with apply: true and the planHash.',
   write: true,
-  schema: z.object({ scene: sceneArg, sentence: sentenceArg, lang: langArg, take: takeArg, keepArtifact: z.boolean().optional(), apply: applyArg, planHash: planHashArg, expectedDraftVersion: expectedDraftVersionArg }),
+  schema: z.object({ scene: sceneArg, sentence: sentenceOrSceneArg, lang: langArg, take: takeArg, keepArtifact: z.boolean().optional(), apply: applyArg, planHash: planHashArg, expectedDraftVersion: expectedDraftVersionArg }),
   run: (args, run) => {
-    const opArgs = { sceneId: args.scene, sentenceId: args.sentence, lang: args.lang, takeId: args.take, ...(args.keepArtifact !== undefined ? { keepArtifact: args.keepArtifact } : {}) };
+    const opArgs = { sceneId: args.scene, ...(args.sentence !== undefined ? { sentenceId: args.sentence } : {}), lang: args.lang, takeId: args.take, ...(args.keepArtifact !== undefined ? { keepArtifact: args.keepArtifact } : {}) };
+    const who = args.sentence ?? `scene ${args.scene}`;
     return runPreviewed(
       run, 'studio_voice_take_remove', args, opArgs,
       write((spec, o) => voiceTakeRemove(spec, opArgs, o)),
-      (changes) => `Take ${args.take} of ${args.sentence} (${args.lang}) is removed; ${changes.find((c) => c.kind === 'take.remove')?.note ?? ''}.`,
+      (changes) => `Take ${args.take} of ${who} (${args.lang}) is removed; ${changes.find((c) => c.kind === 'take.remove')?.note ?? ''}.`,
       'Nothing to remove.',
     );
   },

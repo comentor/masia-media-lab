@@ -66,16 +66,19 @@ export async function voiceOverBed(spec: FilmSpec, lang: string, specFile: strin
   const out: VoiceOverBed[] = [];
   for (const clip of tl.tracks.find((t) => t.kind === 'voice')!.clips) {
     const file = fileOf(clip.src);
-    const base = { sentenceId: clip.sentenceId!, startMs: clip.startMs };
+    // a take of the whole scene is named by its scene, and measured over the stretch of its file the film plays
+    const base = { sentenceId: clip.sentenceId ?? `scene ${clip.sceneId}`, startMs: clip.startMs };
     if (!isUrl(clip.src) && !existsSync(file)) {
       out.push({ ...base, voiceLufs: Number.NaN, bedLufs: null, why: `"${clip.src}" is not on disk` });
       continue;
     }
-    if (!takeLoudness.has(file)) {
-      say(`measuring the take of ${clip.sentenceId}`);
-      takeLoudness.set(file, (await measureLoudness(file)).integrated);
+    const part = clip.scope === 'scene' ? `${file}#${clip.offsetMs}+${clip.endMs - clip.startMs}` : file;
+    if (!takeLoudness.has(part)) {
+      say(`measuring the take of ${base.sentenceId}`);
+      const lufs = clip.scope === 'scene' ? await measureLoudness(file, clip.offsetMs / 1000, (clip.offsetMs + clip.endMs - clip.startMs) / 1000) : await measureLoudness(file);
+      takeLoudness.set(part, lufs.integrated);
     }
-    const voiceLufs = takeLoudness.get(file)! + clip.gainDb;
+    const voiceLufs = takeLoudness.get(part)! + clip.gainDb;
     const fromMs = Math.max(clip.startMs, bed.startMs);
     const toMs = Math.min(clip.endMs, bed.endMs);
     if (toMs <= fromMs) {
@@ -86,7 +89,7 @@ export async function voiceOverBed(spec: FilmSpec, lang: string, specFile: strin
       out.push({ ...base, voiceLufs, bedLufs: Number.NaN, why: `the bed "${bed.src}" is not on disk` });
       continue;
     }
-    say(`measuring the bed under ${clip.sentenceId}`);
+    say(`measuring the bed under ${base.sentenceId}`);
     const srcFrom = bed.offsetMs + (fromMs - bed.startMs) * bed.rate;
     const srcTo = bed.offsetMs + (toMs - bed.startMs) * bed.rate;
     const raw = (await measureLoudness(bedFile, srcFrom / 1000, srcTo / 1000)).integrated;

@@ -90,9 +90,21 @@ node spec/scripts/build-lore-12.mjs      # regenerate the 12-scene structure
   segments: [{ id: "<from>_<to>", inputs, inputsHash, runs, pick? }] }`. An approval is the candidate's id together with its picture's sha256, so a picture changed
   on disk no longer counts as approved; a segment whose ends or inputs changed after a run is stale. `validate` names a `controlPack` that is not an artifact of the
   scene and an approval that names no candidate or the wrong sha256. Optional, like the neural passes.
+- **Sound.** A sentence holds voice takes per language (`voice.<lang>: { takes, pick? }`), each an `audio` artifact of the scene with its length and what made it
+  (`made: { adapter, model?, voice?, seed?, settings?, textHash, at? }`); `Scene.sfx` holds effects, `Layer.audio` the gain of a video's own sound, `bed` the music
+  bed and its duck. `audioTimeline(spec, lang)` (`src/sound.ts`) is the one place sound gets its film time: four tracks (voice, sfx, footage, bed) of clips in
+  film ms that the export mixes, the editor plays and draws, and the gates judge. A take whose text hashes to something other than its `textHash` is stale.
+- **Scene takes.** `Scene.voice.<lang>: { takes, pick? }` holds takes of the whole scene: one file that reads every sentence, as a narrator reads a page
+  (`{ id, artifact, speechStartMs, durMs, atMs?, marks?, sha256?, gainDb?, made }`). The film plays the file from `speechStartMs` for `durMs`, with
+  `speechStartMs` at scene time `atMs` (left out: the first sentence's start); `marks: [{ sentence?, startMs, endMs, text? }]` say where each sentence is on the
+  file's clock. `audioTimeline` gives it as one voice clip (`scope: 'scene'`, `offsetMs` = `speechStartMs`, the marks in film time). Its `textHash` hashes
+  `sceneText(scene, lang)`, the sentences' texts one per line, so a change to any of them makes it stale. **The priority rule:** a scene with a scene take
+  in a language (the picked one, else the last) plays it there, and none of its sentences' takes in that language; those stay in the spec, and removing the
+  scene take (`voiceTakeRemove` without a sentence) brings them back. A split cuts a scene take at its mark of the chosen sentence; renumbering rewrites the
+  marks. An artifact may name its waveform peaks (`peaks`: an `mml-peaks/1` JSON, see [`sound/`](../sound/README.md)) for an editor to draw.
 - **Paths.** `src` is resolved relative to the spec file. `lore-12.json` points at `../../examples/lore-film/media/scene-NN.jpg`, which is `<repo>/examples/lore-film/media/`
   from `spec/examples/`.
-- **Unknown keys** are dropped on read, so a newer writer does not break an older reader. `validate` returns named problems (33 kinds, error or warning) instead of one schema error.
+- **Unknown keys** are dropped on read, so a newer writer does not break an older reader. `validate` returns named problems (40 kinds, error or warning) instead of one schema error.
 
 ## Ops
 
@@ -117,6 +129,9 @@ input (the tests run them on deep-frozen films), and returns the same object wit
 | `cameraKeysSet` | change, add and remove camera keys, each named by its time (`CAMERA_KEY_UNKNOWN`) |
 | `sentenceSet` | one sentence: text per language, start, end |
 | `artifactAttach` `artifactDetach` `artifactsRead` (read) | the files of a scene; a detach is refused `ARTIFACT_IN_USE` (with the users) while a layer or a neural pass names it; the read lists who uses what and the params schema of the scene's engines |
+| `voiceTakeAdd` `voiceTakePick` `voiceTakeRemove` | the takes of a sentence, or without a sentence of the whole scene (a `src` attaches its artifact, a remove detaches it when unused) |
+| `sfxAdd` `sfxSet` `sfxRemove` `layerAudioSet` | the effects of a scene; the gain or mute of a video layer's sound |
+| `audioRead` (read) | `audioTimeline` with the state of every sentence (ok, missing, stale, too-long) and of every scene take |
 | `cityFlightSet` (new here, not ported) | the flight of a `city` layer: seed, where in the flight it starts (`fromS`), its length and its four timings; a thin face on `layerSet`, refuses `NOT_CITY` for any other layer |
 
 `OPS` is the same list as data (name, kind, summary, zod args); `runOp(spec, name, args, opts)` runs one by name and `opJsonSchema(name)` gives its JSON Schema for tool calling.

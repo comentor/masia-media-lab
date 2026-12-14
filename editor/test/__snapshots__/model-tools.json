@@ -1446,7 +1446,7 @@
   },
   {
     "name": "studio_audio_get",
-    "description": "Read the film's sound in one language (default the first): the clips of the voice, sfx, footage and bed tracks in film ms (the same timeline the export mixes and the preview plays), the bed's duck windows, and per sentence its takes, the picked one and its state: ok, missing (no take), stale (the text changed after it was read) or too-long (it outlasts the sentence). Read it before any sound edit.",
+    "description": "Read the film's sound in one language (default the first): the clips of the voice, sfx, footage and bed tracks in film ms (the same timeline the export mixes and the preview plays), the bed's duck windows, per sentence its takes, the picked one and its state: ok, missing (no take), stale (the text changed after it was read) or too-long (it outlasts the sentence), and the scenes voiced by one take of the whole scene (scope scene). Read it before any sound edit.",
     "input_schema": {
       "type": "object",
       "properties": {
@@ -1461,7 +1461,7 @@
   },
   {
     "name": "studio_voice_take_add",
-    "description": "Add a voice take to a sentence in one language: the file as src (attached as a new audio artifact) or as artifact (an audio artifact of the scene), durMs, and who made it (adapter, optional voice, model, seed). It records the hash of the sentence's text now, so a later text change shows the take as stale. Optional id (default t1, t2, ...), gainDb, pick (default true: it plays). Previews until you repeat it with apply: true and the planHash.",
+    "description": "Add a voice take in one language to a sentence, or without sentence to the whole scene (one file reading every sentence; it then plays instead of the sentence takes). File as src or artifact (an audio artifact of the scene), durMs, adapter (optional voice, model, seed). It records the hash of the text now, so a later text change shows it stale. Optional id, gainDb, pick (default true). Scene take: speechStartMs (where speech starts in the file), atMs (scene time; default the first sentence), marks. Previews until you repeat it with apply: true and the planHash.",
     "input_schema": {
       "type": "object",
       "properties": {
@@ -1470,8 +1470,8 @@
           "description": "Scene id"
         },
         "sentence": {
-          "type": "string",
-          "description": "Sentence id, e.g. s02.1"
+          "description": "Sentence id, e.g. s02.1; left out: a take of the whole scene",
+          "type": "string"
         },
         "lang": {
           "type": "string",
@@ -1525,6 +1525,48 @@
           "description": "Make it the take that plays (default true)",
           "type": "boolean"
         },
+        "speechStartMs": {
+          "description": "Scene take: where the speech starts in the file, ms (default 0)",
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "atMs": {
+          "description": "Scene take: the scene time the speech starts at, ms (default the first sentence's start)",
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "marks": {
+          "description": "Scene take: where each sentence is in the file, ms on the file's clock",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "sentence": {
+                "type": "string"
+              },
+              "startMs": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "endMs": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "startMs",
+              "endMs"
+            ],
+            "additionalProperties": false
+          }
+        },
         "apply": {
           "description": "Write the change. Without it the call is a preview",
           "type": "boolean"
@@ -1540,7 +1582,6 @@
       },
       "required": [
         "scene",
-        "sentence",
         "lang",
         "durMs",
         "adapter"
@@ -1551,7 +1592,7 @@
   },
   {
     "name": "studio_voice_take_pick",
-    "description": "Pick which take of a sentence plays in a language (studio_audio_get lists them). Previews until you repeat it with apply: true and the planHash.",
+    "description": "Pick which take of a sentence (or, without sentence, of the whole scene) plays in a language (studio_audio_get lists them). Previews until you repeat it with apply: true and the planHash.",
     "input_schema": {
       "type": "object",
       "properties": {
@@ -1560,8 +1601,8 @@
           "description": "Scene id"
         },
         "sentence": {
-          "type": "string",
-          "description": "Sentence id, e.g. s02.1"
+          "description": "Sentence id, e.g. s02.1; left out: a take of the whole scene",
+          "type": "string"
         },
         "lang": {
           "type": "string",
@@ -1586,7 +1627,6 @@
       },
       "required": [
         "scene",
-        "sentence",
         "lang",
         "take"
       ],
@@ -1596,7 +1636,7 @@
   },
   {
     "name": "studio_voice_take_remove",
-    "description": "Remove a take of a sentence. If it was the picked one, the newest remaining take plays. Its audio artifact is detached when nothing else uses it (keepArtifact: true keeps it); the file stays on disk. Previews until you repeat it with apply: true and the planHash.",
+    "description": "Remove a take of a sentence (or, without sentence, of the whole scene: then the sentence takes play again once none is left). If it was the picked one, the newest remaining take plays. Its audio artifact is detached when nothing else uses it (keepArtifact: true keeps it); the file stays where it is. Previews until you repeat it with apply: true and the planHash.",
     "input_schema": {
       "type": "object",
       "properties": {
@@ -1605,8 +1645,8 @@
           "description": "Scene id"
         },
         "sentence": {
-          "type": "string",
-          "description": "Sentence id, e.g. s02.1"
+          "description": "Sentence id, e.g. s02.1; left out: a take of the whole scene",
+          "type": "string"
         },
         "lang": {
           "type": "string",
@@ -1634,7 +1674,6 @@
       },
       "required": [
         "scene",
-        "sentence",
         "lang",
         "take"
       ],
@@ -1978,6 +2017,10 @@
                 },
                 "note": {
                   "type": "string"
+                },
+                "peaks": {
+                  "type": "string",
+                  "minLength": 1
                 }
               },
               "required": [

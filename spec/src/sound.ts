@@ -3,7 +3,9 @@
  * bed out as clips on four tracks, in absolute film ms. It is the ONE place sound gets its time: the export mixes it, the
  * preview plays it, the studio draws it, the gates judge it. Nobody else turns a sentence or an effect into a film time.
  *
- *   voice    the picked take of every sentence in `lang` (no pick: the last take), from the sentence's start for the take's length
+ *   voice    the picked take of every sentence in `lang` (no pick: the last take), from the sentence's start for the take's length;
+ *            a scene with a take of its own in `lang` (one file for the whole scene) plays that one instead, as one clip with
+ *            its sentence marks, and its sentences' takes in `lang` stay silent
  *   sfx      every effect of the scene, at its `startMs` or at its engine event (`anchor`)
  *   footage  every video layer's own sound for as long as the layer plays its source; a retimed layer gives one clip per segment
  *   bed      the music bed from 0 to the end of the film, with its fades and the duck under the voiced sentences as one gain envelope
@@ -14,7 +16,7 @@
 import { sha256Hex } from './hash.ts';
 import { layerEvents } from './engines.ts';
 import { sceneSpans, totalDurationMs } from './timeline.ts';
-import type { Artifact, Bed, FilmSpec, Scene, Sentence, VoiceTake } from './schema.ts';
+import type { Artifact, Bed, FilmSpec, Scene, SceneTake, Sentence, VoiceTake } from './schema.ts';
 
 export const AUDIO_TIMELINE_FORMAT = 'mml-audio/1';
 export const AUDIO_TRACKS = ['voice', 'sfx', 'footage', 'bed'] as const;
@@ -29,8 +31,19 @@ export interface GainPoint {
   gain: number;
 }
 
+/** Where one sentence sits inside a scene take's clip, film ms. */
+export interface ClipMark {
+  startMs: number;
+  endMs: number;
+  sentenceId?: string;
+  text?: string;
+}
+
 export interface AudioClip {
-  /** Stable id: `voice:<scene>:<sentence>:<lang>:<take>`, `sfx:<scene>:<sfx>`, `footage:<scene>:<layer>[:<segment>]`, `bed`. */
+  /**
+   * Stable id: `voice:<scene>:<sentence>:<lang>:<take>`, a scene take `voice:<scene>:<lang>:<take>`, `sfx:<scene>:<sfx>`,
+   * `footage:<scene>:<layer>[:<segment>]`, `bed`.
+   */
   id: string;
   track: AudioTrackKind;
   /** As the spec names it: relative to the film file, or a URL. */
@@ -55,6 +68,11 @@ export interface AudioClip {
   artifactId?: string;
   /** SHA-256 of the file as the spec records it (the take's, else its artifact's): a cache key for peaks. */
   sha256?: string;
+  /** The waveform peaks of the file, as its artifact names them (relative to the film file, or a URL). */
+  peaks?: string;
+  /** A take of the whole scene (one file for all its sentences); `marks` say where each sentence is in it. */
+  scope?: 'scene';
+  marks?: ClipMark[];
   /** The take says words the sentence no longer has. */
   stale?: boolean;
   /** A video layer's sound that is switched off: shown, never played. */
@@ -97,6 +115,24 @@ export function takeStale(sentence: Pick<Sentence, 'text'>, lang: string, take: 
   return take.made.textHash !== textHashOf(sentence.text[lang] ?? '');
 }
 
+/** A scene's text in one language as a scene take reads it: its sentences' texts, one per line. */
+export const sceneText = (scene: Pick<Scene, 'sentences'>, lang: string): string => scene.sentences.map((s) => s.text[lang] ?? '').join('\n');
+
+/** The take a whole scene plays in `lang`: the picked one, else the last one; undefined when the scene has none in `lang`. */
+export function pickedSceneTake(scene: Pick<Scene, 'voice'>, lang: string): SceneTake | undefined {
+  const v = scene.voice?.[lang];
+  if (!v || v.takes.length === 0) return undefined;
+  return (v.pick !== undefined ? v.takes.find((t) => t.id === v.pick) : undefined) ?? v.takes[v.takes.length - 1];
+}
+
+/** True when the scene take read other words than the scene's sentences have now in `lang`. */
+export function sceneTakeStale(scene: Pick<Scene, 'sentences'>, lang: string, take: Pick<SceneTake, 'made'>): boolean {
+  return take.made.textHash !== textHashOf(sceneText(scene, lang));
+}
+
+/** Scene time a scene take's speech starts at: its `atMs`, else the start of the scene's first sentence (0 without one). */
+export const sceneTakeAt = (scene: Pick<Scene, 'sentences'>, take: Pick<SceneTake, 'atMs'>): number => take.atMs ?? scene.sentences[0]?.startMs ?? 0;
+
 /** The gain of an envelope at film time `tMs`: linear between points, the first and last value held outside them. */
 export function gainAt(envelope: readonly GainPoint[] | undefined, tMs: number): number {
   if (!envelope || envelope.length === 0) return 1;
@@ -113,6 +149,10 @@ export function gainAt(envelope: readonly GainPoint[] | undefined, tMs: number):
 
 const round3 = (v: number): number => Math.round(v * 1000) / 1000;
 const artifactOf = (scene: Scene, id: string): Artifact | undefined => (scene.artifacts ?? []).find((a) => a.id === id);
+const fileOf = (take: { sha256?: string | undefined }, art: Artifact): Pick<AudioClip, 'sha256' | 'peaks'> => ({
+  ...(take.sha256 ?? art.sha256 ? { sha256: (take.sha256 ?? art.sha256)! } : {}),
+  ...(art.peaks ? { peaks: art.peaks } : {}),
+});
 
 export function audioTimeline(spec: FilmSpec, lang: string): AudioTimeline {
   const durationMs = totalDurationMs(spec);
@@ -125,7 +165,25 @@ export function audioTimeline(spec: FilmSpec, lang: string): AudioTimeline {
     const scene = spec.scenes[span.index]!;
     const at = span.startMs;
 
-    for (const s of scene.sentences) {
+    // a scene with a take of its own in this language plays it, and nothing of its sentences' takes (the priority rule)
+    const whole = pickedSceneTake(scene, lang);
+    if (whole) {
+      const art = artifactOf(scene, whole.artifact);
+      if (art) {
+        const startMs = at + sceneTakeAt(scene, whole);
+        const film = (fileMs: number): number => startMs + fileMs - whole.speechStartMs;
+        voice.push({
+          id: `voice:${scene.id}:${lang}:${whole.id}`, track: 'voice', src: art.src,
+          startMs, endMs: startMs + whole.durMs, offsetMs: whole.speechStartMs, rate: 1, gainDb: whole.gainDb ?? 0,
+          sceneId: scene.id, lang, takeId: whole.id, artifactId: art.id, ...fileOf(whole, art), scope: 'scene',
+          ...(whole.marks ? { marks: whole.marks.map((m) => ({ startMs: film(m.startMs), endMs: film(m.endMs), ...(m.sentence ? { sentenceId: m.sentence } : {}), ...(m.text !== undefined ? { text: m.text } : {}) })) } : {}),
+          ...(sceneTakeStale(scene, lang, whole) ? { stale: true } : {}),
+        });
+        windows.push({ startMs, endMs: startMs + whole.durMs });
+      }
+    }
+
+    for (const s of whole ? [] : scene.sentences) {
       const take = pickedTake(s, lang);
       if (take) {
         const art = artifactOf(scene, take.artifact);
@@ -133,8 +191,7 @@ export function audioTimeline(spec: FilmSpec, lang: string): AudioTimeline {
           voice.push({
             id: `voice:${scene.id}:${s.id}:${lang}:${take.id}`, track: 'voice', src: art.src,
             startMs: at + s.startMs, endMs: at + s.startMs + take.durMs, offsetMs: 0, rate: 1, gainDb: take.gainDb ?? 0,
-            sceneId: scene.id, sentenceId: s.id, lang, takeId: take.id, artifactId: art.id,
-            ...(take.sha256 ?? art.sha256 ? { sha256: (take.sha256 ?? art.sha256)! } : {}),
+            sceneId: scene.id, sentenceId: s.id, lang, takeId: take.id, artifactId: art.id, ...fileOf(take, art),
             ...(takeStale(s, lang, take) ? { stale: true } : {}),
           });
           // the bed ducks under the sentence's window, and longer if the take outlasts it; a sentence nobody voiced yet leaves it alone
@@ -158,7 +215,7 @@ export function audioTimeline(spec: FilmSpec, lang: string): AudioTimeline {
       const endMs = fx.durMs !== undefined ? startMs + fx.durMs : Math.max(startMs + 1, span.pauseEndMs);
       sfx.push({
         id: `sfx:${scene.id}:${fx.id}`, track: 'sfx', src: art.src, startMs, endMs, offsetMs: 0, rate: 1, gainDb: fx.gainDb,
-        sceneId: scene.id, sfxId: fx.id, artifactId: art.id, ...(art.sha256 ? { sha256: art.sha256 } : {}),
+        sceneId: scene.id, sfxId: fx.id, artifactId: art.id, ...fileOf({}, art),
         ...(fx.durMs === undefined ? { lengthUnknown: true } : {}), ...(missed ? { anchorMissed: true } : {}),
       });
     }

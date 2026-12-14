@@ -68,6 +68,42 @@ describe('the voice gates, from the spec', () => {
   });
 });
 
+describe('the voice gates, with a take of the whole scene', () => {
+  /** s01 of lore-short (6700 ms, no pause) read in one file: speech from 300 ms in the file, `durMs` long, at the first sentence. */
+  const whole = (s: FilmSpec, durMs: number): FilmSpec =>
+    unwrap(voiceTakeAdd(s, { sceneId: 's01', lang: 'en', take: { src: 'vo/s01.whole.wav', speechStartMs: 300, durMs, made: { adapter: 'fake' } } }, v(s))).spec;
+
+  it('voices every sentence of its scene and is judged once, against the scene and its pause', () => {
+    const s = whole(voicedAll(), 6_000);
+    const lines = voiceLines(s, 'en');
+    expect(lines.filter((l) => l.sceneId === 's01').map((l) => [l.take?.id, l.take?.scope])).toEqual([['w1', 'scene'], ['w1', 'scene']]);
+    for (const r of [gateVoiceMissing(lines, 'en'), gateVoiceStale(lines, 'en'), gateVoiceFit(lines, 'en'), gateVoiceOverlap(s, 'en')]) {
+      expect(r.status, `${r.id}: ${r.detail.join('; ')}`).toBe('PASS');
+    }
+    // 6 sentence takes elsewhere and one scene take: seven takes, not eight
+    expect(gateVoiceFit(lines, 'en').measured).toBe('7 takes fit their windows');
+  });
+
+  it('fails a scene take that runs past its scene, and names the scene in the overlap it makes', () => {
+    // from 400 ms for 6500 ms: it ends at 6900, 200 ms past s01 (6700 ms, no pause), before s02.1 starts (6700 + 400)
+    const s = whole(voicedAll(), 6_500);
+    const fit = gateVoiceFit(voiceLines(s, 'en'), 'en');
+    expect(fit.status).toBe('FAIL');
+    expect(fit.detail).toEqual(['scene s01: scene take w1 runs 200 ms past the scene and its pause']);
+    expect(gateVoiceOverlap(s, 'en').status).toBe('PASS');
+    const longer = whole(voicedAll(), 7_000);
+    expect(gateVoiceOverlap(longer, 'en').detail).toEqual(['scene s01 and s02.1 overlap for 300 ms from 7.100 s']);
+  });
+
+  it('goes stale with the scene text', () => {
+    const s0 = whole(voicedAll(), 6_000);
+    const s = unwrap(sentenceSet(s0, { sceneId: 's01', sentenceId: 's01.1', text: { en: 'Other words.' } }, v(s0))).spec;
+    const stale = gateVoiceStale(voiceLines(s, 'en'), 'en');
+    expect(stale.status).toBe('FAIL');
+    expect(stale.detail).toEqual(["scene s01: scene take w1 says other words than the scene's sentences have now"]);
+  });
+});
+
 describe('voice over bed, on measured levels', () => {
   const at = { sentenceId: 's01.1', startMs: 400 };
   it(`passes ${DEFAULTS.voiceOverBedLu} LU apart and more, a silent bed and no bed under a clip`, () => {

@@ -10,12 +10,16 @@
  *    traffic keeps moving instead of restarting, the camera holds its state at the cut, a masia span is cut.
  *  - The pause after the scene moves to the second half, so the film is exactly as long as before.
  *  - Sentences that restart their numbering with the scene ("s02.3" -> "s05.1") are re-keyed.
+ *  - A take of the whole scene is cut at its mark of the chosen sentence: the first half plays the file up to it, the second
+ *    from it, each where it played before. A take read from the scene's text as it was stays fresh in both halves; a take
+ *    without a mark there stays whole with the first half.
  */
 import { z } from 'zod';
 import { SPLIT_MIN_AFTER_SENTENCE_MS, SceneSchema, type FilmSpec, type Layer, type Scene } from '../schema.ts';
 import { splitCamera, type CameraState } from '../camera.ts';
 import { totalDurationMs } from '../timeline.ts';
 import { splitVideoAt } from '../video.ts';
+import { sceneTakeAt, sceneTakeStale, sceneText, textHashOf } from '../sound.ts';
 import { checkPlanHash, makePlan, runtimeImpact, type Computed, type PlanResult } from './plan.ts';
 import { checkDraft, clone, commit, parseArgs, refuse, type OpResult, type Refusal, type WriteOpts } from './result.ts';
 import { findScene, isRefusal, nextSceneId, rewriteAddress } from './util.ts';
@@ -172,6 +176,43 @@ export function computeSplit(spec: FilmSpec, a: SplitArgs): Computed<SplitPlan> 
     if (headSfx.length > 0) head.sfx = headSfx;
     else delete head.sfx;
   }
+
+  // takes of the whole scene: cut at the mark of the chosen sentence (the file's clock), each half where it played before
+  const headIds = new Set(headSentences.map((x) => x.id));
+  const rename = new Map(tailSentences.map((x, i) => [x.id, tailOut[i]!.id]));
+  const headVoice: NonNullable<Scene['voice']> = {};
+  const tailVoice: NonNullable<Scene['voice']> = {};
+  for (const [lang, v] of Object.entries(orig.voice ?? {})) {
+    const heads: typeof v.takes = [];
+    const tails: typeof v.takes = [];
+    for (const t of v.takes) {
+      const mark = t.marks?.find((m) => m.sentence === a.beforeSentence);
+      const startLocal = mark ? sceneTakeAt(orig, t) + mark.startMs - t.speechStartMs - cut : 0;
+      // no mark to cut at, or the tail's speech would start after the tail scene ends (a take longer than its scene): the take stays
+      // whole with the head, which keeps only the marks of its own sentences (and reads stale: the head no longer has all it says)
+      if (!mark || mark.startMs <= t.speechStartMs || mark.startMs >= t.speechStartMs + t.durMs || startLocal >= orig.durMs - cut) {
+        heads.push(t.marks ? { ...t, marks: t.marks.filter((m) => m.sentence === undefined || headIds.has(m.sentence)) } : t);
+        continue;
+      }
+      const fresh = !sceneTakeStale(orig, lang, t);
+      const fileFrom = mark.startMs + Math.max(0, -startLocal);
+      heads.push({
+        ...clone(t), durMs: mark.startMs - t.speechStartMs, atMs: sceneTakeAt(orig, t), marks: (t.marks ?? []).filter((m) => m.startMs < mark.startMs),
+        made: { ...t.made, textHash: fresh ? textHashOf(sceneText({ sentences: headSentences }, lang)) : t.made.textHash },
+      });
+      tails.push({
+        ...clone(t), speechStartMs: fileFrom, durMs: Math.max(1, t.speechStartMs + t.durMs - fileFrom), atMs: Math.max(0, startLocal),
+        marks: (t.marks ?? []).filter((m) => m.startMs >= mark.startMs).map((m) => ({ ...m, ...(m.sentence ? { sentence: rename.get(m.sentence) ?? m.sentence } : {}) })),
+        made: { ...t.made, textHash: fresh ? textHashOf(sceneText({ sentences: tailOut }, lang)) : t.made.textHash },
+      });
+    }
+    if (heads.length > 0) headVoice[lang] = { takes: heads, ...(v.pick !== undefined && heads.some((t) => t.id === v.pick) ? { pick: v.pick } : {}) };
+    if (tails.length > 0) tailVoice[lang] = { takes: tails, ...(v.pick !== undefined && tails.some((t) => t.id === v.pick) ? { pick: v.pick } : {}) };
+  }
+  if (orig.voice) {
+    if (Object.keys(headVoice).length > 0) head.voice = headVoice;
+    else delete head.voice;
+  }
   const tail: Scene = {
     id: newId,
     title: a.title ?? `${scene.title} (2)`,
@@ -187,6 +228,7 @@ export function computeSplit(spec: FilmSpec, a: SplitArgs): Computed<SplitPlan> 
     // the layers cut in two name the same artifacts on both sides of the cut; the neural passes stay with the first half
     ...(orig.artifacts ? { artifacts: clone(orig.artifacts) } : {}),
     ...(tailSfx.length > 0 ? { sfx: tailSfx } : {}),
+    ...(Object.keys(tailVoice).length > 0 ? { voice: tailVoice } : {}),
   };
   next.scenes.splice(idx, 1, head, tail);
 

@@ -51,7 +51,8 @@ export type ProblemKind =
   | 'sfx-outside-scene'
   | 'sfx-artifact'
   | 'sfx-anchor-unknown'
-  | 'layer-audio';
+  | 'layer-audio'
+  | 'scene-take-marks';
 
 export interface Problem {
   kind: ProblemKind;
@@ -298,6 +299,27 @@ function validateSound(spec: FilmSpec, scene: Scene, at: string, add: (p: Proble
       if (v.pick !== undefined && !ids.has(v.pick)) add({ kind: 'voice-pick-unknown', severity: 'error', path: `${p}.pick`, ...base, message: `sentence ${s.id} picks take "${v.pick}" in "${lang}", which it does not have (takes: ${[...ids].join(', ') || 'none'})` });
     }
   });
+  for (const [lang, v] of Object.entries(scene.voice ?? {})) {
+    const p = `${at}.voice.${lang}`;
+    if (!known.has(lang)) add({ kind: 'language-unknown', severity: 'error', path: p, ...base, message: `scene ${scene.id} has scene takes in "${lang}", which is not in spec.languages` });
+    const ids = new Set<string>();
+    v.takes.forEach((t, k) => {
+      const tp = `${p}.takes[${k}]`;
+      if (ids.has(t.id)) add({ kind: 'duplicate-id', severity: 'error', path: `${tp}.id`, ...base, message: `scene take id "${t.id}" is used twice in scene ${scene.id} in "${lang}"` });
+      ids.add(t.id);
+      const a = audio(t.artifact);
+      if (a !== 'ok') add({ kind: 'voice-take-artifact', severity: 'error', path: `${tp}.artifact`, ...base, message: a === 'missing' ? `scene take ${t.id} of ${scene.id} ("${lang}") names artifact "${t.artifact}", which the scene does not have` : `scene take ${t.id} of ${scene.id} ("${lang}") names artifact "${t.artifact}", a ${a}, not audio` });
+      if (t.gainDb !== undefined && gainOut(t.gainDb)) add({ kind: 'value-range', severity: 'error', path: `${tp}.gainDb`, ...base, message: `scene take ${t.id} of ${scene.id}: gain ${t.gainDb} dB is outside ${gainDb.min}..${gainDb.max}` });
+      if (t.atMs !== undefined && t.atMs >= scene.durMs) add({ kind: 'value-range', severity: 'error', path: `${tp}.atMs`, ...base, message: `scene take ${t.id} starts at ${t.atMs} ms but scene ${scene.id} is ${scene.durMs} ms long` });
+      const sentenceIds = new Set(scene.sentences.map((x) => x.id));
+      (t.marks ?? []).forEach((m, j) => {
+        const mp = `${tp}.marks[${j}]`;
+        if (m.endMs <= m.startMs) add({ kind: 'scene-take-marks', severity: 'error', path: mp, ...base, message: `mark ${j} of scene take ${t.id} ends (${m.endMs} ms) before it starts (${m.startMs} ms)` });
+        if (m.sentence !== undefined && !sentenceIds.has(m.sentence)) add({ kind: 'scene-take-marks', severity: 'error', path: `${mp}.sentence`, ...base, message: `mark ${j} of scene take ${t.id} names sentence "${m.sentence}", which scene ${scene.id} does not have` });
+      });
+    });
+    if (v.pick !== undefined && !ids.has(v.pick)) add({ kind: 'voice-pick-unknown', severity: 'error', path: `${p}.pick`, ...base, message: `scene ${scene.id} picks scene take "${v.pick}" in "${lang}", which it does not have (takes: ${[...ids].join(', ') || 'none'})` });
+  }
   const fxIds = new Set<string>();
   (scene.sfx ?? []).forEach((fx, i) => {
     const p = `${at}.sfx[${i}]`;

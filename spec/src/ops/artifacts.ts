@@ -20,7 +20,7 @@ export interface ArtifactUser {
   /** false when the layer does not set the param and the engine's default names the artifact. */
   explicit?: boolean;
   neuralId?: string;
-  /** A voice take: its sentence, language and id. */
+  /** A voice take: its sentence (none: a take of the whole scene), language and id. */
   sentenceId?: string;
   lang?: string;
   takeId?: string;
@@ -30,7 +30,7 @@ export interface ArtifactUser {
 /** The user in a few words, for a refusal. */
 export function describeUser(u: ArtifactUser): string {
   if (u.neuralId) return `neural pass ${u.neuralId}`;
-  if (u.takeId) return `take ${u.takeId} of sentence ${u.sentenceId} (${u.lang})`;
+  if (u.takeId) return u.sentenceId ? `take ${u.takeId} of sentence ${u.sentenceId} (${u.lang})` : `scene take ${u.takeId} (${u.lang})`;
   if (u.sfxId) return `sound effect ${u.sfxId}`;
   return `layer ${u.layerId} (params.${u.param}${u.explicit === false ? ', by default' : ''})`;
 }
@@ -46,6 +46,7 @@ export function artifactUsers(scene: Scene, artifactId: string): ArtifactUser[] 
   for (const s of scene.sentences) {
     for (const [lang, v] of Object.entries(s.voice ?? {})) for (const t of v.takes) if (t.artifact === artifactId) out.push({ sentenceId: s.id, lang, takeId: t.id });
   }
+  for (const [lang, v] of Object.entries(scene.voice ?? {})) for (const t of v.takes) if (t.artifact === artifactId) out.push({ lang, takeId: t.id });
   for (const fx of scene.sfx ?? []) if (fx.artifact === artifactId) out.push({ sfxId: fx.id });
   return out;
 }

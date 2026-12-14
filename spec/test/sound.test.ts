@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   audioRead, audioTimeline, bedSet, dbToGain, framePlace, gainAt, layerAudioSet, planSceneSplit, planScenesRenumber, registerEngineEvents, sceneSplit, scenesRenumber,
-  sentenceSet, sfxAdd, sfxRemove, sfxSet, textHashOf, timelineClips, validate, voiceTakeAdd, voiceTakePick, voiceTakeRemove,
+  sceneText, sentenceSet, sfxAdd, sfxRemove, sfxSet, textHashOf, timelineClips, validate, voiceTakeAdd, voiceTakePick, voiceTakeRemove,
   type AudioReadResult, type FilmSpec,
 } from '../src/index.ts';
 import { deepFreeze, edit, loadExample, ok, refused, V0 } from './helpers.ts';
@@ -301,5 +301,102 @@ describe('audioRead', () => {
     expect(state).toMatchObject({ 's01.1': 'ok', 's01.2': 'missing', 's02.1': 'ok', 's03.1': 'too-long' });
     expect(r.timeline.format).toBe('mml-audio/1');
     refused(audioRead(s, { lang: 'de' }), 'LANGUAGE_UNKNOWN');
+  });
+});
+
+describe('scene takes (one file for the whole scene)', () => {
+  /** s01 of lore-short read in one file: speech from 500 ms in the file, the two sentences marked on the file's clock. */
+  const sceneTake = (extra: Record<string, unknown> = {}) => ({
+    src: 'https://example.org/vo/s01.en.mp3', durMs: 5_800, speechStartMs: 500,
+    marks: [{ sentence: 's01.1', startMs: 500, endMs: 1_600 }, { sentence: 's01.2', startMs: 1_900, endMs: 6_200 }],
+    made: { adapter: 'published', voice: 'narrator' }, ...extra,
+  });
+  const addWhole = (s: FilmSpec, extra: Record<string, unknown> = {}) => ok(voiceTakeAdd(s, { sceneId: 's01', lang: 'en', take: sceneTake(extra) }, v(s))).spec;
+
+  it('adds a take without a sentence to the scene, hashing the scene text it reads', () => {
+    const s = addWhole(base());
+    const scene = s.scenes[0]!;
+    expect(scene.voice!.en).toMatchObject({ pick: 'w1', takes: [{ id: 'w1', artifact: 'vo.s01.en.w1', speechStartMs: 500, durMs: 5_800, made: { textHash: textHashOf(sceneText(scene, 'en')) } }] });
+    expect(scene.artifacts!.map((a) => a.src)).toEqual(['https://example.org/vo/s01.en.mp3']);
+    expect(validate(s).filter((p) => p.severity === 'error')).toEqual([]);
+  });
+
+  it('plays as one voice clip from its speech start, with its marks in film time', () => {
+    const s = addWhole(base());
+    const clips = audioTimeline(s, 'en').tracks[0]!.clips;
+    // atMs is left out: the speech starts with the scene's first sentence (400 ms)
+    expect(clips[0]).toMatchObject({
+      id: 'voice:s01:en:w1', scope: 'scene', src: 'https://example.org/vo/s01.en.mp3', startMs: 400, endMs: 6_200, offsetMs: 500, sceneId: 's01', takeId: 'w1',
+      marks: [{ sentenceId: 's01.1', startMs: 400, endMs: 1_500 }, { sentenceId: 's01.2', startMs: 1_800, endMs: 6_100 }],
+    });
+    expect(clips[0]!.sentenceId).toBeUndefined();
+    expect(clips[0]!.stale).toBeUndefined();
+    const at = ok(voiceTakeAdd(base(), { sceneId: 's01', lang: 'en', take: sceneTake({ atMs: 0 }) }, V0)).spec;
+    expect(audioTimeline(at, 'en').tracks[0]!.clips[0]).toMatchObject({ startMs: 0, endMs: 5_800, offsetMs: 500 });
+  });
+
+  it('wins over the sentence takes of its scene in its language; removing it brings them back', () => {
+    const s = addWhole(voiced());
+    const ids = (f: FilmSpec): string[] => audioTimeline(f, 'en').tracks[0]!.clips.map((c) => c.id);
+    expect(ids(voiced())).toEqual(['voice:s01:s01.1:en:t1', 'voice:s02:s02.1:en:t1']);
+    expect(ids(s)).toEqual(['voice:s01:en:w1', 'voice:s02:s02.1:en:t1']);
+    // the sentence take is still in the spec, silent
+    expect(s.scenes[0]!.sentences[0]!.voice!.en!.takes).toHaveLength(1);
+    const r = audioRead(s, { lang: 'en' }) as AudioReadResult;
+    expect(r.scenes).toMatchObject([{ sceneId: 's01', pick: 'w1', state: 'ok', overMs: 0 }]);
+    expect(r.sentences.filter((x) => x.sceneId === 's01').map((x) => [x.sentenceId, x.scope, x.state, x.pick])).toEqual([['s01.1', 'scene', 'ok', 'w1'], ['s01.2', 'scene', 'ok', 'w1']]);
+    const back = ok(voiceTakeRemove(s, { sceneId: 's01', lang: 'en', takeId: 'w1' }, v(s)));
+    expect(back.spec.scenes[0]!.voice).toBeUndefined();
+    expect(back.spec.scenes[0]!.artifacts!.map((a) => a.id)).toEqual(['vo.s01.1.en.t1']);
+    expect(ids(back.spec)).toEqual(ids(voiced()));
+  });
+
+  it('goes stale when any sentence of the scene says other words; picks among scene takes', () => {
+    const s1 = addWhole(addWhole(base()), { atMs: 0 });
+    expect(s1.scenes[0]!.voice!.en!.pick).toBe('w2');
+    const s2 = ok(voiceTakePick(s1, { sceneId: 's01', lang: 'en', takeId: 'w1' }, v(s1))).spec;
+    expect(audioTimeline(s2, 'en').tracks[0]!.clips[0]!.takeId).toBe('w1');
+    const s3 = ok(sentenceSet(s2, { sceneId: 's01', sentenceId: 's01.2', text: { en: 'Other words.' } }, v(s2))).spec;
+    expect(audioTimeline(s3, 'en').tracks[0]!.clips[0]!.stale).toBe(true);
+    expect((audioRead(s3, { lang: 'en' }) as AudioReadResult).scenes[0]!.state).toBe('stale');
+  });
+
+  it('refuses what a scene take cannot carry, and validate flags marks and picks that do not hold', () => {
+    refused(voiceTakeAdd(base(), { sceneId: 's01', sentenceId: 's01.1', lang: 'en', take: sceneTake() }, V0), 'BAD_ARGS');
+    refused(voiceTakeAdd(base(), { sceneId: 's01', lang: 'de', take: sceneTake() }, V0), 'LANGUAGE_UNKNOWN');
+    refused(voiceTakePick(addWhole(base()), { sceneId: 's01', lang: 'en', takeId: 'w9' }, v(addWhole(base()))), 'TAKE_UNKNOWN');
+    const bad = edit(addWhole(base()), (d) => {
+      const t = d.scenes[0]!.voice!.en!;
+      t.takes[0]!.marks![0]!.sentence = 's09.1';
+      t.pick = 'nope';
+    });
+    expect(validate(bad).map((p) => p.kind).sort()).toEqual(['scene-take-marks', 'voice-pick-unknown']);
+  });
+
+  it('a split cuts the take at the mark of the chosen sentence; both halves play where they played', () => {
+    const s = addWhole(base());
+    const before = audioTimeline(s, 'en').tracks[0]!.clips[0]!;
+    const plan = planSceneSplit(s, { id: 's01', beforeSentence: 's01.2' }) as { ok: true; planHash: string; plan: { cutMs: number } };
+    const r = ok(sceneSplit(s, { id: 's01', beforeSentence: 's01.2', planHash: plan.planHash }, v(s)));
+    const [head, tail] = r.spec.scenes;
+    expect(head!.voice!.en!.takes[0]).toMatchObject({ speechStartMs: 500, durMs: 1_400, marks: [{ sentence: 's01.1' }] });
+    expect(tail!.voice!.en!.takes[0]).toMatchObject({ speechStartMs: 1_900, durMs: 4_400, marks: [{ sentence: tail!.sentences[0]!.id }] });
+    const clips = audioTimeline(r.spec, 'en').tracks[0]!.clips;
+    expect(clips.map((c) => [c.startMs, c.endMs, c.offsetMs, c.stale ?? false])).toEqual([[before.startMs, 1_800, 500, false], [1_800, before.endMs, 1_900, false]]);
+    expect(validate(r.spec).filter((p) => p.severity === 'error')).toEqual([]);
+  });
+
+  it('a split keeps the take whole with the head when the tail\'s speech would start after the tail scene ends', () => {
+    const dur = base().scenes[0]!.durMs;
+    // the file reads s01.2 50 ms after the scene ends (a take longer than its scene)
+    const late = 500 + dur - 400 + 50;
+    const s = addWhole(base(), { durMs: late + 300 - 500, marks: [{ sentence: 's01.1', startMs: 500, endMs: 1_600 }, { sentence: 's01.2', startMs: late, endMs: late + 300 }] });
+    const plan = planSceneSplit(s, { id: 's01', beforeSentence: 's01.2' }) as { ok: true; planHash: string };
+    const r = ok(sceneSplit(s, { id: 's01', beforeSentence: 's01.2', planHash: plan.planHash }, v(s)));
+    const [head, tail] = r.spec.scenes;
+    expect(head!.voice!.en!.takes[0]).toMatchObject({ speechStartMs: 500, durMs: late - 200, marks: [{ sentence: 's01.1' }] });
+    expect(tail!.voice).toBeUndefined();
+    expect(audioTimeline(r.spec, 'en').tracks[0]!.clips[0]!.stale).toBe(true);
+    expect(validate(r.spec).filter((p) => p.severity === 'error')).toEqual([]);
   });
 });

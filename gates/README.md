@@ -85,6 +85,11 @@ from the same -14 LUFS tone read 4 LU apart with the bed at -4 dB (FAIL) and 13 
 bed file that is not on disk fails the gate with that reason; `--no-levels` skips it and reads no file. A film with no
 sentence skips the voice gates, and a film with no bed skips `voice-over-bed`.
 
+A scene voiced by a take of the whole scene (one file for all its sentences; `spec/README.md`, "Scene takes") voices every
+sentence of it for `voice-missing`, and is judged once: stale when any sentence's text changed since it was read, and too long
+when it runs past the scene and the pause after it (not past each sentence: the file has its own pauses between sentences).
+`voice-overlap` names it by its scene. `voice-over-bed` measures only the stretch of the file the film plays.
+
 ## The shape gate: did the model keep the geometry
 
 `gates check` judges a finished film. `gates shape` judges something else: whether a model's frames kept the shapes of the

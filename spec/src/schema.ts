@@ -80,6 +80,8 @@ export const VoiceTakeMadeSchema = z.object({
   seed: z.number().int().min(0).optional(),
   settings: z.record(z.string(), z.union([z.number(), z.string(), z.boolean()])).optional(),
   textHash: hex64,
+  /** When the take was made (ISO 8601), if known. Tools never stamp it themselves: a write must not depend on the clock. */
+  at: z.string().min(1).optional(),
 });
 
 /** One recording of one sentence in one language: an `audio` artifact of the scene, and how long it plays. */
@@ -99,6 +101,46 @@ export const VoiceTakeSchema = z.object({
 /** The takes of a sentence in one language and the one the film uses; without `pick` the last take plays. */
 export const SentenceVoiceSchema = z.object({
   takes: z.array(VoiceTakeSchema),
+  pick: id.optional(),
+});
+
+/** Where one sentence sits inside a scene take's file, on the file's clock (ms from the file's start). */
+export const SceneTakeMarkSchema = z.object({
+  /** Id of the scene's sentence it reads, when it reads one. */
+  sentence: id.optional(),
+  startMs: ms,
+  endMs: ms,
+  /** The words as the file says them (the file's own transcript). */
+  text: z.string().optional(),
+});
+
+/**
+ * One recording of a whole scene in one language: one file that reads all of the scene's sentences, as a narrator reads a page.
+ * The film plays it from `speechStartMs` in the file for `durMs`, with the file's `speechStartMs` at scene time `atMs` (left out:
+ * the start of the scene's first sentence). `marks` say where each sentence is inside the file. A scene with a take of its own in a
+ * language plays that take there; its sentences' own takes in that language stay in the spec and are not played (audioTimeline).
+ * `made.textHash` hashes the scene's text in that language (`sceneText`), so editing any sentence makes the take stale.
+ */
+export const SceneTakeSchema = z.object({
+  id,
+  /** Id of the scene's `audio` artifact that holds the file. */
+  artifact: id,
+  /** Where the speech starts in the file, ms. */
+  speechStartMs: ms,
+  /** How long the take plays from `speechStartMs`, ms. */
+  durMs: z.number().int().min(1),
+  /** Scene time the file's `speechStartMs` plays at, ms; left out: the start of the scene's first sentence. */
+  atMs: ms.optional(),
+  marks: z.array(SceneTakeMarkSchema).optional(),
+  sha256: hex64.optional(),
+  /** Gain of the take in the mix, dB; 0 when left out. */
+  gainDb: z.number().optional(),
+  made: VoiceTakeMadeSchema,
+});
+
+/** The scene takes in one language and the one the film uses; without `pick` the last take plays. */
+export const SceneVoiceSchema = z.object({
+  takes: z.array(SceneTakeSchema),
   pick: id.optional(),
 });
 
@@ -216,6 +258,8 @@ export const ArtifactSchema = z.object({
   sha256: z.string().regex(/^[0-9a-f]{64}$/, 'sha256 is 64 lowercase hex digits').optional(),
   bytes: z.number().int().min(0).optional(),
   note: z.string().optional(),
+  /** Of an audio file: its waveform peaks (an `mml-peaks/1` JSON), relative to the film file or a URL. Only for drawing it. */
+  peaks: z.string().min(1).optional(),
 });
 
 const count = z.number().int().min(0);
@@ -419,6 +463,8 @@ export const SceneSchema = z.object({
   keyframes: KeyframeTrackSchema.optional(),
   /** Sound effects, in no particular order. */
   sfx: z.array(SfxSchema).optional(),
+  /** Takes of the whole scene per language (one file reads every sentence); where there is one, it plays instead of the sentences' takes. */
+  voice: z.record(lang, SceneVoiceSchema).optional(),
 });
 
 /**
@@ -460,6 +506,9 @@ export type LayerKind = z.infer<typeof LayerKindSchema>;
 export type VoiceTakeMade = z.infer<typeof VoiceTakeMadeSchema>;
 export type VoiceTake = z.infer<typeof VoiceTakeSchema>;
 export type SentenceVoice = z.infer<typeof SentenceVoiceSchema>;
+export type SceneTakeMark = z.infer<typeof SceneTakeMarkSchema>;
+export type SceneTake = z.infer<typeof SceneTakeSchema>;
+export type SceneVoice = z.infer<typeof SceneVoiceSchema>;
 export type Sentence = z.infer<typeof SentenceSchema>;
 export type Sfx = z.infer<typeof SfxSchema>;
 export type Duck = z.infer<typeof DuckSchema>;

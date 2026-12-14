@@ -36,6 +36,14 @@ describe('the mix plan', () => {
     expect(a.filter).toContain('[c0][c1][c2]amix=inputs=3:normalize=0:duration=longest:dropout_transition=0,apad=whole_dur=');
   });
 
+  it('plays a take of the whole scene from its speech start in the file', () => {
+    let s = FilmSpecSchema.parse(structuredClone(loreShort));
+    s = unwrap(voiceTakeAdd(s, { sceneId: 's01', lang: 'en', take: { src: 'whole.mp3', speechStartMs: 450, durMs: 6_000, made } }, v(s))).spec;
+    const p = mixPlan(audioTimeline(s, 'en'), (c) => ({ file: `/media/${c.src}` }));
+    expect(p.clips).toEqual(['voice:s01:en:w1']);
+    expect(p.filter).toContain('atrim=start=0.450,asetpts=PTS-STARTPTS,atrim=end=6.000,asetpts=PTS-STARTPTS,adelay=delays=400:all=1[c0]');
+  });
+
   it('leaves a missing file out with a warning, a muted layer and a silent video without one', () => {
     const p = mixPlan(audioTimeline(sounded(), 'en'), (c) => (c.src === 'fx.wav' ? { file: null } : { file: `/m/${c.src}`, hasAudio: c.src !== 'bed.wav' }));
     expect(p.clips).toEqual(['voice:s01:s01.1:en:t1']);

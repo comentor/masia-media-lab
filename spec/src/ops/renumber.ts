@@ -57,6 +57,10 @@ export function computeRenumber(spec: FilmSpec): Computed<RenumberPlan> | Refusa
       fx.id = rekey('sfx', fx.id, seen.sfx);
       if (fx.anchor) fx.anchor.layerId = rewriteAddress(fx.anchor.layerId, from, to);
     }
+    // a take of the whole scene marks its sentences by id: the marks follow them
+    for (const v of Object.values(scene.voice ?? {})) {
+      for (const t of v.takes) for (const m of t.marks ?? []) if (m.sentence !== undefined) m.sentence = rewriteAddress(m.sentence, from, to);
+    }
   });
   if (collisions.length > 0) {
     return refuse(

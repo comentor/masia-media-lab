@@ -1,14 +1,16 @@
 /**
- * Sound ops: the voice takes of a sentence (add, pick, remove), the sound effects of a scene (add, set, remove), the sound of a
- * video layer (layerAudioSet), and `audioRead`, which hands back the film's `audioTimeline` with the state of every take.
+ * Sound ops: the voice takes of a sentence or of a whole scene (add, pick, remove; without a sentence the take is the scene's), the
+ * sound effects of a scene (add, set, remove), the sound of a video layer (layerAudioSet), and `audioRead`, which hands back the
+ * film's `audioTimeline` with the state of every take.
  *
  * A take and an effect name an `audio` artifact of their scene. Given a `src` instead, the op attaches the artifact itself (and a
  * remove detaches it again when nothing else uses it); the file stays where it is. Every write is gated like the layer ops: it may
  * not add a validation error to its scene.
  */
 import { z } from 'zod';
-import { ArtifactSchema, LIMITS, SfxSchema, VoiceTakeMadeSchema, VoiceTakeSchema, type Artifact, type FilmSpec, type Scene, type Sentence, type Sfx, type VoiceTake } from '../schema.ts';
-import { audioTimeline, pickedTake, takeStale, textHashOf, type AudioTimeline } from '../sound.ts';
+import { ArtifactSchema, LIMITS, SceneTakeMarkSchema, SceneTakeSchema, SfxSchema, VoiceTakeMadeSchema, VoiceTakeSchema, type Artifact, type FilmSpec, type Scene, type SceneTake, type SceneVoice, type Sentence, type SentenceVoice, type Sfx, type VoiceTake } from '../schema.ts';
+import { audioTimeline, pickedSceneTake, pickedTake, sceneTakeAt, sceneTakeStale, sceneText, takeStale, textHashOf, type AudioTimeline } from '../sound.ts';
+import { sceneSpans } from '../timeline.ts';
 import { artifactUsers } from './artifacts.ts';
 import { checkDraft, clone, commit, parseArgs, refuse, roundTo, type Change, type OpResult, type Refusal, type WriteOpts } from './result.ts';
 import { findLayer, findScene, isRefusal, sceneErrorsAdded } from './util.ts';
@@ -83,7 +85,8 @@ const nextId = (taken: Iterable<string>, prefix: string): string => {
 // -- voiceTakeAdd -------------------------------------------------------------------------------------
 export const VoiceTakeAddArgs = z.object({
   sceneId,
-  sentenceId: z.string().min(1),
+  /** The sentence the take reads; left out: a take of the whole scene (one file that reads every sentence). */
+  sentenceId: z.string().min(1).optional(),
   lang: langArg,
   take: z.object({
     /** Default: the next free t1, t2, ... of the sentence in that language. */
@@ -97,8 +100,12 @@ export const VoiceTakeAddArgs = z.object({
     durMs: VoiceTakeSchema.shape.durMs,
     sha256: VoiceTakeSchema.shape.sha256,
     gainDb: z.number().optional(),
-    /** Who made it; `textHash` defaults to the hash of the sentence's text now (the take reads the words it has). */
+    /** Who made it; `textHash` defaults to the hash of the text now (the take reads the words it has). */
     made: VoiceTakeMadeSchema.extend({ textHash: VoiceTakeMadeSchema.shape.textHash.optional() }),
+    /** A scene take only: where the speech starts in the file (default 0), the scene time it plays at, the sentences in the file. */
+    speechStartMs: SceneTakeSchema.shape.speechStartMs.optional(),
+    atMs: SceneTakeSchema.shape.atMs,
+    marks: z.array(SceneTakeMarkSchema).optional(),
   }),
   /** Make it the take the film plays (default true). */
   pick: z.boolean().optional(),
@@ -112,6 +119,10 @@ export function voiceTakeAdd(spec: FilmSpec, args: z.input<typeof VoiceTakeAddAr
   const v = a.value;
   const scene = findScene(spec, v.sceneId);
   if (isRefusal(scene)) return scene;
+  if (v.sentenceId === undefined) return sceneTakeAdd(spec, scene, v);
+  if (v.take.speechStartMs !== undefined || v.take.atMs !== undefined || v.take.marks !== undefined) {
+    return refuse('BAD_ARGS', 'speechStartMs, atMs and marks belong to a take of the whole scene: leave the sentence out for one, or drop them for a sentence take.');
+  }
   const sentence = findSentence(scene, v.sentenceId);
   if (isRefusal(sentence)) return sentence;
   const badLang = knownLang(spec, v.lang);
@@ -156,8 +167,63 @@ export function voiceTakeAdd(spec: FilmSpec, args: z.input<typeof VoiceTakeAddAr
   });
 }
 
+/** A take of the whole scene: it reads every sentence's text in `lang`; the scene's sentence takes in `lang` go quiet while it is there. */
+function sceneTakeAdd(spec: FilmSpec, scene: Scene, v: z.output<typeof VoiceTakeAddArgs>): OpResult {
+  const badLang = knownLang(spec, v.lang);
+  if (badLang) return badLang;
+  const text = sceneText(scene, v.lang);
+  if (scene.sentences.length === 0 || scene.sentences.some((x) => (x.text[v.lang] ?? '').trim() === '')) {
+    const without = scene.sentences.filter((x) => (x.text[v.lang] ?? '').trim() === '').map((x) => x.id);
+    return refuse('TEXT_MISSING', scene.sentences.length === 0 ? `Scene ${scene.id} has no sentence for a take to read.` : `Scene ${scene.id} has no "${v.lang}" text in ${without.join(', ')}: write it first (studio_sentence_set), a scene take reads every sentence.`, { sceneId: scene.id, lang: v.lang, sentences: without });
+  }
+  const had = scene.voice?.[v.lang]?.takes ?? [];
+  const id = v.take.id ?? nextId(had.map((t) => t.id), 'w');
+  if (had.some((t) => t.id === id)) return refuse('ID_TAKEN', `Scene ${scene.id} already has a "${v.lang}" scene take "${id}".`, { sceneId: scene.id, lang: v.lang, id });
+  if (v.take.gainDb !== undefined) {
+    const g = gainProblem(`Scene take ${id}`, v.take.gainDb);
+    if (g) return g;
+  }
+  const art = audioArtifact(scene, v.take, `vo.${scene.id}.${v.lang}.${id}`, `Voice of ${scene.id} (${v.lang}) take ${id}`);
+  if (isRefusal(art)) return art;
+  const take: SceneTake = {
+    id,
+    artifact: art.artifact.id,
+    speechStartMs: v.take.speechStartMs ?? 0,
+    durMs: v.take.durMs,
+    ...(v.take.atMs !== undefined ? { atMs: v.take.atMs } : {}),
+    ...(v.take.marks !== undefined ? { marks: v.take.marks } : {}),
+    ...(v.take.sha256 !== undefined ? { sha256: v.take.sha256 } : art.artifact.sha256 ? { sha256: art.artifact.sha256 } : {}),
+    ...(v.take.gainDb !== undefined ? { gainDb: roundTo(v.take.gainDb, 0.1) } : {}),
+    made: { ...v.take.made, textHash: v.take.made.textHash ?? textHashOf(text) },
+  };
+  const pick = v.pick ?? true;
+  return editScene(spec, scene.id, (s) => {
+    const changes: Change[] = [];
+    if (art.attach) {
+      s.artifacts = [...(s.artifacts ?? []), art.artifact];
+      changes.push({ kind: 'artifact.attach', sceneId: s.id, field: `artifacts.${art.artifact.id}`, to: art.artifact, note: `attached audio "${art.artifact.title}"` });
+    }
+    const voice = (s.voice ??= {});
+    const entry = (voice[v.lang] ??= { takes: [] });
+    entry.takes.push(take);
+    if (pick) entry.pick = take.id;
+    const old = sceneTakeStale(s, v.lang, take);
+    changes.push({
+      kind: 'take.add', sceneId: s.id, field: `voice.${v.lang}.${take.id}`, to: { durMs: take.durMs, artifact: take.artifact, adapter: take.made.adapter, scope: 'scene' },
+      note: `${take.durMs} ms take of the whole scene by ${take.made.adapter}${take.made.voice ? ` (${take.made.voice})` : ''}${pick ? ', picked: it plays instead of the sentence takes' : ''}${old ? '; it reads other words than the scene has now: stale' : ''}`,
+    });
+    return changes;
+  });
+}
+
 // -- voiceTakePick ------------------------------------------------------------------------------------
-export const VoiceTakePickArgs = z.object({ sceneId, sentenceId: z.string().min(1), lang: langArg, takeId: idArg });
+export const VoiceTakePickArgs = z.object({
+  sceneId,
+  /** Left out: a take of the whole scene. */
+  sentenceId: z.string().min(1).optional(),
+  lang: langArg,
+  takeId: idArg,
+});
 
 export function voiceTakePick(spec: FilmSpec, args: z.input<typeof VoiceTakePickArgs>, opts: WriteOpts): OpResult {
   const stale = checkDraft(spec, opts);
@@ -167,26 +233,34 @@ export function voiceTakePick(spec: FilmSpec, args: z.input<typeof VoiceTakePick
   const v = a.value;
   const found = takeOf(spec, v.sceneId, v.sentenceId, v.lang, v.takeId);
   if (isRefusal(found)) return found;
-  const { scene, sentence } = found;
-  const before = sentence.voice![v.lang]!.pick;
+  const { scene, owner, prefix } = found;
+  const before = owner.voice![v.lang]!.pick;
   if (before === v.takeId) return commit(spec, spec, []);
   return editScene(spec, scene.id, (s) => {
-    s.sentences.find((x) => x.id === sentence.id)!.voice![v.lang]!.pick = v.takeId;
-    return [{ kind: 'take.pick', sceneId: s.id, field: `${sentence.id}.voice.${v.lang}.pick`, from: before ?? null, to: v.takeId }];
+    voiceOwner(s, v.sentenceId).voice![v.lang]!.pick = v.takeId;
+    return [{ kind: 'take.pick', sceneId: s.id, field: `${prefix}voice.${v.lang}.pick`, from: before ?? null, to: v.takeId }];
   });
 }
 
-function takeOf(spec: FilmSpec, sId: string, sentenceId: string, lang: string, takeId: string): { scene: Scene; sentence: Sentence; take: VoiceTake } | Refusal {
+/** What holds the takes: a sentence, or (no sentence) the scene itself. */
+type VoiceOwner = { voice?: Record<string, SentenceVoice | SceneVoice> | undefined };
+const voiceOwner = (scene: Scene, sentenceId: string | undefined): VoiceOwner => (sentenceId === undefined ? scene : scene.sentences.find((x) => x.id === sentenceId)!) as VoiceOwner;
+
+function takeOf(spec: FilmSpec, sId: string, sentenceId: string | undefined, lang: string, takeId: string): { scene: Scene; owner: VoiceOwner; take: VoiceTake | SceneTake; prefix: string; what: string } | Refusal {
   const scene = findScene(spec, sId);
   if (isRefusal(scene)) return scene;
-  const sentence = findSentence(scene, sentenceId);
-  if (isRefusal(sentence)) return sentence;
+  if (sentenceId !== undefined) {
+    const sentence = findSentence(scene, sentenceId);
+    if (isRefusal(sentence)) return sentence;
+  }
   const badLang = knownLang(spec, lang);
   if (badLang) return badLang;
-  const takes = sentence.voice?.[lang]?.takes ?? [];
+  const owner = voiceOwner(scene, sentenceId);
+  const what = sentenceId === undefined ? `Scene ${scene.id}` : `Sentence ${sentenceId}`;
+  const takes: Array<VoiceTake | SceneTake> = owner.voice?.[lang]?.takes ?? [];
   const take = takes.find((t) => t.id === takeId);
-  if (!take) return refuse('TAKE_UNKNOWN', `Sentence ${sentence.id} has no "${lang}" take "${takeId}". Takes: ${takes.map((t) => t.id).join(', ') || '(none)'}.`, { sceneId: scene.id, sentenceId, lang, takeId });
-  return { scene, sentence, take };
+  if (!take) return refuse('TAKE_UNKNOWN', `${what} has no "${lang}" ${sentenceId === undefined ? 'scene ' : ''}take "${takeId}". Takes: ${takes.map((t) => t.id).join(', ') || '(none)'}.`, { sceneId: scene.id, ...(sentenceId !== undefined ? { sentenceId } : {}), lang, takeId });
+  return { scene, owner, take, prefix: sentenceId === undefined ? '' : `${sentenceId}.`, what };
 }
 
 // -- voiceTakeRemove ----------------------------------------------------------------------------------
@@ -204,21 +278,22 @@ export function voiceTakeRemove(spec: FilmSpec, args: z.input<typeof VoiceTakeRe
   const v = a.value;
   const found = takeOf(spec, v.sceneId, v.sentenceId, v.lang, v.takeId);
   if (isRefusal(found)) return found;
-  const { scene, sentence, take } = found;
+  const { scene, take, prefix } = found;
   return editScene(spec, scene.id, (s) => {
-    const target = s.sentences.find((x) => x.id === sentence.id)!;
+    const target = voiceOwner(s, v.sentenceId);
     const entry = target.voice![v.lang]!;
-    const wasPicked = pickedTake(target, v.lang)?.id === take.id;
-    entry.takes = entry.takes.filter((t) => t.id !== take.id);
-    let note = 'no take left in this language';
+    const picked = (): string | undefined => (v.sentenceId === undefined ? pickedSceneTake(s, v.lang) : pickedTake(target as Sentence, v.lang))?.id;
+    const wasPicked = picked() === take.id;
+    entry.takes = (entry.takes as Array<{ id: string }>).filter((t) => t.id !== take.id) as typeof entry.takes;
+    let note = v.sentenceId === undefined ? 'no scene take left in this language: the sentence takes play again' : 'no take left in this language';
     if (entry.takes.length === 0) {
       delete target.voice![v.lang];
       if (Object.keys(target.voice!).length === 0) delete target.voice;
     } else if (wasPicked) {
       entry.pick = entry.takes[entry.takes.length - 1]!.id;
       note = `take ${entry.pick} is picked now`;
-    } else note = `take ${pickedTake(target, v.lang)!.id} stays picked`;
-    const changes: Change[] = [{ kind: 'take.remove', sceneId: s.id, field: `${sentence.id}.voice.${v.lang}.${take.id}`, from: { durMs: take.durMs, artifact: take.artifact }, note }];
+    } else note = `take ${picked()} stays picked`;
+    const changes: Change[] = [{ kind: 'take.remove', sceneId: s.id, field: `${prefix}voice.${v.lang}.${take.id}`, from: { durMs: take.durMs, artifact: take.artifact }, note }];
     if (!v.keepArtifact) dropIfUnused(s, take.artifact, changes);
     return changes;
   });
@@ -403,10 +478,26 @@ export interface SentenceSound {
   lang: string;
   text: string;
   windowMs: number;
-  /** ok · missing (no take in this language) · stale (the picked take reads other words) · too-long (it outlasts the window). */
+  /**
+   * ok · missing (no take in this language) · stale (the picked take reads other words) · too-long (it outlasts the window). Under
+   * a scene take (`scope: 'scene'`) the state is the scene take's, and too-long means it runs past the scene and its pause.
+   */
   state: TakeState;
   pick: string | null;
-  takes: Array<{ id: string; durMs: number; picked: boolean; stale: boolean; adapter: string; voice?: string; artifact: string }>;
+  /** 'scene': the scene's own take plays here; `takes` are the sentence's takes, silent while it is there. */
+  scope?: 'scene';
+  takes: Array<{ id: string; durMs: number; picked: boolean; stale: boolean; adapter: string; voice?: string; artifact: string; at?: string }>;
+}
+
+/** The takes of a whole scene in one language. */
+export interface SceneSound {
+  sceneId: string;
+  lang: string;
+  state: Exclude<TakeState, 'missing'>;
+  pick: string;
+  /** How far the picked take runs past the end of the scene and its pause, ms (0: it fits). */
+  overMs: number;
+  takes: Array<{ id: string; durMs: number; speechStartMs: number; atMs: number; marks: number; picked: boolean; stale: boolean; adapter: string; voice?: string; artifact: string; at?: string }>;
 }
 
 export interface AudioReadResult {
@@ -415,6 +506,8 @@ export interface AudioReadResult {
   lang: string;
   timeline: AudioTimeline;
   sentences: SentenceSound[];
+  /** Scenes with a take of their own in `lang`. */
+  scenes: SceneSound[];
 }
 
 /** Read op: the film's sound in `lang` and the state of every sentence's takes. Parked scenes are left out, like the timeline does. */
@@ -424,21 +517,44 @@ export function audioRead(spec: FilmSpec, args: z.input<typeof AudioReadArgs>): 
   const lang = a.value.lang ?? spec.languages[0]!;
   const bad = knownLang(spec, lang);
   if (bad) return bad;
-  return { ok: true, draftVersion: spec.draft.version, lang, timeline: audioTimeline(spec, lang), sentences: sentenceSounds(spec, lang) };
+  return { ok: true, draftVersion: spec.draft.version, lang, timeline: audioTimeline(spec, lang), sentences: sentenceSounds(spec, lang), scenes: sceneSounds(spec, lang) };
+}
+
+/** The scene takes of the played scenes in `lang`. */
+export function sceneSounds(spec: FilmSpec, lang: string): SceneSound[] {
+  const out: SceneSound[] = [];
+  for (const span of sceneSpans(spec)) {
+    const scene = spec.scenes[span.index]!;
+    const picked = pickedSceneTake(scene, lang);
+    if (!picked) continue;
+    const overMs = Math.max(0, sceneTakeAt(scene, picked) + picked.durMs - (span.pauseEndMs - span.startMs));
+    const takes = scene.voice![lang]!.takes.map((t) => ({
+      id: t.id, durMs: t.durMs, speechStartMs: t.speechStartMs, atMs: sceneTakeAt(scene, t), marks: t.marks?.length ?? 0, picked: t.id === picked.id,
+      stale: sceneTakeStale(scene, lang, t), adapter: t.made.adapter, ...(t.made.voice ? { voice: t.made.voice } : {}), artifact: t.artifact, ...(t.made.at ? { at: t.made.at } : {}),
+    }));
+    out.push({ sceneId: scene.id, lang, state: sceneTakeStale(scene, lang, picked) ? 'stale' : overMs > 0 ? 'too-long' : 'ok', pick: picked.id, overMs, takes });
+  }
+  return out;
 }
 
 /** The take state of every sentence of the played scenes in `lang`: what the voice gates judge and the studio lists. */
 export function sentenceSounds(spec: FilmSpec, lang: string): SentenceSound[] {
   const out: SentenceSound[] = [];
+  const whole = new Map(sceneSounds(spec, lang).map((x) => [x.sceneId, x]));
   for (const scene of spec.scenes) {
     if (scene.parked) continue;
+    const over = whole.get(scene.id);
     for (const s of scene.sentences) {
-      const picked = pickedTake(s, lang);
+      const picked = over ? undefined : pickedTake(s, lang);
       const takes = (s.voice?.[lang]?.takes ?? []).map((t) => ({
         id: t.id, durMs: t.durMs, picked: t.id === picked?.id, stale: takeStale(s, lang, t), adapter: t.made.adapter,
-        ...(t.made.voice ? { voice: t.made.voice } : {}), artifact: t.artifact,
+        ...(t.made.voice ? { voice: t.made.voice } : {}), artifact: t.artifact, ...(t.made.at ? { at: t.made.at } : {}),
       }));
       const windowMs = s.endMs - s.startMs;
+      if (over) {
+        out.push({ sceneId: scene.id, sentenceId: s.id, lang, text: s.text[lang] ?? '', windowMs, state: over.state, pick: over.pick, scope: 'scene', takes });
+        continue;
+      }
       const state: TakeState = !picked ? 'missing' : takeStale(s, lang, picked) ? 'stale' : picked.durMs > windowMs ? 'too-long' : 'ok';
       out.push({ sceneId: scene.id, sentenceId: s.id, lang, text: s.text[lang] ?? '', windowMs, state, pick: picked?.id ?? null, takes });
     }
