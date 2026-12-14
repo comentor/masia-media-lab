@@ -2,13 +2,18 @@
 
 [![CI](https://github.com/comentor/masia-media-lab/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/comentor/masia-media-lab/actions/workflows/ci.yml)
 
-A film is one JSON file that code draws every frame of, so a video model can be handed the exact depth, normals, object
-ids and camera of a shot instead of guessing them, and then be scored against that same geometry.
+A film is one JSON file of scenes and layers that code plays frame by frame, so a video model can be handed the exact depth,
+normals, object ids and camera of a shot instead of guessing them, and then be scored against that same geometry.
+
+No frame of the published 4:28 film was drawn by this repository's code (scenes 3 to 6 came from another engine and a video
+model, scene 12 from the private production engine with in-between frames from RIFE; scene 10's engine here turns frames taken
+from the finished cut, not the original paintings): the engines here are miniatures that redraw those scenes from params, and
+the editor plays the published cut as a video layer of each scene under them.
 
 ![The editor at 1440x900: twelve scenes on the left, scene s04 drawn by its sphere engine in the preview, the scene's layers and timeline, the inspector with the engine's param groups, and a prompt box under the timeline](docs/media/studio/1440-dark-first-screen.jpg)
 
-The editor on the 12-scene lore film. Every scene is an engine with typed params; a prompt or a field edit calls the same
-typed tool and the preview redraws. `pnpm i && pnpm dev` opens this page.
+The editor on the 12-scene lore film. Every scene holds engine layers with typed params; a prompt or a field edit calls the
+same typed tool and the preview redraws. `pnpm i && pnpm dev` opens this page.
 
 ## Three numbers, and where they are written down
 
