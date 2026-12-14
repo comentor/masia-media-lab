@@ -13,7 +13,15 @@ RUN apt-get update \
       libgl1 libegl1 libglu1-mesa libx11-6 libxext6 libxi6 libxrender1 libxfixes3 libxxf86vm1 libxkbcommon0 libsm6 libice6 libgomp1 \
  && rm -rf /var/lib/apt/lists/*
 
-RUN curl -fsSL -o /tmp/blender.tar.xz "https://download.blender.org/release/Blender${BLENDER_SERIES}/blender-${BLENDER_VERSION}-linux-x64.tar.xz" \
+# download.blender.org first, then two mirrors of it: one host can refuse a runner's address (CI once got HTTP 403) when another
+# does not. Each is tried with retries; the sha256 above is checked whichever host answered.
+RUN for url in \
+      "https://download.blender.org/release/Blender${BLENDER_SERIES}/blender-${BLENDER_VERSION}-linux-x64.tar.xz" \
+      "https://ftp.halifax.rwth-aachen.de/blender/release/Blender${BLENDER_SERIES}/blender-${BLENDER_VERSION}-linux-x64.tar.xz" \
+      "https://mirrors.ocf.berkeley.edu/blender/release/Blender${BLENDER_SERIES}/blender-${BLENDER_VERSION}-linux-x64.tar.xz"; do \
+      curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o /tmp/blender.tar.xz "$url" && break; \
+      echo "could not download $url"; rm -f /tmp/blender.tar.xz; \
+    done \
  && echo "${BLENDER_SHA256}  /tmp/blender.tar.xz" | sha256sum -c - \
  && mkdir -p /opt/blender \
  && tar -xJf /tmp/blender.tar.xz -C /opt/blender --strip-components=1 \

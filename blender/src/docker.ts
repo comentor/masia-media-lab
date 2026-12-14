@@ -38,15 +38,29 @@ export function imageId(tag: string): string | null {
   return r.status === 0 ? r.stdout.trim() : null;
 }
 
-/** Build the image when it is not there yet (the first build downloads Blender, ~385 MB). */
+/** Build the image when it is not there yet (the first build downloads Blender, ~385 MB). Its output goes to `log`; a failed build
+ * throws with the build's own reason (the lines that say error, or its last lines), not just the exit code. */
 export async function ensureImage(tag: string, log: (l: string) => void = console.log): Promise<string> {
   const have = imageId(tag);
   if (have) return have;
   log(`building ${tag} (first time: downloads Blender ${BLENDER_VERSION})`);
-  await run('docker', ['build', '-t', tag, '-f', DOCKERFILE, PACKAGE_DIR]);
+  try {
+    await run('docker', ['build', '-t', tag, '-f', DOCKERFILE, PACKAGE_DIR], log);
+  } catch (e) {
+    throw e instanceof RunError ? new Error(buildFailure(tag, e.code, e.lines)) : e;
+  }
   const id = imageId(tag);
   if (!id) throw new Error(`docker build finished but ${tag} is not there`);
   return id;
+}
+
+/** Why a `docker build` failed, from its output: the lines that name an error (curl's, BuildKit's), else its last lines. */
+export function buildFailure(tag: string, code: number | null, lines: readonly string[]): string {
+  const said = lines.filter((l) => /\berror\b|curl: \(\d+\)|\bfailed\b|denied|no space/i.test(l));
+  const why = (said.length ? said.slice(-6) : lines.slice(-10)).map((l) => l.trim());
+  return `docker build of ${tag} exited with ${code}` +
+    (why.length ? `; the build said:\n  ${why.join('\n  ')}` : ' and printed nothing') +
+    `\n(the build downloads Blender ${BLENDER_VERSION} from download.blender.org or a mirror of it, and Ubuntu packages from archive.ubuntu.com)`;
 }
 
 export interface Mount {
@@ -84,15 +98,27 @@ export function hostUser(): string | undefined {
   return typeof process.getuid === 'function' && typeof process.getgid === 'function' ? `${process.getuid()}:${process.getgid()}` : undefined;
 }
 
-/** Run a command, streaming its output line by line to `onLine` (default: through); rejects on a non-zero exit, with the last lines of
- * the output in the error when they went to `onLine`. */
+/** A command that exited non-zero: its exit code and the last non-empty lines of its output (when they went to `onLine`). */
+export class RunError extends Error {
+  readonly code: number | null;
+  readonly lines: string[];
+  constructor(message: string, code: number | null, lines: string[]) {
+    super(message);
+    this.name = 'RunError';
+    this.code = code;
+    this.lines = lines;
+  }
+}
+
+/** Run a command, streaming its output line by line to `onLine` (default: through); rejects on a non-zero exit with a RunError, the last
+ * lines of the output in its message when they went to `onLine`. */
 export function run(cmd: string, args: string[], onLine?: (line: string) => void): Promise<void> {
   return new Promise((ok, fail) => {
     const p = spawn(cmd, args, { stdio: ['ignore', onLine ? 'pipe' : 'inherit', onLine ? 'pipe' : 'inherit'] });
     const tail: string[] = [];
     const line = (l: string): void => {
-      tail.push(l);
-      if (tail.length > 25) tail.shift();
+      if (l.trim() !== '') tail.push(l);
+      if (tail.length > 60) tail.shift();
       onLine!(l);
     };
     if (onLine) {
@@ -113,8 +139,8 @@ export function run(cmd: string, args: string[], onLine?: (line: string) => void
     p.on('error', fail);
     p.on('close', (code) => {
       if (code === 0) return ok();
-      const last = tail.filter((l) => l.trim() !== '').slice(-15);
-      fail(new Error(`${cmd} ${args[0]} exited with ${code}${last.length ? `; its last lines:\n  ${last.join('\n  ')}` : ''}`));
+      const last = tail.slice(-15);
+      fail(new RunError(`${cmd} ${args[0]} exited with ${code}${last.length ? `; its last lines:\n  ${last.join('\n  ')}` : ''}`, code, [...tail]));
     });
   });
 }
