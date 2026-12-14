@@ -20,6 +20,7 @@ import { gateSidecar, readSidecar, type RungFact } from './gates/sidecar.ts';
 import { detectMinS, gateSilence } from './gates/silence.ts';
 import { exitCode, formatJson, formatTable, summarize, type Report } from './report.ts';
 import { runShape } from './shape-cli.ts';
+import { runSound } from './sound-cli.ts';
 import { DEFAULTS, type Thresholds } from './thresholds.ts';
 import type { GateResult, Loudness, MediaInfo, SilenceInterval, VideoSeries } from './types.ts';
 
@@ -237,7 +238,8 @@ frames), black-frozen, loudness (EBU R128, true peak), silence, seam, flicker, s
 
 Exit code: 0 pass, 1 a gate failed, 2 bad usage or no ffmpeg.
 
-A ninth gate has its own command: gates shape <frames-dir|film.mp4> --pack <dir> (gates shape --help).`;
+A ninth gate has its own command: gates shape <frames-dir|film.mp4> --pack <dir> (gates shape --help).
+The voice gates have theirs: gates sound <film.json> [--master <file>] (gates sound --help).`;
 
 class UsageError extends Error {}
 
@@ -259,6 +261,7 @@ function parseHold(raw: string | undefined): Array<readonly [number, number]> {
 
 export async function run(argv: readonly string[], out: (line: string) => void = console.log, err: (line: string) => void = console.error): Promise<number> {
   if (argv[0] === 'shape') return runShape(argv.slice(1), out, err);
+  if (argv[0] === 'sound') return runSound(argv.slice(1), out, err);
   let parsed;
   try {
     parsed = parseArgs({

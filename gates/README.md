@@ -59,6 +59,32 @@ A measurement that could not be read fails, it does not pass or skip: frames who
 
 **sidecar.** The cut's `json` parses; pages sorted, from 0, contiguous, ending at the film's end (+/- 33.3 ms, one frame of the coarsest rendition); every word cue inside its page and the film, sorted, not overlapping. Ladder: each `--rung` has the same length within one frame, a whole-step frame rate (540p30 is every second frame of the master, not a resample) and the decimated frame count. Measured here: 741 cues, 33 under 20 ms (an aligner clamped the word; the karaoke lights each for one frame), noted and not failed.
 
+## The voice gates: gates sound
+
+`gates check` judges a finished file. `gates sound` judges a film's spoken track from its spec (FilmSpec, see `spec/`) in one
+language, before anything is mixed, and the mixed master when it is given:
+
+```
+pnpm gates sound <film.json> [--lang en] [--master <mix.wav | film.mp4>] [--voice-over-bed 10] [--no-levels] [--json] [--strict] [-v] [--rules]
+```
+
+| gate | fails when |
+|---|---|
+| `voice-missing` | a sentence of a played scene has no picked take in the language |
+| `voice-stale` | the picked take was voiced from text the sentence no longer has (the take records a hash of its text) |
+| `voice-fit` | the picked take is longer than its sentence's window |
+| `voice-overlap` | two voice clips sound at the same film time (a long take running into the next sentence, or across a crossfade) |
+| `voice-over-bed` | under a voice clip the bed is less than 10 LU below the voice |
+| `loudness` | the master given with `--master` misses the loudness gate above (skipped without one) |
+
+The first four read the spec alone. `voice-over-bed` measures files: each take's integrated loudness plus its gain, and the
+bed's integrated loudness over the stretch of the bed file under that clip, plus the bed's gain and the loudest its envelope
+(fades and duck) gets there. That is the level the mix plays them at, so the gate holds without rendering a mix. 10 LU is a
+choice, not a measurement: speech over music is commonly mixed that far apart or further. In the test, a 1 s take and a bed
+from the same -14 LUFS tone read 4 LU apart with the bed at -4 dB (FAIL) and 13 LU apart under a 9 dB duck (PASS). A take or
+bed file that is not on disk fails the gate with that reason; `--no-levels` skips it and reads no file. A film with no
+sentence skips the voice gates, and a film with no bed skips `voice-over-bed`.
+
 ## The shape gate: did the model keep the geometry
 
 `gates check` judges a finished film. `gates shape` judges something else: whether a model's frames kept the shapes of the
@@ -246,4 +272,4 @@ use is here too (`-v`: recall and precision within 0.5 % of the width) and does 
 
 ## Layout
 
-`src/gates/shape.ts` is the shape gate's judgement (pure), `src/shape-check.ts` reads a pack and a clip, `src/shape-cli.ts` is `gates shape`, and `src/png.ts` the PNG reader it needs (8 and 16 bit, every filter); `test/shape-scene.ts` makes the discs scene its tests use. `src/cli.ts` holds the orchestration and flags, `src/report.ts` the table, JSON and exit code, `src/index.ts` the library exports, `test/fixtures.ts` the lavfi fixtures (moving texture, sine, a duplicated frame, a black gap, a seam jump, a loud clip). Node 22 or newer; the bin launcher runs the TypeScript directly on 22.18+, `pnpm gates` goes through tsx on older ones.
+`src/gates/shape.ts` is the shape gate's judgement (pure), `src/shape-check.ts` reads a pack and a clip, `src/shape-cli.ts` is `gates shape`, and `src/png.ts` the PNG reader it needs (8 and 16 bit, every filter); `test/shape-scene.ts` makes the discs scene its tests use. `src/gates/voice.ts` holds the voice gates (pure), `src/sound-check.ts` reads a film and measures its files, `src/sound-cli.ts` is `gates sound`. `src/cli.ts` holds the orchestration and flags, `src/report.ts` the table, JSON and exit code, `src/index.ts` the library exports, `test/fixtures.ts` the lavfi fixtures (moving texture, sine, a duplicated frame, a black gap, a seam jump, a loud clip). Node 22 or newer; the bin launcher runs the TypeScript directly on 22.18+, `pnpm gates` goes through tsx on older ones.

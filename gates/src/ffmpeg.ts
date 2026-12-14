@@ -86,6 +86,14 @@ export async function measureAudio(file: string, silenceDb: number, silenceMinS:
   return { loudness: parseEbur128(r.stderr), silence: parseSilencedetect(r.stderr, durationS ?? 0), durationS };
 }
 
+/** EBU R128 of a file's sound, or of the stretch [fromS, toS] of it (seconds). Integrated loudness needs 0.4 s of sound or more. */
+export async function measureLoudness(file: string, fromS?: number, toS?: number): Promise<Loudness> {
+  const span = fromS === undefined ? [] : ['-ss', fromS.toFixed(3), ...(toS === undefined ? [] : ['-to', toS.toFixed(3)])];
+  const r = await run(FFMPEG, ['-hide_banner', '-nostats', ...span, '-i', file, '-map', '0:a:0', '-vn', '-af', 'ebur128=peak=true:framelog=quiet', '-f', 'null', '-']);
+  if (r.code !== 0) throw failed(`measuring the loudness of ${file}`, r);
+  return parseEbur128(r.stderr);
+}
+
 export interface Picture {
   readonly width: number;
   readonly height: number;
