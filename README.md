@@ -152,8 +152,8 @@ pnpm film render /tmp/hello/film.json --out /tmp/hello/out/hello.mp4 --loudness=
 cd gates && pnpm gates check /tmp/hello/out/hello.mp4 && pnpm gates sound /tmp/hello/film.json --master /tmp/hello/out/hello.mp4
 ```
 
-The 20 s film rendered in 86 s on an Apple M4 Max. Its first render failed one gate: the sphere scene held still for 5.6 s. One
-param later, it passed (6 of the 8 gates, seam and sidecar skipped for want of inputs; the six sound gates).
+The 20 s film rendered in 85.4 s on an Apple M4 Max. Its first render failed one gate: the sphere scene held still for 5.6 s. One
+param later, it rendered again in 86.6 s and passed (6 of the 8 gates, seam and sidecar skipped for want of inputs; the six sound gates).
 
 ## Where it comes from
 

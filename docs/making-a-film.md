@@ -9,7 +9,8 @@ work on. The voice is a stock voice of a local speech model, as in hello-film.
 Every command below was run once, in this order, on 2026-12-14 on an Apple M4 Max (macOS, Node 22.23.1, pnpm 10.34.10,
 ffmpeg 8.0.1). The output under each command is what it printed. For a tool call it is the `message` of the answer, unless
 the whole answer is shown. A command that needs a GPU, an API key or the network was not run, and its block says why. The
-whole run took 2 min 13 s, the export 86 s of that.
+film was exported twice (step 9: the first export failed a gate), in 85.4 s and 86.6 s, 172 s together; the time of the whole
+run was not recorded.
 
 | Step | Needs |
 |---|---|
