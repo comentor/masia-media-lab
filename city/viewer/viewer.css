@@ -8,6 +8,7 @@
   --muted: #8591a8;
   --accent: #7aa2ff;
   --good: #5fd39a;
+  --bad: #ff8a8a;
   --beat: #6fe3c0; /* the mint of the city's lit panels */
   --mono: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
   --tap: 36px; /* smallest control; 44 px on touch screens and phones */
@@ -94,9 +95,14 @@ select, input[type='number'] { background: #0c0f15; border: 1px solid var(--line
 .markers { position: relative; height: var(--tap); margin: 0 calc(var(--thumb) / 2); }
 .marker { position: absolute; top: 0; width: var(--marker); padding: 0; font-size: 12px; color: #cfd8ee; background: #1a2238; border-color: #34477a; border-radius: 99px; }
 .marker::before { content: ''; position: absolute; left: var(--tick, 50%); top: -5px; width: 2px; height: 7px; margin-left: -1px; border-radius: 1px; background: var(--beat); }
-.app[data-mode='free'] .markers { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; height: auto; margin: 0; }
-.app[data-mode='free'] .marker { position: static; }
-.app[data-mode='free'] .marker::before { display: none; }
+.app:is([data-mode='free'], [data-mode='fly']) .markers { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; height: auto; margin: 0; }
+.app:is([data-mode='free'], [data-mode='fly']) .marker { position: static; }
+.app:is([data-mode='free'], [data-mode='fly']) .marker::before { display: none; }
+
+/* fly: record, save, and what the save came to */
+#fly-record[aria-pressed='true'] { border-color: var(--bad); color: #fff; }
+.fly-said { margin: 0; font-size: 12px; color: #cfd8ee; overflow-wrap: anywhere; }
+.fly-said.bad { color: var(--bad); }
 
 /* exact frame */
 .exact-info { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin: 0; font-size: 12px; overflow-wrap: anywhere; }

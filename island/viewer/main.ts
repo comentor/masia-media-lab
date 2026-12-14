@@ -2,21 +2,27 @@
  * The island viewer's page: builds the demo's world in a web worker, draws it, and shows the seam meter's numbers for the
  * weld state on screen. The film island is a second subject, downloaded only when chosen.
  *
- * Camera: three orbit views, and the Flight, a scripted route over the miniature (`../src/flight.ts`, the route the control pack
- * renders) with play, a scrubber and its six named beats. The film island is not flown.
+ * Camera: three orbit views; the Flight, a scripted route over the miniature (`../src/flight.ts`, the route the control pack
+ * renders) with play, a scrubber and its six named beats; and Fly, the camera flown by hand (`@masia-media-lab/spec`, fly.ts):
+ * W A S D, E up, Q down, Shift faster, a drag to turn. Record, fly, Stop: the frames become camera keys; "Save to scene" hands
+ * them to the editor's `studio_flight_keys_set` when the editor opened the page for a scene's island layer (`?scene=&layer=`),
+ * and anywhere else they are downloaded as JSON. The film island is not flown.
  *
  * Ground: the tint, the seam heat, or the forest field (`../src/field.ts`): the ground coloured by forest mode, with a slider that
  * moves the field so the mode borders slide, and the naive alternative (hard latitude bands) beside it.
  *
  * URL parameters (all optional): subject=mini|film, weld=paste|crossfade|weld, heat=1, forest=field|bands, cold=KM (the forest
- * field's offset along the northing), view=overview|top|seam|flight, t=S (the flight's time in seconds), seed=N, fps=1 (draw
- * every frame and show the frame rate). The page keeps the URL in step, so a state can be linked to.
+ * field's offset along the northing), view=overview|top|seam|flight|fly, t=S (the flight's time in seconds), seed=N, fps=1 (draw
+ * every frame and show the frame rate), scene=ID and layer=ID (where "save to scene" saves). The page keeps the URL in step, so
+ * a state can be linked to.
  */
+import { FlightRecorder, FlyRig, flightFileName, flySaveTarget, saveFlightToScene, type FlightKeys, type FlightVec3 } from "@masia-media-lab/spec";
 import * as THREE from "three";
 import { FOREST_RGB } from "../src/classes.ts";
 import { SEAM_HEAT_MAX, SEAM_HEAT_STOPS } from "../src/colour.ts";
 import { FILM_COLD_FIELD as F, FOREST_MODES, FOREST_THRESHOLDS, type ForestView } from "../src/field.ts";
-import { type FlightGround, type IslandFlight, islandFlight } from "../src/flight.ts";
+import { FOV_DEG, type FlightGround, type IslandFlight, MIN_CLEARANCE_M, islandFlight } from "../src/flight.ts";
+import { poseCamera } from "../src/path.ts";
 import { seamCells } from "../src/table.ts";
 import { DEFAULT_WORLD, type VariantName } from "../src/world.ts";
 import { type ViewResult, computeView } from "./compute.ts";
@@ -28,9 +34,10 @@ export const FILM_ISLAND_URL = "https://media.masia.to/review/2026-11-01-island-
 
 const SCRIPT_SRC = (document.currentScript as HTMLScriptElement | null)?.src ?? location.href;
 const VIEWS: readonly ViewName[] = ["overview", "top", "seam"];
-/** The orbit views, or the scripted flight (which holds the camera until another view is chosen). */
-type CameraView = ViewName | "flight";
-const CAMERA_VIEWS: readonly CameraView[] = [...VIEWS, "flight"];
+/** The orbit views, the scripted flight or the free flight (either holds the camera until another view is chosen). */
+type CameraView = ViewName | "flight" | "fly";
+const CAMERA_VIEWS: readonly CameraView[] = [...VIEWS, "flight", "fly"];
+const flown = (v: CameraView): boolean => v === "flight" || v === "fly";
 const BEAT_TITLE: Record<string, string> = {
   approach: "Approach",
   shore: "Shore",
@@ -78,8 +85,10 @@ const state = {
   filmError: "",
 };
 
-// the flight is of the miniature: a link to the film island with the flight asked for opens the film island over its orbit view
-if (state.subject === "film" && state.view === "flight") state.view = "overview";
+// the flights are of the miniature: a link to the film island with a flight asked for opens the film island over its orbit view
+if (state.subject === "film" && flown(state.view)) state.view = "overview";
+/** Where "save to scene" goes, read off the page's own address before the page rewrites it: null for a download. */
+const saveTo = flySaveTarget(location.href);
 
 const forestView = (): ForestView | null => (state.forest ? { coldKm: state.cold, bands: state.forest === "bands" } : null);
 
@@ -134,9 +143,10 @@ async function start(): Promise<void> {
     stage.setMiniature(state.data);
     note("");
     if (state.subject === "mini") {
-      stage.view(state.view === "flight" ? "overview" : state.view, false);
+      stage.view(flown(state.view) ? "overview" : (state.view as ViewName), false);
       // a flight that cannot be planned over this world leaves the orbit view and says why (a note, below), not "could not be built"
       if (state.view === "flight") enterFlight();
+      else if (state.view === "fly") enterFly();
     }
     document.body.dataset.state = "ready";
   } catch (err) {
@@ -159,13 +169,18 @@ const flightWhy = new Map<VariantName, string>();
 const MAX_STEP_S = 0.25;
 const flight = { t: Math.max(0, Number(params.get("t")) || 0), playing: false, last: 0 };
 
-function flightFor(variant: VariantName): IslandFlight | null {
+/** The ground of a weld variant as the flights read it, metres. */
+function groundFor(variant: VariantName): FlightGround | null {
   const d = state.data;
-  if (!d) return null;
+  return d ? { w: d.w, h: d.h, cellM: d.cellM, height: d.heights[variant], mask: d.mask, centre: d.centre } : null;
+}
+
+function flightFor(variant: VariantName): IslandFlight | null {
+  const ground = groundFor(variant);
+  if (!ground) return null;
   let f = flights.get(variant);
   if (!f) {
     if (flightWhy.has(variant)) return null;
-    const ground: FlightGround = { w: d.w, h: d.h, cellM: d.cellM, height: d.heights[variant], mask: d.mask, centre: d.centre };
     try {
       f = islandFlight(ground);
     } catch (err) {
@@ -264,7 +279,8 @@ function enterFlight(): void {
     return;
   }
   note("");
-  if (state.view !== "flight") state.lastView = state.view;
+  leaveFly();
+  if (!flown(state.view)) state.lastView = state.view as ViewName;
   state.view = "flight";
   showFlight();
   sync();
@@ -280,7 +296,136 @@ function leaveFlight(): void {
 }
 
 /** The orbit view to show now: the one chosen, or the one the flight came from. */
-const orbitView = (): ViewName => (state.view === "flight" ? state.lastView : state.view);
+const orbitView = (): ViewName => (flown(state.view) ? state.lastView : (state.view as ViewName));
+
+// ------------------------------------------------------------------ the free flight
+
+/** Metres a second at the normal pace: the miniature is about 30 km across, a crossing takes 100 s (20 s with Shift). */
+const FLY_SPEED_MPS = 300;
+/** How far ahead of the eye the recorded aim point sits, metres. */
+const FLY_AIM_M = 3000;
+const fly = {
+  rig: null as FlyRig | null,
+  rec: null as FlightRecorder | null,
+  /** the keys of the last recording, until the next one starts */
+  keys: null as FlightKeys | null,
+  last: 0,
+  drag: null as { id: number; x: number; y: number } | null,
+  said: "",
+  bad: false,
+  saving: false,
+};
+
+/** Take the camera by hand from where it is now: the flight's camera, or the orbit camera's. */
+function enterFly(): void {
+  if (!stage.canFly() || !groundFor(state.variant)) return;
+  const k = 1000;
+  const p = stage.camera.position;
+  const dir = stage.camera.getWorldDirection(new THREE.Vector3());
+  const eye: FlightVec3 = [p.x * k, p.y * k, p.z * k];
+  const look: FlightVec3 = [eye[0] + dir.x * FLY_AIM_M, eye[1] + dir.y * FLY_AIM_M, eye[2] + dir.z * FLY_AIM_M];
+  if (state.view === "flight") leaveFlight();
+  else if (state.view !== "fly") state.lastView = state.view;
+  state.view = "fly";
+  note("");
+  fly.rig = new FlyRig({ eye, look, fovDeg: FOV_DEG }, { speedMps: FLY_SPEED_MPS, aimM: FLY_AIM_M });
+  fly.last = performance.now();
+  showFly();
+  requestAnimationFrame(stepFly);
+  sync();
+}
+
+/** Give the camera back to the orbit view it came from; a recording in progress is stopped and kept. */
+function leaveFly(): void {
+  if (state.view !== "fly") return;
+  if (fly.rec) record(false);
+  fly.rig = null;
+  fly.drag = null;
+  stage.fly(null);
+  state.view = state.lastView;
+  for (const k of ["flyEye", "flyClearance", "flyRecS"]) delete document.body.dataset[k];
+}
+
+function stepFly(now: number): void {
+  if (state.view !== "fly" || !fly.rig) return;
+  fly.rig.step(Math.min(0.1, Math.max(0, now - fly.last) / 1000));
+  fly.last = now;
+  showFly();
+  requestAnimationFrame(stepFly);
+}
+
+/** Put the stage's camera where the rig is, add it to a recording, and say where it is. */
+function showFly(): void {
+  const g = groundFor(state.variant);
+  if (!g || !fly.rig) return;
+  const pose = fly.rig.pose();
+  const cam = poseCamera(g, pose);
+  stage.fly(cam);
+  if (fly.rec) fly.rec.add(performance.now() / 1000, pose);
+  const low = cam.clearanceM < MIN_CLEARANCE_M;
+  $("#fly-clock").textContent = fly.rec
+    ? `recording ${fly.rec.seconds.toFixed(1)} s · ${fly.rec.samples} frames drawn`
+    : fly.keys
+      ? `${fly.keys.keys.length} keys over ${(fly.keys.keys.at(-1)?.at ?? 0).toFixed(2)} s`
+      : "not recording";
+  $("#fly-eye").textContent = `eye ${Math.round(pose.eye[1])} m above the datum, ${Math.round(cam.clearanceM)} m clear of the ground around it${low ? `: under the ${MIN_CLEARANCE_M} m a saved path keeps` : ""}`;
+  document.body.dataset.flyEye = pose.eye.map((v) => v.toFixed(2)).join(",");
+  document.body.dataset.flyClearance = cam.clearanceM.toFixed(1);
+  if (fly.rec) document.body.dataset.flyRecS = fly.rec.seconds.toFixed(3);
+}
+
+/** Start a recording, or stop it and turn its frames into keys. */
+function record(on: boolean): void {
+  if (on) {
+    if (state.view !== "fly" || !fly.rig || fly.rec) return;
+    fly.rec = new FlightRecorder("island");
+    fly.keys = null;
+    fly.said = "";
+    delete document.body.dataset.flyKeys;
+    delete document.body.dataset.flySaved;
+    fly.rec.add(performance.now() / 1000, fly.rig.pose());
+  } else if (fly.rec) {
+    const rec = fly.rec;
+    fly.rec = null;
+    if (rec.frames().frames.length < 2) {
+      fly.said = "Too short to keep: record for longer than a frame.";
+      fly.bad = true;
+    } else {
+      fly.keys = rec.keys();
+      fly.said = `${fly.keys.keys.length} keys from ${rec.frames().frames.length} frames (${rec.seconds.toFixed(2)} s): every frame within 1% of its aim distance and half a degree of aim.`;
+      fly.bad = false;
+      document.body.dataset.flyKeys = String(fly.keys.keys.length);
+    }
+  }
+  showFly();
+  sync();
+}
+
+/** The last recording's keys: into the scene through the editor, or downloaded. */
+async function saveFly(): Promise<void> {
+  const keys = fly.keys;
+  if (!keys || fly.saving) return;
+  if (!saveTo) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([`${JSON.stringify(keys, null, 2)}\n`], { type: "application/json" }));
+    a.download = flightFileName(keys);
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    fly.said = `Downloaded ${a.download}: a camera path for an island layer (its "path" param names a data artifact with this JSON).`;
+    fly.bad = false;
+    sync();
+    return;
+  }
+  fly.saving = true;
+  fly.said = `Saving to scene ${saveTo.scene}…`;
+  sync();
+  const r = await saveFlightToScene(saveTo, keys, (url, init) => fetch(url, init));
+  fly.saving = false;
+  fly.said = r.ok ? `Saved to scene ${saveTo.scene}, layer ${saveTo.layer}. ${r.message}` : `Not saved: ${r.message}`;
+  fly.bad = !r.ok;
+  document.body.dataset.flySaved = r.ok ? "1" : "0";
+  sync();
+}
 
 // ------------------------------------------------------------------ the film island
 
@@ -311,7 +456,10 @@ async function chooseSubject(s: Subject): Promise<void> {
       return;
     }
   }
-  if (s === "film") leaveFlight();
+  if (s === "film") {
+    leaveFlight();
+    leaveFly();
+  }
   state.subject = s;
   stage.setSubject(s);
   if (!stage.canView(orbitView())) state.view = "overview";
@@ -365,9 +513,15 @@ function setCold(km: number): void {
 
 function setView(v: CameraView): void {
   if (v === "flight") {
+    leaveFly();
     if (state.view !== "flight") enterFlight();
     return;
   }
+  if (v === "fly") {
+    if (state.view !== "fly") enterFly();
+    return;
+  }
+  leaveFly();
   leaveFlight();
   if (!stage.view(v, true)) return;
   state.view = v;
@@ -378,6 +532,32 @@ for (const b of document.querySelectorAll<HTMLButtonElement>("[data-subject]")) 
 for (const b of document.querySelectorAll<HTMLButtonElement>("[data-variant]")) b.onclick = () => setVariant(b.dataset.variant as VariantName);
 for (const b of document.querySelectorAll<HTMLButtonElement>("[data-view]")) b.onclick = () => setView(b.dataset.view as CameraView);
 $<HTMLButtonElement>("#flight-play").onclick = () => playFlight(!flight.playing);
+$<HTMLButtonElement>("#fly-record").onclick = () => record(!fly.rec);
+$<HTMLButtonElement>("#fly-save").onclick = () => void saveFly();
+// a drag with the primary button (one finger on a trackpad) turns the camera while flying by hand; the orbit controls are off then
+const canvas = $<HTMLCanvasElement>("#view");
+canvas.addEventListener("pointerdown", (e) => {
+  if (state.view !== "fly" || e.button !== 0) return;
+  fly.drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  canvas.setPointerCapture(e.pointerId);
+  e.preventDefault();
+});
+canvas.addEventListener("pointermove", (e) => {
+  const d = fly.drag;
+  if (!d || d.id !== e.pointerId || !fly.rig) return;
+  fly.rig.turn(e.clientX - d.x, e.clientY - d.y);
+  d.x = e.clientX;
+  d.y = e.clientY;
+});
+const endDrag = (e: PointerEvent): void => {
+  if (fly.drag?.id === e.pointerId) fly.drag = null;
+};
+canvas.addEventListener("pointerup", endDrag);
+canvas.addEventListener("pointercancel", endDrag);
+window.addEventListener("keyup", (e) => {
+  if (fly.rig?.key(e.code, false)) e.preventDefault();
+});
+window.addEventListener("blur", () => fly.rig?.release());
 const scrub = $<HTMLInputElement>("#flight-scrub");
 scrub.oninput = () => {
   flight.playing = false;
@@ -396,6 +576,11 @@ coldSlider.onchange = () => writeUrl();
 
 window.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || (e.target instanceof HTMLElement && e.target.matches("input[type=text], textarea"))) return;
+  // flying by hand, the flight's keys move the camera and nothing else
+  if (state.view === "fly" && fly.rig?.key(e.code, true)) {
+    e.preventDefault();
+    return;
+  }
   const k = e.key.toLowerCase();
   if (k === "b") setVariant(state.variant === WELD_STATES.before ? WELD_STATES.after : WELD_STATES.before);
   else if (k === "c") setVariant("crossfade");
@@ -404,6 +589,8 @@ window.addEventListener("keydown", (e) => {
   else if (k === "1" || k === "2" || k === "3") setView(VIEWS[Number(k) - 1]!);
   else if (k === "4") setView("flight");
   else if (k === "p" && state.view === "flight") playFlight(!flight.playing);
+  else if (k === "5") setView("fly");
+  else if (k === "r" && state.view === "fly" && !e.repeat) record(!fly.rec);
   else return;
   e.preventDefault();
 });
@@ -442,17 +629,34 @@ function sync(url = true): void {
   }
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-view]")) {
     b.setAttribute("aria-pressed", String(b.dataset.view === state.view));
-    b.disabled = b.dataset.view === "flight" ? !stage.canFly() || flightWhy.has(state.variant) : !stage.canView(b.dataset.view as ViewName);
+    b.disabled =
+      b.dataset.view === "flight" ? !stage.canFly() || flightWhy.has(state.variant) : b.dataset.view === "fly" ? !stage.canFly() : !stage.canView(b.dataset.view as ViewName);
   }
   const flying = state.view === "flight";
   $("#flight").hidden = !flying;
+  const byHand = state.view === "fly";
+  $("#fly").hidden = !byHand;
+  const rec = $<HTMLButtonElement>("#fly-record");
+  rec.textContent = fly.rec ? "Stop" : "Record";
+  rec.setAttribute("aria-pressed", String(!!fly.rec));
+  const save = $<HTMLButtonElement>("#fly-save");
+  save.textContent = saveTo ? "Save to scene" : "Download JSON";
+  save.title = saveTo ? `Put the keys on scene ${saveTo.scene}, layer ${saveTo.layer}, through the editor` : "The page was not opened from the editor for a scene: the keys are downloaded as a JSON file";
+  save.disabled = !fly.keys || !!fly.rec || fly.saving;
+  const said = $("#fly-said");
+  said.textContent = fly.said;
+  said.className = `note${fly.bad ? " bad" : ""}`;
   const f = flights.get(state.variant);
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-beat]")) {
     const beat = f?.beats.find((x) => x.id === b.dataset.beat);
     b.setAttribute("aria-pressed", String(!!beat && Math.abs(flight.t - beat.at) < 0.05));
   }
   $("#flight-play").textContent = flight.playing ? "Pause" : f && flight.t >= f.spec.seconds ? "Replay" : "Play";
-  $("#hint").textContent = flying ? "flight: the camera follows the route · choose another view to orbit again" : "drag: orbit · right-drag or two fingers: pan · wheel or pinch: zoom";
+  $("#hint").textContent = flying
+    ? "flight: the camera follows the route · choose another view to orbit again"
+    : byHand
+      ? "fly: W A S D move · E up · Q down · Shift faster · drag to turn · R record"
+      : "drag: orbit · right-drag or two fingers: pan · wheel or pinch: zoom";
   const heat = $<HTMLInputElement>("#heat");
   heat.checked = state.heat;
   heat.disabled = !mini || !data;
@@ -498,7 +702,9 @@ function sync(url = true): void {
     $("#film-facts").textContent = `${size}${info.gridM ? `, ${info.gridM} m grid` : ""}, ${info.triangles.toLocaleString("en")} triangles, true vertical scale (from the model's own metadata).`;
   }
 
-  $("#hud-title").textContent = mini ? `Miniature · ${VARIANT_TITLE[state.variant]}${state.heat ? " · seam heat" : ""}${state.forest ? ` · forest ${state.forest}` : ""}${flying ? " · flight" : ""}` : "Film island · baked model (not built here)";
+  $("#hud-title").textContent = mini
+    ? `Miniature · ${VARIANT_TITLE[state.variant]}${state.heat ? " · seam heat" : ""}${state.forest ? ` · forest ${state.forest}` : ""}${flying ? " · flight" : ""}${byHand ? ` · fly${fly.rec ? " · recording" : ""}` : ""}`
+    : "Film island · baked model (not built here)";
   const tris = stage.triangles;
   $("#hud-foot").textContent = mini
     ? `${DEFAULT_WORLD.w} x ${DEFAULT_WORLD.h} cells at ${DEFAULT_WORLD.cellM} m · seed ${state.seed} · true vertical scale${tris ? ` · ${tris.toLocaleString("en")} triangles` : ""}`
@@ -552,6 +758,11 @@ function writeUrl(): void {
   if (flying && flight.t > 0.005) q.set("t", flight.t.toFixed(2));
   if (state.seed !== DEFAULT_WORLD.seed) q.set("seed", String(state.seed));
   if (state.fps) q.set("fps", "1");
+  // the scene and layer the editor opened the page for stay in the link, so a reload still saves there
+  if (saveTo) {
+    q.set("scene", saveTo.scene);
+    q.set("layer", saveTo.layer);
+  }
   const s = q.toString();
   history.replaceState(null, "", s ? `?${s}` : location.pathname);
 }

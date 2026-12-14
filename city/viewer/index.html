@@ -46,6 +46,7 @@
           <button type="button" role="tab" data-mode="free" aria-selected="false">Free</button>
           <button type="button" role="tab" data-mode="flight" aria-selected="true">Flight</button>
           <button type="button" role="tab" data-mode="exact" aria-selected="false">Exact frame</button>
+          <button type="button" role="tab" data-mode="fly" aria-selected="false">Fly</button>
         </div>
 
         <div class="transport" data-show="flight">
@@ -74,6 +75,14 @@
           </label>
         </div>
 
+        <div class="transport" data-show="fly" hidden>
+          <button type="button" id="fly-record" aria-pressed="false">Record</button>
+          <button type="button" id="fly-save" disabled>Save to scene</button>
+          <span class="clock" id="fly-clock"></span>
+        </div>
+
+        <p class="hint muted" data-show="fly" hidden>W A S D move · E up · Q down · Shift faster · drag to turn (one finger on a trackpad) · R record and stop</p>
+
         <p class="hint muted" data-show="free" hidden>
           <span class="for-mouse">Drag to orbit · wheel to zoom · right-drag to pan</span>
           <span class="for-touch">Drag to orbit · pinch to zoom · two fingers to pan</span>
@@ -85,8 +94,10 @@
           <div class="spans" id="spans"></div>
           <input class="scrub" id="scrub" type="range" min="0" max="1" step="any" value="0" aria-label="Flight time">
         </div>
-        <div class="markers" id="markers" aria-label="Beats"><span class="goto muted" data-show="free" hidden>Go to</span></div>
+        <div class="markers" id="markers" aria-label="Beats"><span class="goto muted" data-show="free fly" hidden>Go to</span></div>
       </div>
+
+      <p class="fly-said" id="fly-said" data-show="fly" role="status" hidden></p>
 
       <p class="exact-info" data-show="exact" hidden>
         <span id="exact-what"></span>

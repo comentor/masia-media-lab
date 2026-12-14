@@ -87,6 +87,7 @@
         <button type="button" data-view="top" aria-pressed="false">Top-down</button>
         <button type="button" data-view="seam" aria-pressed="false">Along the seam</button>
         <button type="button" data-view="flight" aria-pressed="false">Flight</button>
+        <button type="button" data-view="fly" aria-pressed="false">Fly</button>
       </div>
       <div class="flight" id="flight" hidden>
         <div class="flight-bar">
@@ -98,6 +99,19 @@
         <div class="seg flight-beats" id="flight-beats" role="group" aria-label="Flight beats"></div>
         <p class="note">A fixed route over the miniature, low over the ground, a pure function of time: the same camera the control pack
           renders for each frame. The film island is a baked model and is not flown.</p>
+      </div>
+      <div class="flight" id="fly" hidden>
+        <div class="flight-bar">
+          <button type="button" id="fly-record">Record</button>
+          <button type="button" id="fly-save" disabled>Save to scene</button>
+        </div>
+        <p class="flight-clock" id="fly-clock" aria-live="off"></p>
+        <p class="flight-clock muted" id="fly-eye"></p>
+        <p class="note" id="fly-said" role="status"></p>
+        <p class="note"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> move · <kbd>E</kbd> up · <kbd>Q</kbd> down · <kbd>Shift</kbd> faster ·
+          drag to turn (one finger on a trackpad is enough) · <kbd>R</kbd> record and stop. Stop turns the frames into camera keys
+          (within 1% of the aim distance and half a degree of aim); save puts them on the scene's island layer when the editor opened
+          this page, and downloads them as JSON anywhere else.</p>
       </div>
     </section>
 
@@ -131,7 +145,7 @@
     </section>
 
     <footer class="block foot">
-      <p class="keys">Keys: <kbd>B</kbd> before/after · <kbd>C</kbd> crossfade · <kbd>H</kbd> heat · <kbd>F</kbd> forest · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> camera · <kbd>4</kbd> flight · <kbd>P</kbd> play</p>
+      <p class="keys">Keys: <kbd>B</kbd> before/after · <kbd>C</kbd> crossfade · <kbd>H</kbd> heat · <kbd>F</kbd> forest · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> camera · <kbd>4</kbd> flight · <kbd>P</kbd> play · <kbd>5</kbd> fly · <kbd>R</kbd> record</p>
       <p>Source: <a href="https://github.com/comentor/masia-media-lab/tree/main/island/viewer">island/viewer</a> · MIT</p>
     </footer>
   </aside>
