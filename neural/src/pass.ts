@@ -33,6 +33,9 @@ export interface PassOptions {
   readonly runId?: string;
   readonly fps?: number;
   readonly prompt?: string;
+  /** For a model that takes them (`ends`): the PNG the clip starts on and the one it ends on (a segment between approved keyframes, keyframes.ts). */
+  readonly firstFrame?: Uint8Array;
+  readonly lastFrame?: Uint8Array;
   /** The shape gate's bar (0.65). */
   readonly minCorrelation?: number;
   /** The margin of the bar against the pack's own reading (0.1); null: the bar alone on every frame. */
@@ -153,7 +156,8 @@ export async function runPass(opts: PassOptions): Promise<PassJournal> {
   const framesDir = join(out, 'frames');
   await rm(framesDir, { recursive: true, force: true });
   await mkdir(framesDir, { recursive: true });
-  const result = await adapter.run(pack, { out: join(out, 'adapter'), seed: opts.seed, fps, ...(opts.prompt !== undefined ? { prompt: opts.prompt } : {}), progress: say });
+  const ends = { ...(opts.firstFrame !== undefined ? { firstFrame: opts.firstFrame } : {}), ...(opts.lastFrame !== undefined ? { lastFrame: opts.lastFrame } : {}) };
+  const result = await adapter.run(pack, { out: join(out, 'adapter'), seed: opts.seed, fps, ...(opts.prompt !== undefined ? { prompt: opts.prompt } : {}), ...ends, progress: say });
   if (result.frames.length !== pack.written.length) throw new Error(`the adapter gave back ${result.frames.length} frames, the pack has ${pack.written.length}`);
   for (let i = 0; i < result.frames.length; i += 1) await writeFile(join(framesDir, frameName(i)), result.frames[i]!);
   const tRun = Date.now();
