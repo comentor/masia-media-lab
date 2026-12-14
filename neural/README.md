@@ -155,7 +155,7 @@ reads no model and needs no key. The loop itself (`plan`, `step`, `pick`, `stitc
 [STEER.md](STEER.md).
 
 <!-- steer-table -->
-7 clips, each made once with one seed (a steered clip: one seed a trial). **The shape median is the gate's median correlation over a step's new frames against the whole pack (the bar is 0.65); the seam is the mean difference in levels from the frame a step starts on to its first new frame, beside it in brackets the median difference between neighbouring frames inside the step; the thirds are the shape median over the clip's first, middle and last third of its frames, whatever its steps, beside each in brackets its frames under their bar.** One clip a mode is not a measure of a model: it says what these clips did.
+8 clips, each made once with one seed (a steered clip: one seed a trial). **The shape median is the gate's median correlation over a step's new frames against the whole pack (the bar is 0.65); the seam is the mean difference in levels from the frame a step starts on to its first new frame, beside it in brackets the median difference between neighbouring frames inside the step; the thirds are the shape median over the clip's first, middle and last third of its frames, whatever its steps, beside each in brackets its frames under their bar.** One clip a mode is not a measure of a model: it says what these clips did.
 
 **Clips of 81 frames.**
 
@@ -173,6 +173,7 @@ reads no model and needs no key. The loop itself (`plan`, `step`, `pick`, `stitc
 | scene | model | mode | step 1: shape · seam (motion) | step 2: shape · seam (motion) | step 3: shape · seam (motion) | thirds: shape (frames under) | clip: frames under their bar · median | flicker | jobs | price |
 |---|---|---|---|---|---|---|---|---|---|---|
 | city | WAN 2.2 Fun Control 14B | steps of 80, no selection | 0.61 · - (13.6) | 0.60 · 14.6 (18.2) | 0.77 · 3.4 (1.1) | 0.62 (10) · 0.59 (29) · 0.77 (16) | 55/177 · 0.61 | PASS | 3 | this machine, 19 min |
+| city | WAN 2.2 Fun Control 14B | steps of 80, the gates pick | 0.62 · - (14.1) · s2 of 3 | 0.66 · 16.3 (20.0) · s3 of 3 | 0.87 · 2.7 (1.0) · s1 of 3 | 0.63 (10) · 0.61 (13) · 0.87 (10) | 33/177 · 0.64 | PASS | 9 | this machine, 51 min |
 <!-- /steer-table -->
 
 **The three modes.** One clip, the city of the bench (81 frames at 16 fps), cut into five steps of 16 new frames (step 1 is frames 0
