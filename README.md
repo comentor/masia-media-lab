@@ -332,6 +332,34 @@ request's auth header; it is not written into a film, a job or run file, a bench
 line or a child process's environment. Without a key, what needs one stops before sending anything and names the variable and the file. The tests check
 this with made-up keys: [`keys/README.md`](keys/README.md) lists them.
 
+## Fly it yourself
+
+`pnpm dev`, then http://localhost:4310: the editor serves the island and city viewers at `/viewers/island/` and `/viewers/city/`.
+
+1. Select scene s07 (the island) or s12 (the city) and press "Open island viewer" or "Open city viewer" in the scene's header.
+   The viewer opens on that scene's engine layer (`/viewers/island/?scene=s07&layer=island`).
+2. Press Fly. W, A, S and D move, E and Q go up and down, Shift is five times faster, and a drag turns the camera (one finger
+   on a trackpad is enough; no right button). Record, or R, starts and stops a recording. Stop turns the frames into camera
+   keys that stay within 1% of the aim distance of every recorded eye (at least 5 cm), half a degree of aim and a quarter of a
+   degree of lens.
+3. Save to scene writes the keys to that layer as its camera path through `studio_flight_keys_set`: a preview, then the apply
+   with its `planHash`, the same calls a model makes. Back in the editor, "Render scene" renders the scene's engine layers alone
+   and adds the video as a new parked layer. A viewer opened anywhere else, such as its own `dev` server or the published copy,
+   downloads the keys as JSON instead.
+
+A model edits the same path with `studio_flight_get`, `studio_flight_keys_set` and `studio_flight_reset`, and renders it with
+`studio_scene_render` ([`tools/`](tools/README.md#the-tools)). Two such edits on a copy of the lore film, each rendered by `studio_scene_render` before and after, three frames of each:
+
+![Scene s07, the island engine, before and after: at 1.25 s the after frame is higher, so the sea horizon sits higher and the summit lower; at 0.3 s and 2.2 s the two are the same](docs/media/flight/island-before-after.jpg)
+
+Scene s07 at 480x270, scene seconds 19.3 to 21.8. The tool raised key 23 of the path (path second 19.54, the key nearest the
+summit) by 300 m: the frame near that key looks down on the summit from higher up, and the frames a second away are the same.
+
+![Scene s12, the city engine, before and after: at 0.75 s the after frame is pulled far out from the home, many homes in view; at 0.3 s and 1.6 s the two are nearly the same](docs/media/flight/city-before-after.jpg)
+
+Scene s12 at 480x270, scene seconds 3.8 to 6.3. The tool moved key 7 (flight second 4.54) 150 m further out from the home: at
+0.75 s the camera is out among the neighbouring homes, and by 1.6 s it is back on the flight it had.
+
 ## Numbers
 
 Measured by the code in this repository. Only the city's three renders have a record file; the other figures are the author's
