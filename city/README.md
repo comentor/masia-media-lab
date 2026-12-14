@@ -293,6 +293,37 @@ of a frame to the GPU finishing it took a median of 2.5 to 3.1 ms and at most 5.
 playing and in free mode. An exact frame at 1280x720 took 24 to 30 ms to draw and encode as PNG. The viewer test took
 about 24 s on software GL when it baked five frames; with seven it was not timed alone.
 
+## Fly it yourself
+
+`pnpm --filter @masia-media-lab/city dev` serves the viewer at http://127.0.0.1:5180/; `pnpm dev` at the root serves it inside the
+editor at http://localhost:4310/viewers/city/.
+
+1. Open the viewer from the editor: scene s12, "Open city viewer". The page then carries `?scene=s12&layer=city`, the layer a saved
+   path goes to. Opened on its own, the same steps end in a download instead.
+2. Press the Fly tab (`?mode=fly` opens on it). The camera starts where the free orbit or the flight left it, and a beat marker puts it on
+   that rung. W, A, S and D move along the view, E and Q go straight up and down, Shift is five times faster, and a drag with the
+   primary button turns the camera (one finger on a trackpad is enough). The pace is the room the camera has: as many metres a second as
+   it is from the nearest surface (at least 2 m/s), so it crawls among the homes and speeds up in open space.
+3. Record (R) starts a recording; pressing it again stops it and simplifies the frames to camera keys. Save to scene sends them through
+   `studio_flight_keys_set` (preview, then apply); off the editor, Save downloads them as `city-path-<seconds>s.json`.
+
+The keys keep every recorded frame within 1% of its aim distance (at least 5 cm), half a degree of aim and a quarter of a degree of
+lens (`FLIGHT_TOLERANCE` in [`spec/`](../spec/README.md)); the aim point sits twice the room ahead of the eye, so near a home the
+budget is centimetres. The tool refuses a path that comes closer than 10 m to any surface of the city (a home, a disc, the skin
+sphere: `clearanceAt`, the check the flight's own planner uses), and names the second where it does. A path is flown as written,
+so the layer's timings (the holds, the near-stops) no longer apply to it: the layer's second, plus its `timeOffsetMs`, is the path's second.
+
+[`editor/test/fly.page.test.ts`](../editor/test/fly.page.test.ts) flies the viewer in Chromium on software GL: Fly, Record, two
+seconds of S and E held, R, Save, and the scene's layer has a path that rises and moves. A stale `city/dist/viewer/` has no Fly tab:
+`pnpm --filter @masia-media-lab/city build:viewer` again. The free flight draws on requestAnimationFrame like the free mode; it is
+the viewer, not the bake.
+
+![Scene s12 before and after a tool moved one key of its path 150 m out from the home: the middle frame is far out among the neighbouring homes; the first and last frames are nearly the same](../docs/media/flight/city-before-after.jpg)
+
+Scene s12 of the lore film at 480x270, scene seconds 3.8 to 6.3, rendered by `studio_scene_render` with `layers: engine`. After:
+`studio_flight_keys_set` moved key 7 (flight second 4.54) 150 m further out from the home; at 0.3 s the after frame is a little wider,
+at 0.75 s it is out among the neighbours, and by 1.6 s it is back on the flight it had.
+
 ## The control pack
 
 The flight is deterministic, so the geometry and the camera of this shot, which a video model would otherwise have to guess, can be handed
@@ -402,6 +433,10 @@ and `frame(flightS)` calls `drawAt`, the function `drawFrame` calls too.
   A film's `city` layer cannot ask for `zoomout` or `short`: the spec allows at most 20 s and has no field for the other rungs, so the film example flies the miniature, and its frames
   are the frames they were before the film's law came. Under the film's law the same layer would have turned up to 25 degrees a second at 12 s, not 19 (see "How smooth it is"), which is why it stays on the first.
   Giving the layer a `flight` field is the missing change, and it touches the spec, the player and the tool; it was not made here.
+- **A camera path instead of the flight.** The layer's `path` param names a `data` artifact of the scene holding flight keys (spec's
+  `flight-keys.ts`); the layer then flies those keys (`src/path.ts`, `pathCameras`) over the same city, with the flight's lens and the
+  free camera's clip planes, and its timings are not read. Empty, the layer flies `variantOf` as above, the same frames as before the param came. The
+  tools `studio_flight_get`, `studio_flight_keys_set` and `studio_flight_reset` read, write and drop it ([`tools/`](../tools/README.md#the-tools)).
 - **One renderer, a few stages.** A WebGL context is scarce and building a stage is the slow part of a first frame, so the world keeps one renderer (recreated when the size changes) and the
   last three stages (an evicted stage is disposed, instance buffers included; a shot that still holds one draws it again, which three.js allows: it uploads what was disposed at the next draw. A film of four seeds, one more than the world keeps, gave the same frame for the first seed at 1 s and for the last at 7 s as films of that seed alone, one run, in `export/test/city-layer.test.ts`). A shot draws one frame when it is made: the first draw of a stage makes three's helper objects, which take UUIDs from `Math.random`, and the export's tripwire refused
   such a frame (8 reads, measured). A UUID reaches no pixel; a frame that reads `Math.random` is refused all the same.
