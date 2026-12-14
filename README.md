@@ -136,7 +136,7 @@ cat > /tmp/hello/film.json <<'JSON'
 { "version": 1, "title": "Hello again", "fps": 30, "size": { "w": 1280, "h": 720 },
   "languages": ["en"], "scenes": [], "draft": { "version": 0 } }
 JSON
-MML_NO_OPEN=1 pnpm dev --demo hello-film --spec /tmp/hello/film.json   # the editor on that file (an absolute path)
+MML_NO_OPEN=1 pnpm dev --demo hello-film --spec /tmp/hello/film.json   # the editor on that file
 # then, in a second terminal: scenes, layers, params, voice, effects, a bed, a neural pass, keyframes (tool calls)
 pnpm film render /tmp/hello/film.json --out /tmp/hello/out/hello.mp4 --loudness=-14
 cd gates && pnpm gates check /tmp/hello/out/hello.mp4 && pnpm gates sound /tmp/hello/film.json --master /tmp/hello/out/hello.mp4

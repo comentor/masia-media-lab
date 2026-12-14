@@ -18,7 +18,7 @@ pnpm --filter @masia-media-lab/sound sound takes examples/hello-film/hello-film.
 pnpm --filter @masia-media-lab/sound sound sfx whoosh|chime|tick --out <file.wav> [--dur MS] [--seed N] [--pitch HZ]
 pnpm --filter @masia-media-lab/sound sound peaks <file> [--per-second 100] [--out peaks.json]
 pnpm --filter @masia-media-lab/sound sound layout examples/hello-film/hello-film.json --out sound/media/hello-film-layout.svg
-pnpm --filter @masia-media-lab/sound test        # 13 tests; the Kokoro one skips itself without the model
+pnpm --filter @masia-media-lab/sound test        # 14 tests; the Kokoro one skips itself without the model
 ```
 
 - `takes` voices every sentence of the played scenes that has no usable take in the language (none, or a stale one), writes

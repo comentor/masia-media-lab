@@ -205,7 +205,7 @@ read through the same object. This repository ships `JsonFileStore` (a JSON file
 against both. A database adapter plugs in at this seam. Masia's own studio keeps its films in Postgres tables and is planned to run
 this core through such an adapter; it does not today.
 
-The working film is `editor/.work/<demo>/film.json` (git-ignored; `--spec <file>` or `MML_FILM_SPEC` picks another, as an absolute path: `pnpm dev` runs inside `editor/`). "Reset the demo film"
+The working film is `editor/.work/<demo>/film.json` (git-ignored; `--spec <file>` or `MML_FILM_SPEC` picks another: a film file that exists, a relative path read from the folder the command was run in; a missing one is refused). "Reset the demo film"
 restores the seed, but only on that working copy: on a film file you chose with `--spec` or `MML_FILM_SPEC` the menu item is not shown
 and `POST /api/reset` answers 409, so the editor never replaces a film that is yours.
 
@@ -266,8 +266,8 @@ Claude Code's own.
 
 ## Tests
 
-`pnpm --filter @masia-media-lab/studio-tools --filter @masia-media-lab/editor test` runs 357 tests in 34 files (192 in the tools
-package, 165 in the editor) with no key, no network and no GPU: every tool (happy path, dry run
+`pnpm --filter @masia-media-lab/studio-tools --filter @masia-media-lab/editor test` runs 363 tests in 34 files (193 in the tools
+package, 170 in the editor) with no key, no network and no GPU: every tool (happy path, dry run
 then apply, stale `expectedDraftVersion`, stale `planHash`), the same tools on the 12-scene film (268.484 s), the `FilmStore`
 contract against both stores plus the file store's lock and two-writer race, the footage mapping (scene to segment, split on a
 word boundary, audio source at a time, against a synthetic sidecar and against the real one when it is cached), the audio

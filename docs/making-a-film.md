@@ -35,12 +35,11 @@ MML_NO_OPEN=1 pnpm dev --demo hello-film --spec /tmp/hello/film.json
 ```
 
 The editor serves http://localhost:4310 and keeps no state of its own: the file is the film. It watches the file, so an edit by
-hand or by another process shows on the page at once. Four things about the start command:
+hand or by another process shows on the page at once. Three things about the start command:
 
-- `--spec` wants an **absolute path**. `pnpm dev` runs the editor inside `editor/`, and a relative path is looked up from there.
-- `--demo hello-film` only chooses the demo whose suggested prompts the page shows. Without it the editor takes the lore film's,
-  and downloads that film's word timings from `media.masia.to`, even though the film open is yours.
-- A `--spec` file that does not exist is created as a copy of the demo film.
+- `--spec` opens a film file that exists, which is why the file is written first. A relative path is read from the folder the
+  command was run in; a file that is not there is refused, and the editor stops without creating anything.
+- `--demo hello-film` only chooses the demo whose suggested prompts the page shows. Without it they are the lore film's.
 - `MML_NO_OPEN=1` keeps it from opening a browser tab.
 
 Everything below can be done on the page, or by typing a prompt into its box (with a key or a signed-in `claude`, see
@@ -263,10 +262,7 @@ The model is deterministic: a trial run of this walkthrough an hour earlier made
 
 ## 6. Effects, a bed, ducking
 
-`sound sfx` does not create the folder it writes into, hence the `mkdir`.
-
 ```bash
-mkdir -p /tmp/hello/media/sfx
 pnpm --silent --filter @masia-media-lab/sound sound sfx whoosh --out /tmp/hello/media/sfx/whoosh.wav --dur 1200 --seed 7
 pnpm --silent --filter @masia-media-lab/sound sound sfx chime --out /tmp/hello/media/sfx/chime.wav --dur 1800 --pitch 880
 write studio_sfx_add '{"scene": "s02", "id": "whoosh", "src": "media/sfx/whoosh.wav", "startMs": 0, "durMs": 1200, "gainDb": -6}'
@@ -576,10 +572,7 @@ are not in it.
 ## Gaps this walkthrough ran into
 
 - No tool adds a narration sentence; step 5 writes them with `jq`.
-- `sound sfx --out` stops with ENOENT when the folder does not exist.
-- `pnpm dev --spec` reads a relative path from `editor/`; without `--demo hello-film` the editor fetches the lore film's word
-  timings over the network.
-- Only the city and the island write control packs.
+- Only the city, the island and the sphere write control packs.
 - No tool places a keyframe track's stitched clip in the picture; it is a video layer you add.
 - `keyframes run` prints the absolute count of frames under the bar ("16 of 16") on a passing run; `neural pass` prints the
   relative one.
