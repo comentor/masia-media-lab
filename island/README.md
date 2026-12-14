@@ -14,7 +14,7 @@ The 3.3 GB package itself stays in Masia's private codebase and is not mirrored 
 pnpm install
 pnpm --filter @masia-media-lab/island test        # the tests, some of them in Chromium (typecheck: same filter, script `typecheck`)
 pnpm --filter @masia-media-lab/island demo        # prints the table below, writes PNG previews to island/out/
-pnpm --filter @masia-media-lab/island dev         # the 3D viewer of the miniature at http://localhost:5180/
+pnpm --filter @masia-media-lab/island dev         # the 3D viewer of the miniature at http://localhost:5180/, the World explorer at /world.html
 pnpm --filter @masia-media-lab/island forest-figures   # the numbers the forest view quotes, computed (a few seconds)
 pnpm --filter @masia-media-lab/island control -- --out out/pack --only 18,346 --width 640 --height 360   # a control pack (needs Chromium)
 ```
@@ -22,8 +22,8 @@ pnpm --filter @masia-media-lab/island control -- --out out/pack --only 18,346 --
 | path | what |
 |---|---|
 | `src/`, `test/` | seeded Perlin heightmaps, level-N Gosper outline and mask, band-matched weld, slope-break seam meter, cold-field forest modes, PNG writer, the seam table and colour scales that `demo` and the viewer share; the flight route (`flight.ts`), the id classes (`classes.ts`) and the control-pack command (`control.ts`), and the forest figures (`forest-figures.ts`); tests for all of it, some in a real browser |
-| `viewer/` | the 3D viewer (three.js): page, web worker, mesh, the miniature's scene builder, the pack's page, build script; see [The viewer](#the-viewer) |
-| `media/` | `terrain-map.jpg` (the world and the route), `seam-closeups.jpg` (the weld trial run), `flyover-valley.jpg` (film, about 2:07), `gosper-cracks.jpg` (film, about 2:25), `miniature-seam.jpg` (this miniature), `control-pack.jpg` (the control pack at the six beats of the flight, this miniature) |
+| `viewer/` | the 3D viewer (three.js): page, web worker, mesh, the miniature's scene builder, the pack's page, build script; see [The viewer](#the-viewer); and the World explorer (`world.html`, `world.ts`, `world-stage.ts`, its rules in `src/explore.ts`); see [The World explorer](#the-world-explorer) |
+| `media/` | `terrain-map.jpg` (the world and the route), `seam-closeups.jpg` (the weld trial run), `flyover-valley.jpg` (film, about 2:07), `gosper-cracks.jpg` (film, about 2:25), `miniature-seam.jpg` (this miniature), `control-pack.jpg` (the control pack at the six beats of the flight, this miniature), `film-vs-viewer.jpg` (the published film beside the World explorer at six frames) |
 
 ## Terrain
 
@@ -233,7 +233,7 @@ whole route from a world took 10 to 24 ms in node (one machine, two runs). The v
 by default, the viewer opens on the paste). The film island is not flown and is not in the pack: it is a 2.65 MB model the page downloads from
 another host when its button is pressed, this repository does not hold it, and the Flight button is disabled while it is shown.
 The film's own flight, all 900 frames of route `s7v4`, is in [`flights/film.json`](flights/film.json) as a flight path of the spec; it is flown
-over a model of the whole film world by the Blender render in [`blender/`](../blender/README.md), not by this viewer.
+over a model of the whole film world by the Blender render in [`blender/`](../blender/README.md) and by [The World explorer](#the-world-explorer), not by the miniature's viewer.
 
 **The route is read off the world, not typed in.** Its six keys are placed from the seam's centre line, the coast where the seam leaves the
 island, the highest cell and the centre of the land, so no number in `routeKeys` is a cell of one seed (`test/flight.test.ts` builds another
@@ -293,6 +293,94 @@ Stop, Save, and the scene's layer has a path that climbs more than 300 m and mov
 
 Scene s07 of the lore film at 480x270, scene seconds 19.3 to 21.8, rendered by `studio_scene_render` with `layers: engine`. After:
 `studio_flight_keys_set` raised key 23 (path second 19.54, the key nearest the summit) by 300 m; only the frames near it change.
+
+## The World explorer
+
+`pnpm --filter @masia-media-lab/island dev` serves it at http://localhost:5180/world.html; `pnpm dev` at the root serves it inside the
+editor at http://localhost:4310/viewers/island/world.html.
+
+The film's whole world model, flown at full scale in the browser: `island-world` of [`blender/assets.json`](../blender/assets.json),
+52,759,752 bytes, sha256 `a3e68e7663ea…`, the model [`blender/`](../blender/README.md) renders scene 7 from. It is in the frame the film
+and Blender use, as it is: +X east, +Y up, -Z north, 1 unit = 1 km, nothing re-centred.
+
+- **Where the model comes from.** Under the editor, from `/lab-assets/blender/a3e68e7663ea-island-world.glb`, which the editor answers
+  from the lab's asset cache (`pnpm assets:fetch` fills it; when it is empty the editor fetches the file into it first and the page
+  shows the editor's progress). Anywhere else, straight from `media.masia.to`. The page shows how many MB it has read; with no network it
+  says "Offline: the world model (52.8 MB) could not be downloaded from media.masia.to (...)" and offers Try again.
+- **The film's flight.** Play flight flies [`flights/film.json`](flights/film.json), its 900 frames at 30 fps, with the film's lens: a
+  vertical field of view of 58.7 degrees, near and far at 0.02 and 700 km, and the picture shifted by 4% of its height
+  (`setViewOffset`, the same shift Blender takes as `shift_y`). `?t=13` holds any second.
+- **Exploring.** Any flying key or a drag takes the camera from where it is: W A S D, E up, Q down, the arrows or a drag to turn,
+  Shift the afterburner (eight times over 1.5 s), Space to brake. The cruise is half the height above the ground or the water a second,
+  between 10 m/s and 1.65 km/s, and the eye never goes lower than 30 m above either; there is no walk mode. H flies back to the film's
+  start, N and Shift+N to the next and the previous place, a click picks a point on the ground and Enter or a double click flies there.
+- **Places from the data**, not typed in: the film's first and last frame, where its flight first crosses the coast, the highest
+  point of the near tile, the highest point of the whole model and the middle of its lakes. On this model: Film start 6.00 km up,
+  Coast 0.01 km, Window peak 4.51 km, Lakes 0.57 km, Summit 7.89 km, Film end 1.61 km.
+- **HUD and map.** Height above the sea (curved with the Earth) and above the ground or water, km/h, heading with a compass word, and
+  x and z. The map is a hillshade of the model's own heights, north up, with the film's route, the places, the camera's arrow and a
+  10 km bar. `?hud=0&panel=0` leaves the picture alone.
+- **The look** is a port of the Blender scene's ([`blender/scene/island.json`](../blender/scene/island.json)): its moon, camera fill,
+  sky and air (an exponential haze over height, applied before the tone mapping), the land's albedo scaled down, and the same
+  exposure. The model's own materials (a texture on the near tile, vertex colours on the far tiles) are drawn as they are.
+- **Record and save.** R starts and stops a recording: flight keys in km, in the film world's frame, with the film's lens on the first
+  key and its shift. Opened by the editor for a layer (its "Explore the world" link carries `?scene=&layer=`), "Save to scene" gives
+  that layer its own viewer, the Blender scene `island` flying these keys, through `studio_viewer_set`. Anywhere else the keys are
+  downloaded as JSON for `pnpm --filter @masia-media-lab/blender render -- --path <file>`.
+
+![The World explorer at the film's start: the HUD at the top left, the map at the top right, the places and the recorder in the panel](../docs/media/world-explorer/start.jpg)
+
+The film's first frame, 6 km over the sea south of the island, at 1600x900 in headless Chromium on software GL. The crater island in
+front and the coast at the right are where the film has them. What looks wrong: a column of moonlight on the sea (Blender draws
+the same), the land shines as if wet, the snow is washed-out lavender, and the map's labels are small and Coast and Lakes overlap.
+
+![The Summit place: the highest point of the model, seen from the south, 4.4 km above the ground](../docs/media/world-explorer/summit.jpg)
+
+Summit (its button, or N until it comes): 7.89 km, the highest point of the model, from 10.06 km up. The 320 m tile shows its triangles on the
+slopes, and the snow is one flat lavender white.
+
+![Exploring north of the coast after turning left and flying on: the HUD heading reads 331 degrees NW](../docs/media/world-explorer/flown.jpg)
+
+From Coast, after the left arrow and W: heading 331 degrees NW, 4.27 km above the ground, the lowland and the mountains of the
+middle of the island. A click picked the point the foot line names.
+
+**Against the published film.** [`media/film-vs-viewer.jpg`](media/film-vs-viewer.jpg): the published film's frames 60, 165, 270, 390,
+450 and 600 at the left, this page at the same second (`?t=2` to `?t=20`, 1280x720, `hud=0&panel=0`) at the right.
+
+![The published film's frames 60, 165, 270, 390, 450 and 600 beside the World explorer at the same seconds](media/film-vs-viewer.jpg)
+
+The camera and the composition match: the horizon sits at the same height, and the coast, the crater island, the ridges, the peak right
+of centre at frames 270 and 390 and the valley at 450 and 600 are where the film has them. The look does not. The film is a painted
+composite: a night sky with the Milky Way, aurora and a moon disc, dark forests, sea ice, plumes and glows, and darker, more saturated
+colour. This page has a plain lavender sky, pastel green lowland, pale snow with a sheen, a smooth sea with a moon glint, and no
+forest, ice or effects; the far land fades into lavender air. It is what the Blender scene draws (same model, same light and air),
+not what the film shows.
+
+**Measured** (headless Chromium, Playwright 1.60, on one desktop; readings, not benchmarks). The model read from a local copy and
+ready in 1.1 to 1.2 s; under the editor, from its cache, ready in 1.1 s. Flying north from Window peak at 1600x900 on software GL,
+9.7 frames a second; headless with the GPU flags, 1.3. The page in a desktop browser on a GPU, and the download from
+`media.masia.to` in a browser, were not timed.
+
+**One answer for the units.** An island engine layer's `path` param (`studio_flight_keys_set`, artifact `path-<layer>`) is in the
+engine's metres over the miniature. A layer's own Blender viewer (`studio_viewer_set`, artifact `view-<layer>`) flies km in the film
+world's frame. The World explorer records km and saves only the second way: the layer's viewer, never its engine path. The editor's
+"Render scene" renders engine layers alone, so it still renders the miniature's flight; the saved path is rendered by the layer's
+Blender panel ("Render frame in Blender", one frame) or by `blender render --path` from the downloaded file. **The three.js island
+layer cannot fly the full model**: it flies the procedural miniature in metres, and a 52.8 MB model in km is not something it loads.
+
+Run once end to end on the editor (the demo film, scene s07, layer `island`): the page read the model from the editor's cache, R, W
+held, R gave 5 keys from 4.59 s, Save to scene put `{ kind: blender, scene: island, path: view-island }` on the layer, and the layer's
+Blender panel rendered its frame 30 at 960x540, 8 samples, in 18.9 s; the same keys as a file rendered with
+`blender render --path <file> --only 0,120 --size 960x540 --samples 16`.
+
+Tests: `test/explore.test.ts` (the rules, in node: the height grids off the model's lattices, land against water against the curved
+sea, the pick, the cruise, the afterburner, never under the ground, the brake and the stop, the jump, the film's camera at a second,
+the places on a small island in the model's shape, the lens on recorded keys), `test/world.test.ts` (the page in Chromium on that
+small island, answered for the model's real address: the progress line, the places, the film's camera and lens at frame 390 where
+a world point lands within 0.1 px of `projectPoint` in [`blender/src/project.ts`](../blender/src/project.ts), play and pause, flying
+by the keys never under 30 m, N and H, the recorded keys and their download, the offline message and Try again), and
+[`editor/test/lab-assets.test.ts`](../editor/test/lab-assets.test.ts) (the editor's asset route: from the cache, fetched with progress,
+a failed fetch said once, unknown keys refused).
 
 ## In a film
 
@@ -452,7 +540,13 @@ agreeing with the world; it is not a claim about any model.
 - **The miniature is not the film island.** The 3.3 GB package that rebuilt scene 7 (900 frames at 256 spp + OIDN,
   88.41 s a frame, 23.0 h) stays private; what runs from a clone is a TypeScript miniature that shares the rules and the
   seam numbers. The film island in the viewer is a 2.65 MB model downloaded from `media.masia.to` and baked by that
-  private pipeline; this repository does not build it.
+  private pipeline; this repository does not build it. The World explorer flies the whole 52.8 MB world model, which the same
+  pipeline made; this repository does not build that either.
+- **The World explorer has the Blender scene's look, not the film's**: no painted sky, forest, ice or effects (see
+  [Against the published film](#the-world-explorer)). Seen in its pictures and not fixed: a column of moonlight on the sea, a wet-looking
+  sheen on the land, washed-out lavender snow, triangles on the 320 m tile, and small map labels that overlap. At 800 px wide the panel takes half the window.
+- **The three.js island layer cannot fly the full model**, and "Render scene" renders engine layers only: a path saved from the World
+  explorer is rendered by Blender, not by the scene render.
 - **The weld was never made the default world** of the film: the weld run is a measured result, not something the published
   frames used.
 - **Only the control bench has consumed the island control pack**: an 81-frame stretch of it was fed to video models as
